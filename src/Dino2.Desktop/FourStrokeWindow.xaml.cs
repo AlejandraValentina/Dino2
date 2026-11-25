@@ -71,26 +71,33 @@ public partial class FourStrokeWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            var config = ReadConfiguration(false);
-            var imported = DischargeMapFile.Load(dialog.FileName);
-            var valve = intake ? config.IntakeValve : config.ExhaustValve;
-            var map = imported.Map;
-            if (!string.Equals(map.Metadata.ReferenceArea, "curtain_area", StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase) ||
-                !(string.Equals(map.Metadata.CompatibleModel, "four-stroke-0d-isentropic-nozzle", StringComparison.OrdinalIgnoreCase) ||
-                  string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException("El mapa requiere área curtain_area, remanso→estática y un modelo 4T compatible.");
-            var updated = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)
-                ? valve with { ReverseDischargeMap = map } : valve with { DischargeMap = map };
-            editorTemplate = intake ? config with { IntakeValve = updated } : config with { ExhaustValve = updated };
-            editorTemplate.Validate(false);
-            Populate(editorTemplate);
-            dirty = true;
-            Status.Text = $"Mapa Cd importado: {imported.Source}, {map.Metadata.Direction}, {map.Points.Count} puntos, SHA-256 {imported.Sha256[..12]}…";
+            ApplyDischargeMap(intake, DischargeMapFile.Load(dialog.FileName));
         }
         catch (Exception ex) when (Expected(ex) || ex is IOException || ex is InvalidDataException) { Status.Text = "No se importó el mapa Cd: " + ex.Message; }
     }
+    internal void ApplyDischargeMap(bool intake, ImportedDischargeMap imported)
+    {
+        var config = ReadConfiguration(false);
+        var valve = intake ? config.IntakeValve : config.ExhaustValve;
+        var map = imported.Map;
+        if (!string.Equals(map.Metadata.ReferenceArea, "curtain_area", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase) ||
+            !(string.Equals(map.Metadata.CompatibleModel, "four-stroke-0d-isentropic-nozzle", StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("El mapa requiere área curtain_area, remanso→estática y un modelo 4T compatible.");
+        var updated = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)
+            ? valve with { ReverseDischargeMap = map } : valve with { DischargeMap = map };
+        editorTemplate = intake ? config with { IntakeValve = updated } : config with { ExhaustValve = updated };
+        editorTemplate.Validate(false);
+        Populate(editorTemplate);
+        dirty = true;
+        Status.Text = $"Mapa Cd importado: {imported.Source}, {map.Metadata.Direction}, {map.Points.Count} puntos, SHA-256 {imported.Sha256[..12]}…";
+    }
     private void ClearMaps_Click(object sender, RoutedEventArgs e)
+    {
+        ClearDischargeMaps();
+    }
+    internal void ClearDischargeMaps()
     {
         var config = ReadConfiguration(false);
         editorTemplate = config with { IntakeValve = config.IntakeValve with { DischargeMap = null, ReverseDischargeMap = null },

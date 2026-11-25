@@ -1,10 +1,9 @@
 using System.Windows;
 using Dino2.Core.GasDynamics;
-using MahApps.Metro.Controls;
 
 namespace Dino2.Desktop;
 
-public sealed partial class DischargeMapWindow : MetroWindow
+public sealed partial class DischargeMapWindow : Window
 {
     internal sealed record PointRow(string Component, string Direction, double OpeningFraction,
         double DownstreamUpstreamPressureRatio, double Cd);
