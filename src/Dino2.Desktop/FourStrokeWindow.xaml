@@ -12,6 +12,10 @@
                 ToolTip="CSV con columnas crank_angle_deg,lift_mm; ángulo de cigüeñal en 0–720°, alzada en mm, alineada a TDC de combustión. Se interpola linealmente."/>
         <Button Content="Importar alzada escape CSV…" Click="ImportExhaustLift_Click"
                 ToolTip="CSV con columnas crank_angle_deg,lift_mm; ángulo de cigüeñal en 0–720°, alzada en mm. Se interpola linealmente."/>
+        <Button Content="Mapa Cd admisión…" Click="ImportIntakeMap_Click"/>
+        <Button Content="Mapa Cd escape…" Click="ImportExhaustMap_Click"/>
+        <Button Content="Cd constante" Click="ClearMaps_Click"/>
+        <Button Content="Ver puntos Cd" Click="ViewMaps_Click"/>
         <Button x:Name="CalculateButton" Content="Simular" Click="Simulate_Click" Background="#176B8C" Foreground="White"/>
         <Button x:Name="KeepOriginalButton" Content="Conservar como A" Click="Keep_Click" IsEnabled="False"/>
         <Button Content="Quitar A" Click="RemoveOriginal_Click"/>

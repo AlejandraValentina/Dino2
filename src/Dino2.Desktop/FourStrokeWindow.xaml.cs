@@ -52,6 +52,52 @@ public partial class FourStrokeWindow : Window
     private void ImportIntakeLift_Click(object sender, RoutedEventArgs e) => ImportLiftProfile(true);
     private void ImportExhaustLift_Click(object sender, RoutedEventArgs e) => ImportLiftProfile(false);
 
+    private void ImportIntakeMap_Click(object sender, RoutedEventArgs e) => ImportDischargeMap(true);
+    private void ImportExhaustMap_Click(object sender, RoutedEventArgs e) => ImportDischargeMap(false);
+    private void ViewMaps_Click(object sender, RoutedEventArgs e)
+    {
+        var config = ReadConfiguration(false);
+        var maps = new List<(string Component, DischargeMap Map)>();
+        if (config.IntakeValve.DischargeMap is { } intake) maps.Add(("4T · admisión", intake));
+        if (config.IntakeValve.ReverseDischargeMap is { } intakeReverse) maps.Add(("4T · admisión inverso", intakeReverse));
+        if (config.ExhaustValve.DischargeMap is { } exhaust) maps.Add(("4T · escape", exhaust));
+        if (config.ExhaustValve.ReverseDischargeMap is { } exhaustReverse) maps.Add(("4T · escape inverso", exhaustReverse));
+        if (maps.Count == 0) { Status.Text = "No hay mapas Cd cargados."; return; }
+        new DischargeMapWindow(maps) { Owner = this }.ShowDialog();
+    }
+    private void ImportDischargeMap(bool intake)
+    {
+        var dialog = new OpenFileDialog { Filter = "Mapa Cd CSV (*.csv)|*.csv", Title = intake ? "Mapa Cd de admisión" : "Mapa Cd de escape" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var config = ReadConfiguration(false);
+            var imported = DischargeMapFile.Load(dialog.FileName);
+            var valve = intake ? config.IntakeValve : config.ExhaustValve;
+            var map = imported.Map;
+            if (!string.Equals(map.Metadata.ReferenceArea, "curtain_area", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase) ||
+                !(string.Equals(map.Metadata.CompatibleModel, "four-stroke-0d-isentropic-nozzle", StringComparison.OrdinalIgnoreCase) ||
+                  string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("El mapa requiere área curtain_area, remanso→estática y un modelo 4T compatible.");
+            var updated = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)
+                ? valve with { ReverseDischargeMap = map } : valve with { DischargeMap = map };
+            editorTemplate = intake ? config with { IntakeValve = updated } : config with { ExhaustValve = updated };
+            editorTemplate.Validate(false);
+            Populate(editorTemplate);
+            dirty = true;
+            Status.Text = $"Mapa Cd importado: {imported.Source}, {map.Metadata.Direction}, {map.Points.Count} puntos, SHA-256 {imported.Sha256[..12]}…";
+        }
+        catch (Exception ex) when (Expected(ex) || ex is IOException || ex is InvalidDataException) { Status.Text = "No se importó el mapa Cd: " + ex.Message; }
+    }
+    private void ClearMaps_Click(object sender, RoutedEventArgs e)
+    {
+        var config = ReadConfiguration(false);
+        editorTemplate = config with { IntakeValve = config.IntakeValve with { DischargeMap = null, ReverseDischargeMap = null },
+            ExhaustValve = config.ExhaustValve with { DischargeMap = null, ReverseDischargeMap = null } };
+        Populate(editorTemplate); dirty = true; Status.Text = "Se usa Cd constante en admisión y escape.";
+    }
+
     private void ImportLiftProfile(bool intake)
     {
         var dialog = new OpenFileDialog { Filter = "Perfil de alzada CSV (*.csv)|*.csv", Title = intake ? "Alzada de admisión" : "Alzada de escape" };
