@@ -102,6 +102,21 @@ internal static class PortBoundary
             reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, trialFlux, out _, out maximumCd); }
         catch (Exception ex) when (ex is NumericalStateException or ModelDomainException)
         { atHi = double.NaN; outOfDomainSamples++; }
+        if (noFlowTrace is { } directionTrace)
+        {
+            bool forward = directionTrace.FlowFromReservoir == reservoirToPipeIsForward;
+            var selectedMap = SelectMap(forwardMap, reverseMap, forward);
+            if (selectedMap.Points.All(point => point.Cd == 0))
+            {
+                // A zero-Cd map is a closed hydraulic face. Preserve the pressure-wall
+                // momentum flux but do not search for a positive-area root to zero mass.
+                double closedPressure = Flux(gas, totalArea, 0, chamber, reservoir, edge, pipe, flux, out trace);
+                if (trace is { } closedTrace)
+                    trace = closedTrace with { MapCd = 0, MapMassResidualKgPerS = 0,
+                        MapEffectiveAreaM2 = 0, MapIterations = 0 };
+                return closedPressure;
+            }
+        }
         int rootCount = 0;
         double rootLo = 0, rootHi = 0;
         bool allNegative = true;

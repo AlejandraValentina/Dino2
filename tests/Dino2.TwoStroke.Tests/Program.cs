@@ -504,6 +504,60 @@ static void TwoStrokeMapPortsChecks()
         equalValues, equalState, equalValues, equalState, mappedFlux, out _);
     Check(equalPressure > 0 && mappedFlux.All(value => value == 0),
         "equal-pressure mapped port returns the exact zero-flow limit without searching for a spurious area root");
+    var zeroCdMap = PortMap("both", 0);
+    Array.Clear(mappedFlux);
+    double zeroOpening = PortBoundary.MappedFlux(adversarialGas, .001, 0, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", PortMap("both", .18), null, true,
+        chamberValues, upstream, pipeValues, pipeState, mappedFlux, out _);
+    Check(double.IsFinite(zeroOpening) && mappedFlux[0] == 0,
+        "exactly closed geometric area has zero transported mass and finite wall pressure");
+    Array.Clear(mappedFlux);
+    double closedForward = PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", zeroCdMap, null, true,
+        chamberValues, upstream, pipeValues, pipeState, mappedFlux, out var closedTrace);
+    Check(closedForward > 0 && mappedFlux[0] == 0 && closedTrace is null,
+        "zero Cd closes forward mapped mass flow at the pressure-wall limit without inventing an active throat trace");
+    var reverseReservoirValues = new double[adversarialGas.Size];
+    var reversePipeValues = new double[adversarialGas.Size];
+    var reverseReservoir = adversarialGas.Encode(reverseReservoirValues, [1], 100000, 300, 0, 0);
+    var reversePipe = adversarialGas.Encode(reversePipeValues, [1], 140000, 300, 0, 0);
+    Array.Clear(mappedFlux);
+    double closedReverse = PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", null, zeroCdMap, true,
+        reverseReservoirValues, reverseReservoir, reversePipeValues, reversePipe, mappedFlux, out closedTrace);
+    Check(closedReverse > 0 && mappedFlux[0] == 0 && closedTrace is null,
+        "zero Cd closes reverse mapped mass flow at the pressure-wall limit without inventing an active throat trace");
+    double vanishingArea = PortBoundary.MappedFlux(adversarialGas, .001, 1e-12, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", PortMap("both", .18), null, true,
+        chamberValues, upstream, pipeValues, pipeState, mappedFlux, out _);
+    Check(double.IsFinite(vanishingArea) && Math.Abs(mappedFlux[0]) < 1e-8,
+        "mapped flow tends toward the closed-face limit as geometric open area vanishes");
+    var smallAreaFlux = new double[adversarialGas.Size];
+    PortBoundary.MappedFlux(adversarialGas, .001, 1e-8, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", PortMap("both", .18), null, true,
+        chamberValues, upstream, pipeValues, pipeState, smallAreaFlux, out _);
+    Check(Math.Abs(mappedFlux[0]) < Math.Abs(smallAreaFlux[0]),
+        "mapped mass flow decreases monotonically over a four-decade approach to zero geometric area");
+    var nearForwardValues = new double[adversarialGas.Size];
+    var nearForwardPipeValues = new double[adversarialGas.Size];
+    var nearForwardReservoir = adversarialGas.Encode(nearForwardValues, [1], 100001, 300, 0, 0);
+    var nearForwardPipe = adversarialGas.Encode(nearForwardPipeValues, [1], 100000, 300, 0, 0);
+    Array.Clear(mappedFlux);
+    PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", PortMap("both", .18), null, true,
+        nearForwardValues, nearForwardReservoir, nearForwardPipeValues, nearForwardPipe, mappedFlux, out var nearTrace);
+    Check(nearTrace is { FlowFromReservoir: true } && double.IsFinite(mappedFlux[0]),
+        "mapped forward flow approaches equal pressure continuously from the positive pressure-drop side");
+    var nearReverseValues = new double[adversarialGas.Size];
+    var nearReversePipeValues = new double[adversarialGas.Size];
+    var nearReverseReservoir = adversarialGas.Encode(nearReverseValues, [1], 100000, 300, 0, 0);
+    var nearReversePipe = adversarialGas.Encode(nearReversePipeValues, [1], 100001, 300, 0, 0);
+    Array.Clear(mappedFlux);
+    PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", null, PortMap("both", .18), true,
+        nearReverseValues, nearReverseReservoir, nearReversePipeValues, nearReversePipe, mappedFlux, out nearTrace);
+    Check(nearTrace is { FlowFromReservoir: false } && double.IsFinite(mappedFlux[0]),
+        "mapped reverse flow approaches equal pressure continuously from the negative pressure-drop side");
     Console.WriteLine("PASS 2T reed Cd maps: quasi-static and dynamic ports-v4 flow with directional selection");
 
     static DischargeMap PortMap(string direction, double cd, string referenceArea = "port_open_area")
