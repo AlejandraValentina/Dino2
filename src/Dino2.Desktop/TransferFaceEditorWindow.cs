@@ -1,0 +1,276 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Data;
+using Dino2.Core.GasDynamics;
+using Dino2.Core.TwoStroke;
+using Dino2.Storage;
+using Microsoft.Win32;
+
+namespace Dino2.Desktop;
+
+/// <summary>Editor for the independent 1D transfer runners and their two piston-port faces.</summary>
+internal sealed class TransferFaceEditorWindow : Window
+{
+    private readonly TwoStrokeConfiguration configuration;
+    private readonly ObservableCollection<TransferFaceRow> rows;
+    private readonly DataGrid grid = new();
+    private readonly TextBlock status = new();
+    public TransferDuctSet? Result { get; private set; }
+
+    public TransferFaceEditorWindow(TwoStrokeConfiguration configuration)
+    {
+        this.configuration = configuration;
+        Title = "Transfers 1D · caras independientes";
+        Width = 1180; Height = 660; MinWidth = 850; MinHeight = 440;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStyle = WindowStyle.SingleBorderWindow;
+        ResizeMode = ResizeMode.CanResize;
+        Background = System.Windows.Media.Brushes.White;
+        var initialPaths = configuration.IndependentTransfers is { } existing
+            ? existing.Paths : DefaultPaths(configuration).ToArray();
+        rows = new(initialPaths.Select(path => new TransferFaceRow(path, configuration.Transfer)));
+
+        var root = new DockPanel { Margin = new Thickness(12) };
+        Content = root;
+        var faceMaps = new WrapPanel();
+        DockPanel.SetDock(faceMaps, Dock.Top);
+        root.Children.Add(faceMaps);
+        var caseMap = new Button { Content = "Mapa cara cárter…", Margin = new Thickness(2) };
+        var cylinderMap = new Button { Content = "Mapa cara cilindro…", Margin = new Thickness(2) };
+        var clearFaceMaps = new Button { Content = "Cd constante · cara", Margin = new Thickness(2) };
+        faceMaps.Children.Add(caseMap); faceMaps.Children.Add(cylinderMap); faceMaps.Children.Add(clearFaceMaps);
+        caseMap.Click += (_, _) => ImportFaceMap(true);
+        cylinderMap.Click += (_, _) => ImportFaceMap(false);
+        clearFaceMaps.Click += (_, _) => ClearSelectedFaceMaps();
+        var footer = new StackPanel { Orientation = Orientation.Vertical };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(footer);
+        status.Margin = new Thickness(2, 8, 2, 8);
+        status.TextWrapping = TextWrapping.Wrap;
+        status.Text = "Cada fila define un runner 1D, su fracción de área y ventanas separadas de cárter y cilindro.";
+        footer.Children.Add(status);
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        footer.Children.Add(actions);
+        var add = new Button { Content = "Agregar rama", Margin = new Thickness(4) };
+        var remove = new Button { Content = "Quitar seleccionada", Margin = new Thickness(4) };
+        var cancel = new Button { Content = "Cancelar", Margin = new Thickness(4), IsCancel = true };
+        var apply = new Button { Content = "Aplicar transfers 1D", Margin = new Thickness(4), IsDefault = true };
+        actions.Children.Add(add); actions.Children.Add(remove); actions.Children.Add(cancel); actions.Children.Add(apply);
+        add.Click += (_, _) => AddPath();
+        remove.Click += (_, _) => RemovePath();
+        cancel.Click += (_, _) => DialogResult = false;
+        apply.Click += (_, _) => Apply();
+
+        grid.AutoGenerateColumns = false;
+        grid.CanUserAddRows = false;
+        grid.CanUserDeleteRows = false;
+        grid.IsReadOnly = false;
+        grid.ItemsSource = rows;
+        grid.SelectionMode = DataGridSelectionMode.Single;
+        grid.SelectionUnit = DataGridSelectionUnit.FullRow;
+        grid.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+        grid.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        AddColumn("L [m]", nameof(TransferFaceRow.LengthM), 74);
+        AddColumn("D cárter [m]", nameof(TransferFaceRow.CaseDiameterM), 86);
+        AddColumn("D cilindro [m]", nameof(TransferFaceRow.CylinderDiameterM), 90);
+        AddColumn("Celdas", nameof(TransferFaceRow.Cells), 66);
+        AddColumn("Fracción", nameof(TransferFaceRow.AreaFraction), 72);
+        AddFaceColumns("Cara cárter", nameof(TransferFaceRow.CaseRoofM), nameof(TransferFaceRow.CaseHeightM),
+            nameof(TransferFaceRow.CaseWidthM), nameof(TransferFaceRow.CaseThroatM2), nameof(TransferFaceRow.CaseCd),
+            nameof(TransferFaceRow.CasePhaseDeg));
+        AddFaceColumns("Cara cilindro", nameof(TransferFaceRow.CylinderRoofM), nameof(TransferFaceRow.CylinderHeightM),
+            nameof(TransferFaceRow.CylinderWidthM), nameof(TransferFaceRow.CylinderThroatM2), nameof(TransferFaceRow.CylinderCd),
+            nameof(TransferFaceRow.CylinderPhaseDeg));
+        root.Children.Add(grid);
+        AutomationProperties.SetName(grid, "Ramas 1D y geometría independiente de cada cara transfer");
+
+        void AddColumn(string header, string path, double width) => grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = header, Width = new DataGridLength(width),
+            Binding = new Binding(path) { UpdateSourceTrigger = UpdateSourceTrigger.LostFocus }
+        });
+        void AddFaceColumns(string prefix, string roof, string height, string width, string throat, string cd, string phase)
+        {
+            AddColumn($"{prefix} techo [m]", roof, 86); AddColumn($"{prefix} altura [m]", height, 90);
+            AddColumn($"{prefix} ancho [m]", width, 90); AddColumn($"{prefix} garganta [m²]", throat, 94);
+            AddColumn($"{prefix} Cd", cd, 70); AddColumn($"{prefix} fase [°]", phase, 76);
+        }
+    }
+
+    private static IEnumerable<TransferDuctPath> DefaultPaths(TwoStrokeConfiguration configuration)
+    {
+        var transfer = configuration.Transfer with { DischargeMap = null, ReverseDischargeMap = null,
+            PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null };
+        yield return new(new DuctGeometry(.12, .030, .026, 12), .5)
+        { CrankcaseFace = transfer, CylinderFace = transfer };
+        yield return new(new DuctGeometry(.22, .026, .033, 20), .5)
+        { CrankcaseFace = transfer, CylinderFace = transfer };
+    }
+
+    private void AddPath()
+    {
+        grid.CommitEdit(DataGridEditingUnit.Cell, true);
+        grid.CommitEdit(DataGridEditingUnit.Row, true);
+        if (rows.Count >= 16) { status.Text = "El motor admite hasta 16 ramas transfer."; return; }
+        double share = 1d / (rows.Count + 1);
+        foreach (var row in rows) row.AreaFraction = share;
+        var source = rows.LastOrDefault();
+        rows.Add(source is null ? new TransferFaceRow(DefaultPaths(configuration).First(), configuration.Transfer)
+            { AreaFraction = share } : source.Clone(share));
+        grid.Items.Refresh();
+    }
+
+    private void RemovePath()
+    {
+        if (rows.Count <= 1) { status.Text = "Se requiere al menos una rama transfer."; return; }
+        if (grid.SelectedItem is not TransferFaceRow selected) return;
+        rows.Remove(selected);
+        double share = 1d / rows.Count;
+        foreach (var row in rows) row.AreaFraction = share;
+        grid.Items.Refresh();
+    }
+
+    private void ImportFaceMap(bool crankcase)
+    {
+        if (grid.SelectedItem is not TransferFaceRow row)
+        { status.Text = "Seleccioná una rama para importar su mapa de cara."; return; }
+        try
+        {
+            var dialog = new OpenFileDialog { Filter = "Mapa Cd CSV (*.csv)|*.csv", Title = "Importar mapa ports-v4 por cara transfer" };
+            if (dialog.ShowDialog(this) != true) return;
+            var imported = DischargeMapFile.Load(dialog.FileName);
+            var map = imported.Map;
+            SetFaceMap(rows.IndexOf(row), crankcase, map);
+            status.Text = $"Mapa {map.Metadata.Direction} importado en cara {(crankcase ? "cárter" : "cilindro")}: " +
+                $"{map.Points.Count} puntos · SHA-256 {imported.Sha256[..12]}…";
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException)
+        { status.Text = ex.Message; }
+    }
+
+    private void ClearSelectedFaceMaps()
+    {
+        if (grid.SelectedItem is not TransferFaceRow row)
+        { status.Text = "Seleccioná una rama para quitar sus mapas."; return; }
+        row.ClearFaceMaps(true); row.ClearFaceMaps(false);
+        status.Text = "Se usará Cd constante en las dos caras de la rama seleccionada.";
+    }
+
+    private void Apply()
+    {
+        try
+        {
+            Result = BuildCandidate();
+            DialogResult = true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        {
+            status.Text = ex.Message;
+        }
+    }
+
+    internal TransferDuctSet BuildCandidate()
+    {
+        grid.CommitEdit(DataGridEditingUnit.Cell, true);
+        grid.CommitEdit(DataGridEditingUnit.Row, true);
+        var candidate = configuration with { IndependentTransfers = new TransferDuctSet(rows.Select(row => row.ToPath()).ToArray()) };
+        candidate.Validate();
+        return candidate.IndependentTransfers!;
+    }
+
+    internal void SetFaceMap(int branchIndex, bool crankcase, DischargeMap map)
+    {
+        if (branchIndex < 0 || branchIndex >= rows.Count) throw new ArgumentOutOfRangeException(nameof(branchIndex));
+        if (!string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Se requiere un mapa ports-v4, port_open_area y remanso→estática.");
+        rows[branchIndex].SetFaceMap(crankcase, map);
+    }
+
+    private sealed class TransferFaceRow
+    {
+        private readonly TransferDuctPath template;
+        private PistonPort caseTemplate, cylinderTemplate;
+        public double LengthM { get; set; }
+        public double CaseDiameterM { get; set; }
+        public double CylinderDiameterM { get; set; }
+        public int Cells { get; set; }
+        public double AreaFraction { get; set; }
+        public double CaseRoofM { get; set; }
+        public double CaseHeightM { get; set; }
+        public double CaseWidthM { get; set; }
+        public double CaseThroatM2 { get; set; }
+        public double CaseCd { get; set; }
+        public double CasePhaseDeg { get; set; }
+        public double CylinderRoofM { get; set; }
+        public double CylinderHeightM { get; set; }
+        public double CylinderWidthM { get; set; }
+        public double CylinderThroatM2 { get; set; }
+        public double CylinderCd { get; set; }
+        public double CylinderPhaseDeg { get; set; }
+
+        public TransferFaceRow(TransferDuctPath path, PistonPort fallback)
+        {
+            template = path;
+            caseTemplate = path.CrankcaseFace ?? WithoutLegacyMaps(fallback);
+            cylinderTemplate = path.CylinderFace ?? WithoutLegacyMaps(fallback);
+            LengthM = path.Geometry.LengthM; CaseDiameterM = path.Geometry.ReservoirDiameterM;
+            CylinderDiameterM = path.Geometry.ValveDiameterM; Cells = path.Geometry.Cells; AreaFraction = path.AreaFraction;
+            CaseRoofM = caseTemplate.RoofM; CaseHeightM = caseTemplate.HeightM; CaseWidthM = caseTemplate.WidthM;
+            CaseThroatM2 = caseTemplate.ThroatM2; CaseCd = caseTemplate.Cd; CasePhaseDeg = path.CrankcasePhaseDeg;
+            CylinderRoofM = cylinderTemplate.RoofM; CylinderHeightM = cylinderTemplate.HeightM;
+            CylinderWidthM = cylinderTemplate.WidthM; CylinderThroatM2 = cylinderTemplate.ThroatM2;
+            CylinderCd = cylinderTemplate.Cd; CylinderPhaseDeg = path.CylinderPhaseDeg;
+        }
+
+        public TransferFaceRow Clone(double fraction)
+        {
+            var clone = new TransferFaceRow(template with { CrankcaseFace = caseTemplate, CylinderFace = cylinderTemplate },
+                caseTemplate) { AreaFraction = fraction };
+            clone.LengthM = LengthM; clone.CaseDiameterM = CaseDiameterM; clone.CylinderDiameterM = CylinderDiameterM;
+            clone.Cells = Cells;
+            clone.CaseRoofM = CaseRoofM; clone.CaseHeightM = CaseHeightM; clone.CaseWidthM = CaseWidthM;
+            clone.CaseThroatM2 = CaseThroatM2; clone.CaseCd = CaseCd; clone.CasePhaseDeg = CasePhaseDeg;
+            clone.CylinderRoofM = CylinderRoofM; clone.CylinderHeightM = CylinderHeightM; clone.CylinderWidthM = CylinderWidthM;
+            clone.CylinderThroatM2 = CylinderThroatM2; clone.CylinderCd = CylinderCd;
+            clone.CylinderPhaseDeg = CylinderPhaseDeg;
+            return clone;
+        }
+
+        public void SetFaceMap(bool crankcase, DischargeMap map)
+        {
+            if (crankcase) caseTemplate = WithMap(caseTemplate, map);
+            else cylinderTemplate = WithMap(cylinderTemplate, map);
+            static PistonPort WithMap(PistonPort port, DischargeMap value) => value.Metadata.Direction.ToLowerInvariant() switch
+            {
+                "reverse" => port with { PortsV4ReverseDischargeMap = value },
+                "both" => port with { PortsV4DischargeMap = value, PortsV4ReverseDischargeMap = value },
+                _ => port with { PortsV4DischargeMap = value }
+            };
+        }
+
+        public void ClearFaceMaps(bool crankcase)
+        {
+            if (crankcase) caseTemplate = caseTemplate with { PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null };
+            else cylinderTemplate = cylinderTemplate with { PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null };
+        }
+
+        public TransferDuctPath ToPath()
+        {
+            var caseFace = caseTemplate with { RoofM = CaseRoofM, HeightM = CaseHeightM, WidthM = CaseWidthM,
+                ThroatM2 = CaseThroatM2, Cd = CaseCd };
+            var cylinderFace = cylinderTemplate with { RoofM = CylinderRoofM, HeightM = CylinderHeightM,
+                WidthM = CylinderWidthM, ThroatM2 = CylinderThroatM2, Cd = CylinderCd };
+            var geometry = new DuctGeometry(LengthM, CaseDiameterM, CylinderDiameterM, Cells) { Wall = template.Geometry.Wall };
+            return template with { Geometry = geometry, AreaFraction = AreaFraction, CrankcaseFace = caseFace,
+                CylinderFace = cylinderFace, CrankcasePhaseDeg = CasePhaseDeg, CylinderPhaseDeg = CylinderPhaseDeg };
+        }
+
+        private static PistonPort WithoutLegacyMaps(PistonPort port) => port with { DischargeMap = null, ReverseDischargeMap = null,
+            PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null };
+    }
+}

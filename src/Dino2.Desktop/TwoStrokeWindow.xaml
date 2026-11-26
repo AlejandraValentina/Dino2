@@ -10,6 +10,10 @@
         <Button Content="Ejemplo 2T" Click="Example_Click"/>
         <Button x:Name="OpenTwoStroke" Content="Abrir proyecto 2T…" Click="Open_Click"/>
         <Button x:Name="SaveTwoStroke" Content="Guardar proyecto 2T…" Click="Save_Click"/>
+        <Button x:Name="EditTransferFacesButton" Content="Transfers 1D por cara…" Click="EditTransferFaces_Click"
+                ToolTip="Edita ramas 1D, geometría de ambas caras y fase de apertura de cada cara."/>
+        <Button x:Name="ClearTransferFacesButton" Content="Usar transfer agregado" Click="ClearTransferFaces_Click"
+                ToolTip="Vuelve al contrato 0D compartido de transfer."/>
         <Button Content="Importar contorno transfers CSV…" Click="ImportTransferContour_Click"
                 ToolTip="CSV height_mm,width_mm: altura sobre el techo y ancho agregado de apertura, en mm. El ancho integrado determina el área geométrica."/>
         <Button Content="Importar contorno escape CSV…" Click="ImportExhaustContour_Click"

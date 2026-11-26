@@ -9,7 +9,7 @@ using Dino2.Core.Multicylinder;
 
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try
@@ -26,6 +26,34 @@ try
         {
             Reed = basis.Reed with { DynamicLeaf = new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4) }
         }, null));
+        return 0;
+    }
+    if (args[0] == "--example-transfer-faces-2t" && args.Length == 2)
+    {
+        var basis = TwoStrokeConfiguration.RecoveryExample;
+        var transfers = new TransferDuctSet([
+            new TransferDuctPath(new Dino2.Core.GasDynamics.DuctGeometry(.12, .030, .026, 12), .4)
+            {
+                CrankcaseFace = new PistonPort(.042, .009, .011, .00020, .73),
+                CylinderFace = new PistonPort(.043, .009, .011, .00018, .74),
+                CrankcasePhaseDeg = .5, CylinderPhaseDeg = -.5
+            },
+            new TransferDuctPath(new Dino2.Core.GasDynamics.DuctGeometry(.22, .026, .033, 20), .6)
+            {
+                CrankcaseFace = new PistonPort(.043, .009, .010, .00016, .75),
+                CylinderFace = new PistonPort(.042, .010, .011, .00020, .73),
+                CrankcasePhaseDeg = -.5, CylinderPhaseDeg = .5
+            }
+        ]);
+        var configuration = basis with
+        {
+            IndependentTransfers = transfers,
+            Speeds = new(5000, 5000, 1),
+            Numerics = basis.Numerics with { MaximumCycles = 160, PeriodicTolerance = 1e-6,
+                Courant = .25, MaximumStepDeg = .35 }
+        };
+        configuration.Validate();
+        TwoStrokeFiles.Save(args[1], new(configuration, null));
         return 0;
     }
     if (args[0] == "--example-dynamic-multi-2t" && args.Length == 3 && int.TryParse(args[2], out int dynamicCount))

@@ -139,7 +139,15 @@ public partial class TwoStrokeWindow : Window
                 .Select(m => $"mapa {m!.Metadata.Direction} · {m.Metadata.CompatibleModel} · {m.Points.Count} puntos · f={m.Points.Min(p => p.Opening):G3}–{m.Points.Max(p => p.Opening):G3}, r={m.Points.Min(p => p.PressureRatio):G3}–{m.Points.Max(p => p.PressureRatio):G3} · {m.Metadata.Source} · SHA {m.Metadata.DataSha256[..Math.Min(12, m.Metadata.DataSha256.Length)]}"));
         PortContourInfo.Text = $"Transfers: {Contour(configuration.Transfer)} · {MapInfo(configuration.Transfer.DischargeMap, configuration.Transfer.ReverseDischargeMap)}. " +
             $"Escape: {Contour(configuration.Exhaust)} · {MapInfo(configuration.Exhaust.DischargeMap, configuration.Exhaust.ReverseDischargeMap)}. " +
-            $"Láminas: {MapInfo(configuration.Reed.DischargeMap, configuration.Reed.ReverseDischargeMap)}. Anchos múltiples se representan como agregado.";
+            $"Láminas: {MapInfo(configuration.Reed.DischargeMap, configuration.Reed.ReverseDischargeMap)}. " +
+            (configuration.IndependentTransfers is { } topology
+                ? $"Transfers 1D: {topology.Paths.Count} ramas; fases cárter/cilindro " +
+                  string.Join("; ", topology.Paths.Select(path => $"{path.CrankcasePhaseDeg:G3}/{path.CylinderPhaseDeg:G3}°")) +
+                  $"; mapas ports-v4 por cara {topology.Paths.Sum(path => new[] { path.CrankcaseFace?.PortsV4DischargeMap,
+                      path.CrankcaseFace?.PortsV4ReverseDischargeMap, path.CylinderFace?.PortsV4DischargeMap,
+                      path.CylinderFace?.PortsV4ReverseDischargeMap }.Count(map => map is not null))}. "
+                : "Transfers 1D por cara desactivados. ") +
+            "Anchos múltiples se representan como agregado.";
         populating = false;
         ClearResolution();
         Render();
@@ -147,6 +155,41 @@ public partial class TwoStrokeWindow : Window
 
     private void ImportTransferContour_Click(object sender, RoutedEventArgs e) => ImportPortContour(true);
     private void ImportExhaustContour_Click(object sender, RoutedEventArgs e) => ImportPortContour(false);
+
+    private void EditTransferFaces_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var configuration = CurrentConfiguration();
+            var editor = new TransferFaceEditorWindow(configuration) { Owner = this };
+            if (editor.ShowDialog() != true || editor.Result is not { } transfers) return;
+            template = configuration with { IndependentTransfers = transfers };
+            Populate(template);
+            Edited();
+            ShowStatus($"Transfers 1D configurados: {transfers.Paths.Count} ramas con caras independientes.");
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        {
+            ShowStatus(ex.Message);
+        }
+    }
+
+    private void ClearTransferFaces_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var configuration = CurrentConfiguration();
+            if (configuration.IndependentTransfers is null) return;
+            template = configuration with { IndependentTransfers = null };
+            Populate(template);
+            Edited();
+            ShowStatus("Topología 1D independiente quitada; se usa el transfer agregado.");
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        {
+            ShowStatus(ex.Message);
+        }
+    }
 
     private void ImportTransferMap_Click(object sender, RoutedEventArgs e) => ImportPortMap(true);
     private void ImportExhaustMap_Click(object sender, RoutedEventArgs e) => ImportPortMap(false);
@@ -163,6 +206,15 @@ public partial class TwoStrokeWindow : Window
         if (config.Exhaust.ReverseDischargeMap is { } exhaustReverse) maps.Add(("2T · escape inverso", exhaustReverse));
         if (config.Reed.DischargeMap is { } reed) maps.Add(("2T · láminas", reed));
         if (config.Reed.ReverseDischargeMap is { } reedReverse) maps.Add(("2T · láminas inverso", reedReverse));
+        if (config.IndependentTransfers is { } topology)
+            for (int i = 0; i < topology.Paths.Count; i++)
+            {
+                var path = topology.Paths[i];
+                if (path.CrankcaseFace?.PortsV4DischargeMap is { } caseForward) maps.Add(($"2T · transfer {i + 1} cara cárter", caseForward));
+                if (path.CrankcaseFace?.PortsV4ReverseDischargeMap is { } caseReverse) maps.Add(($"2T · transfer {i + 1} cárter inverso", caseReverse));
+                if (path.CylinderFace?.PortsV4DischargeMap is { } cylinderForward) maps.Add(($"2T · transfer {i + 1} cara cilindro", cylinderForward));
+                if (path.CylinderFace?.PortsV4ReverseDischargeMap is { } cylinderReverse) maps.Add(($"2T · transfer {i + 1} cilindro inverso", cylinderReverse));
+            }
         if (maps.Count == 0) { ShowStatus("No hay mapas Cd cargados."); return; }
         new DischargeMapWindow(maps) { Owner = this }.ShowDialog();
     }
@@ -241,11 +293,19 @@ public partial class TwoStrokeWindow : Window
     internal void ClearPortMaps()
     {
         var configuration = CurrentConfiguration();
+        static PistonPort ClearMaps(PistonPort port) => port with
+        { DischargeMap = null, ReverseDischargeMap = null, PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null };
         template = configuration with
         {
-            Transfer = configuration.Transfer with { DischargeMap = null, ReverseDischargeMap = null },
+            Transfer = ClearMaps(configuration.Transfer),
             Exhaust = configuration.Exhaust with { DischargeMap = null, ReverseDischargeMap = null },
-            Reed = configuration.Reed with { DischargeMap = null, ReverseDischargeMap = null }
+            Reed = configuration.Reed with { DischargeMap = null, ReverseDischargeMap = null },
+            IndependentTransfers = configuration.IndependentTransfers is { } topology
+                ? new TransferDuctSet(topology.Paths.Select(path => path with
+                {
+                    CrankcaseFace = path.CrankcaseFace is null ? null : ClearMaps(path.CrankcaseFace),
+                    CylinderFace = path.CylinderFace is null ? null : ClearMaps(path.CylinderFace)
+                }).ToArray()) : null
         };
         Populate(template);
         dirty = true;

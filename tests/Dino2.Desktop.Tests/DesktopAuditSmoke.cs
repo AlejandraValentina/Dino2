@@ -147,6 +147,30 @@ internal static class DesktopAuditSmoke
                 two.FindName("ImportReedMapButton") is Button && two.FindName("ClearCdMapsButton") is Button &&
                 two.FindName("ViewCdMapsButton") is Button,
                 "2T Desktop exposes distinct transfer, exhaust and reed map controls");
+            Check(two.FindName("EditTransferFacesButton") is Button && two.FindName("ClearTransferFacesButton") is Button,
+                "2T Desktop exposes independent transfer-face topology controls");
+            var transferEditor = new TransferFaceEditorWindow(TwoStrokeConfiguration.RecoveryExample);
+            var editedTransferTopology = transferEditor.BuildCandidate();
+            Check(editedTransferTopology.Paths.Count == 2 &&
+                editedTransferTopology.Paths.All(path => path.CrankcaseFace is not null && path.CylinderFace is not null) &&
+                Math.Abs(editedTransferTopology.Paths.Sum(path => path.AreaFraction) - 1) < 1e-12,
+                "2T Desktop transfer-face editor builds a validated two-branch configuration");
+            var faceMap = DischargeMapFile.Load(MapCsv(Path.Combine(output, "audit-transfer-face-map.csv"),
+                "ports-v4-equivalent-capacity-v1", "reverse", "port_open_area"));
+            transferEditor.SetFaceMap(0, true, faceMap.Map);
+            var mappedTransferTopology = transferEditor.BuildCandidate();
+            string faceProject = Path.Combine(output, "audit-transfer-face-project.json");
+            TwoStrokeFiles.Save(faceProject, new(TwoStrokeConfiguration.RecoveryExample with
+                { IndependentTransfers = mappedTransferTopology }, null));
+            var reopenedFaceTopology = TwoStrokeFiles.Load(faceProject).Current.IndependentTransfers!;
+            Check(reopenedFaceTopology.Paths[0].CrankcaseFace?.PortsV4ReverseDischargeMap?.Metadata.DataSha256 == faceMap.Sha256,
+                "2T Desktop imports and preserves reverse ports-v4 face-map provenance");
+            await two.LoadProjectAsync(faceProject);
+            two.ClearPortMaps();
+            Check(two.CurrentConfiguration().IndependentTransfers is { } clearedTopology &&
+                clearedTopology.Paths.All(path => path.CrankcaseFace?.PortsV4ReverseDischargeMap is null &&
+                    path.CylinderFace?.PortsV4DischargeMap is null),
+                "2T Desktop Cd constant control clears face maps while retaining independent transfer geometry");
             var pressureConfig = basis with { Numerics = basis.Numerics with { Exterior = ExteriorBoundary.PressureReservoir } };
             string pressureProject = Path.Combine(output, "audit-2t-pressure-project.json");
             TwoStrokeFiles.Save(pressureProject, new(pressureConfig, null));
