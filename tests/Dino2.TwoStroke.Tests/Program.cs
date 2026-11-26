@@ -654,8 +654,58 @@ static void ScavengingZonesChecks()
     var emptyClosure = ScavengingZones.ClosePressure(empty, mixed.Bulk, .0001);
     Near(emptyClosure.JetVolumeM3, 0, 0, "empty-zone activation limit");
     Near(emptyClosure.BulkVolumeM3, .0001, 1e-16, "single-active-zone volume limit");
+    var zero = new double[SpeciesThermodynamics.ExtendedCount];
+    var zeroRate = new ScavengingZoneRate(zero, 0, 0);
+    var compression = ScavengingZones.CloseRates(mixed.Jet, mixed.Bulk, zeroRate, zeroRate,
+        .0001, -.0002);
+    Near(compression.JetVolumeM3PerS + compression.BulkVolumeM3PerS, -.0002, 1e-16,
+        "15C coupled mechanical rates close the piston volume derivative");
+    Near(compression.JetInternalEnergyJPerS + compression.BulkInternalEnergyJPerS,
+        closure.PressurePa * .0002, 1e-10, "15C zone p dV work sums to piston work");
+    const double h = 1e-7;
+    var compressedJet = mixed.Jet with { InternalEnergyJ = mixed.Jet.InternalEnergyJ + compression.JetInternalEnergyJPerS * h };
+    var compressedBulk = mixed.Bulk with { InternalEnergyJ = mixed.Bulk.InternalEnergyJ + compression.BulkInternalEnergyJPerS * h };
+    double finiteDifferencePressureRate = (ScavengingZones.ClosePressure(compressedJet, compressedBulk,
+        .0001 - .0002 * h).PressurePa - closure.PressurePa) / h;
+    Near(finiteDifferencePressureRate, compression.PressurePaPerS,
+        Math.Abs(compression.PressurePaPerS) * 2e-4,
+        "15C pressure-work RHS matches finite-difference variable-cp compression");
+    var packetMasses = new double[SpeciesThermodynamics.ExtendedCount];
+    for (int i = 0; i < SpeciesThermodynamics.Count; i++) packetMasses[i] = fresh[i] * 1e-15;
+    const double packetTemperature = 550, packetPressure = 100000;
+    double packetEnthalpy = Enumerable.Range(0, packetMasses.Length)
+        .Sum(i => packetMasses[i] * SpeciesThermodynamics.H(i, packetTemperature));
+    var born = ScavengingZones.FromInflow(packetMasses, packetEnthalpy, 0.8e-15, packetPressure);
+    Near(SpeciesThermodynamics.Temperature(born.SpeciesKg.Select(x => x / born.MassKg).ToArray(),
+        born.InternalEnergyJ / born.MassKg), packetTemperature, 1e-7,
+        "15C empty-zone birth recovers inflow temperature through H−pΔV down to 1e−15 kg");
+    Near(ScavengingZones.ClosePressure(born, mixed.Bulk, .0001).JetVolumeM3, 0, 0,
+        "15C sub-threshold zone birth remains an extensive deposit until event activation");
+    var jetSourceSpecies = new double[SpeciesThermodynamics.ExtendedCount];
+    var bulkSourceSpecies = new double[SpeciesThermodynamics.ExtendedCount];
+    double transferRate = 1e-5;
+    for (int i = 0; i < jetSourceSpecies.Length; i++)
+    {
+        jetSourceSpecies[i] = -transferRate * mixed.Jet.SpeciesKg[i] / mixed.Jet.MassKg;
+        bulkSourceSpecies[i] = -jetSourceSpecies[i];
+    }
+    double donorEnthalpyRate = -transferRate * SpeciesThermodynamics.Enthalpy(mixed.Jet.SpeciesKg,
+        closure.JetTemperatureK);
+    var jetExchange = new ScavengingZoneRate(jetSourceSpecies, donorEnthalpyRate, -transferRate *
+        mixed.Jet.FreshTracerKg / mixed.Jet.MassKg);
+    var bulkExchange = new ScavengingZoneRate(bulkSourceSpecies, -donorEnthalpyRate, -jetExchange.FreshTracerKgPerS);
+    Near(jetSourceSpecies.Sum() + bulkSourceSpecies.Sum(), 0, 1e-18,
+        "15C finite interzone transfer applies one mass source with opposite signs");
+    Near(jetExchange.FreshTracerKgPerS + bulkExchange.FreshTracerKgPerS, 0, 0,
+        "15C finite interzone transfer applies the identical tracer source at both zones");
+    var exchanged = ScavengingZones.CloseRates(mixed.Jet, mixed.Bulk, jetExchange, bulkExchange, .0001, 0);
+    Near(exchanged.JetVolumeM3PerS + exchanged.BulkVolumeM3PerS, 0, 1e-15,
+        "15C finite interzone transfer maintains fixed total volume");
+    Near(exchanged.JetInternalEnergyJPerS + exchanged.BulkInternalEnergyJPerS, 0, 1e-10,
+        "15C finite interzone transfer conserves energy including common-pressure work");
     Console.WriteLine($"PASS 15C two-zone exchange: mass={jet.MassKg + bulk.MassKg:E3} kg, " +
         $"energy={jet.InternalEnergyJ + bulk.InternalEnergyJ:E6} J, common_pressure={closure.PressurePa:F1} Pa, " +
+        $"compression_dpdt={compression.PressurePaPerS:E6} Pa/s, activation_T=550 K, " +
         $"jet_volume={closure.JetVolumeM3:E3} m3");
 }
 
