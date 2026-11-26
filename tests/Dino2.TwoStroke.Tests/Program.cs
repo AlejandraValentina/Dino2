@@ -634,6 +634,11 @@ static void ScavengingZonesChecks()
     Check(Math.Abs(mixed.Jet.SpeciesKg[0] / mixed.Jet.MassKg - mixed.Bulk.SpeciesKg[0] / mixed.Bulk.MassKg) <
         Math.Abs(jet.SpeciesKg[0] / jet.MassKg - bulk.SpeciesKg[0] / bulk.MassKg),
         "finite two-zone exchange reduces the jet/bulk composition difference");
+    double initialDifference = jet.SpeciesKg[0] / jet.MassKg - bulk.SpeciesKg[0] / bulk.MassKg;
+    double finalDifference = mixed.Jet.SpeciesKg[0] / mixed.Jet.MassKg - mixed.Bulk.SpeciesKg[0] / mixed.Bulk.MassKg;
+    double exactDifference = initialDifference * Math.Exp(-.015 * (1 / jet.MassKg + 1 / bulk.MassKg) * .02);
+    Near(finalDifference, exactDifference, 2e-14,
+        "two-zone exchange reproduces the analytical exponential concentration-relaxation solution");
     var closure = ScavengingZones.ClosePressure(mixed.Jet, mixed.Bulk, .0001);
     Near(closure.JetVolumeM3 + closure.BulkVolumeM3, .0001, 1e-16, "two-zone volume closure");
     Near(closure.PressurePa * closure.JetVolumeM3,
@@ -760,6 +765,18 @@ static void TransferFaceContractChecks()
     ]);
     var faceConfiguration = basis with { IndependentTransfers = pathSet };
     faceConfiguration.Validate();
+    var legacyMetadata = new DischargeMapMetadata("port_open_area", "upstream_stagnation_to_downstream_static",
+        "both", "opening_fraction,pressure_ratio,dimensionless", "legacy map must not be ignored by 1D transfers",
+        "two-stroke-0d-isentropic-nozzle", "legacy-contract-test");
+    var ignoredLegacyMap = new DischargeMap(legacyMetadata,
+        [new(0,.2,.7), new(0,1,.7), new(1,.2,.7), new(1,1,.7)]);
+    bool legacyMapRejected = false;
+    try
+    {
+        (faceConfiguration with { Transfer = basis.Transfer with { DischargeMap = ignoredLegacyMap } }).Validate();
+    }
+    catch (ArgumentException) { legacyMapRejected = true; }
+    Check(legacyMapRejected, "independent 1D transfers reject aggregate legacy maps instead of silently ignoring them");
     string path = Path.Combine(AppContext.BaseDirectory, $"transfer-faces-{Guid.NewGuid():N}.json");
     try
     {

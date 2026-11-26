@@ -278,6 +278,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         {
             if (independentTransfers.Paths.Count is < 1 or > 16)
                 throw new ArgumentException("Se requieren de 1 a 16 transfers 1D independientes.");
+            if (Transfer.DischargeMap is not null || Transfer.ReverseDischargeMap is not null ||
+                Transfer.PortsV4DischargeMap is not null || Transfer.PortsV4ReverseDischargeMap is not null)
+                throw new ArgumentException("La topología transfer 1D requiere mapas por cara; los mapas del transfer agregado no se aplican.");
             double fractionSum = 0;
             foreach (var path in independentTransfers.Paths)
             {
