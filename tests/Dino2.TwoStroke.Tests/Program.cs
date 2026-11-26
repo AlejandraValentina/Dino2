@@ -51,6 +51,7 @@ TransferDuctConservationChecks();
 TransferOpposingBranchChecks();
 TransferFaceContractChecks();
 ScavengingZonesChecks();
+TwoStrokeStateLabelChecks();
 AcousticModelsChecks();
 var config = example with { Speeds = new(5000, 5000, 1) };
 var definition = new TwoStrokeStudyDefinition(config, [new(TwoStrokeParameter.DiffuserLength, 250, 290, 40)],
@@ -707,6 +708,31 @@ static void ScavengingZonesChecks()
         $"energy={jet.InternalEnergyJ + bulk.InternalEnergyJ:E6} J, common_pressure={closure.PressurePa:F1} Pa, " +
         $"compression_dpdt={compression.PressurePaPerS:E6} Pa/s, activation_T=550 K, " +
         $"jet_volume={closure.JetVolumeM3:E3} m3");
+}
+
+static void TwoStrokeStateLabelChecks()
+{
+    var basis = TwoStrokeConfiguration.RecoveryExample;
+    var configuration = basis with
+    {
+        IndependentTransfers = new TransferDuctSet([
+            new(new DuctGeometry(.12, .030, .026, 12), .5),
+            new(new DuctGeometry(.22, .026, .033, 20), .5)]),
+        Numerics = basis.Numerics with { Exterior = ExteriorBoundary.PressureReservoir }
+    };
+    configuration.Validate();
+    int width = SpeciesThermodynamics.ExtendedCount + 3;
+    int intakeOffset = 42, outletOffset = intakeOffset + configuration.IntakeDuct.Cells * width;
+    int transferOffset = outletOffset + configuration.Expansion.Cells * width;
+    string exhaust = TwoStrokeSimulator.DescribeStateComponent(configuration, 5000,
+        outletOffset + SpeciesThermodynamics.ExtendedCount + 1);
+    string secondTransfer = TwoStrokeSimulator.DescribeStateComponent(configuration, 5000,
+        transferOffset + 12 * width + SpeciesThermodynamics.ExtendedCount + 1);
+    Check(exhaust == "escape · celda 1 · energía",
+        "2T periodicity dominant maps exhaust indices inside the exhaust mesh");
+    Check(secondTransfer == "transfer rama 2 · celda 1 · energía",
+        "2T periodicity dominant identifies transfer runner rather than mislabeling it as exhaust");
+    Console.WriteLine("PASS 2T state labels: exhaust and independent transfer branches are mapped to their actual meshes");
 }
 
 static void TransferOpposingBranchChecks()

@@ -406,10 +406,36 @@ public sealed partial class TwoStrokeSimulator
         if (index < Uk) return $"cárter · {SpeciesThermodynamics.Name(index - Case)}";
         if (index == Uk) return "energía del cárter";
         if (index == CaseTag) return "marcador fresco del cárter";
-        bool isIntake = index < outletOffset;
-        int local = index - (isIntake ? IntakeOffset : outletOffset), field = local % Width;
-        string variable = field < N ? SpeciesThermodynamics.Name(field) :
-            field == gas.Momentum ? "momento" : field == gas.Energy ? "energía" : "marcador fresco";
-        return $"{(isIntake ? "admisión" : "escape")} · celda {local / Width + 1} · {variable}";
+        if (index >= IntakeOffset && index < outletOffset)
+            return DuctComponent("admisión", index - IntakeOffset);
+        if (index >= outletOffset && index < transferOffset)
+            return DuctComponent("escape", index - outletOffset);
+        if (transferDucts is not null && index >= transferOffset && index < ReedLiftIndex)
+        {
+            int local = index - transferOffset;
+            foreach (var (path, branch) in c.IndependentTransfers!.Paths.Select((path, branch) => (path, branch)))
+            {
+                int branchSize = path.Geometry.Cells * Width;
+                if (local < branchSize)
+                    return DuctComponent($"transfer rama {branch + 1}", local);
+                local -= branchSize;
+            }
+        }
+        return $"estado {index}";
+
+        string DuctComponent(string network, int local)
+        {
+            int field = local % Width;
+            string variable = field < N ? SpeciesThermodynamics.Name(field) :
+                field == gas.Momentum ? "momento" : field == gas.Energy ? "energía" : "marcador fresco";
+            return $"{network} · celda {local / Width + 1} · {variable}";
+        }
+    }
+
+    internal static string DescribeStateComponent(TwoStrokeConfiguration configuration, int rpm, int index)
+    {
+        var simulator = new TwoStrokeSimulator(configuration, rpm);
+        if (index < 0 || index >= simulator.dimension) throw new ArgumentOutOfRangeException(nameof(index));
+        return simulator.DominantComponent(index);
     }
 }

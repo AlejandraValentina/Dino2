@@ -303,8 +303,17 @@ internal static class Stage15BPhysicalCampaign
             new JsonSerializerOptions(JsonSerializerDefaults.Web)) ??
             throw new InvalidDataException("El estado terminal Stage15B está vacío.");
         if (snapshot.Configuration is null) throw new InvalidDataException("Falta la configuración del estado terminal.");
+        // An alternate integration scheme may start from the exact same accepted cycle-boundary
+        // state for a controlled, paired method comparison. Mesh, physics, boundary treatment,
+        // tolerances, speed, and all model inputs remain immutable.
         var comparable = snapshot.Configuration with
-        { Numerics = snapshot.Configuration.Numerics with { MaximumCycles = configuration.Numerics.MaximumCycles } };
+        { Numerics = snapshot.Configuration.Numerics with
+            {
+                MaximumCycles = configuration.Numerics.MaximumCycles,
+                Integrator = configuration.Numerics.Integrator,
+                Courant = configuration.Numerics.Courant,
+                MaximumStepDeg = configuration.Numerics.MaximumStepDeg
+            } };
         if (comparable != configuration || snapshot.Rpm != rpm || snapshot.CompletedCycles < 1 ||
             snapshot.State is null || snapshot.State.Length < 1 || snapshot.State.Any(x => !double.IsFinite(x)))
             throw new InvalidDataException("El estado terminal no corresponde a esta configuración 2T, RPM o revisión.");
