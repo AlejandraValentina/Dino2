@@ -11,6 +11,8 @@
         <Button Content="Quitar A" Click="Remove_Click"/>
         <Button x:Name="M2Open" Content="Abrir…" Click="Open_Click"/>
         <Button x:Name="M2Save" Content="Guardar proyecto…" Click="Save_Click"/>
+        <Button x:Name="M2EditTransferFaces" Content="Transfers 1D por cara…" Click="TransferFaces_Click"/>
+        <Button x:Name="M2ClearTransferFaces" Content="Usar transfer agregado" Click="ClearTransferFaces_Click"/>
         <Button Content="Importar 2T…" Click="Import_Click"/>
         <Button x:Name="M2Export" Content="Exportar CSV…" Click="Export_Click"/>
       </WrapPanel>

@@ -12,7 +12,7 @@ if (args.Contains("--stage15b-physical"))
 {
     Stage15BPhysicalCampaign.Run(args.Contains("--rk4") ? TwoStrokeIntegrator.RungeKutta4 : TwoStrokeIntegrator.Heun,
         args.Contains("--refine"), args.Contains("--warm-start"), args.Contains("--cycles-80"),
-        args.Contains("--dynamic-only"), args.Contains("--cycles-500"));
+        args.Contains("--dynamic-only"), args.Contains("--cycles-500"), Option("--seed-state"), Option("--save-state"));
     return;
 }
 if (args is ["--stage15-transfer-faces"])
@@ -373,6 +373,12 @@ try
 }
 finally { Directory.Delete(temporary, true); }
 Console.WriteLine("2T: geometry, mesh, reed, conservation, scavenging, periodicity, determinism, variants, limits, storage and CSV passed.");
+
+string? Option(string name)
+{
+    int index = Array.IndexOf(args, name);
+    return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+}
 
 static void SegmentedMesh(ExpansionChamber expansion)
 {

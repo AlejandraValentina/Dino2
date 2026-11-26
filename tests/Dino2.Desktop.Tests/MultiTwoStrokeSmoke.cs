@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Dino2.Core.Studies;
+using Dino2.Core.GasDynamics;
 using Dino2.Core.TwoStroke;
 using Dino2.Desktop;
 using Dino2.Storage;
@@ -26,6 +27,8 @@ internal static class MultiTwoStrokeSmoke
         {
             app.Restore(new(config));
             app.Show();
+            Check(Item<Button>("M2EditTransferFaces") is not null && Item<Button>("M2ClearTransferFaces") is not null,
+                "edición de transfers 1D por cara disponible");
             var calculation = app.RunEditor();
             Check(Item<Button>("M2Cancel").IsEnabled, "cálculo de fondo");
             await calculation;
@@ -80,6 +83,16 @@ internal static class MultiTwoStrokeSmoke
             Click("M2Cancel");
             await inFlight;
             Check(app.Snapshot() is { Curve: null, Baseline: not null }, "cancelación preserva A");
+            var faceEditorConfig = config.Cylinder with
+            { Numerics = config.Cylinder.Numerics with { Exterior = ExteriorBoundary.PressureReservoir } };
+            var faces = new TransferFaceEditorWindow(faceEditorConfig).BuildCandidate();
+            app.ApplyTransferTopology(faces);
+            Check(app.Snapshot().Current.Cylinder.IndependentTransfers?.Paths.Count == 2 &&
+                app.Snapshot().Current.Cylinder.Numerics.Exterior == ExteriorBoundary.PressureReservoir,
+                "topología por cara activa ports-v4 al integrarse en multicilindro");
+            app.ApplyTransferTopology(null);
+            Check(app.Snapshot().Current.Cylinder.IndependentTransfers is null,
+                "multicilindro puede regresar al contrato transfer agregado");
         }
         finally { app.Close(); }
     }

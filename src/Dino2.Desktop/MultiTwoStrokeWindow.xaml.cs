@@ -272,6 +272,34 @@ public partial class MultiTwoStrokeWindow : Window
             Read("Tope de alzada [mm]") / 1000, Read("Área efectiva de presión [mm²]") / 1e6);
     }
 
+    private void TransferFaces_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var config = ReadEditor();
+            var editorConfig = config.Cylinder with
+            { Numerics = config.Cylinder.Numerics with { Exterior = ExteriorBoundary.PressureReservoir } };
+            var editor = new TransferFaceEditorWindow(editorConfig) { Owner = this };
+            if (editor.ShowDialog() == true && editor.Result is { } topology) ApplyTransferTopology(topology);
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        { M2Status.Text = ex.Message; }
+    }
+
+    private void ClearTransferFaces_Click(object sender, RoutedEventArgs e) => ApplyTransferTopology(null);
+
+    internal void ApplyTransferTopology(TransferDuctSet? topology)
+    {
+        var config = ReadEditor();
+        var cylinder = config.Cylinder with { IndependentTransfers = topology };
+        if (topology is not null)
+            cylinder = cylinder with { Numerics = cylinder.Numerics with { Exterior = ExteriorBoundary.PressureReservoir } };
+        var candidate = config with { Cylinder = cylinder };
+        candidate.Validate();
+        Populate(candidate);
+        Edited();
+    }
+
     private void Edited()
     {
         if (initializing || populating) return;

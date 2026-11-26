@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
@@ -44,7 +45,8 @@ internal static class Stage15BPhysicalCampaign
     }
 
     public static void Run(TwoStrokeIntegrator integrator = TwoStrokeIntegrator.Heun, bool refined = false,
-        bool warmStart = false, bool shortRun = false, bool dynamicOnly = false, bool longRun = false)
+        bool warmStart = false, bool shortRun = false, bool dynamicOnly = false, bool longRun = false,
+        string? seedStatePath = null, string? saveStatePath = null)
     {
         var baseConfiguration = TwoStrokeConfiguration.RecoveryExample with
         {
@@ -98,32 +100,43 @@ internal static class Stage15BPhysicalCampaign
         Console.WriteLine($"CONTROL quasi_static_cycles={staticRun.Point.Cycles}; " +
             $"periodic={staticRun.Point.PeriodicError:E6}; energy={staticRun.Point.Balance.EnergyJ:E3} J");
         var dynamicTimer = Stopwatch.StartNew();
-        double[]? dynamicSeed = warmStart && staticState is not null
-            ? MakeDynamicSeed(baseConfiguration, staticState, staticRun.Point.Trace, 5000) : null;
-        var dynamicRun = TwoStrokeSimulator.Solve(baseConfiguration, 5000, true, default, dynamicSeed, out _);
+        Stage15StateSnapshot? seedSnapshot = seedStatePath is null ? null : ReadState(seedStatePath, baseConfiguration, 5000);
+        double[]? dynamicSeed = seedSnapshot?.State ?? (warmStart && staticState is not null
+            ? MakeDynamicSeed(baseConfiguration, staticState, staticRun.Point.Trace, 5000) : null);
+        int cycleOffset = seedSnapshot?.CompletedCycles ?? 0;
+        var dynamicRun = TwoStrokeSimulator.Solve(baseConfiguration, 5000, true, default, dynamicSeed, out var terminalState);
         dynamicTimer.Stop();
         Console.WriteLine($"DYNAMIC_STATUS={dynamicRun.Status}; cycles={dynamicRun.Convergence?.Cycles}; " +
             $"periodic={dynamicRun.Convergence?.Residual:E6}; period_two={dynamicRun.Convergence?.PeriodTwoResidual:E6}; " +
             $"dominant={dynamicRun.Convergence?.Dominant}; period_two_component={dynamicRun.Convergence?.PeriodTwoDominant}; " +
             $"failure={dynamicRun.Failure}");
         Console.WriteLine($"INTEGRATOR={integrator}; Courant={baseConfiguration.Numerics.Courant}; " +
-            $"maximum_step_deg={baseConfiguration.Numerics.MaximumStepDeg}; start={(warmStart ? "quasi-static-cycle" : "cold")}; " +
+            $"maximum_step_deg={baseConfiguration.Numerics.MaximumStepDeg}; start={(seedSnapshot is not null ? $"continued-from-cycle-{cycleOffset}" : warmStart ? "quasi-static-cycle" : "cold")}; " +
             $"wall_ms={dynamicTimer.Elapsed.TotalMilliseconds:F1}");
+        if (saveStatePath is not null && terminalState is not null)
+        {
+            string fullStatePath = Path.GetFullPath(saveStatePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullStatePath)!);
+            File.WriteAllText(fullStatePath, JsonSerializer.Serialize(new Stage15StateSnapshot(
+                baseConfiguration, 5000, cycleOffset + (dynamicRun.Convergence?.Cycles ?? 0), terminalState),
+                new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+            Console.WriteLine($"CYCLE_BOUNDARY_STATE={fullStatePath}; completed_cycles={cycleOffset + dynamicRun.Convergence?.Cycles}");
+        }
         if (dynamicRun.Convergence is { } dynamicDiagnostic)
         {
             string historyPath = Path.GetFullPath(Path.Combine("evidence", "stage15b",
                 $"dynamic-history-{integrator}-{baseConfiguration.Numerics.MaximumCycles}-" +
-                $"{(refined ? "refined" : "base")}-{(warmStart ? "warm" : "cold")}.csv"));
+                $"{(refined ? "refined" : "base")}-{(seedSnapshot is not null ? $"from-{cycleOffset}" : warmStart ? "warm" : "cold")}.csv"));
             Directory.CreateDirectory(Path.GetDirectoryName(historyPath)!);
             File.WriteAllLines(historyPath, new[]
             {
                 "cycle,period1_residual,period2_residual,dominant,escape_energy_delta_j,escape_max_cell_relative,escape_worst_cell,escape_mass_delta_kg,escape_mean_temperature_delta_k,escape_mean_pressure_delta_pa,reed_stored_energy_delta_j,reed_viscous_loss_j,reed_impact_loss_j,reed_correction_abs_j,reed_correction_signed_j,external_energy_j,duct_wall_heat_j,system_energy_residual_raw_j,system_energy_residual_corrected_j"
             }.Concat(dynamicDiagnostic.History.Select(row => FormattableString.Invariant(
-                $"{row.Cycle},{row.Residual:R},{row.PeriodTwoResidual:R},{row.Dominant},{row.EscapeEnergyStateDeltaJ:R},{row.MaximumEscapeEnergyRelativeDelta:R},{row.EscapeEnergyWorstCell},{row.EscapeMassStateDeltaKg:R},{row.EscapeMeanTemperatureDeltaK:R},{row.EscapeMeanPressureDeltaPa:R},{row.ReedStoredEnergyDeltaJ:R},{row.ReedViscousDissipationJ:R},{row.ReedImpactDissipationJ:R},{row.ReedEnergyProjectionJ:R},{row.ReedEnergyProjectionSignedJ:R},{row.ExternalEnergyTransferJ:R},{row.DuctWallHeatJ:R},{row.WholeSystemEnergyResidualUncorrectedJ:R},{row.WholeSystemEnergyResidualJ:R}"))));
+                $"{cycleOffset + row.Cycle},{row.Residual:R},{row.PeriodTwoResidual:R},{row.Dominant},{row.EscapeEnergyStateDeltaJ:R},{row.MaximumEscapeEnergyRelativeDelta:R},{row.EscapeEnergyWorstCell},{row.EscapeMassStateDeltaKg:R},{row.EscapeMeanTemperatureDeltaK:R},{row.EscapeMeanPressureDeltaPa:R},{row.ReedStoredEnergyDeltaJ:R},{row.ReedViscousDissipationJ:R},{row.ReedImpactDissipationJ:R},{row.ReedEnergyProjectionJ:R},{row.ReedEnergyProjectionSignedJ:R},{row.ExternalEnergyTransferJ:R},{row.DuctWallHeatJ:R},{row.WholeSystemEnergyResidualUncorrectedJ:R},{row.WholeSystemEnergyResidualJ:R}"))));
             Console.WriteLine($"CYCLE_HISTORY_CSV={historyPath}");
             foreach (var row in dynamicDiagnostic.History.Where(row => row.Cycle % 20 == 0 ||
                          row.Cycle >= dynamicDiagnostic.Cycles - 3))
-                Console.WriteLine($"CYCLE c={row.Cycle}; residual={row.Residual:E6}; period_two={row.PeriodTwoResidual:E6}; " +
+                Console.WriteLine($"CYCLE c={cycleOffset + row.Cycle}; residual={row.Residual:E6}; period_two={row.PeriodTwoResidual:E6}; " +
                     $"escape_energy_delta_J={row.EscapeEnergyStateDeltaJ:E6}; " +
                     $"escape_max_cell_rel={row.MaximumEscapeEnergyRelativeDelta:E6}@{row.EscapeEnergyWorstCell}; " +
                     $"reed_dU_J={row.ReedStoredEnergyDeltaJ:E6}; viscous_J={row.ReedViscousDissipationJ:E6}; " +
@@ -279,5 +292,22 @@ internal static class Stage15BPhysicalCampaign
         {
             if (!condition) throw new InvalidOperationException($"Stage 15B: {message}.");
         }
+    }
+
+    private sealed record Stage15StateSnapshot(TwoStrokeConfiguration Configuration, int Rpm,
+        int CompletedCycles, double[] State);
+
+    private static Stage15StateSnapshot ReadState(string path, TwoStrokeConfiguration configuration, int rpm)
+    {
+        var snapshot = JsonSerializer.Deserialize<Stage15StateSnapshot>(File.ReadAllText(path),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)) ??
+            throw new InvalidDataException("El estado terminal Stage15B está vacío.");
+        if (snapshot.Configuration is null) throw new InvalidDataException("Falta la configuración del estado terminal.");
+        var comparable = snapshot.Configuration with
+        { Numerics = snapshot.Configuration.Numerics with { MaximumCycles = configuration.Numerics.MaximumCycles } };
+        if (comparable != configuration || snapshot.Rpm != rpm || snapshot.CompletedCycles < 1 ||
+            snapshot.State is null || snapshot.State.Length < 1 || snapshot.State.Any(x => !double.IsFinite(x)))
+            throw new InvalidDataException("El estado terminal no corresponde a esta configuración 2T, RPM o revisión.");
+        return snapshot;
     }
 }

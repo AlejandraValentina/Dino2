@@ -251,6 +251,10 @@ public sealed partial class TwoStrokeSimulator
                 state[OuterH], state[DuctHeat],
                 cycleEnergyResidual + (c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergySignedCorrectionIndex]),
                 cycleEnergyResidual));
+            // Preserve the last complete cycle boundary even when the finite run does not converge.
+            // A validated diagnostic continuation can then distinguish a long transient from a
+            // stationary attractor without silently reinitializing the coupled network.
+            periodicState = (double[])state.Clone();
             diagnostic = new(cycle, residual, double.IsFinite(periodic) ? periodic : null, dominant, totalSteps, rejected)
             {
                 PeriodTwoResidual = double.IsFinite(periodTwoResidual) ? periodTwoResidual : null,
