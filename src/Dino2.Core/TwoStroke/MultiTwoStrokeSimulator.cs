@@ -152,6 +152,14 @@ public sealed partial class TwoStrokeSimulator
             foreach (var member in members)
             {
                 member.State(y).Slice(Wc, IntakeOffset - Wc).Clear();
+                if (member.Cylinder.c.Reed.DynamicLeaf is not null)
+                {
+                    var state = member.State(y);
+                    state[member.Cylinder.ReedDissipationIndex] = 0;
+                    state[member.Cylinder.ReedImpactDissipationIndex] = 0;
+                    state[member.Cylinder.ReedEnergyCorrectionIndex] = 0;
+                    state[member.Cylinder.ReedEnergySignedCorrectionIndex] = 0;
+                }
                 member.Boundary(y, true).Clear();
                 member.Boundary(y, false).Clear();
                 member.PeakP = member.PeakT = member.MarkerRemoved = member.Burned = 0;
@@ -183,7 +191,10 @@ public sealed partial class TwoStrokeSimulator
                         nextSample = angle + 1;
                     }
 
-                    double step = Math.Min(end - angle, Math.Min(c.Numerics.MaximumStepDeg, .98 * time));
+                    double mechanicalStep = c.Reed.DynamicLeaf is { } leaf
+                        ? 6.0 * rpm / (80 * leaf.NaturalFrequencyHz) : double.PositiveInfinity;
+                    double step = Math.Min(end - angle, Math.Min(mechanicalStep,
+                        Math.Min(c.Numerics.MaximumStepDeg, .98 * time)));
                     string? lastError = null;
                     ModelDomainException? interfaceDomain = null;
                     while (true)
@@ -200,6 +211,36 @@ public sealed partial class TwoStrokeSimulator
                             if (step <= limit)
                             {
                                 for (int i = 0; i < y.Length; i++) candidate[i] = y[i] + step * .5 * (k1[i] + k2[i]);
+                                bool contactShortened = false;
+                                foreach (var member in members)
+                                    contactShortened |= member.Cylinder.ShortenReedImpact(member.State(y), member.State(candidate), ref step);
+                                if (contactShortened) { rejected++; continue; }
+                                if (c.Reed.DynamicLeaf is { } energyLeaf)
+                                {
+                                    for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)
+                                    {
+                                        var member = members[memberIndex];
+                                        var a = member.State(y);
+                                        var b = member.State(candidate);
+                                        int lift = member.Cylinder.ReedLiftIndex;
+                                        int velocity = member.Cylinder.ReedVelocityIndex;
+                                        int dissipation = member.Cylinder.ReedDissipationIndex;
+                                        int correctionIndex = member.Cylinder.ReedEnergyCorrectionIndex;
+                                        int signedCorrectionIndex = member.Cylinder.ReedEnergySignedCorrectionIndex;
+                                        double initialEnergy = ReedDynamics.StoredEnergy(energyLeaf, new(a[lift], a[velocity]));
+                                        double finalEnergy = ReedDynamics.StoredEnergy(energyLeaf, new(b[lift], b[velocity]));
+                                        double pressureWork = step * energyLeaf.EffectivePressureAreaM2 / (6.0 * rpm) * .5 *
+                                            ((first[memberIndex].IntakeValvePressurePa - first[memberIndex].CrankcasePressurePa) * a[velocity] +
+                                             (second[memberIndex].IntakeValvePressurePa - second[memberIndex].CrankcasePressurePa) *
+                                             (a[velocity] + step * k1[velocity]));
+                                        double damping = b[dissipation] - a[dissipation];
+                                        double energyResidual = finalEnergy - initialEnergy + damping - pressureWork;
+                                        b[Uk] -= energyResidual;
+                                        b[correctionIndex] += Math.Abs(energyResidual);
+                                        b[signedCorrectionIndex] += energyResidual;
+                                        member.Cylinder.ProjectReedContact(b);
+                                    }
+                                }
                                 foreach (var member in members)
                                     member.Cylinder.ValidateAccepted(member.SegmentStart + angle + step - start, member.State(candidate));
                                 intake?.Validate(Intake(candidate));
@@ -375,9 +416,19 @@ public sealed partial class TwoStrokeSimulator
             double ub = member.Cylinder.Inventory(b, final, out double tb);
             delta.Clear();
             for (int i = 0; i < N; i++) delta[i] = final[i] - initial[i] - b[Outer + i];
-            delta[gas.Energy] = ub - ua + b[Wc] + b[Wk] + b[Q] - b[OuterH] - b[DuctHeat];
+            delta[gas.Energy] = ub - ua + b[Wc] + b[Wk] + b[Q] - b[OuterH] - b[DuctHeat] +
+                (member.Cylinder.c.Reed.DynamicLeaf is null ? 0 : b[member.Cylinder.ReedDissipationIndex] + b[member.Cylinder.ReedImpactDissipationIndex]);
             delta[gas.Tag] = tb - ta + member.MarkerRemoved - b[OuterTag];
-            return MakeBalance(delta, member.Chemistry);
+            var balance = MakeBalance(delta, member.Chemistry);
+            return member.Cylinder.c.Reed.DynamicLeaf is null ? balance : balance with
+            {
+                ReedDissipatedEnergyJ = b[member.Cylinder.ReedDissipationIndex] + b[member.Cylinder.ReedImpactDissipationIndex],
+                ReedViscousDissipationJ = b[member.Cylinder.ReedDissipationIndex],
+                ReedImpactDissipationJ = b[member.Cylinder.ReedImpactDissipationIndex],
+                ReedEnergyProjectionJ = b[member.Cylinder.ReedEnergyCorrectionIndex],
+                ReedEnergyProjectionSignedJ = b[member.Cylinder.ReedEnergySignedCorrectionIndex],
+                DuctWallHeatJ = b[DuctHeat]
+            };
         }
 
         private (double Species, double Energy) JunctionResidual(ManifoldVolume? network, bool inlet, Span<double> total)

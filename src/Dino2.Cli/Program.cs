@@ -9,7 +9,7 @@ using Dino2.Core.Multicylinder;
 
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros");
+    Console.Error.WriteLine("Uso: Dino2.Cli otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try
@@ -17,6 +17,27 @@ try
     if (args[0] == "--example-recovery-2t" && args.Length == 2)
     {
         TwoStrokeFiles.Save(args[1], new(TwoStrokeConfiguration.RecoveryExample, null));
+        return 0;
+    }
+    if (args[0] == "--example-dynamic-2t" && args.Length == 2)
+    {
+        var basis = TwoStrokeConfiguration.RecoveryExample;
+        TwoStrokeFiles.Save(args[1], new(basis with
+        {
+            Reed = basis.Reed with { DynamicLeaf = new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4) }
+        }, null));
+        return 0;
+    }
+    if (args[0] == "--example-dynamic-multi-2t" && args.Length == 3 && int.TryParse(args[2], out int dynamicCount))
+    {
+        var basis = MultiTwoStrokeConfiguration.Example(dynamicCount, ExteriorBoundary.PressureReservoir);
+        TwoStrokeFiles.SaveMulti(args[1], new(basis with
+        {
+            Cylinder = basis.Cylinder with
+            {
+                Reed = basis.Cylinder.Reed with { DynamicLeaf = new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4) }
+            }
+        }));
         return 0;
     }
     if (args[0] == "--example-recovery-4t" && args.Length == 2)

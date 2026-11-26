@@ -56,7 +56,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     internal double Rates(ReadOnlySpan<double> tube, Span<double> rate, GasState plenum,
         ReadOnlySpan<double> donor, double portArea, Reed? reed, Span<double> outer, Span<double> inner, out double facePressure,
         out double wallHeat, out PortTrace? dischargeTrace, DuctBoundary? exterior = null, double dynamicReedLiftM = double.NaN,
-        PistonPort? mappedPort = null, double pistonTravelM = double.NaN, Reed? mappedReed = null)
+        double dynamicReedVelocityMps = double.NaN, PistonPort? mappedPort = null,
+        double pistonTravelM = double.NaN, Reed? mappedReed = null)
     {
         dischargeTrace = null;
         Span<double> face = stackalloc double[gas.Size];
@@ -174,6 +175,14 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             start = now;
         }
         double dt = mesh.Rates(tube, rate, outer, inner, out _, out wallHeat);
+        if (dynamicReedActive && reed?.DynamicLeaf is { } leaf)
+        {
+            // A moving leaf performs pressure work on the intake-side control volume.
+            // The crankcase receives its own p dV term in TwoStrokeSimulator.
+            int lastCellEnergy = (mesh.Cells - 1) * gas.Size + gas.Energy;
+            rate[lastCellEnergy] -= facePressure * leaf.EffectivePressureAreaM2 * dynamicReedVelocityMps /
+                mesh.Volume(mesh.Cells - 1);
+        }
         if (profile is not null) profile.DuctBalance += TwoStrokeProfile.Timestamp() - start;
         return dt;
     }

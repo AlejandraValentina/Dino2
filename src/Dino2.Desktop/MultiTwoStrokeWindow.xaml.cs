@@ -27,6 +27,8 @@ public partial class MultiTwoStrokeWindow : Window
     private readonly ComboBox count = new() { Name = "M2Count", ItemsSource = new[] { 2, 3, 4 } };
     private readonly ComboBox scheme = new() { ItemsSource = Enum.GetValues<DuctScheme>() };
     private readonly CheckBox equilibrium = new() { Content = "Equilibrio UV en tramo cerrado" };
+    private readonly CheckBox dynamicReed = new() { Content = "Activar lámina dinámica modal con contacto" };
+    private readonly Dictionary<string, TextBox> reedLeafInputs = [];
     private readonly CheckBox sharedIntake = new() { Content = "Admisión compartida", Name = "M2SharedIntake" };
     private readonly CheckBox sharedExhaust = new() { Content = "Escape compartido", Name = "M2SharedExhaust" };
     private readonly TextBox[] phases = [new(), new(), new()];
@@ -124,6 +126,18 @@ public partial class MultiTwoStrokeWindow : Window
         Group("Combustión y pérdidas").Children.Add(equilibrium);
         equilibrium.Checked += (_, _) => Edited();
         equilibrium.Unchecked += (_, _) => Edited();
+        Group("Cárter, láminas y admisión").Children.Add(dynamicReed);
+        dynamicReed.Checked += (_, _) => Edited();
+        dynamicReed.Unchecked += (_, _) => Edited();
+        foreach (string label in new[] { "Longitud modal [mm]", "Ancho modal [mm]", "Espesor modal [mm]",
+                     "Densidad modal [kg/m³]", "Módulo de Young [GPa]", "Amortiguamiento modal ζ",
+                     "Tope de alzada [mm]", "Área efectiva de presión [mm²]" })
+        {
+            var input = new TextBox();
+            reedLeafInputs.Add(label, input);
+            Label(Group("Cárter, láminas y admisión"), label, input);
+            input.TextChanged += (_, _) => Edited();
+        }
         Label(Group("Resolución numérica"), "Esquema 1D", scheme);
         scheme.SelectionChanged += (_, _) => Edited();
         EditorGroups.ItemsSource = groups.Keys;
@@ -179,7 +193,8 @@ public partial class MultiTwoStrokeWindow : Window
             if (value != field.Read(c)) c = field.Set(c, value);
         }
         c = c with { Combustion = c.Combustion with { ProductEquilibrium = equilibrium.IsChecked == true },
-            Numerics = c.Numerics with { Scheme = (DuctScheme)scheme.SelectedItem } };
+            Numerics = c.Numerics with { Scheme = (DuctScheme)scheme.SelectedItem },
+            Reed = c.Reed with { DynamicLeaf = dynamicReed.IsChecked == true ? ReadReedLeaf() : null } };
         var sample = MultiTwoStrokeConfiguration.Example();
         var a = template.SharedIntake ?? sample.SharedIntake!;
         var e = template.SharedExhaust ?? sample.SharedExhaust!;
@@ -204,6 +219,16 @@ public partial class MultiTwoStrokeWindow : Window
         count.SelectedItem = config.Phases.Count;
         SetPhases(config.Phases);
         equilibrium.IsChecked = config.Cylinder.Combustion.ProductEquilibrium;
+        dynamicReed.IsChecked = config.Cylinder.Reed.DynamicLeaf is not null;
+        var leaf = config.Cylinder.Reed.DynamicLeaf ?? new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4);
+        var leafValues = new Dictionary<string, double>
+        {
+            ["Longitud modal [mm]"] = leaf.LengthM * 1000, ["Ancho modal [mm]"] = leaf.WidthM * 1000,
+            ["Espesor modal [mm]"] = leaf.ThicknessM * 1000, ["Densidad modal [kg/m³]"] = leaf.DensityKgM3,
+            ["Módulo de Young [GPa]"] = leaf.YoungModulusPa / 1e9, ["Amortiguamiento modal ζ"] = leaf.DampingRatio,
+            ["Tope de alzada [mm]"] = leaf.LimitM * 1000, ["Área efectiva de presión [mm²]"] = leaf.EffectivePressureAreaM2 * 1e6
+        };
+        foreach (var (label, box) in reedLeafInputs) box.Text = Text(leafValues[label]);
         scheme.SelectedItem = config.Cylinder.Numerics.Scheme;
         sharedIntake.IsChecked = config.SharedIntake is not null;
         sharedExhaust.IsChecked = config.SharedExhaust is not null;
@@ -236,6 +261,15 @@ public partial class MultiTwoStrokeWindow : Window
             $"↕ ramales y láminas\nCárteres separados · {row}\n↕ transfers\nCilindros · {row}\n↕ lumbreras\n" +
             (sharedExhaust.IsChecked == true ? "Primarios ↔ unión ↔ expansión común ↔ salida" : "Expansión propia y salida por cilindro") +
             $"\n\nOrden de encendido\n{order}";
+    }
+
+    private ReedLeaf ReadReedLeaf()
+    {
+        double Read(string key) => Number(reedLeafInputs[key]);
+        return new(Read("Longitud modal [mm]") / 1000, Read("Ancho modal [mm]") / 1000,
+            Read("Espesor modal [mm]") / 1000, Read("Densidad modal [kg/m³]"),
+            Read("Módulo de Young [GPa]") * 1e9, Read("Amortiguamiento modal ζ"),
+            Read("Tope de alzada [mm]") / 1000, Read("Área efectiva de presión [mm²]") / 1e6);
     }
 
     private void Edited()

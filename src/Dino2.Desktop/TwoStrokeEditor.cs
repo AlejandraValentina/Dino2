@@ -39,6 +39,22 @@ public partial class TwoStrokeWindow
         equilibrium.Unchecked += (_, _) => Edited();
         Group("Combustión y pérdidas").Children.Add(equilibrium);
 
+        dynamicReed = new CheckBox { Content = "Activar lámina dinámica modal con contacto", Margin = new Thickness(0, 8, 0, 8) };
+        dynamicReed.Checked += (_, _) => Edited();
+        dynamicReed.Unchecked += (_, _) => Edited();
+        Group("Cárter, láminas y admisión").Children.Add(dynamicReed);
+        foreach (string label in new[] { "Longitud modal [mm]", "Ancho modal [mm]", "Espesor modal [mm]",
+                     "Densidad modal [kg/m³]", "Módulo de Young [GPa]", "Amortiguamiento modal ζ",
+                     "Tope de alzada [mm]", "Área efectiva de presión [mm²]" })
+        {
+            var input = new TextBox();
+            AutomationProperties.SetName(input, label);
+            Group("Cárter, láminas y admisión").Children.Add(new Label { Content = label, Target = input, Padding = new Thickness(0, 4, 0, 2) });
+            Group("Cárter, láminas y admisión").Children.Add(input);
+            reedLeafInputs.Add(label, input);
+            input.TextChanged += (_, _) => Edited();
+        }
+
         scheme = new ComboBox { ItemsSource = Enum.GetValues<DuctScheme>() };
         AutomationProperties.SetName(scheme, "Esquema de conductos");
         Group("Resolución numérica").Children.Add(new Label { Content = "Esquema de conductos", Target = scheme });

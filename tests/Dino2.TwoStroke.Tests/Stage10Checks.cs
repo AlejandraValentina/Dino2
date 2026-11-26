@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Dino2.Core.Multicylinder;
+using Dino2.Core.GasDynamics;
 using Dino2.Core.TwoStroke;
 using Dino2.Core.Studies;
 
@@ -48,6 +49,38 @@ internal static class Stage10Checks
 
     internal static void Run(string[] args)
     {
+        if (args is ["--dynamic-reed"])
+        {
+            var cylinder = TwoStrokeConfiguration.RecoveryExample with
+            {
+                IndependentTransfers = new TransferDuctSet([
+                    new(new DuctGeometry(.12, .030, .026, 12), .5),
+                    new(new DuctGeometry(.22, .026, .033, 20), .5)]),
+                Reed = TwoStrokeConfiguration.RecoveryExample.Reed with
+                {
+                    DynamicLeaf = new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4)
+                },
+                Speeds = new(5000, 5000, 1),
+                Numerics = TwoStrokeConfiguration.RecoveryExample.Numerics with
+                { MaximumCycles = 120, PeriodicTolerance = 1e-5, Courant = .25, MaximumStepDeg = .35 }
+            };
+            var configuration = new MultiTwoStrokeConfiguration(cylinder, FiringPhases.Even(2, 360));
+            var point = Check(configuration);
+            foreach (var member in point.Cylinders)
+            {
+                var leafTrace = member.Point.Trace.Select(sample => sample.ReedLiftM).ToArray();
+                Require(leafTrace.Length > 100 && leafTrace.All(lift => lift >= -1e-12 && lift <= .002 + 1e-12),
+                    "dynamic reed contact bounds hold in every accepted multi-cylinder trace sample");
+                Require(member.Point.Balance.ReedDissipatedEnergyJ >= 0 &&
+                    double.IsFinite(member.Point.Balance.ReedEnergyProjectionJ), "dynamic reed losses are reported per cylinder");
+                Console.WriteLine($"DYNAMIC_REED cylinder={member.Number}; phase={member.PhaseDeg:F1} deg; " +
+                    $"lift_max={leafTrace.Max():E6} m; viscous={member.Point.Balance.ReedViscousDissipationJ:E6} J; " +
+                    $"impact={member.Point.Balance.ReedImpactDissipationJ:E6} J; " +
+                    $"energy_projection={member.Point.Balance.ReedEnergyProjectionJ:E6} J; " +
+                    $"energy_residual={member.Point.Balance.EnergyJ:E3} J");
+            }
+            return;
+        }
         if (args is ["--benchmark", var countText] && int.TryParse(countText, out int benchmarkCount) && benchmarkCount is >= 1 and <= 4)
         {
             var c = At(Math.Max(2, benchmarkCount));

@@ -8,6 +8,18 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args.Contains("--stage15b-physical"))
+{
+    Stage15BPhysicalCampaign.Run(args.Contains("--rk4") ? TwoStrokeIntegrator.RungeKutta4 : TwoStrokeIntegrator.Heun,
+        args.Contains("--refine"), args.Contains("--warm-start"), args.Contains("--cycles-80"),
+        args.Contains("--dynamic-only"), args.Contains("--cycles-500"));
+    return;
+}
+if (args is ["--stage15-transfer-faces"])
+{
+    Stage15BPhysicalCampaign.RunTransferFaceEngine();
+    return;
+}
 if (args.Contains("--stage10"))
 {
     Stage10Checks.Run(args.Skip(1).ToArray());
@@ -35,6 +47,11 @@ var example = TwoStrokeConfiguration.Example;
     Console.WriteLine($"PASS synthetic cantilever leaf: k={leaf.TipStiffnessNPerM:R} N/m f1={leaf.NaturalFrequencyHz:R} Hz");
 }
 TwoStrokeMapPortsChecks();
+TransferDuctConservationChecks();
+TransferOpposingBranchChecks();
+TransferFaceContractChecks();
+ScavengingZonesChecks();
+AcousticModelsChecks();
 var config = example with { Speeds = new(5000, 5000, 1) };
 var definition = new TwoStrokeStudyDefinition(config, [new(TwoStrokeParameter.DiffuserLength, 250, 290, 40)],
     new(ObjectiveKind.PeakTorque));
@@ -196,16 +213,22 @@ Check(pointA.Trace.Count > 250 && pointA.Trace.Zip(pointA.Trace.Skip(1)).All(x =
 {
     var tracePoint = pointA with
     {
-        Trace = [pointA.Trace[0] with { ExhaustMapCd = .17, ExhaustMapMassResidualKgPerS = 2e-12 }]
+        Trace = [pointA.Trace[0] with
+        {
+            ExhaustMapCd = .17,
+            ExhaustMapMassResidualKgPerS = 2e-12,
+            ExhaustMapCapacityLimited = true
+        }]
     };
     string csvPath = Path.GetTempFileName();
     try
     {
         TwoStrokeFiles.ExportTrace(csvPath, tracePoint);
         var csvRows = File.ReadAllLines(csvPath);
-        Check(csvRows[0].EndsWith(",exhaust_map_cd,exhaust_map_mass_residual_kg_s", StringComparison.Ordinal) &&
-            csvRows[1].Split(',')[^2] == "0.17" && csvRows[1].Split(',')[^1] == "2E-12",
-            "2T mapped Cd and residual are traceable in CSV export");
+        Check(csvRows[0].EndsWith(",reed_map_cd,reed_map_mass_residual_kg_s,reed_map_capacity_limited,reed_map_out_of_domain_samples,exhaust_map_cd,exhaust_map_mass_residual_kg_s,exhaust_map_capacity_limited,exhaust_map_out_of_domain_samples", StringComparison.Ordinal) &&
+            csvRows[1].Split(',')[^4] == "0.17" && csvRows[1].Split(',')[^3] == "2E-12" &&
+            csvRows[1].Split(',')[^2] == "True" && csvRows[1].Split(',')[^1] == "0",
+            "2T mapped Cd, residual and capacity limit are traceable in CSV export");
     }
     finally { File.Delete(csvPath); }
 }
@@ -325,7 +348,8 @@ try
     var replay = TwoStrokeFiles.Load(partial).CurrentResult!;
     Check(replay.NumericalRevision == TwoStrokeConfiguration.NumericalRevision &&
         replay.Provenance is { ResultSchema: 1 } stamp && stamp.Build.Length > 0 &&
-        replay.Runs[0].Convergence == partialDomain.Runs[0].Convergence &&
+        replay.Runs[0].Convergence is { } replayDiagnostic && partialDomain.Runs[0].Convergence is { } sourceDiagnostic &&
+        replayDiagnostic.Cycles == sourceDiagnostic.Cycles && replayDiagnostic.History.SequenceEqual(sourceDiagnostic.History) &&
         replay.Runs[1].Status == TwoStrokeRunStatus.OutsideDomain, "partial RPM persistence and numerical revision");
     string partialCsv = Path.Combine(temporary, "partial.csv");
     TwoStrokeFiles.Export(partialCsv, replay);
@@ -442,6 +466,37 @@ static void TwoStrokeMapPortsChecks()
     Near(trace!.Value.MapCd!.Value, .21, 2e-12, "dynamic reed reverse map selection");
     Check(face > 0 && Math.Abs(trace.Value.MapMassResidualKgPerS ?? double.PositiveInfinity) < 1e-8,
         "reed map closes accepted-state mass residual");
+    var adversarialGas = new GasEquation(1);
+    var chamberValues = new double[adversarialGas.Size];
+    var pipeValues = new double[adversarialGas.Size];
+    var mappedFlux = new double[adversarialGas.Size];
+    var upstream = adversarialGas.Encode(chamberValues, [1], 140000, 300, 0, 0);
+    var pipeState = adversarialGas.Encode(pipeValues, [1], 100000, 300, 0, 0);
+    var adversarialMetadata = new DischargeMapMetadata("port_open_area", "upstream_stagnation_to_downstream_static",
+        "both", "opening_fraction,pressure_ratio,dimensionless", "five-root scientific adversary",
+        "ports-v4-equivalent-capacity-v1", "stage15-root-audit");
+    double[][] nodes = [[.001, .09], [.743128317543, .015857821827], [.851541590413, .282268470457],
+        [.920596361085, .506454170043], [.952849517469, .82462113493], [1, .09]];
+    var adversarialMap = new DischargeMap(adversarialMetadata,
+        [.. from opening in new[] { 0d, 1d } from node in nodes
+            select new DischargeMapPoint(opening, node[0], node[1])]);
+    bool ambiguous = false;
+    try
+    {
+        PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+            "ports-v4-equivalent-capacity-v1", adversarialMap, null, true,
+            chamberValues, upstream, pipeValues, pipeState, mappedFlux, out _);
+    }
+    catch (ModelDomainException) { ambiguous = true; }
+    Check(ambiguous, "five-root Cd adversary is rejected as scientifically ambiguous instead of selecting the last root");
+    var equalValues = new double[adversarialGas.Size];
+    var equalState = adversarialGas.Encode(equalValues, [1], 100000, 300, 0, 0);
+    Array.Clear(mappedFlux);
+    double equalPressure = PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", PortMap("both", .18), null, true,
+        equalValues, equalState, equalValues, equalState, mappedFlux, out _);
+    Check(equalPressure > 0 && mappedFlux.All(value => value == 0),
+        "equal-pressure mapped port returns the exact zero-flow limit without searching for a spurious area root");
     Console.WriteLine("PASS 2T reed Cd maps: quasi-static and dynamic ports-v4 flow with directional selection");
 
     static DischargeMap PortMap(string direction, double cd, string referenceArea = "port_open_area")
@@ -454,6 +509,308 @@ static void TwoStrokeMapPortsChecks()
             new(0,.2,cd), new(0,1,cd), new(1,.2,cd), new(1,1,cd)
         });
     }
+}
+
+static void TransferDuctConservationChecks()
+{
+    var configuration = TwoStrokeConfiguration.RecoveryExample;
+    var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    var fresh = SpeciesThermodynamics.FreshMixture(configuration.Combustion.AirFuelRatio);
+    double[] extended = [.. fresh, 0, 0];
+    var definitions = new TransferDuctSet([
+        new(new DuctGeometry(.12, .035, .030, 16), .4),
+        new(new DuctGeometry(.19, .028, .037, 24), .6)
+    ]);
+    var system = new TransferDuctMeshSet(definitions, gas, DuctScheme.Muscl, 0,
+        TwoStrokeConfiguration.RecoveryExample.Geometry, TwoStrokeConfiguration.RecoveryExample.Transfer);
+    var state = new double[system.Size];
+    system.Initialize(state, extended, 100000, 320);
+    var rates = new double[state.Length];
+    var caseFlux = new double[gas.Size];
+    var cylinderFlux = new double[gas.Size];
+    var caseValues = new double[gas.Size];
+    var cylinderValues = new double[gas.Size];
+    var crankcase = gas.EncodeFace(caseValues, extended, 140000, 330, 0, 1);
+    var cylinderFractions = (double[])extended.Clone();
+    var cylinder = gas.EncodeFace(cylinderValues, cylinderFractions, 90000, 300, 0, .4);
+    double stable = system.Rates(state, rates, 180, caseValues, crankcase, cylinderValues, cylinder,
+        caseFlux, cylinderFlux);
+    Check(stable > 0 && caseFlux.Take(gas.SpeciesCount).Sum() < 0 &&
+        cylinderFlux.Take(gas.SpeciesCount).Sum() > 0,
+        "parallel transfer runners resolve independent bidirectional ports-v4 interfaces");
+    for (int k = 0; k < gas.SpeciesCount; k++)
+    {
+        double tubeRate = 0;
+        for (int cell = 0; cell < system.Cells; cell++)
+            tubeRate += rates[cell * gas.Size + k] * system.CellVolume(cell);
+        Near(caseFlux[k] + cylinderFlux[k] + tubeRate, 0,
+            1e-10 * Math.Max(1, Math.Abs(caseFlux[k]) + Math.Abs(cylinderFlux[k])),
+            $"transfer species {k} is conservative across both volumes and all path cells");
+    }
+    double energyRate = 0;
+    for (int cell = 0; cell < system.Cells; cell++)
+        energyRate += rates[cell * gas.Size + gas.Energy] * system.CellVolume(cell);
+    Near(caseFlux[gas.Energy] + cylinderFlux[gas.Energy] + energyRate, 0,
+        1e-10 * Math.Max(1, Math.Abs(caseFlux[gas.Energy]) + Math.Abs(cylinderFlux[gas.Energy])),
+        "transfer total energy is conservative across both ports and distributed storage");
+    double markerRate = 0;
+    for (int cell = 0; cell < system.Cells; cell++)
+        markerRate += rates[cell * gas.Size + gas.Tag] * system.CellVolume(cell);
+    Near(caseFlux[gas.Tag] + cylinderFlux[gas.Tag] + markerRate, 0, 1e-12,
+        "fresh-charge marker is conservative through parallel transfer runners");
+
+    var wallDefinitions = new TransferDuctSet(definitions.Paths.Select(path =>
+        path with { Geometry = path.Geometry with { Wall = new DuctWall(0, 350) } }).ToArray());
+    var wallSystem = new TransferDuctMeshSet(wallDefinitions, gas, DuctScheme.Muscl, 0,
+        TwoStrokeConfiguration.RecoveryExample.Geometry, TwoStrokeConfiguration.RecoveryExample.Transfer);
+    var wallState = new double[wallSystem.Size];
+    wallSystem.Initialize(wallState, extended, 100000, 320);
+    var wallRates = new double[wallState.Length];
+    var wallCaseFlux = new double[gas.Size];
+    var wallCylinderFlux = new double[gas.Size];
+    double wallCfl = wallSystem.Rates(wallState, wallRates, 180, caseValues, crankcase,
+        cylinderValues, cylinder, wallCaseFlux, wallCylinderFlux, out double transferWallHeat);
+    double wallEnergyRate = 0;
+    for (int cell = 0; cell < wallSystem.Cells; cell++)
+        wallEnergyRate += wallRates[cell * gas.Size + gas.Energy] * wallSystem.CellVolume(cell);
+    Check(wallCfl > 0 && transferWallHeat > 0, "transfer-runner wall heat is accumulated in SI energy units");
+    Near(wallCaseFlux[gas.Energy] + wallCylinderFlux[gas.Energy] + wallEnergyRate, transferWallHeat,
+        1e-9 * Math.Max(1, Math.Abs(transferWallHeat)),
+        "thermal transfer-runner energy closes against both ports and the wall source");
+
+    var wave = new TransferDuctMeshSet(new TransferDuctSet([
+        new(new DuctGeometry(.12, .030, .030, 48), 1)
+    ]), gas, DuctScheme.Muscl, 0, TwoStrokeConfiguration.RecoveryExample.Geometry,
+        TwoStrokeConfiguration.RecoveryExample.Transfer);
+    var waveState = new double[wave.Size];
+    wave.Initialize(waveState, extended, 100000, 320);
+    var slopeValues = new double[gas.Size];
+    var slopeDonor = gas.EncodeFace(slopeValues, extended, 110000, 320, 0, 1);
+    var waveCylinderValues = new double[gas.Size];
+    var waveCylinder = gas.EncodeFace(waveCylinderValues, extended, 100000, 320, 0, 1);
+    var k1 = new double[waveState.Length];
+    var k2 = new double[waveState.Length];
+    var predictor = new double[waveState.Length];
+    var waveCase = new double[gas.Size];
+    var waveOutlet = new double[gas.Size];
+    double time = 0;
+    while (time < .00032)
+    {
+        double stableStep = wave.Rates(waveState, k1, 180, slopeValues, slopeDonor,
+            waveCylinderValues, waveCylinder, waveCase, waveOutlet);
+        double dt = Math.Min(.35 * stableStep, .00032 - time);
+        for (int i = 0; i < waveState.Length; i++) predictor[i] = waveState[i] + dt * k1[i];
+        wave.Rates(predictor, k2, 180, slopeValues, slopeDonor, waveCylinderValues, waveCylinder, waveCase, waveOutlet);
+        for (int i = 0; i < waveState.Length; i++) waveState[i] += dt * .5 * (k1[i] + k2[i]);
+        time += dt;
+    }
+    double midpointPressure = gas.Decode(waveState.AsSpan(24 * gas.Size, gas.Size)).Pressure;
+    Check(midpointPressure > 100100,
+        $"a transfer pressure disturbance propagates to the duct midpoint ({midpointPressure:F1} Pa)");
+    Console.WriteLine("PASS transfer ducts: independent waves and two-path ports-v4 species/energy/tag balance");
+}
+
+static void ScavengingZonesChecks()
+{
+    var fresh = SpeciesThermodynamics.FreshMixture(14.7);
+    var residual = SpeciesThermodynamics.ExhaustMixture(20);
+    double[] jetSpecies = new double[SpeciesThermodynamics.ExtendedCount];
+    double[] bulkSpecies = new double[SpeciesThermodynamics.ExtendedCount];
+    for (int i = 0; i < SpeciesThermodynamics.Count; i++)
+    {
+        jetSpecies[i] = fresh[i] * .00008;
+        bulkSpecies[i] = residual[i] * .00012;
+    }
+    var jet = new ScavengingZoneState(jetSpecies, SpeciesThermodynamics.Energy(jetSpecies, 700), .000075);
+    var bulk = new ScavengingZoneState(bulkSpecies, SpeciesThermodynamics.Energy(bulkSpecies, 1100), .000005);
+    var mixed = ScavengingZones.Mix(jet, bulk, .015, .02);
+    for (int i = 0; i < jetSpecies.Length; i++)
+        Near(mixed.Jet.SpeciesKg[i] + mixed.Bulk.SpeciesKg[i], jet.SpeciesKg[i] + bulk.SpeciesKg[i],
+            1e-15, $"two-zone exchange species {i} conservation");
+    Near(mixed.Jet.InternalEnergyJ + mixed.Bulk.InternalEnergyJ, jet.InternalEnergyJ + bulk.InternalEnergyJ,
+        1e-12, "two-zone exchange internal-energy conservation");
+    Near(mixed.Jet.FreshTracerKg + mixed.Bulk.FreshTracerKg, jet.FreshTracerKg + bulk.FreshTracerKg,
+        1e-15, "two-zone fresh-tracer conservation");
+    Check(Math.Abs(mixed.Jet.SpeciesKg[0] / mixed.Jet.MassKg - mixed.Bulk.SpeciesKg[0] / mixed.Bulk.MassKg) <
+        Math.Abs(jet.SpeciesKg[0] / jet.MassKg - bulk.SpeciesKg[0] / bulk.MassKg),
+        "finite two-zone exchange reduces the jet/bulk composition difference");
+    var closure = ScavengingZones.ClosePressure(mixed.Jet, mixed.Bulk, .0001);
+    Near(closure.JetVolumeM3 + closure.BulkVolumeM3, .0001, 1e-16, "two-zone volume closure");
+    Near(closure.PressurePa * closure.JetVolumeM3,
+        mixed.Jet.MassKg * SpeciesThermodynamics.GasConstant(mixed.Jet.SpeciesKg) * closure.JetTemperatureK,
+        1e-10, "two-zone common-pressure ideal-gas closure");
+    var empty = new ScavengingZoneState(new double[SpeciesThermodynamics.ExtendedCount], 0, 0);
+    var emptyClosure = ScavengingZones.ClosePressure(empty, mixed.Bulk, .0001);
+    Near(emptyClosure.JetVolumeM3, 0, 0, "empty-zone activation limit");
+    Near(emptyClosure.BulkVolumeM3, .0001, 1e-16, "single-active-zone volume limit");
+    Console.WriteLine($"PASS 15C two-zone exchange: mass={jet.MassKg + bulk.MassKg:E3} kg, " +
+        $"energy={jet.InternalEnergyJ + bulk.InternalEnergyJ:E6} J, common_pressure={closure.PressurePa:F1} Pa, " +
+        $"jet_volume={closure.JetVolumeM3:E3} m3");
+}
+
+static void TransferOpposingBranchChecks()
+{
+    var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    double[] Pad(double[] composition) => [.. composition, 0, 0];
+    var fresh = Pad(SpeciesThermodynamics.FreshMixture(14.7));
+    var exhaust = Pad(SpeciesThermodynamics.ExhaustMixture(20));
+    var definitions = new[]
+    {
+        new TransferDuctPath(new DuctGeometry(.12, .030, .030, 24), .5),
+        new TransferDuctPath(new DuctGeometry(.12, .030, .030, 24), .5)
+    };
+    double NetAtBothEnds(TransferDuctPath definition, double ductPressure, double[] ductMix,
+        double[] caseMix, double[] cylinderMix)
+    {
+        var system = new TransferDuctMeshSet(new TransferDuctSet([definition]), gas, DuctScheme.Muscl, 0,
+            TwoStrokeConfiguration.RecoveryExample.Geometry, TwoStrokeConfiguration.RecoveryExample.Transfer);
+        var state = new double[system.Size];
+        for (int cell = 0; cell < definition.Geometry.Cells; cell++)
+            gas.Encode(state.AsSpan(cell * gas.Size, gas.Size), ductMix, ductPressure, 500, 0, ductMix == fresh ? 1 : 0);
+        var rate = new double[system.Size]; var caseFlux = new double[gas.Size]; var cylinderFlux = new double[gas.Size];
+        var caseValues = new double[gas.Size]; var cylinderValues = new double[gas.Size];
+        var caseState = gas.Encode(caseValues, caseMix, 100000, 320, 0, 1);
+        var cylinderState = gas.Encode(cylinderValues, cylinderMix, 100000, 320, 0, 0);
+        system.Rates(state, rate, 180, caseValues, caseState, cylinderValues, cylinderState,
+            caseFlux, cylinderFlux);
+        return SpeciesThermodynamics.TotalMass(caseFlux.AsSpan(0, gas.SpeciesCount)) +
+            SpeciesThermodynamics.TotalMass(cylinderFlux.AsSpan(0, gas.SpeciesCount));
+    }
+
+    double fromHighBranch = NetAtBothEnds(definitions[0], 130000, fresh, fresh, exhaust);
+    double toLowBranch = NetAtBothEnds(definitions[1], 80000, exhaust, fresh, exhaust);
+    Check(fromHighBranch > 0 && toLowBranch < 0,
+        $"parallel transfers carry opposing branch flows with different donor compositions ({fromHighBranch:E3}, {toLowBranch:E3} kg/s)");
+    double low = 80000, high = 100000;
+    for (int iteration = 0; iteration < 36; iteration++)
+    {
+        double middle = .5 * (low + high);
+        if (fromHighBranch + NetAtBothEnds(definitions[1], middle, exhaust, fresh, exhaust) < 0) low = middle;
+        else high = middle;
+    }
+    double balancedReturn = NetAtBothEnds(definitions[1], .5 * (low + high), exhaust, fresh, exhaust);
+    Check(Math.Abs(fromHighBranch + balancedReturn) < 1e-7,
+        "counterflow branches with different species close to zero net mass while retaining nonzero gross exchange");
+    double unbalancedNet = fromHighBranch + toLowBranch;
+    Check(Math.Abs(unbalancedNet) > 1e-4,
+        "counterflow branches retain the signed nonzero net-flow case as well as gross delivery and return");
+    Console.WriteLine($"PASS transfer branch directions: delivered={fromHighBranch:E4} kg/s returned={-toLowBranch:E4} kg/s " +
+        $"net={unbalancedNet:E4} kg/s; balanced_return_p={.5 * (low + high):F1} Pa");
+}
+
+static void TransferFaceContractChecks()
+{
+    var basis = TwoStrokeConfiguration.RecoveryExample;
+    var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    double[] fresh = [.. SpeciesThermodynamics.FreshMixture(14.7), 0, 0];
+    double[] exhaust = [.. SpeciesThermodynamics.ExhaustMixture(20), 0, 0];
+    var closed = new PistonPort(.05, .004, .02, .0004, .8);
+    var open = new PistonPort(0, .02, .02, .0004, .8);
+    var first = new TransferDuctPath(new DuctGeometry(.12, .030, .030, 16), 1)
+    { CrankcaseFace = closed, CylinderFace = open, CylinderPhaseDeg = 0 };
+    var system = new TransferDuctMeshSet(new TransferDuctSet([first]), gas, DuctScheme.Muscl, 0,
+        basis.Geometry, basis.Transfer);
+    var state = new double[system.Size];
+    system.Initialize(state, fresh, 100000, 320);
+    var rate = new double[system.Size]; var caseFlux = new double[gas.Size]; var cylinderFlux = new double[gas.Size];
+    var caseValues = new double[gas.Size]; var cylinderValues = new double[gas.Size];
+    var caseState = gas.Encode(caseValues, fresh, 100000, 320, 0, 1);
+    var cylinderState = gas.Encode(cylinderValues, exhaust, 140000, 700, 0, 0);
+    system.Rates(state, rate, 120, caseValues, caseState, cylinderValues, cylinderState, caseFlux, cylinderFlux);
+    Check(caseFlux.Take(gas.SpeciesCount).All(x => x == 0) &&
+        SpeciesThermodynamics.TotalMass(cylinderFlux.AsSpan(0, gas.SpeciesCount)) < 0,
+        "a closed crankcase face and independently open cylinder face admit cylinder-to-duct reflux only");
+    double constantFaceFlow = Math.Abs(SpeciesThermodynamics.TotalMass(cylinderFlux.AsSpan(0, gas.SpeciesCount)));
+    for (int k = 0; k < gas.SpeciesCount; k++)
+    {
+        double storage = 0;
+        for (int cell = 0; cell < system.Cells; cell++) storage += rate[cell * gas.Size + k] * system.CellVolume(cell);
+        Near(caseFlux[k] + cylinderFlux[k] + storage, 0,
+            1e-10 * Math.Max(1, Math.Abs(cylinderFlux[k])), $"independent-face species conservation {k}");
+    }
+
+    var profiled = open with
+    {
+        WidthProfile = [new(0, .004), new(.01, .008), new(.02, .012)],
+        WidthProfileSource = "synthetic-transfer-face",
+        WidthProfileSha256 = new string('a', 64)
+    };
+    var mapMetadata = new DischargeMapMetadata("port_open_area", "upstream_stagnation_to_downstream_static",
+        "both", "opening_fraction,pressure_ratio,dimensionless", "synthetic 15B transfer-face capacity map",
+        "ports-v4-equivalent-capacity-v1", "stage15-transfer-face-test");
+    var lowCdMap = new DischargeMap(mapMetadata,
+    [new(0,.2,.3), new(0,1,.3), new(1,.2,.3), new(1,1,.3)]);
+    var mappedSystem = new TransferDuctMeshSet(new TransferDuctSet([first with
+    {
+        CylinderFace = open with { PortsV4DischargeMap = lowCdMap }
+    }]), gas, DuctScheme.Muscl, 0, basis.Geometry, basis.Transfer);
+    var mappedState = new double[mappedSystem.Size];
+    mappedSystem.Initialize(mappedState, fresh, 100000, 320);
+    var mappedRate = new double[mappedState.Length];
+    var mappedCaseFlux = new double[gas.Size]; var mappedCylinderFlux = new double[gas.Size];
+    mappedSystem.Rates(mappedState, mappedRate, 120, caseValues, caseState, cylinderValues, cylinderState,
+        mappedCaseFlux, mappedCylinderFlux);
+    double mappedFaceFlow = Math.Abs(SpeciesThermodynamics.TotalMass(mappedCylinderFlux.AsSpan(0, gas.SpeciesCount)));
+    Check(mappedFaceFlow > 0 && mappedFaceFlow < constantFaceFlow,
+        "ports-v4 transfer-face Cd map modifies the accepted flux through its implicit equivalent capacity");
+    var pathSet = new TransferDuctSet([
+        first with { AreaFraction = .4, CylinderFace = profiled, CylinderPhaseDeg = 3 },
+        new TransferDuctPath(new DuctGeometry(.18, .026, .034, 20), .6)
+        { CrankcaseFace = closed, CylinderFace = profiled, CrankcasePhaseDeg = -2, CylinderPhaseDeg = -2 }
+    ]);
+    var faceConfiguration = basis with { IndependentTransfers = pathSet };
+    faceConfiguration.Validate();
+    string path = Path.Combine(AppContext.BaseDirectory, $"transfer-faces-{Guid.NewGuid():N}.json");
+    try
+    {
+        TwoStrokeFiles.Save(path, new(faceConfiguration, null));
+        Check(TwoStrokeFiles.Load(path).Current == faceConfiguration,
+            "independent transfer faces, phase and profile provenance survive project round trip");
+    }
+    finally { File.Delete(path); }
+    Console.WriteLine("PASS transfer face contracts: independent openings, reflux donor and width-profile provenance");
+}
+
+static void AcousticModelsChecks()
+{
+    const double ka = .01;
+    var unflanged = AcousticModels.LowFrequencyRadiationImpedance(ka, false);
+    var flanged = AcousticModels.LowFrequencyRadiationImpedance(ka, true);
+    var apertureDc = AcousticModels.PassiveApertureImpedance(0, 2e5, 4e8);
+    var apertureAc = AcousticModels.PassiveApertureImpedance(200, 2e5, 4e8);
+    Near(apertureDc.Real, 4e8, 0, "incremental aperture impedance preserves its declared DC resistance");
+    Near(apertureAc.Imaginary, 4e7, 0, "compact aperture inertance has the exp(iωt) positive phase sign");
+    Check(apertureDc.Real >= 0 && apertureAc.Real >= 0, "incremental acoustic impedance is passive across DC and AC");
+    Near(unflanged.Real, ka * ka / 4, 1e-15, "unflanged radiation resistance low-ka reference");
+    Near(unflanged.Imaginary, .6133 * ka, 1e-15, "unflanged radiation inertance low-ka reference");
+    Near(flanged.Real, ka * ka / 2, 1e-15, "flanged radiation resistance low-ka reference");
+    Near(flanged.Imaginary, .8216 * ka, 1e-15, "flanged radiation inertance low-ka reference");
+    foreach (var load in new[] { unflanged, flanged, new System.Numerics.Complex(1, 0), new System.Numerics.Complex(0, 10) })
+        Check(AcousticModels.PowerTransmission(load) is >= 0 and <= 1,
+            "passive radiation impedance has bounded pressure reflection and power transmission");
+    bool activeRejected = false;
+    try { AcousticModels.PowerTransmission(new(-.1, 0)); }
+    catch (ArgumentOutOfRangeException) { activeRejected = true; }
+    Check(activeRejected, "active acoustic termination is rejected by passive reference model");
+
+    const double pressure = 1000, inertance = 2e5, resistance = 4e8, duration = 2e-4;
+    var state = AcousticModels.AdvancePassiveAperture(pressure, inertance, resistance, new(0, 0), duration);
+    double tau = inertance / resistance;
+    double volume = pressure / resistance * (duration - tau * (1 - Math.Exp(-duration / tau)));
+    double inputWork = pressure * volume;
+    double dissipated = pressure * pressure / resistance * (duration - 2 * tau * (1 - Math.Exp(-duration / tau)) +
+        tau * .5 * (1 - Math.Exp(-2 * duration / tau)));
+    Near(inputWork, state.StoredEnergyJ + dissipated, inputWork * 1e-12,
+        "causal passive aperture obeys acoustic input-work storage-dissipation identity");
+    Check(state.VolumeFlowM3PerS >= 0 && state.StoredEnergyJ >= 0,
+        "passive aperture state remains causal and nonnegative in stored energy");
+    var wall = WallThermalModel.Advance(800, 300, 12, 3, 80, new(350), 2);
+    Check(wall.State.TemperatureK > 350 && wall.State.TemperatureK < 800 && wall.GasToWallJ > 0 &&
+        wall.EnvironmentToWallJ < 0, "wall thermal state responds causally to gas heating and environment loss");
+    Near(wall.EnergyResidualJ, 0, 5e-12, "wall gas/environment/storage energy closes exactly for a constant-boundary step");
+    Console.WriteLine($"PASS 15D acoustic references: |R|={AcousticModels.PressureReflectionCoefficient(unflanged).Magnitude:F6}; " +
+        $"input={inputWork:E4} J stored={state.StoredEnergyJ:E4} J dissipated={dissipated:E4} J; " +
+        $"wall_T={wall.State.TemperatureK:F2} K wall_residual={wall.EnergyResidualJ:E3} J");
 }
 
 static void ExpansionReflection()

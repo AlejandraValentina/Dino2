@@ -24,6 +24,8 @@ public partial class TwoStrokeWindow : Window
     private bool populating, dirty;
     private readonly Dictionary<Field, TextBox> inputs = [];
     private CheckBox equilibrium = null!;
+    private CheckBox dynamicReed = null!;
+    private readonly Dictionary<string, TextBox> reedLeafInputs = [];
     private ComboBox scheme = null!;
     private readonly TwoStrokeStudyPanel studies;
     private static readonly Brush Blue = Brushes.SteelBlue, Orange = Brushes.DarkOrange, Green = Brushes.SeaGreen;
@@ -68,10 +70,20 @@ public partial class TwoStrokeWindow : Window
         configuration = configuration with
         {
             Combustion = configuration.Combustion with { ProductEquilibrium = equilibrium.IsChecked == true },
-            Numerics = configuration.Numerics with { Scheme = (Core.GasDynamics.DuctScheme)scheme.SelectedItem }
+            Numerics = configuration.Numerics with { Scheme = (Core.GasDynamics.DuctScheme)scheme.SelectedItem },
+            Reed = configuration.Reed with { DynamicLeaf = dynamicReed.IsChecked == true ? ReadReedLeaf() : null }
         };
         configuration.Validate();
         return configuration;
+    }
+
+    private ReedLeaf ReadReedLeaf()
+    {
+        double Read(string key) => Parse(reedLeafInputs[key].Text, key);
+        return new(Read("Longitud modal [mm]") / 1000, Read("Ancho modal [mm]") / 1000,
+            Read("Espesor modal [mm]") / 1000, Read("Densidad modal [kg/m³]"),
+            Read("Módulo de Young [GPa]") * 1e9, Read("Amortiguamiento modal ζ"),
+            Read("Tope de alzada [mm]") / 1000, Read("Área efectiva de presión [mm²]") / 1e6);
     }
 
     internal static double Parse(string input, string label)
@@ -103,6 +115,20 @@ public partial class TwoStrokeWindow : Window
         template = configuration;
         foreach (var (field, input) in inputs) input.Text = field.Read(configuration).ToString("R", CultureInfo.CurrentCulture);
         equilibrium.IsChecked = configuration.Combustion.ProductEquilibrium;
+        dynamicReed.IsChecked = configuration.Reed.DynamicLeaf is not null;
+        var leaf = configuration.Reed.DynamicLeaf ?? new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4);
+        var leafValues = new Dictionary<string, double>
+        {
+            ["Longitud modal [mm]"] = leaf.LengthM * 1000,
+            ["Ancho modal [mm]"] = leaf.WidthM * 1000,
+            ["Espesor modal [mm]"] = leaf.ThicknessM * 1000,
+            ["Densidad modal [kg/m³]"] = leaf.DensityKgM3,
+            ["Módulo de Young [GPa]"] = leaf.YoungModulusPa / 1e9,
+            ["Amortiguamiento modal ζ"] = leaf.DampingRatio,
+            ["Tope de alzada [mm]"] = leaf.LimitM * 1000,
+            ["Área efectiva de presión [mm²]"] = leaf.EffectivePressureAreaM2 * 1e6
+        };
+        foreach (var (label, input) in reedLeafInputs) input.Text = leafValues[label].ToString("R", CultureInfo.CurrentCulture);
         scheme.SelectedItem = configuration.Numerics.Scheme;
         string Contour(PistonPort port) => port.WidthProfile is null
             ? "rectangular constante"

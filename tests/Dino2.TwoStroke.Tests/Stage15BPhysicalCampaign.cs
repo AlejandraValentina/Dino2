@@ -1,0 +1,283 @@
+using System.Diagnostics;
+using Dino2.Core.GasDynamics;
+using Dino2.Core.TwoStroke;
+using Dino2.Storage;
+
+internal static class Stage15BPhysicalCampaign
+{
+    public static void RunTransferFaceEngine()
+    {
+        var basis = TwoStrokeConfiguration.RecoveryExample;
+        var configuration = basis with
+        {
+            IndependentTransfers = new TransferDuctSet([
+                new TransferDuctPath(new DuctGeometry(.12, .030, .026, 12), .4)
+                {
+                    CrankcaseFace = new PistonPort(.042, .009, .011, .00020, .73),
+                    CylinderFace = new PistonPort(.043, .009, .011, .00018, .74),
+                    CrankcasePhaseDeg = .5, CylinderPhaseDeg = -.5
+                },
+                new TransferDuctPath(new DuctGeometry(.22, .026, .033, 20), .6)
+                {
+                    CrankcaseFace = new PistonPort(.043, .009, .010, .00016, .75),
+                    CylinderFace = new PistonPort(.042, .010, .011, .00020, .73),
+                    CrankcasePhaseDeg = -.5, CylinderPhaseDeg = .5
+                }
+            ]),
+            Speeds = new(5000, 5000, 1),
+            Numerics = basis.Numerics with { MaximumCycles = 160, PeriodicTolerance = 1e-6, Courant = .25, MaximumStepDeg = .35 }
+        };
+        configuration.Validate();
+        var timer = Stopwatch.StartNew();
+        var result = TwoStrokeSimulator.Sweep(configuration, true).Runs.Single();
+        timer.Stop();
+        Console.WriteLine($"TRANSFER_FACES status={result.Status}; cycles={result.Convergence?.Cycles}; " +
+            $"residual={result.Convergence?.Residual:E6}; dominant={result.Convergence?.Dominant}; " +
+            $"revision={configuration.Revision}; wall_ms={timer.Elapsed.TotalMilliseconds:F1}; failure={result.Failure}");
+        if (result.Point is not { } point)
+            throw new InvalidOperationException("Independent transfer-face engine case did not reach a periodic state.");
+        if (!(Math.Abs(point.Balance.MassKg) < 1e-12 && Math.Abs(point.Balance.EnergyJ) < 1e-8 &&
+            point.PeriodicError < configuration.Numerics.PeriodicTolerance))
+            throw new InvalidOperationException("Independent transfer-face engine failed its mass/energy/periodicity checks.");
+        Console.WriteLine($"TRANSFER_FACES_RESULT shaft_W={point.ShaftPowerW:F4}; mass_residual={point.Balance.MassKg:E3}; " +
+            $"energy_residual={point.Balance.EnergyJ:E3}; fresh_residual={point.Balance.FreshMarkerKg:E3}");
+    }
+
+    public static void Run(TwoStrokeIntegrator integrator = TwoStrokeIntegrator.Heun, bool refined = false,
+        bool warmStart = false, bool shortRun = false, bool dynamicOnly = false, bool longRun = false)
+    {
+        var baseConfiguration = TwoStrokeConfiguration.RecoveryExample with
+        {
+            IndependentTransfers = new TransferDuctSet([
+                new(new DuctGeometry(.12, .030, .026, 12), .5),
+                new(new DuctGeometry(.22, .026, .033, 20), .5)]),
+            Reed = TwoStrokeConfiguration.RecoveryExample.Reed with
+            {
+                DynamicLeaf = new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4)
+            },
+            Speeds = new(5000, 5000, 1),
+            Numerics = TwoStrokeConfiguration.RecoveryExample.Numerics with
+            {
+                MaximumCycles = longRun ? 500 : shortRun ? 80 : 200,
+                PeriodicTolerance = 1e-6,
+                Courant = refined ? .125 : .25,
+                MaximumStepDeg = refined ? .175 : .35,
+                Integrator = integrator
+            }
+        };
+        var mappedConfiguration = baseConfiguration with
+        {
+            Reed = baseConfiguration.Reed with
+            {
+                DynamicLeaf = null,
+                DischargeMap = SyntheticMap("reed_open_area", .15)
+            },
+            Exhaust = baseConfiguration.Exhaust with
+            {
+                DischargeMap = SyntheticMap("port_open_area", .17)
+            }
+        };
+
+        string configurationFile = Path.Combine(AppContext.BaseDirectory, $"dino2-stage15-{Guid.NewGuid():N}.json");
+        try
+        {
+            TwoStrokeFiles.Save(configurationFile, new(baseConfiguration, null));
+            var restored = TwoStrokeFiles.Load(configurationFile).Current;
+            Check(restored == baseConfiguration && restored.IndependentTransfers?.Paths.Count == 2,
+                "independent transfer topology survives project save and reload");
+        }
+        finally { File.Delete(configurationFile); }
+
+        var staticControlConfiguration = baseConfiguration with { Reed = baseConfiguration.Reed with { DynamicLeaf = null } };
+        var staticTimer = Stopwatch.StartNew();
+        var staticRun = TwoStrokeSimulator.Solve(staticControlConfiguration, 5000, true, default, null, out var staticState);
+        staticTimer.Stop();
+        if (staticRun.Point is null)
+            throw new InvalidOperationException("The quasi-static control did not provide a certified periodic state.");
+        var staticControl = (Name: "quasi-static reed control", Point: staticRun.Point, Milliseconds: staticTimer.Elapsed.TotalMilliseconds);
+        Console.WriteLine($"CONTROL quasi_static_cycles={staticRun.Point.Cycles}; " +
+            $"periodic={staticRun.Point.PeriodicError:E6}; energy={staticRun.Point.Balance.EnergyJ:E3} J");
+        var dynamicTimer = Stopwatch.StartNew();
+        double[]? dynamicSeed = warmStart && staticState is not null
+            ? MakeDynamicSeed(baseConfiguration, staticState, staticRun.Point.Trace, 5000) : null;
+        var dynamicRun = TwoStrokeSimulator.Solve(baseConfiguration, 5000, true, default, dynamicSeed, out _);
+        dynamicTimer.Stop();
+        Console.WriteLine($"DYNAMIC_STATUS={dynamicRun.Status}; cycles={dynamicRun.Convergence?.Cycles}; " +
+            $"periodic={dynamicRun.Convergence?.Residual:E6}; period_two={dynamicRun.Convergence?.PeriodTwoResidual:E6}; " +
+            $"dominant={dynamicRun.Convergence?.Dominant}; period_two_component={dynamicRun.Convergence?.PeriodTwoDominant}; " +
+            $"failure={dynamicRun.Failure}");
+        Console.WriteLine($"INTEGRATOR={integrator}; Courant={baseConfiguration.Numerics.Courant}; " +
+            $"maximum_step_deg={baseConfiguration.Numerics.MaximumStepDeg}; start={(warmStart ? "quasi-static-cycle" : "cold")}; " +
+            $"wall_ms={dynamicTimer.Elapsed.TotalMilliseconds:F1}");
+        if (dynamicRun.Convergence is { } dynamicDiagnostic)
+        {
+            string historyPath = Path.GetFullPath(Path.Combine("evidence", "stage15b",
+                $"dynamic-history-{integrator}-{baseConfiguration.Numerics.MaximumCycles}-" +
+                $"{(refined ? "refined" : "base")}-{(warmStart ? "warm" : "cold")}.csv"));
+            Directory.CreateDirectory(Path.GetDirectoryName(historyPath)!);
+            File.WriteAllLines(historyPath, new[]
+            {
+                "cycle,period1_residual,period2_residual,dominant,escape_energy_delta_j,escape_max_cell_relative,escape_worst_cell,escape_mass_delta_kg,escape_mean_temperature_delta_k,escape_mean_pressure_delta_pa,reed_stored_energy_delta_j,reed_viscous_loss_j,reed_impact_loss_j,reed_correction_abs_j,reed_correction_signed_j,external_energy_j,duct_wall_heat_j,system_energy_residual_raw_j,system_energy_residual_corrected_j"
+            }.Concat(dynamicDiagnostic.History.Select(row => FormattableString.Invariant(
+                $"{row.Cycle},{row.Residual:R},{row.PeriodTwoResidual:R},{row.Dominant},{row.EscapeEnergyStateDeltaJ:R},{row.MaximumEscapeEnergyRelativeDelta:R},{row.EscapeEnergyWorstCell},{row.EscapeMassStateDeltaKg:R},{row.EscapeMeanTemperatureDeltaK:R},{row.EscapeMeanPressureDeltaPa:R},{row.ReedStoredEnergyDeltaJ:R},{row.ReedViscousDissipationJ:R},{row.ReedImpactDissipationJ:R},{row.ReedEnergyProjectionJ:R},{row.ReedEnergyProjectionSignedJ:R},{row.ExternalEnergyTransferJ:R},{row.DuctWallHeatJ:R},{row.WholeSystemEnergyResidualUncorrectedJ:R},{row.WholeSystemEnergyResidualJ:R}"))));
+            Console.WriteLine($"CYCLE_HISTORY_CSV={historyPath}");
+            foreach (var row in dynamicDiagnostic.History.Where(row => row.Cycle % 20 == 0 ||
+                         row.Cycle >= dynamicDiagnostic.Cycles - 3))
+                Console.WriteLine($"CYCLE c={row.Cycle}; residual={row.Residual:E6}; period_two={row.PeriodTwoResidual:E6}; " +
+                    $"escape_energy_delta_J={row.EscapeEnergyStateDeltaJ:E6}; " +
+                    $"escape_max_cell_rel={row.MaximumEscapeEnergyRelativeDelta:E6}@{row.EscapeEnergyWorstCell}; " +
+                    $"reed_dU_J={row.ReedStoredEnergyDeltaJ:E6}; viscous_J={row.ReedViscousDissipationJ:E6}; " +
+                    $"impact_J={row.ReedImpactDissipationJ:E6}; correction_abs_J={row.ReedEnergyProjectionJ:E6}; " +
+                    $"correction_signed_J={row.ReedEnergyProjectionSignedJ:E6}; " +
+                    $"system_energy_raw_residual_J={row.WholeSystemEnergyResidualUncorrectedJ:E6}; " +
+                    $"system_energy_residual_J={row.WholeSystemEnergyResidualJ:E6}; dominant={row.Dominant}");
+        }
+        if (dynamicOnly) return;
+        var baseline = staticControl;
+        var mapped = RunOne("mapped reed + mapped exhaust + quasi-static reed + two independent transfer ducts", mappedConfiguration);
+        var exhaustOnlyConfiguration = TwoStrokeConfiguration.RecoveryExample with
+        {
+            Exhaust = TwoStrokeConfiguration.RecoveryExample.Exhaust with
+            {
+                DischargeMap = SyntheticMap("port_open_area", .17)
+            },
+            Numerics = TwoStrokeConfiguration.RecoveryExample.Numerics with
+            {
+                MaximumCycles = 80,
+                PeriodicTolerance = 1e-5
+            }
+        };
+        var exhaustOnly = RunOne("mapped exhaust full engine", exhaustOnlyConfiguration, 1000);
+        var faceGeometryConfiguration = staticControlConfiguration with
+        {
+            IndependentTransfers = new TransferDuctSet([
+                baseConfiguration.IndependentTransfers!.Paths[0] with
+                {
+                    CrankcaseFace = new PistonPort(.042, .009, .011, .00020, .73),
+                    CylinderFace = new PistonPort(.043, .009, .011, .00018, .74),
+                    CrankcasePhaseDeg = .5, CylinderPhaseDeg = -.5
+                },
+                baseConfiguration.IndependentTransfers.Paths[1] with
+                {
+                    CrankcaseFace = new PistonPort(.043, .009, .010, .00016, .75),
+                    CylinderFace = new PistonPort(.042, .010, .011, .00020, .73),
+                    CrankcasePhaseDeg = -.5, CylinderPhaseDeg = .5
+                }
+            ])
+        };
+        var faceGeometry = RunOne("independent transfer face windows + phases", faceGeometryConfiguration);
+        Check(baseline.Point.Balance.EnergyJ is var e0 && Math.Abs(e0) < 1e-8,
+            "constant Cd engine closes cycle energy");
+        Check(mapped.Point.Balance.EnergyJ is var e1 && Math.Abs(e1) < 1e-8,
+            "combined mapped engine closes cycle energy");
+        Check(Math.Abs(mapped.Point.Balance.MassKg) < 1e-12,
+            "combined mapped engine closes cycle mass");
+        Check(mapped.Point.PeriodicError < 1e-6,
+            "combined mapped engine converges periodically");
+        Console.WriteLine($"MAP_TRACE count={mapped.Point.Trace.Count(sample => sample.ReedMapCd is not null)} " +
+            $"lift_max_m={mapped.Point.Trace.Max(sample => sample.ReedLiftM):E4} " +
+            $"residual_max_kg_s={mapped.Point.Trace.Where(sample => sample.ReedMapMassResidualKgPerS is not null)
+                .Select(sample => Math.Abs(sample.ReedMapMassResidualKgPerS!.Value)).DefaultIfEmpty(0).Max():E4}");
+        Check(mapped.Point.Trace.Any(sample => sample.ReedMapCd is not null) &&
+            mapped.Point.Trace.Where(sample => sample.ReedMapMassResidualKgPerS is not null)
+                .All(sample => Math.Abs(sample.ReedMapMassResidualKgPerS!.Value) <=
+                    Math.Max(1e-9, 1e-7 * Math.Abs(sample.ReedKgPerS))),
+            "mapped reed Cd and accepted-flow residual are retained in the engine trace");
+        Check(mapped.Point.Trace.Any(sample => sample.ExhaustMapCd is not null),
+            "mapped exhaust Cd is retained in the combined engine trace");
+        Check(mapped.Point.Trace.All(sample => !sample.ExhaustMapCapacityLimited),
+            "combined motor exhaust map resolves without capacity saturation");
+        Check(exhaustOnly.Point.PeriodicError < 1e-5 &&
+            Math.Abs(exhaustOnly.Point.Balance.EnergyJ) < 1e-8 &&
+            Math.Abs(exhaustOnly.Point.Balance.MassKg) < 1e-12,
+            "mapped exhaust-only full engine converges and closes mass and energy");
+        Check(exhaustOnly.Point.Trace.Any(sample => sample.ExhaustMapCapacityLimited) &&
+            exhaustOnly.Point.Trace.Where(sample => sample.ExhaustMapCapacityLimited)
+                .All(sample => sample.ExhaustMapMassResidualKgPerS < 0),
+            "exhaust capacity clipping is explicit and signed in the full-engine trace");
+        Check(Math.Abs(faceGeometry.Point.Balance.MassKg) < 1e-12 &&
+            Math.Abs(faceGeometry.Point.Balance.EnergyJ) < 1e-8 && faceGeometry.Point.PeriodicError < 1e-6,
+            "independent transfer face openings and phase retain mass, energy and periodic closure");
+        Check(dynamicRun.Convergence is { } observed && observed.History.Count == observed.Cycles &&
+            observed.History.All(row => double.IsFinite(row.WholeSystemEnergyResidualJ) &&
+                double.IsFinite(row.EscapeEnergyStateDeltaJ)),
+            "nonconverged structural run retains finite cycle-by-cycle energy and exhaust-state diagnostics");
+
+        Console.WriteLine($"SYNTHETIC_REFERENCE=RecoveryExample; speed=5000 rpm; 2 transfer branches (12+20 cells); " +
+            $"dynamic experiment leaf L=.020 m W=.020 m t=.002 m rho=7800 kg/m3 E=2e11 Pa zeta=.9 Aeff=2e-4 m2; reed Cd=.15");
+        Print(staticControl);
+        Print(baseline);
+        Print(mapped);
+        Print(exhaustOnly);
+        Print(faceGeometry);
+
+        static (string Name, TwoStrokePoint Point, double Milliseconds) RunOne(string name,
+            TwoStrokeConfiguration configuration, int rpm = 5000)
+        {
+            var timer = Stopwatch.StartNew();
+            var point = TwoStrokeSimulator.Simulate(configuration, rpm, trace: true);
+            timer.Stop();
+            return (name, point, timer.Elapsed.TotalMilliseconds);
+        }
+
+        static void Print((string Name, TwoStrokePoint Point, double Milliseconds) result)
+        {
+            var p = result.Point;
+            Console.WriteLine($"ENGINE {result.Name}: cycles={p.Cycles}; periodic={p.PeriodicError:E6}; " +
+                $"accepted_steps={p.TotalAcceptedSteps}; rejected_steps={p.TotalRejectedSteps}; " +
+                $"shaft_W={p.ShaftPowerW:F3}; mass_balance_kg={p.Balance.MassKg:E3}; " +
+                $"energy_balance_J={p.Balance.EnergyJ:E3}; reed_dissipation_J={p.Balance.ReedDissipatedEnergyJ:E6}; " +
+                $"reed_viscous_J={p.Balance.ReedViscousDissipationJ:E6}; reed_impact_J={p.Balance.ReedImpactDissipationJ:E6}; " +
+                $"reed_projection_J={p.Balance.ReedEnergyProjectionJ:E6}; " +
+                $"reed_map_limited={p.Trace.Count(sample => sample.ReedMapCapacityLimited)}; " +
+                $"exhaust_map_limited={p.Trace.Count(sample => sample.ExhaustMapCapacityLimited)}; " +
+                $"max_exhaust_map_residual_kg_s={p.Trace.Where(sample => sample.ExhaustMapMassResidualKgPerS is not null)
+                    .Select(sample => Math.Abs(sample.ExhaustMapMassResidualKgPerS!.Value)).DefaultIfEmpty(0).Max():E3}; " +
+                $"wall_ms={result.Milliseconds:F1}");
+        }
+
+        static double[] MakeDynamicSeed(TwoStrokeConfiguration configuration, double[] staticState,
+            IReadOnlyList<TwoStrokeSample> trace, int rpm)
+        {
+            var seed = new double[staticState.Length + 5];
+            staticState.CopyTo(seed, 0);
+            var leaf = configuration.Reed.DynamicLeaf ?? throw new InvalidOperationException("Dynamic reed is not configured.");
+            double dps = 6 * rpm;
+            double displacement(TwoStrokeSample sample) => Math.Clamp(((sample.IntakeValvePressurePa -
+                sample.CrankcasePressurePa) * leaf.EffectivePressureAreaM2 -
+                configuration.Reed.OpeningPressurePa * configuration.Reed.ThroatM2) /
+                leaf.TipStiffnessNPerM, 0, leaf.LimitM);
+            int at = 0;
+            for (int i = 0; i < trace.Count; i++)
+                if (trace[i].AngleDeg >= trace[0].AngleDeg) { at = i; break; }
+            int before = Math.Max(0, at - 1), after = Math.Min(trace.Count - 1, at + 1);
+            double q = displacement(trace[at]);
+            double angleDelta = Math.Max(1e-9, trace[after].AngleDeg - trace[before].AngleDeg);
+            double velocity = (displacement(trace[after]) - displacement(trace[before])) * dps / angleDelta;
+            seed[^6] = q;
+            seed[^5] = Math.Clamp(velocity, -2 * Math.PI * leaf.NaturalFrequencyHz * leaf.LimitM,
+                2 * Math.PI * leaf.NaturalFrequencyHz * leaf.LimitM);
+            return seed;
+        }
+
+        static DischargeMap SyntheticMap(string area, double cd)
+        {
+            var metadata = new DischargeMapMetadata(area,
+                "upstream_stagnation_to_downstream_static", "both",
+                "opening_fraction,pressure_ratio,dimensionless",
+                "synthetic constant-Cd reference for stage 15B full-engine verification",
+                "ports-v4-equivalent-capacity-v1", "synthetic-stage15b-engine");
+            return new(metadata,
+            [
+                new(0, .01, cd), new(0, 1, cd),
+                new(.5, .01, cd), new(.5, 1, cd),
+                new(1, .01, cd), new(1, 1, cd)
+            ]);
+        }
+
+        static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException($"Stage 15B: {message}.");
+        }
+    }
+}

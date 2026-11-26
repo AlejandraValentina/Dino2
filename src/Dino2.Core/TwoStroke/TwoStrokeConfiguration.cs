@@ -17,12 +17,18 @@ public sealed record PistonPort(double RoofM, double HeightM, double WidthM, dou
     public DischargeMap? DischargeMap { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DischargeMap? ReverseDischargeMap { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DischargeMap? PortsV4DischargeMap { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DischargeMap? PortsV4ReverseDischargeMap { get; init; }
 
     public bool Equals(PistonPort? other) => other is not null && RoofM == other.RoofM && HeightM == other.HeightM &&
         WidthM == other.WidthM && ThroatM2 == other.ThroatM2 && Cd == other.Cd &&
         (WidthProfile is null ? other.WidthProfile is null : other.WidthProfile is not null && WidthProfile.SequenceEqual(other.WidthProfile)) &&
         WidthProfileSource == other.WidthProfileSource && WidthProfileSha256 == other.WidthProfileSha256 &&
-        MapEquals(DischargeMap, other.DischargeMap) && MapEquals(ReverseDischargeMap, other.ReverseDischargeMap);
+        MapEquals(DischargeMap, other.DischargeMap) && MapEquals(ReverseDischargeMap, other.ReverseDischargeMap) &&
+        MapEquals(PortsV4DischargeMap, other.PortsV4DischargeMap) &&
+        MapEquals(PortsV4ReverseDischargeMap, other.PortsV4ReverseDischargeMap);
 
     private static bool MapEquals(DischargeMap? a, DischargeMap? b) => a is null ? b is null : b is not null &&
         a.Metadata == b.Metadata && a.Points.SequenceEqual(b.Points);
@@ -34,6 +40,8 @@ public sealed record PistonPort(double RoofM, double HeightM, double WidthM, dou
         hash.Add(WidthProfileSource); hash.Add(WidthProfileSha256);
         if (DischargeMap is not null) { hash.Add(DischargeMap.Metadata); foreach (var point in DischargeMap.Points) hash.Add(point); }
         if (ReverseDischargeMap is not null) { hash.Add(ReverseDischargeMap.Metadata); foreach (var point in ReverseDischargeMap.Points) hash.Add(point); }
+        if (PortsV4DischargeMap is not null) { hash.Add(PortsV4DischargeMap.Metadata); foreach (var point in PortsV4DischargeMap.Points) hash.Add(point); }
+        if (PortsV4ReverseDischargeMap is not null) { hash.Add(PortsV4ReverseDischargeMap.Metadata); foreach (var point in PortsV4ReverseDischargeMap.Points) hash.Add(point); }
         if (WidthProfile is not null) foreach (var point in WidthProfile) hash.Add(point);
         return hash.ToHashCode();
     }
@@ -167,11 +175,15 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
     public double? DurationDeg { get; init; }
     internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
 }
+public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
+
 public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, double PeriodicTolerance,
     int MaximumCycles, DuctScheme Scheme) : IJsonOnDeserializing
 {
     private ExteriorBoundary exterior = ExteriorBoundary.PressureReservoir;
     public ExteriorBoundary Exterior { get => exterior; init => exterior = value; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public TwoStrokeIntegrator Integrator { get; init; } = TwoStrokeIntegrator.Heun;
     void IJsonOnDeserializing.OnDeserializing() => exterior = ExteriorBoundary.UnspecifiedLegacy;
     public string? BoundaryNotice() => Exterior switch
     {
@@ -189,7 +201,12 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
 {
     public const string ModelId = "two-stroke-reed-expansion-isooctane-v1";
     public const string NumericalRevision = "two-stroke-ssprk2-passive-limiter-v2";
-    public string Revision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "");
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TransferDuctSet? IndependentTransfers { get; init; }
+    public string Revision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
+        (IndependentTransfers is null ? "" : "-transfer-1d-faces-v2") +
+        (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
+        (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -257,6 +274,40 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Reed.OpeningPressurePa, 0, 3000, "Umbral de láminas");
         Check(Reed.Cd, .1, 1, "Cd de láminas");
         Reed.DynamicLeaf?.Validate();
+        if (IndependentTransfers is { } independentTransfers)
+        {
+            if (independentTransfers.Paths.Count is < 1 or > 16)
+                throw new ArgumentException("Se requieren de 1 a 16 transfers 1D independientes.");
+            double fractionSum = 0;
+            foreach (var path in independentTransfers.Paths)
+            {
+                if (path?.Geometry is null) throw new ArgumentException("Cada transfer 1D requiere una geometría.");
+                path.Geometry.Validate();
+                if (!double.IsFinite(path.AreaFraction) || path.AreaFraction <= 0 || path.AreaFraction > 1)
+                    throw new ArgumentException("La fracción de área de cada transfer debe estar en (0,1].");
+                foreach (var (window, phase) in new[]
+                         { (path.CrankcaseFace, path.CrankcasePhaseDeg), (path.CylinderFace, path.CylinderPhaseDeg) })
+                {
+                    if (!double.IsFinite(phase) || phase is < -180 or > 180)
+                        throw new ArgumentException("La fase de cada cara transfer debe estar entre -180 y 180 grados.");
+                    if (window is not null && (!(window.RoofM >= 0 && window.RoofM < Geometry.StrokeM &&
+                        window.HeightM > 0 && window.WidthM > 0 &&
+                        window.ThroatM2 > 0 && window.Cd > 0 && window.Cd <= 1) ||
+                        !double.IsFinite(window.RoofM + window.HeightM + window.WidthM + window.ThroatM2 + window.Cd)))
+                        throw new ArgumentException("La geometría de una cara transfer independiente no es válida.");
+                    if (window is not null) ValidateWidthProfile(window);
+                    if (window?.DischargeMap is not null || window?.ReverseDischargeMap is not null)
+                        throw new ArgumentException("Las caras transfer ports-v4 usan PortsV4DischargeMap; el mapa 0D histórico no es una interfaz de onda.");
+                    if (window?.PortsV4DischargeMap is { } map) ValidatePortsV4Map(map);
+                    if (window?.PortsV4ReverseDischargeMap is { } reverseMap) ValidatePortsV4Map(reverseMap);
+                }
+                fractionSum += path.AreaFraction;
+            }
+            if (Math.Abs(fractionSum - 1) > 1e-12)
+                throw new ArgumentException("Las fracciones de área de los transfers deben sumar uno.");
+            if (Numerics.Exterior != ExteriorBoundary.PressureReservoir)
+                throw new ArgumentException("Los transfers 1D independientes requieren las interfaces ports-v4 de presión.");
+        }
         IntakeDuct.Validate();
         foreach (double length in new[] { Expansion.HeaderM, Expansion.DiffuserM, Expansion.BellyM, Expansion.ConeM, Expansion.StingerM })
             Check(length, .035, .8, "Longitud de sección del escape");
@@ -282,8 +333,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Numerics.MaximumStepDeg, .02, 3, "Paso angular");
         Check(Numerics.Courant, .05, .5, "CFL");
         Check(Numerics.PeriodicTolerance, 1e-8, .001, "Tolerancia periódica");
-        if (Numerics.MaximumCycles is < 3 or > 200 || !Enum.IsDefined(Numerics.Scheme) || !Enum.IsDefined(Numerics.Exterior))
-            throw new ArgumentException("Se requieren de 3 a 200 ciclos y un esquema 1D válido.");
+        if (Numerics.MaximumCycles is < 3 or > 2000 || !Enum.IsDefined(Numerics.Scheme) ||
+            !Enum.IsDefined(Numerics.Exterior) || !Enum.IsDefined(Numerics.Integrator))
+            throw new ArgumentException("Se requieren de 3 a 2000 ciclos y un esquema 1D válido.");
         if (Speeds.Start < 500 || Speeds.End > 10000 || Speeds.End < Speeds.Start || Speeds.Step is < 1 or > 10000 ||
             (Speeds.End - Speeds.Start) / Speeds.Step + 1 > 100)
             throw new ArgumentException("Rango 2T: 500–10000 RPM, fin ≥ inicio, paso positivo y hasta 100 puntos.");
@@ -307,6 +359,14 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         }
     }
 
+    private static void ValidatePortsV4Map(DischargeMap map)
+    {
+        if (!string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("El mapa de cara transfer debe declarar ports-v4, área port_open_area y presión remanso-estática.");
+    }
+
     internal void ValidateOperatingPoint(int rpm)
     {
         if (Combustion.AirFuelRatio < SpeciesThermodynamics.StoichiometricAfr * (1 - 1e-10))
@@ -327,3 +387,34 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
 }
 
 public readonly record struct PortWidthPoint(double HeightM, double WidthM);
+
+public sealed record TransferDuctPath(DuctGeometry Geometry, double AreaFraction)
+{
+    /// <summary>Optional independent crankcase-face window; null preserves the legacy shared-window geometry.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PistonPort? CrankcaseFace { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PistonPort? CylinderFace { get; init; }
+    /// <summary>Positive phase advances local piston travel; opening event is shifted by the opposite amount.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double CrankcasePhaseDeg { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double CylinderPhaseDeg { get; init; }
+}
+
+public sealed class TransferDuctSet : IEquatable<TransferDuctSet>
+{
+    [JsonConstructor]
+    public TransferDuctSet(IReadOnlyList<TransferDuctPath> paths) => Paths = paths?.ToArray() ??
+        throw new ArgumentNullException(nameof(paths));
+
+    public IReadOnlyList<TransferDuctPath> Paths { get; }
+    public bool Equals(TransferDuctSet? other) => other is not null && Paths.SequenceEqual(other.Paths);
+    public override bool Equals(object? obj) => obj is TransferDuctSet other && Equals(other);
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var path in Paths) hash.Add(path);
+        return hash.ToHashCode();
+    }
+}

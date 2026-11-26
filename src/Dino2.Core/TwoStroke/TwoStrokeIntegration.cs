@@ -10,9 +10,13 @@ public sealed partial class TwoStrokeSimulator
     {
         var state = new double[dimension];
         var previous = new double[dimension];
+        var twoCyclesAgo = new double[dimension];
         var k1 = new double[dimension];
         var k2 = new double[dimension];
+        var k3 = new double[dimension];
+        var k4 = new double[dimension];
         var predictor = new double[dimension];
+        var midpoint = new double[dimension];
         var candidate = new double[dimension];
         Span<double> inventory = stackalloc double[N], finalInventory = stackalloc double[N];
         Span<double> composition = stackalloc double[N], chemistry = stackalloc double[N], errors = stackalloc double[N];
@@ -22,11 +26,20 @@ public sealed partial class TwoStrokeSimulator
         if (seed is null) Initialize(state);
         else seed.CopyTo(state, 0);
         double periodic = double.PositiveInfinity;
+        bool haveTwoCycleState = false;
         int streak = 0, totalSteps = 0, rejected = 0;
+        var cycleHistory = new List<TwoStrokeCycleDiagnostic>(c.Numerics.MaximumCycles);
         for (int cycle = 1; cycle <= c.Numerics.MaximumCycles; cycle++)
         {
             token.ThrowIfCancellationRequested();
             state.AsSpan(Wc, IntakeOffset - Wc).Clear();
+            if (c.Reed.DynamicLeaf is not null)
+            {
+                state[ReedDissipationIndex] = 0;
+                state[ReedImpactDissipationIndex] = 0;
+                state[ReedEnergyCorrectionIndex] = 0;
+                state[ReedEnergySignedCorrectionIndex] = 0;
+            }
             state.CopyTo(previous, 0);
             var initial = Inventory(state, inventory, out double initialMarker);
             double angle = open, peakP = 0, peakT = 0, trap = 0, trapMass = 0, removedMarker = 0;
@@ -51,7 +64,7 @@ public sealed partial class TwoStrokeSimulator
                     }
 
                     double mechanicalStep = c.Reed.DynamicLeaf is { } leaf
-                        ? dps / (20 * leaf.NaturalFrequencyHz) : double.PositiveInfinity;
+                        ? dps / (80 * leaf.NaturalFrequencyHz) : double.PositiveInfinity;
                     double h = Math.Min(end - angle, Math.Min(mechanicalStep,
                         Math.Min(c.Numerics.MaximumStepDeg, .98 * limit)));
                     TwoStrokeSample last;
@@ -64,19 +77,73 @@ public sealed partial class TwoStrokeSimulator
                             if (interfaceDomain is not null) throw new ModelDomainException($"{rpm} RPM, ciclo {cycle}, {angle:G7}°: {interfaceDomain.Message}");
                             throw new NumericalStateException($"Paso 2T insuficiente ciclo {cycle} a {angle:G7}°: {cause} [pc={first.CylinderPressurePa:G5},tc={first.CylinderTemperatureK:G5},pk={first.CrankcasePressurePa:G5},tk={first.CrankcaseTemperatureK:G5},e={first.ExhaustOutKgPerS:G6},t={first.TransferKgPerS:G6},work={state[Wc]:G6},q={state[Q]:G6}]");
                         }
-                        for (int i = 0; i < dimension; i++) predictor[i] = state[i] + h * k1[i];
                         try
                         {
-                            double stageLimit = Evaluate(angle + h, predictor, k2, out last);
-                            if (h <= stageLimit)
+                            if (c.Numerics.Integrator == TwoStrokeIntegrator.Heun)
                             {
+                                for (int i = 0; i < dimension; i++) predictor[i] = state[i] + h * k1[i];
+                                double stageLimit = Evaluate(angle + h, predictor, k2, out last);
+                                if (h > stageLimit)
+                                {
+                                    h = Math.Min(h / 2, .98 * stageLimit);
+                                    rejected++;
+                                    continue;
+                                }
                                 for (int i = 0; i < dimension; i++) candidate[i] = state[i] + h * .5 * (k1[i] + k2[i]);
-                                ProjectReedContact(candidate);
-                                ValidateAccepted(angle + h, candidate);
-                                break;
+                                if (ShortenReedImpact(state, candidate, ref h)) { rejected++; continue; }
+                                if (c.Reed.DynamicLeaf is { } energyLeaf)
+                                {
+                                    double initialEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                        new(state[ReedLiftIndex], state[ReedVelocityIndex]));
+                                    double finalEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                        new(candidate[ReedLiftIndex], candidate[ReedVelocityIndex]));
+                                    double pressureWork = h * energyLeaf.EffectivePressureAreaM2 / dps * .5 *
+                                        ((first.IntakeValvePressurePa - first.CrankcasePressurePa) * state[ReedVelocityIndex] +
+                                         (last.IntakeValvePressurePa - last.CrankcasePressurePa) * predictor[ReedVelocityIndex]);
+                                    double damping = candidate[ReedDissipationIndex] - state[ReedDissipationIndex];
+                                    double correction = finalEnergy - initialEnergy + damping - pressureWork;
+                                    candidate[Uk] -= correction;
+                                    candidate[ReedEnergyCorrectionIndex] += Math.Abs(correction);
+                                    candidate[ReedEnergySignedCorrectionIndex] += correction;
+                                }
                             }
-                            h = Math.Min(h / 2, .98 * stageLimit);
-                            rejected++;
+                            else
+                            {
+                                for (int i = 0; i < dimension; i++) midpoint[i] = state[i] + .5 * h * k1[i];
+                                double stageLimit = Evaluate(angle + .5 * h, midpoint, k2, out var stage2);
+                                if (h > 2 * stageLimit) { h = Math.Min(h / 2, 1.96 * stageLimit); rejected++; continue; }
+                                for (int i = 0; i < dimension; i++) midpoint[i] = state[i] + .5 * h * k2[i];
+                                stageLimit = Math.Min(stageLimit, Evaluate(angle + .5 * h, midpoint, k3, out var stage3));
+                                if (h > 2 * stageLimit) { h = Math.Min(h / 2, 1.96 * stageLimit); rejected++; continue; }
+                                for (int i = 0; i < dimension; i++) predictor[i] = state[i] + h * k3[i];
+                                stageLimit = Math.Min(stageLimit, Evaluate(angle + h, predictor, k4, out last));
+                                if (h > stageLimit) { h = Math.Min(h / 2, .98 * stageLimit); rejected++; continue; }
+                                for (int i = 0; i < dimension; i++)
+                                    candidate[i] = state[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+                                if (ShortenReedImpact(state, candidate, ref h)) { rejected++; continue; }
+                                if (c.Reed.DynamicLeaf is { } energyLeaf)
+                                {
+                                    double initialEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                        new(state[ReedLiftIndex], state[ReedVelocityIndex]));
+                                    double finalEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                        new(candidate[ReedLiftIndex], candidate[ReedVelocityIndex]));
+                                    double pressureWork = h * energyLeaf.EffectivePressureAreaM2 / (6 * dps) *
+                                        ((first.IntakeValvePressurePa - first.CrankcasePressurePa) * state[ReedVelocityIndex] +
+                                         2 * (stage2.IntakeValvePressurePa - stage2.CrankcasePressurePa) *
+                                             (state[ReedVelocityIndex] + .5 * h * k1[ReedVelocityIndex]) +
+                                         2 * (stage3.IntakeValvePressurePa - stage3.CrankcasePressurePa) *
+                                             (state[ReedVelocityIndex] + .5 * h * k2[ReedVelocityIndex]) +
+                                         (last.IntakeValvePressurePa - last.CrankcasePressurePa) * predictor[ReedVelocityIndex]);
+                                    double damping = candidate[ReedDissipationIndex] - state[ReedDissipationIndex];
+                                    double correction = finalEnergy - initialEnergy + damping - pressureWork;
+                                    candidate[Uk] -= correction;
+                                    candidate[ReedEnergyCorrectionIndex] += Math.Abs(correction);
+                                    candidate[ReedEnergySignedCorrectionIndex] += correction;
+                                }
+                            }
+                            ProjectReedContact(candidate);
+                            ValidateAccepted(angle + h, candidate);
+                            break;
                         }
                         catch (NumericalStateException ex) { cause = ex.Message; h /= 2; rejected++; }
                         catch (ModelDomainException ex) { interfaceDomain = ex; h /= 2; rejected++; }
@@ -130,7 +197,68 @@ public sealed partial class TwoStrokeSimulator
             }
             double final = Inventory(state, finalInventory, out double finalMarker);
             var (residual, dominant) = PeriodicError(previous, state);
-            diagnostic = new(cycle, residual, double.IsFinite(periodic) ? periodic : null, dominant, totalSteps, rejected);
+            var (periodTwoResidual, periodTwoDominant) = haveTwoCycleState
+                ? PeriodicError(twoCyclesAgo, state) : (double.NaN, (string?)null);
+            double exhaustEnergyDelta = 0, exhaustEnergyScale = 0, maxExhaustEnergyRelativeDelta = 0;
+            double exhaustMassBefore = 0, exhaustMassAfter = 0, exhaustTemperatureBefore = 0, exhaustTemperatureAfter = 0;
+            double exhaustPressureBefore = 0, exhaustPressureAfter = 0;
+            int exhaustEnergyWorstCell = -1;
+            for (int cell = 0; cell < outlet.Cells; cell++)
+            {
+                int cellOffset = outletOffset + cell * Width;
+                int energyIndex = cellOffset + gas.Energy;
+                double volume = outlet.Volume(cell);
+                double beforeEnergy = previous[energyIndex] * volume, afterEnergy = state[energyIndex] * volume;
+                exhaustEnergyDelta += afterEnergy - beforeEnergy;
+                exhaustEnergyScale += Math.Max(Math.Abs(beforeEnergy), Math.Abs(afterEnergy));
+                double relative = Math.Abs(afterEnergy - beforeEnergy) /
+                    Math.Max(1e-8, Math.Max(Math.Abs(beforeEnergy), Math.Abs(afterEnergy)));
+                if (relative > maxExhaustEnergyRelativeDelta)
+                { maxExhaustEnergyRelativeDelta = relative; exhaustEnergyWorstCell = cell + 1; }
+                var beforeGas = gas.Decode(previous.AsSpan(cellOffset, Width));
+                var afterGas = gas.Decode(state.AsSpan(cellOffset, Width));
+                double beforeMass = SpeciesThermodynamics.TotalMass(previous.AsSpan(cellOffset, N)) * volume;
+                double afterMass = SpeciesThermodynamics.TotalMass(state.AsSpan(cellOffset, N)) * volume;
+                exhaustMassBefore += beforeMass; exhaustMassAfter += afterMass;
+                exhaustTemperatureBefore += beforeMass * beforeGas.Temperature;
+                exhaustTemperatureAfter += afterMass * afterGas.Temperature;
+                exhaustPressureBefore += volume * beforeGas.Pressure;
+                exhaustPressureAfter += volume * afterGas.Pressure;
+            }
+            double exhaustMeanTemperatureBefore = exhaustMassBefore > 0 ? exhaustTemperatureBefore / exhaustMassBefore : 0;
+            double exhaustMeanTemperatureAfter = exhaustMassAfter > 0 ? exhaustTemperatureAfter / exhaustMassAfter : 0;
+            double exhaustVolume = 0;
+            for (int cell = 0; cell < outlet.Cells; cell++) exhaustVolume += outlet.Volume(cell);
+            double reedEnergyDelta = 0;
+            if (c.Reed.DynamicLeaf is { } cycleLeaf)
+                reedEnergyDelta = ReedDynamics.StoredEnergy(cycleLeaf,
+                    new(state[ReedLiftIndex], state[ReedVelocityIndex])) - ReedDynamics.StoredEnergy(cycleLeaf,
+                    new(previous[ReedLiftIndex], previous[ReedVelocityIndex]));
+            double cycleEnergyResidual = final - initial + state[Wc] + state[Wk] + state[Q] -
+                state[OuterH] - state[DuctHeat] + (c.Reed.DynamicLeaf is null ? 0 :
+                    state[ReedDissipationIndex] + state[ReedImpactDissipationIndex]);
+            cycleHistory.Add(new(cycle, residual, double.IsFinite(periodTwoResidual) ? periodTwoResidual : null,
+                dominant, exhaustEnergyDelta, exhaustEnergyScale > 0 ?
+                    Math.Abs(exhaustEnergyDelta) / exhaustEnergyScale : 0, exhaustEnergyWorstCell,
+                exhaustMassAfter - exhaustMassBefore,
+                exhaustMeanTemperatureAfter - exhaustMeanTemperatureBefore,
+                exhaustVolume > 0 ? (exhaustPressureAfter - exhaustPressureBefore) / exhaustVolume : 0,
+                reedEnergyDelta,
+                c.Reed.DynamicLeaf is null ? 0 : state[ReedDissipationIndex],
+                c.Reed.DynamicLeaf is null ? 0 : state[ReedImpactDissipationIndex],
+                c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergyCorrectionIndex],
+                c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergySignedCorrectionIndex],
+                state[OuterH], state[DuctHeat],
+                cycleEnergyResidual + (c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergySignedCorrectionIndex]),
+                cycleEnergyResidual));
+            diagnostic = new(cycle, residual, double.IsFinite(periodic) ? periodic : null, dominant, totalSteps, rejected)
+            {
+                PeriodTwoResidual = double.IsFinite(periodTwoResidual) ? periodTwoResidual : null,
+                PeriodTwoDominant = periodTwoDominant,
+                History = cycleHistory.ToArray()
+            };
+            previous.CopyTo(twoCyclesAgo, 0);
+            haveTwoCycleState = true;
             periodic = residual;
             streak = periodic <= c.Numerics.PeriodicTolerance ? streak + 1 : 0;
             if (streak >= 2)
@@ -156,8 +284,17 @@ public sealed partial class TwoStrokeSimulator
                     return sum;
                 }
                 var balance = new TwoStrokeBalance(physical.Sum(), SpeciesMasses.From(errors), Element(0), Element(1),
-                    Element(2), Element(3), final - initial + state[Wc] + state[Wk] + state[Q] - state[OuterH] - state[DuctHeat],
-                    finalMarker - initialMarker + removedMarker - state[OuterTag]);
+                    Element(2), Element(3), final - initial + state[Wc] + state[Wk] + state[Q] - state[OuterH] - state[DuctHeat] +
+                        (c.Reed.DynamicLeaf is null ? 0 : state[ReedDissipationIndex] + state[ReedImpactDissipationIndex]),
+                    finalMarker - initialMarker + removedMarker - state[OuterTag])
+                {
+                    ReedDissipatedEnergyJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedDissipationIndex] + state[ReedImpactDissipationIndex],
+                    ReedViscousDissipationJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedDissipationIndex],
+                    ReedImpactDissipationJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedImpactDissipationIndex],
+                    ReedEnergyProjectionJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergyCorrectionIndex],
+                    ReedEnergyProjectionSignedJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergySignedCorrectionIndex],
+                    DuctWallHeatJ = state[DuctHeat]
+                };
                 double work = state[Wc] + state[Wk], volume = c.Geometry.DisplacementM3;
                 double shaft = work - LossModels.FrictionMep(c.Friction, peakP, meanSpeed) * volume;
                 double power = shaft * rpm / 60;
@@ -178,12 +315,20 @@ public sealed partial class TwoStrokeSimulator
 
     private void ValidateAccepted(double angle, ReadOnlySpan<double> state)
     {
+        if (c.Reed.DynamicLeaf is { } leaf)
+        {
+            double lift = state[ReedLiftIndex], velocity = state[ReedVelocityIndex];
+            if (!double.IsFinite(lift) || !double.IsFinite(velocity) || lift < 0 || lift > leaf.LimitM ||
+                (lift == 0 && velocity < 0) || (lift == leaf.LimitM && velocity > 0))
+                throw new NumericalStateException($"Contacto unilateral de lámina inválido en {angle:G7}°: q={lift:G7} m, v={velocity:G7} m/s.");
+        }
         Span<double> masses = stackalloc double[N];
         CylinderComposition(angle, state, SliderCrank.At(c.Geometry, angle).VolumeM3, masses, out _);
         var crankcase = state.Slice(Case, N);
         SpeciesThermodynamics.Temperature(crankcase, state[Uk], c.Intake.TemperatureK);
         inlet.Validate(state.Slice(IntakeOffset, inlet.Size));
         outlet.Validate(state.Slice(outletOffset, outlet.Size));
+        if (transferDucts is not null) transferDucts.Validate(state[transferOffset..]);
     }
 
     private double Inventory(ReadOnlySpan<double> state, Span<double> species, out double marker)
@@ -192,6 +337,9 @@ public sealed partial class TwoStrokeSimulator
         double energy = state[Uc] + state[Uk], fresh = state[CaseTag] + SpeciesThermodynamics.TotalMass(state[..N]);
         AddDuct(inlet, state[IntakeOffset..], species, ref energy, ref fresh);
         AddDuct(outlet, state[outletOffset..], species, ref energy, ref fresh);
+        transferDucts?.AddInventory(state[transferOffset..], species, ref energy, ref fresh);
+        if (c.Reed.DynamicLeaf is { } leaf)
+            energy += ReedDynamics.StoredEnergy(leaf, new(state[ReedLiftIndex], state[ReedVelocityIndex]));
         marker = fresh;
         return energy;
     }
@@ -216,6 +364,8 @@ public sealed partial class TwoStrokeSimulator
         for (int i = 0; i < dimension; i++)
         {
             if (i >= Wc && i < IntakeOffset) { i = IntakeOffset - 1; continue; }
+            if (c.Reed.DynamicLeaf is not null && (i == ReedDissipationIndex || i == ReedImpactDissipationIndex ||
+                i == ReedEnergyCorrectionIndex || i == ReedEnergySignedCorrectionIndex)) continue;
             // Keep the stage 6 normalization to compare convergence under the same acceptance criterion.
             double floor = i < Wc ? (i is Uc or Uk ? referenceMass * 1e6 : referenceMass)
                 : ((i - IntakeOffset) % Width) switch { N => 350, N + 1 => 1e6, _ => 1 };
@@ -224,11 +374,28 @@ public sealed partial class TwoStrokeSimulator
             if (residual > error) { error = residual; worst = i; }
         }
 
+        if (c.Reed.DynamicLeaf is { } leaf)
+        {
+            double liftError = RelativeStateError(before[ReedLiftIndex], after[ReedLiftIndex], leaf.LimitM);
+            if (liftError > error) { error = liftError; worst = ReedLiftIndex; }
+            double velocityScale = leaf.LimitM * 2 * Math.PI * leaf.NaturalFrequencyHz;
+            double velocityError = RelativeStateError(before[ReedVelocityIndex], after[ReedVelocityIndex], velocityScale);
+            if (velocityError > error) { error = velocityError; worst = ReedVelocityIndex; }
+        }
+
         return (error, DominantComponent(worst));
     }
 
+    private static double RelativeStateError(double before, double after, double scale) =>
+        Math.Abs(after - before) / Math.Max(scale, Math.Max(Math.Abs(after), Math.Abs(before)));
+
     private string DominantComponent(int index)
     {
+        if (c.Reed.DynamicLeaf is not null)
+        {
+            if (index == ReedLiftIndex) return "alzada de lámina";
+            if (index == ReedVelocityIndex) return "velocidad de lámina";
+        }
         if (index < N) return $"cilindro fresco · {SpeciesThermodynamics.Name(index)}";
         if (index < 2 * N) return $"cilindro residual · {SpeciesThermodynamics.Name(index - Old)}";
         if (index == Uc) return "energía del cilindro";

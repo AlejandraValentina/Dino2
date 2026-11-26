@@ -19,8 +19,14 @@ public sealed partial class TwoStrokeSimulator
     private readonly TwoStrokeDuct inlet, outlet;
     private readonly double[] freshMixture;
     private readonly int rpm, outletOffset, dimension;
-    private int ReedLiftIndex => outletOffset + outlet.Size;
+    private readonly int transferOffset;
+    private readonly TransferDuctMeshSet? transferDucts;
+    private int ReedLiftIndex => transferOffset + (transferDucts?.Size ?? 0);
     private int ReedVelocityIndex => ReedLiftIndex + 1;
+    private int ReedDissipationIndex => ReedVelocityIndex + 1;
+    private int ReedImpactDissipationIndex => ReedDissipationIndex + 1;
+    private int ReedEnergyCorrectionIndex => ReedImpactDissipationIndex + 1;
+    private int ReedEnergySignedCorrectionIndex => ReedEnergyCorrectionIndex + 1;
     private readonly double dps, clearance, pistonArea, meanSpeed, open, close, soc, duration;
     private readonly double[] events;
     private double burnFuel;
@@ -44,7 +50,10 @@ public sealed partial class TwoStrokeSimulator
         inlet = TwoStrokeDuct.Intake(c, gas, freshMixture, profile);
         outlet = exhaustPrimary is null ? TwoStrokeDuct.Exhaust(c, gas, profile) : TwoStrokeDuct.Primary(c, exhaustPrimary, gas);
         outletOffset = IntakeOffset + inlet.Size;
-        dimension = outletOffset + outlet.Size + (c.Reed.DynamicLeaf is null ? 0 : 2);
+        transferOffset = outletOffset + outlet.Size;
+        transferDucts = c.IndependentTransfers is null ? null :
+            new TransferDuctMeshSet(c.IndependentTransfers, gas, c.Numerics.Scheme, transferOffset, c.Geometry, c.Transfer);
+        dimension = transferOffset + (transferDucts?.Size ?? 0) + (c.Reed.DynamicLeaf is null ? 0 : 6);
         var breaks = new List<double> { open, close, soc, soc + duration, open + 360 };
         foreach (var port in new[] { c.Exhaust, c.Transfer })
         {
@@ -56,7 +65,27 @@ public sealed partial class TwoStrokeSimulator
                 breaks.Add(360 - angle);
             }
         }
+        if (c.IndependentTransfers is { } transferSet)
+        {
+            foreach (var path in transferSet.Paths)
+            {
+                AddFaceEvents(path.CrankcaseFace, path.CrankcasePhaseDeg);
+                AddFaceEvents(path.CylinderFace, path.CylinderPhaseDeg);
+            }
+        }
         events = breaks.Distinct().Order().ToArray();
+
+        void AddFaceEvents(PistonPort? face, double phaseDeg)
+        {
+            if (face is null) return;
+            double opening = face.Opening(c.Geometry);
+            foreach (double baseAngle in new[] { opening - phaseDeg, 360 - opening - phaseDeg })
+                for (int turn = -2; turn <= 2; turn++)
+                {
+                    double eventAngle = baseAngle + 360 * turn;
+                    if (eventAngle > open && eventAngle < open + 360) breaks.Add(eventAngle);
+                }
+        }
     }
 
     private static double[] Extended(double[] fractions) => [.. fractions, 0, 0];
@@ -78,6 +107,7 @@ public sealed partial class TwoStrokeSimulator
         y[CaseTag] = charge.Density * volume;
         inlet.Initialize(y.Slice(IntakeOffset, inlet.Size));
         outlet.Initialize(y[outletOffset..]);
+        transferDucts?.Initialize(y[transferOffset..], freshMixture, c.Intake.PressurePa, c.Intake.TemperatureK);
     }
 
     private double CrankcaseVolume(double cylinderVolume) =>
@@ -132,17 +162,21 @@ public sealed partial class TwoStrokeSimulator
                 ? masses[i] / mc
                 : extracted * y[i] / fresh + (1 - extracted) * y[Old + i] / (mc - fresh);
         }
-        Span<double> caseDonor = stackalloc double[Width], cylinderDonor = stackalloc double[Width];
+        Span<double> caseDonor = stackalloc double[Width], cylinderDonor = stackalloc double[Width], transferDonor = stackalloc double[Width];
         var k = gas.EncodeFace(caseDonor, fractions, pk, tk, 0, fk);
         var e = gas.EncodeFace(cylinderDonor, outFractions, pc, tc, 0, extracted);
+        Span<double> cylinderFractions = stackalloc double[N];
+        for (int i = 0; i < N; i++) cylinderFractions[i] = masses[i] / mc;
+        var transferCylinder = gas.EncodeFace(transferDonor, cylinderFractions, pc, tc, 0, fc);
         Span<double> reedFlux = stackalloc double[Width], exhaustFlux = stackalloc double[Width];
         Span<double> outerIntake = stackalloc double[Width], outerExhaust = stackalloc double[Width];
         bool mappedReed = c.Reed.DischargeMap is not null || c.Reed.ReverseDischargeMap is not null;
         if (mappedReed && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
             throw new InvalidOperationException("El mapa Cd de láminas requiere la interfaz de presión ports-v4.");
         double dtI = inlet.Rates(y.Slice(IntakeOffset, inlet.Size), rate.Slice(IntakeOffset, inlet.Size), k,
-            caseDonor, 0, c.Reed, outerIntake, reedFlux, out double pReed, out double intakeHeat, out _, intakeBoundary,
-            c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex], mappedReed: mappedReed ? c.Reed : null);
+            caseDonor, 0, c.Reed, outerIntake, reedFlux, out double pReed, out double intakeHeat, out var reedMapTrace, intakeBoundary,
+            c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex],
+            c.Reed.DynamicLeaf is null ? double.NaN : y[ReedVelocityIndex], mappedReed: mappedReed ? c.Reed : null);
         bool mappedExhaust = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null;
         if (mappedExhaust && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
             throw new InvalidOperationException("El mapa Cd del escape 2T requiere la interfaz de presión ports-v4.");
@@ -152,38 +186,76 @@ public sealed partial class TwoStrokeSimulator
             mappedPort: mappedExhaust ? c.Exhaust : null, pistonTravelM: travel);
         for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
         for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
-        double transfer = ReactiveCylinder.Nozzle(c.Transfer.Area(travel), pk, tk, rk, k.Gamma, pc, tc, rc,
-            SpeciesThermodynamics.Gamma(masses, tc));
-        double transferTag = transfer * (transfer >= 0 ? fk : fc);
-        double transferH = transfer * (transfer >= 0
-            ? SpeciesThermodynamics.Enthalpy(crankcase, tk) : SpeciesThermodynamics.Enthalpy(masses, tc));
+        Span<double> transferCaseSource = stackalloc double[Width], transferCylinderSource = stackalloc double[Width];
+        double transferWallHeat = 0;
+        double dtT = double.PositiveInfinity;
+        double transfer;
+        double transferTag;
+        double transferH;
+        if (transferDucts is null)
+        {
+            transfer = ReactiveCylinder.Nozzle(c.Transfer.Area(travel), pk, tk, rk, k.Gamma, pc, tc, rc,
+                SpeciesThermodynamics.Gamma(masses, tc));
+            transferTag = transfer * (transfer >= 0 ? fk : fc);
+            transferH = transfer * (transfer >= 0
+                ? SpeciesThermodynamics.Enthalpy(crankcase, tk) : SpeciesThermodynamics.Enthalpy(masses, tc));
+            transferCaseSource.Clear();
+            transferCylinderSource.Clear();
+        }
+        else
+        {
+            dtT = transferDucts.Rates(y[transferOffset..], rate[transferOffset..],
+                angle, caseDonor, k, transferDonor, transferCylinder,
+                transferCaseSource, transferCylinderSource, out transferWallHeat);
+            transfer = SpeciesThermodynamics.TotalMass(transferCylinderSource[..N]);
+            transferTag = transferCylinderSource[gas.Tag];
+            transferH = transferCylinderSource[gas.Energy];
+        }
         double exhaustMass = SpeciesThermodynamics.TotalMass(exhaustFlux[..N]);
         double exhaustTag = exhaustFlux[gas.Tag];
         double inletMass = SpeciesThermodynamics.TotalMass(reedFlux[..N]);
         if (c.Reed.DynamicLeaf is { } leaf)
         {
-            rate[ReedLiftIndex] = y[ReedVelocityIndex] / dps;
-            rate[ReedVelocityIndex] = ReedDynamics.Acceleration(leaf,
-                new(y[ReedLiftIndex], y[ReedVelocityIndex]), pReed - pk) / dps;
+            // Mesh and structural derivatives are evaluated in seconds here; the
+            // common tail conversion below converts each state rate to per-degree.
+            rate[ReedLiftIndex] = y[ReedVelocityIndex];
+            double acceleration = ReedDynamics.Acceleration(leaf,
+                new(y[ReedLiftIndex], y[ReedVelocityIndex]), pReed - pk);
+            if ((y[ReedLiftIndex] <= 0 && y[ReedVelocityIndex] <= 0 && acceleration < 0) ||
+                (y[ReedLiftIndex] >= leaf.LimitM && y[ReedVelocityIndex] >= 0 && acceleration > 0)) acceleration = 0;
+            rate[ReedVelocityIndex] = acceleration;
+            rate[ReedDissipationIndex] = leaf.ModalDampingNsPerM *
+                y[ReedVelocityIndex] * y[ReedVelocityIndex];
+            // All distributed states (ducts and the modal leaf appended after them)
+            // are converted from per-second to per-degree once in the shared tail.
         }
         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
         for (int i = 0; i < N; i++)
         {
-            double fromTransfer = transfer * (transfer >= 0 ? fractions[i] : masses[i] / mc);
-            double taggedTransfer = transfer >= 0 ? fromTransfer * fk : transfer * y[i] / mc;
+            double fromTransfer = transferDucts is null
+                ? transfer * (transfer >= 0 ? fractions[i] : masses[i] / mc)
+                : transferCylinderSource[i];
+            double taggedTransfer = transferDucts is null
+                ? transfer >= 0 ? fromTransfer * fk : transfer * y[i] / mc
+                : transfer > 1e-15 ? fromTransfer * Fraction(transferTag, transfer) : transfer < -1e-15 ?
+                    fresh > 0 ? transferTag * y[i] / fresh : 0 : 0;
             double taggedExhaust = exhaustMass >= 0 ? exhaustFlux[i] * enteringTag
                 : fresh > 0 ? exhaustTag * y[i] / fresh : 0;
             rate[i] = (taggedTransfer + taggedExhaust) / dps;
             rate[Old + i] = (fromTransfer - taggedTransfer + exhaustFlux[i] - taggedExhaust) / dps;
-            rate[Case + i] = (reedFlux[i] - fromTransfer) / dps;
+            rate[Case + i] = transferDucts is null
+                ? (reedFlux[i] - fromTransfer) / dps
+                : (reedFlux[i] + transferCaseSource[i]) / dps;
             rate[Outer + i] = (outerIntake[i] + outerExhaust[i]) / dps;
         }
         double workC = pc * piston.VolumeDerivativeM3PerDeg, workK = -pk * piston.VolumeDerivativeM3PerDeg;
         double heat = c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(vc, pc, tc, meanSpeed)
             * piston.WettedAreaM2 * (tc - c.Thermal.WallTemperatureK) / dps;
-        rate[Uc] = (transferH + exhaustFlux[gas.Energy]) / dps - workC - heat;
-        rate[Uk] = (reedFlux[gas.Energy] - transferH) / dps - workK;
-        rate[CaseTag] = (reedFlux[gas.Tag] - transferTag) / dps;
+        rate[Uc] = ((transferDucts is null ? transferH : transferCylinderSource[gas.Energy]) + exhaustFlux[gas.Energy]) / dps - workC - heat;
+        rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - workK +
+            (c.Reed.DynamicLeaf is { } activeLeaf
+                ? pk * activeLeaf.EffectivePressureAreaM2 * y[ReedVelocityIndex] / dps : 0);
+        rate[CaseTag] = (reedFlux[gas.Tag] + (transferDucts is null ? -transferTag : transferCaseSource[gas.Tag])) / dps;
         rate[Wc] = workC;
         rate[Wk] = workK;
         rate[Q] = heat;
@@ -194,25 +266,50 @@ public sealed partial class TwoStrokeSimulator
         rate[Short] = Math.Max(0, -exhaustTag) / dps;
         rate[OuterH] = (outerIntake[gas.Energy] + outerExhaust[gas.Energy]) / dps;
         rate[OuterTag] = (outerIntake[gas.Tag] + outerExhaust[gas.Tag]) / dps;
-        rate[DuctHeat] = (intakeHeat + exhaustHeat) / dps;
+        rate[DuctHeat] = (intakeHeat + exhaustHeat + transferWallHeat) / dps;
         for (int i = IntakeOffset; i < rate.Length; i++) rate[i] /= dps;
         sample = new(angle, pc, tc, pk, tk, inletMass, transfer, -exhaustMass, vc, vk, fresh, mc,
             pReed, pExhaust)
         {
             ReedLiftM = c.Reed.DynamicLeaf is null ? 0 : y[ReedLiftIndex],
+            ReedMapCd = reedMapTrace?.MapCd,
+            ReedMapMassResidualKgPerS = reedMapTrace?.MapMassResidualKgPerS,
+            ReedMapCapacityLimited = reedMapTrace?.MapCapacityLimited ?? false,
             ExhaustMapCd = exhaustMapTrace?.MapCd,
-            ExhaustMapMassResidualKgPerS = exhaustMapTrace?.MapMassResidualKgPerS
+            ExhaustMapMassResidualKgPerS = exhaustMapTrace?.MapMassResidualKgPerS,
+            ExhaustMapCapacityLimited = exhaustMapTrace?.MapCapacityLimited ?? false,
+            ReedMapOutOfDomainSamples = reedMapTrace?.MapOutOfDomainSamples ?? 0,
+            ExhaustMapOutOfDomainSamples = exhaustMapTrace?.MapOutOfDomainSamples ?? 0
         };
-        return Math.Min(dtI, dtE) * c.Numerics.Courant * dps;
+        return Math.Min(Math.Min(dtI, dtE), dtT) * c.Numerics.Courant * dps;
     }
 
     private void ProjectReedContact(Span<double> state)
     {
         if (c.Reed.DynamicLeaf is not { } leaf) return;
         double x = state[ReedLiftIndex], v = state[ReedVelocityIndex];
+        double energyBefore = ReedDynamics.StoredEnergy(leaf, new(x, v));
         if (x <= 0) { state[ReedLiftIndex] = 0; if (v < 0) state[ReedVelocityIndex] = 0; }
         else if (x >= leaf.LimitM) { state[ReedLiftIndex] = leaf.LimitM; if (v > 0) state[ReedVelocityIndex] = 0; }
+        if (state[ReedLiftIndex] != x || state[ReedVelocityIndex] != v)
+        {
+            double energyAfter = ReedDynamics.StoredEnergy(leaf,
+                new(state[ReedLiftIndex], state[ReedVelocityIndex]));
+            state[ReedImpactDissipationIndex] += Math.Max(0, energyBefore - energyAfter);
+        }
     }
+
+    private bool ShortenReedImpact(ReadOnlySpan<double> initial, ReadOnlySpan<double> candidate, ref double step)
+    {
+        if (c.Reed.DynamicLeaf is not { } leaf) return false;
+        double x0 = initial[ReedLiftIndex], x1 = candidate[ReedLiftIndex];
+        double fraction = x1 < 0 && x1 < x0 ? (0 - x0) / (x1 - x0) :
+            x1 > leaf.LimitM && x1 > x0 ? (leaf.LimitM - x0) / (x1 - x0) : 1;
+        if (fraction >= 1 || fraction <= 0 || fraction < 1e-4) return false;
+        if (fraction < 1) { step *= Math.Max(fraction, 1e-8); return true; }
+        return false;
+    }
+
 
     internal static double ExhaustFreshFraction(double freshFraction, double extractionRatio) =>
         freshFraction * extractionRatio / (1 - freshFraction + freshFraction * extractionRatio);

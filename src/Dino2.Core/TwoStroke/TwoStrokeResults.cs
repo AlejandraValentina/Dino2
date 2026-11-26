@@ -15,10 +15,28 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     public double? ExhaustMapCd { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ExhaustMapMassResidualKgPerS { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ReedMapCd { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ReedMapMassResidualKgPerS { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReedMapCapacityLimited { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExhaustMapCapacityLimited { get; init; }
+    public int ReedMapOutOfDomainSamples { get; init; }
+    public int ExhaustMapOutOfDomainSamples { get; init; }
 }
 
 public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, double CarbonKg, double HydrogenKg,
-    double OxygenKg, double NitrogenKg, double EnergyJ, double FreshMarkerKg);
+    double OxygenKg, double NitrogenKg, double EnergyJ, double FreshMarkerKg)
+{
+    public double ReedDissipatedEnergyJ { get; init; }
+    public double ReedViscousDissipationJ { get; init; }
+    public double ReedImpactDissipationJ { get; init; }
+    public double ReedEnergyProjectionJ { get; init; }
+    public double ReedEnergyProjectionSignedJ { get; init; }
+    public double DuctWallHeatJ { get; init; }
+}
 
 public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double ShaftPowerW, double ShaftTorqueNm,
     double ImepPa, double BmepPa, double CylinderWorkJ, double CrankcaseWorkJ, double WallHeatJ,
@@ -38,7 +56,20 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
 
 public enum TwoStrokeRunStatus { Periodic, NonConverged, OutsideDomain, NumericalFailure }
 public sealed record TwoStrokeConvergence(int Cycles, double Residual, double? PreviousResidual, string Dominant,
-    int AcceptedSteps, int RejectedSteps);
+    int AcceptedSteps, int RejectedSteps)
+{
+    public double? PeriodTwoResidual { get; init; }
+    public string? PeriodTwoDominant { get; init; }
+    public IReadOnlyList<TwoStrokeCycleDiagnostic> History { get; init; } = [];
+}
+
+public sealed record TwoStrokeCycleDiagnostic(int Cycle, double Residual, double? PeriodTwoResidual,
+    string Dominant, double EscapeEnergyStateDeltaJ, double MaximumEscapeEnergyRelativeDelta, int EscapeEnergyWorstCell,
+    double EscapeMassStateDeltaKg, double EscapeMeanTemperatureDeltaK, double EscapeMeanPressureDeltaPa,
+    double ReedStoredEnergyDeltaJ, double ReedViscousDissipationJ, double ReedImpactDissipationJ,
+    double ReedEnergyProjectionJ, double ReedEnergyProjectionSignedJ,
+    double ExternalEnergyTransferJ, double DuctWallHeatJ,
+    double WholeSystemEnergyResidualUncorrectedJ, double WholeSystemEnergyResidualJ);
 
 public sealed record TwoStrokeRun(int Rpm, TwoStrokePoint? Point, string? Failure, TwoStrokeRunStatus Status,
     TwoStrokeConvergence? Convergence = null);
@@ -95,7 +126,7 @@ public sealed partial class TwoStrokeSimulator
         return results.AsReadOnly();
     }
 
-    private static TwoStrokeRun Solve(TwoStrokeConfiguration configuration, int rpm, bool trace,
+    internal static TwoStrokeRun Solve(TwoStrokeConfiguration configuration, int rpm, bool trace,
         CancellationToken cancellation, double[]? seed, out double[]? periodicState)
     {
         TwoStrokeConvergence? diagnostic = null;
