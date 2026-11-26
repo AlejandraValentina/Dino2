@@ -825,6 +825,44 @@ static void AcousticModelsChecks()
     Check(wall.State.TemperatureK > 350 && wall.State.TemperatureK < 800 && wall.GasToWallJ > 0 &&
         wall.EnvironmentToWallJ < 0, "wall thermal state responds causally to gas heating and environment loss");
     Near(wall.EnergyResidualJ, 0, 5e-12, "wall gas/environment/storage energy closes exactly for a constant-boundary step");
+    foreach (double frequency in new[] { .3, 1d, 3d })
+    {
+        const double gasMean = 800, gasAmplitude = 5, ambient = 300, gasConductance = 12,
+            environmentConductance = 3, wallCapacity = 80;
+        int samplesPerCycle = 1200, warmupCycles = 12;
+        double omega = 2 * Math.PI * frequency, dt = 1 / frequency / samplesPerCycle;
+        double equilibrium = (gasConductance * gasMean + environmentConductance * ambient) /
+            (gasConductance + environmentConductance);
+        var wallState = new WallThermalState(equilibrium);
+        double cosine = 0, sine = 0;
+        for (int sample = 0; sample < samplesPerCycle * (warmupCycles + 1); sample++)
+        {
+            double tMid = (sample + .5) * dt;
+            double gasBoundary = gasMean + gasAmplitude * Math.Cos(omega * tMid);
+            var thermalStep = WallThermalModel.Advance(gasBoundary, ambient, gasConductance,
+                environmentConductance, wallCapacity, wallState, dt);
+            wallState = thermalStep.State;
+            if (sample >= samplesPerCycle * warmupCycles)
+            {
+                double t = (sample + 1) * dt;
+                cosine += (wallState.TemperatureK - equilibrium) * Math.Cos(omega * t);
+                sine += (wallState.TemperatureK - equilibrium) * Math.Sin(omega * t);
+            }
+        }
+        double measuredCos = 2 * cosine / samplesPerCycle, measuredSin = 2 * sine / samplesPerCycle;
+        double measuredMagnitude = Math.Sqrt(measuredCos * measuredCos + measuredSin * measuredSin) / gasAmplitude;
+        double measuredPhase = Math.Atan2(-measuredSin, measuredCos);
+        double expectedMagnitude = gasConductance / Math.Sqrt(Math.Pow(gasConductance + environmentConductance, 2) +
+            Math.Pow(omega * wallCapacity, 2));
+        double expectedPhase = -Math.Atan2(omega * wallCapacity, gasConductance + environmentConductance);
+        Near(measuredMagnitude, expectedMagnitude, 2e-5,
+            $"pulsating wall thermal amplitude response at {frequency} Hz");
+        Near(measuredPhase, expectedPhase, 2e-5,
+            $"pulsating wall thermal phase response at {frequency} Hz");
+        Console.WriteLine($"15D wall harmonic f={frequency:F1} Hz measured_gain={measuredMagnitude:F8} " +
+            $"reference_gain={expectedMagnitude:F8} measured_phase_deg={measuredPhase * 180 / Math.PI:F6} " +
+            $"reference_phase_deg={expectedPhase * 180 / Math.PI:F6}");
+    }
     Console.WriteLine($"PASS 15D acoustic references: |R|={AcousticModels.PressureReflectionCoefficient(unflanged).Magnitude:F6}; " +
         $"input={inputWork:E4} J stored={state.StoredEnergyJ:E4} J dissipated={dissipated:E4} J; " +
         $"wall_T={wall.State.TemperatureK:F2} K wall_residual={wall.EnergyResidualJ:E3} J");
