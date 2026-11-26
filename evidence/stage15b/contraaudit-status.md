@@ -1,6 +1,6 @@
 # Matriz de cierre de contraauditoría y alcance Stage 15
 
-Estado de trabajo posterior a `ab50a04` (2026-11-26); los experimentos de continuación se retienen en `physical-model-campaign.txt`. “Parcial” y “abierto” no son criterios de aceptación; indican trabajo que falta antes de declarar **STAGE 15 VERIFIED WITHIN DECLARED DOMAIN / READY FOR STAGE 16**.
+Estado de trabajo posterior a `6501049` (2026-11-26); los experimentos de continuación se retienen en `physical-model-campaign.txt` y `stage15-full-verification.log`. “Parcial” y “abierto” no son criterios de aceptación; indican trabajo que falta antes de declarar **STAGE 15 VERIFIED WITHIN DECLARED DOMAIN / READY FOR STAGE 16**.
 
 | Hallazgo | Resolución actual | Prueba reproducible | Estado / trabajo restante |
 |---|---|---|---|
