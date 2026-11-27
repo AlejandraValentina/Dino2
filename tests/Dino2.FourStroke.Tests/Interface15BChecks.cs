@@ -73,6 +73,21 @@ internal static class Interface15BChecks
         catch (ArgumentException) { }
         Console.WriteLine("PASS prescribed port area: unique bounded bilinear area, forward/reverse flux, malformed capacity rejected");
 
+        pipe = gas.Encode(pipeValues, Perfect, 150000, 400, -5, .1);
+        reservoir = gas.Encode(reservoirValues, Perfect, 120000, 300, 0, .2);
+        PortBoundary.MappedFlux(gas, .001, .0006, .0006, .65, "curtain_area",
+            DischargeMap.EquivalentCapacityModel, forward, reverse, true, reservoirValues, reservoir,
+            pipeValues, pipe, flux, out var certified);
+        Check(certified is { MapUniquenessCertified: true, FlowFromReservoir: false, MapCapacityLimited: false },
+            "a calorically perfect unchoked rarefaction has a certified implicit root");
+        VerifyIndependent(gas, reverse, false, reservoir, pipe, flux, certified!.Value);
+        PortBoundary.MappedFlux(gas, .001, .000001, .0006, .65, "curtain_area",
+            DischargeMap.EquivalentCapacityModel, forward, reverse, true, reservoirValues, reservoir,
+            pipeValues, pipe, flux, out var certifiedLimit);
+        Check(certifiedLimit is { MapUniquenessCertified: true, MapCapacityLimited: true, MapMassResidualKgPerS: < 0 },
+            "the monotone branch certifies a capacity deficit at the positive upper bound");
+        Console.WriteLine("PASS implicit monotone port capacity: subsonic expansion root and certified saturation");
+
         Console.WriteLine("PASS ports-v4 mapped Cd: implicit accepted-state pressure ratio, forward/reverse, independent mass/enthalpy checks, explicit coverage rejection");
     }
 

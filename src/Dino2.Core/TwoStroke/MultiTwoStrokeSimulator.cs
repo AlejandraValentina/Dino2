@@ -180,7 +180,8 @@ public sealed partial class TwoStrokeSimulator
                 previous = error;
                 periodicStreak = error <= c.Numerics.PeriodicTolerance ? periodicStreak + 1 : 0;
                 if (shooting)
-                    alternatingStreak = periodTwo <= c.Numerics.PeriodicTolerance && error > c.Numerics.PeriodicTolerance
+                    alternatingStreak = periodTwo <= Math.Min(c.Numerics.PeriodicTolerance, .25 * error) &&
+                        error > 2 * c.Numerics.PeriodicTolerance
                         ? alternatingStreak + 1 : 0;
                 if (periodicStreak >= verification) return Finish();
                 before.CopyTo(twoCyclesAgo, 0);

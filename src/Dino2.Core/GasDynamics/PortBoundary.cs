@@ -16,6 +16,7 @@ internal readonly record struct PortTrace(double ThroatPressurePa, double Throat
     internal int MapIterations { get; init; }
     internal int MapOutOfDomainSamples { get; init; }
     internal bool MapCapacityLimited { get; init; }
+    internal bool MapUniquenessCertified { get; init; }
 }
 
 internal static partial class PortBoundary
@@ -104,6 +105,9 @@ internal static partial class PortBoundary
         if (string.Equals((forwardMap ?? reverseMap)!.Metadata.CompatibleModel, DischargeMap.PrescribedAreaModel,
             StringComparison.OrdinalIgnoreCase))
             return PrescribedAreaFlux(gas, totalArea, maximumOpenArea, referenceAreaM2, normalizedOpening,
+                forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, flux, out trace);
+        if (InMonotoneReverseDomain(gas, reservoir, pipe))
+            return MonotoneReverseMappedFlux(gas, totalArea, maximumOpenArea, referenceAreaM2, normalizedOpening,
                 forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, flux, out trace);
 
         double noFlowPressure = Flux(gas, totalArea, maximumOpenArea, chamber, reservoir, edge, pipe, flux, out var noFlowTrace);
@@ -238,7 +242,7 @@ internal static partial class PortBoundary
         double pressure = Flux(gas, totalArea, area, chamber, reservoir, edge, pipe, flux, out trace);
         if (trace is not { } face || face.FlowFromReservoir != feeding)
             throw new ModelDomainException("La solución de área prescrita debe conservar el sentido de la onda de pared.");
-        trace = face with { MapCd = cd, MapEffectiveAreaM2 = area };
+        trace = face with { MapCd = cd, MapEffectiveAreaM2 = area, MapUniquenessCertified = true };
         return pressure;
     }
 

@@ -17,6 +17,7 @@ public sealed partial class TwoStrokeSimulator
             double[]? proposal = null;
             int acceptedRestarts = 0, rejectedRestarts = 0, invalid = 0;
             bool alternating = false;
+            double trialThreshold = double.PositiveInfinity;
 
             while (cycle < c.Numerics.MaximumCycles)
             {
@@ -34,7 +35,7 @@ public sealed partial class TwoStrokeSimulator
                 {
                     rejectedTrial = true;
                 }
-                if (restart && (rejectedTrial || (point is null && Diagnostic!.Residual >= .9 * last!.Residual)))
+                if (restart && (rejectedTrial || (point is null && Diagnostic!.Residual >= trialThreshold)))
                 {
                     rejectedRestarts++;
                     RestoreShootingState(state);
@@ -61,7 +62,11 @@ public sealed partial class TwoStrokeSimulator
                 if (!alternating && !restart && periodicStreak == 0 && cycle + blockSize <= c.Numerics.MaximumCycles)
                 {
                     memory.Add(start, state);
-                    if (memory.TryExtrapolate(out var extrapolated))
+                    double current = Diagnostic!.Residual;
+                    double predicted = last is { Residual: > 0 } && current < last.Residual
+                        ? current * (current / last.Residual) : current;
+                    trialThreshold = Math.Min(.9 * current, predicted);
+                    if (predicted > c.Numerics.PeriodicTolerance && memory.TryExtrapolate(out var extrapolated))
                     {
                         proposal = ValidateProposal(state, extrapolated);
                         if (proposal is null)
