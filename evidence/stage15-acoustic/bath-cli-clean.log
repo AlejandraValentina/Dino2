@@ -1,0 +1,15 @@
+  Determinando los proyectos que se van a restaurar...
+  Se ha restaurado E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Core\Dino2.Core.csproj (en 93 ms).
+  Se ha restaurado E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Storage\Dino2.Storage.csproj (en 103 ms).
+  1 de 3 proyectos están actualizados para la restauración.
+  Dino2.Core -> E:\dino2-science\artifacts\stage15-clean-cli\Dino2.Core.dll
+  Dino2.Storage -> E:\dino2-science\artifacts\stage15-clean-cli\Dino2.Storage.dll
+  Dino2.Cli -> E:\dino2-science\artifacts\stage15-clean-cli\Dino2.Cli.dll
+
+Compilación correcta.
+    0 Advertencia(s)
+    0 Errores
+
+Tiempo transcurrido 00:00:03.66
+4000: periodic; W=-61.42 W; cycles=107
+CLI_EXIT=0

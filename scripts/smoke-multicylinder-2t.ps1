@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Application,
     [Parameter(Mandatory)][string]$Destination,
     [switch]$SkipResolution,
-    [switch]$Physical
+    [switch]$Physical,
+    [string]$RadiatingProject
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -109,6 +110,33 @@ try {
             }
         }
     } 'ventana multicilíndrica 2T'
+    if ($RadiatingProject) {
+        $radiatingCurve = Join-Path $output 'radiating-curve.csv'
+        $radiatingTrace = Join-Path $output 'radiating-trace.csv'
+        foreach ($target in $radiatingCurve, $radiatingTrace) {
+            if (Test-Path -LiteralPath $target) { throw "Ya existe evidencia: $target" }
+        }
+        File-Dialog 'M2Open' (Resolve-Path -LiteralPath $RadiatingProject).Path
+        $null = Status 'Proyecto 2T multicilíndrico abierto'
+        File-Dialog 'M2Export' $radiatingCurve
+        $null = Status 'CSV exportado'
+        Tab 'Ciclo y barrido'
+        File-Dialog 'M2Trace' $radiatingTrace
+        $null = Status 'CSV exportado'
+        $rows = @(Get-Content -LiteralPath $radiatingCurve | Where-Object { $_ -notlike '#*' } | ConvertFrom-Csv)
+        if ($rows.Count -ne 1 -or $rows[0].status -ne 'Periodic' -or
+            [double]$rows[0].periodic_error -gt 2e-5 -or [double]$rows[0].radiated_acoustic_energy_J -le 0 -or
+            !(Select-String -Quiet -LiteralPath $radiatingTrace -Pattern 'incident_acoustic_pressure_Pa')) {
+            throw 'El portable no recuperó el resultado periódico con traza de la boca radiativa.'
+        }
+        $process.Refresh()
+        $runtime = ($process.Modules | Where-Object ModuleName -eq 'coreclr.dll' | Select-Object -First 1).FileName
+        if (!(Split-Path -Parent $runtime).Equals((Split-Path -Parent $exe), [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Runtime fuera del portable: $runtime"
+        }
+        "PASS proyecto periódico radiativo reabierto, curva y traza de la boca exportadas ($runtime)"
+        return
+    }
     File-Dialog 'M2Open' $fixture
     $null = Status 'Proyecto 2T multicilíndrico abierto'
     Click 'M2Run'

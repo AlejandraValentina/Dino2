@@ -1,5 +1,5 @@
 # Exercises the actual self-contained entry point using Windows UI Automation.
-param([string]$Application = 'artifacts/win-x64/Dino2.Desktop.exe')
+param([string]$Application = 'artifacts/win-x64/Dino2.Desktop.exe', [string]$ProjectOutput)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient
@@ -89,6 +89,64 @@ try {
     if (!$status.StartsWith('11/11 RPM') -or $status -notmatch 'CFL 0[.,]2' -or $status -notmatch 'paso máximo 0[.,]15' -or
         $status -notmatch 'tolerancia periódica 1E-06') { throw "Cobertura o controles 1D incorrectos: $status" }
     Write-Output "PASS published 1D calculation: $status"
+    if ($ProjectOutput) {
+        $output = [IO.Path]::GetFullPath($ProjectOutput)
+        New-Item -ItemType Directory -Force -Path $output | Out-Null
+        $project = Join-Path $output 'motor-4t.json'
+        $curve = Join-Path $output 'motor-4t.csv'
+        $trace = Join-Path $output 'motor-4t.trace.csv'
+        foreach ($target in $project, $curve, $trace) {
+            if (Test-Path -LiteralPath $target) { throw "Existing smoke evidence: $target" }
+        }
+        function Find-Button([string]$name) {
+            $condition = [System.Windows.Automation.AndCondition]::new(
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::NameProperty, $name),
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::Button))
+            $button = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($null -eq $button) { throw "Missing button: $name" }
+            return $button
+        }
+        function Choose-File($button, [string]$path, [string]$expectedStatus) {
+            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $deadline = [DateTime]::UtcNow.AddSeconds(15)
+            $dialog = [IntPtr]::Zero
+            do {
+                foreach ($thread in $applicationProcess.Threads) {
+                    foreach ($handle in [DialogWindows]::Find([uint32]$thread.Id)) {
+                        $edit = [DialogWindows]::Child($handle, 'Edit', 1001)
+                        if ($edit -eq [IntPtr]::Zero) { continue }
+                        [DialogWindows]::SetFilename($edit, $path)
+                        if ([DialogWindows]::Text($edit) -ceq $path) { $dialog = $handle }
+                    }
+                }
+                if ($dialog -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 100 }
+            } while ($dialog -eq [IntPtr]::Zero -and [DateTime]::UtcNow -lt $deadline)
+            if ($dialog -eq [IntPtr]::Zero) { throw "File dialog not found for $path" }
+            $confirm = [DialogWindows]::Child($dialog, 'Button', 1)
+            if ($confirm -eq [IntPtr]::Zero) { throw "File dialog confirmation not found for $path" }
+            [DialogWindows]::Confirm($dialog, $confirm)
+            $deadline = [DateTime]::UtcNow.AddSeconds(15)
+            do {
+                Start-Sleep -Milliseconds 100
+                $message = (Find-Control 'Status').Current.Name
+                if ($message.StartsWith('No se completó')) { throw $message }
+            } while (!$message.StartsWith($expectedStatus) -and [DateTime]::UtcNow -lt $deadline)
+            if (!$message.StartsWith($expectedStatus)) { throw "Expected $expectedStatus for $path, found $message" }
+        }
+        Choose-File (Find-Control 'ExportButton') $curve 'Se exportaron curvas'
+        if (!(Test-Path -LiteralPath $curve) -or !(Test-Path -LiteralPath $trace)) {
+            throw 'Published 4T export did not create the sweep and the trace.'
+        }
+        Choose-File (Find-Button 'Guardar proyecto…') $project 'Proyecto guardado'
+        Choose-File (Find-Button 'Abrir…') $project 'Proyecto recuperado'
+        $selection = (Find-Control 'PhysicsModel').GetCurrentPattern(
+            [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+        if (!$selection[0].Current.Name.Contains('MUSCL')) { throw 'Saved model was not restored.' }
+        Write-Output "PASS portable 4T advanced project save, reopen and CSV curve/trace: $output"
+    }
 }
 finally {
     $applicationProcess.Refresh()

@@ -1,0 +1,18 @@
+BUILD_COMMIT=4654f84c14eebbf1321618e147afa964f51b6b25
+  Determinando los proyectos que se van a restaurar...
+  Se ha restaurado E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Storage\Dino2.Storage.csproj (en 1,17 s).
+  Se ha restaurado E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Core\Dino2.Core.csproj (en 1,17 s).
+  Se ha restaurado E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Desktop\Dino2.Desktop.csproj (en 1,17 s).
+  Dino2.Core -> E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Core\bin\Release\net10.0\Dino2.Core.dll
+  Dino2.Storage -> E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Storage\bin\Release\net10.0\Dino2.Storage.dll
+  Dino2.Desktop -> E:\dino2-science\artifacts\acoustic-verify-tree\src\Dino2.Desktop\bin\Release\net10.0-windows\win-x64\Dino2.Desktop.dll
+  Dino2.Desktop -> E:\dino2-science\artifacts\stage15-final-win-x64\
+Distribucion: E:\dino2-science\artifacts\Dino2-stage15-win-x64.zip. Ejecutar Dino2.Desktop.exe tras extraer todo el ZIP.
+
+Algorithm : SHA256
+Hash      : 1EC6A9827F781DD35A21730D771221E82BD7827C137B72D04C810E7250205865
+Path      : E:\dino2-science\artifacts\Dino2-stage15-win-x64.zip
+
+
+EXTRACTED=E:\dino2-science\artifacts\stage15-final-extracted
+PUBLISH_EXIT=0

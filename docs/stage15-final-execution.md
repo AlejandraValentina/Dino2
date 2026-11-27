@@ -2,6 +2,8 @@
 
 ## Seguimiento desde `78ec0ce`
 
+**STAGE 15 VERIFIED WITHIN DECLARED DOMAIN / READY FOR STAGE 16**
+
 La causa del residuo histórico quedó reproducida en la revisión de producción anterior. La norma `0,218741053` pertenecía al caudal de memoria de la carga. La característica usaba la impedancia volumétrica con una velocidad lineal. La revisión `bad2338` usa el caudal volumétrico y el flujo único de la cara exterior, aplica donantes según el sentido e integra el impulso del soporte del escape común. `2d305cd` incorpora la traza angular de la boca y su exportación. El espectro se calcula a partir de la presión incidente sin componente continua.
 
 La red 2T motorizada de dos cilindros, con arrastre seco y escape con baño térmico prescrito, convergió en marcha convencional. El control mantuvo la misma geometría, temperaturas de depósitos, pared, Cd y fase que el caso radiativo. La transición partió del estado completo del control en su sección de retorno y estableció la memoria de la carga con la característica incidente en esa fase. La comparación larga con acondicionador, la comparación compacta con baño de 514 K y los casos de enfriamiento fuera de dominio se documentan en [los resultados acústicos](../evidence/stage15-acoustic/README.md).
@@ -11,6 +13,14 @@ El criterio acústico queda satisfecho para el banco preacondicionado, con resid
 La revisión de la matriz recupera los contrastes del factorial archivado y exige ahora `2e-5` durante cinco vueltas en las campañas de contacto de polímero de dos y cuatro cilindros, las tres mallas y el caso reservado con tope. La matriz mantiene la chapa de acero como caso adversarial. La calibración experimental de Cd, trazadores, láminas, pared e impedancia conserva su asignación a etapa 16. [Matriz y bancos de la revisión](../evidence/stage15-acoustic/README.md).
 
 `scripts/verify.ps1` terminó con `VERIFY_EXIT=0` en la revisión de código `2d305cd0f314066494bf21e235c052cfa2f76df8`. La evidencia incluye Core, 4T, combustión reactiva, estudios, 2T, redes multicilíndricas, Desktop y CLI. [Regresión integral](../evidence/stage15-acoustic/verify-delivery.log).
+
+### Portable y verificación desde el ZIP
+
+La compilación autocontenida Windows x64 se generó mediante `scripts/publish.ps1` desde el árbol limpio `4654f84c14eebbf1321618e147afa964f51b6b25`, con el mismo código de producción que `2d305cd`. El ZIP se encuentra en `E:\dino2-science\artifacts\Dino2-stage15-win-x64.zip`. SHA-256 `1EC6A9827F781DD35A21730D771221E82BD7827C137B72D04C810E7250205865`. El paquete provisional anterior sigue archivado con su hash original. [Compilación y extracción](../evidence/stage15-acoustic/publish.log).
+
+Desde `artifacts/stage15-final-extracted` se verificaron el motor 4T, Otto y 4T MUSCL con ports-v4, el motor 2T, redes 4T y 2T físicas, guardar y reabrir configuraciones y estudios, contrastes A/B y exportaciones de curvas y trazas CSV. El proceso cargó `coreclr.dll` de la carpeta extraída. Desktop también reabrió el proyecto radiativo precalculado y exportó la traza de boca. La CLI compilada desde la misma revisión limpia ejecutó el reinicio periódico. [4T](../evidence/stage15-acoustic/portable-4t.log) · [2T](../evidence/stage15-acoustic/portable-2t.log) · [red 4T](../evidence/stage15-acoustic/portable-multi-4t.log) · [red 2T](../evidence/stage15-acoustic/portable-multi-2t.log) · [estudios 4T](../evidence/stage15-acoustic/portable-studies.log) · [reapertura radiativa](../evidence/stage15-acoustic/portable-radiating.log) · [reinicio por CLI](../evidence/stage15-acoustic/bath-cli-clean.log).
+
+Los recorridos se pueden repetir pasando la ruta absoluta del ejecutable extraído a `scripts/smoke-publish.ps1` con `-ProjectOutput`, `scripts/smoke-two-stroke.ps1` con `-VerifyDomain`, `scripts/smoke-multicylinder-2t.ps1` con `-Physical` y un `-Destination` nuevo, `scripts/smoke-multicylinder.ps1` con un `-Destination` nuevo y `scripts/smoke-studies.ps1`. El recorrido radiativo usa `scripts/smoke-multicylinder-2t.ps1 -RadiatingProject evidence/stage15-acoustic/bath-radiating.json` con un destino nuevo. [Manifiesto SHA-256](../evidence/stage15-acoustic/SHA256SUMS.txt).
 
 ### Registro histórico de `a0522a2`
 

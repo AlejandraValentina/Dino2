@@ -1,0 +1,6 @@
+PASS portable study executes sampled curves: Estudio completo · 4/4 casos · 2,53 s
+PASS portable numerical comparison: Contraste finalizado · 2,81 s
+PASS portable study save, reopen and CSV export
+PASS portable applies selected B and solves it; runtime: E:\dino2-science\artifacts\stage15-final-extracted\coreclr.dll
+Evidence: E:\dino2-science\artifacts\stage5-native\fdc26a86cf624c7fa55434563226fd5b
+SMOKE_EXIT=0

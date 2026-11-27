@@ -1,0 +1,7 @@
+PASS portable 4T/2T selection, simulated curve and immutable baseline
+PASS portable 2T study execution, save, reopen and CSV
+PASS portable applies B, reruns, reopens A/B and exports curves and cycle
+PASS portable reports inadmissible RPM and keeps the converged point
+PASS portable cancellation and bundled runtime: E:\dino2-science\artifacts\stage15-final-extracted\coreclr.dll
+Evidence: E:\dino2-science\artifacts\stage6-native\09bcbb3a1fa24e6b9edc2709846fec06
+SMOKE_EXIT=0

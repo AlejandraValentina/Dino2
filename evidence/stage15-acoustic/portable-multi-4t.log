@@ -1,0 +1,31 @@
+4000 RPM · 2 cilindros
+4000 RPM · ciclo 5 · periodicidad 3,93E-003
+Cálculo completado · 1/1 RPM periódicas · 2,69 s
+Configuración y curva guardadas como A.
+4000 RPM · 2 cilindros
+4000 RPM · ciclo 5 · periodicidad 2,32E-003
+4000 RPM · ciclo 10 · periodicidad 9,53E-004
+4000 RPM · ciclo 15 · periodicidad 3,39E-004
+Cálculo completado · 1/1 RPM periódicas · 3,16 s
+Contraste · resolución ×1
+Contraste · resolución ×2
+Contraste · resolución ×4
+4000 RPM · B inferior en la resolución verificada.
+CSV exportado.
+CSV exportado.
+Estudio · 2/3 · caso 1
+Estudio completado · 3 casos · 5,93 s.
+Proyecto multicilíndrico guardado.
+Proyecto multicilíndrico guardado.
+Proyecto multicilíndrico abierto. Compilación 1.0.0+4654f84c14eebbf1321618e147afa964f51b6b25 · árbol clean · four-stroke-isooctane-ducts-v4-muscl-pressure-boundary-ports-v4-network-recovery-v1 · 2026-11-27 17:48:48Z.
+CSV exportado.
+Caso 1 aplicado como B. Simulá para inspeccionar su ciclo y compararlo con A.
+Cancelado. Se conservan los resultados anteriores.
+PASS Cálculo completado · 1/1 RPM periódicas · 2,69 s
+PASS Cálculo completado · 1/1 RPM periódicas · 3,16 s
+PASS 4000 RPM · B inferior en la resolución verificada.
+Contraste nativo: 116.2396271 s
+PASS Estudio completado · 3 casos · 5,93 s.
+PASS portable: ciclo, archivos, A/B, estudio, aplicar B, cancelar y runtime incluido (E:\dino2-science\artifacts\stage15-final-extracted\coreclr.dll)
+Evidencia: E:\dino2-science\artifacts\stage15-extracted-smoke\multi-4t
+SMOKE_EXIT=0
