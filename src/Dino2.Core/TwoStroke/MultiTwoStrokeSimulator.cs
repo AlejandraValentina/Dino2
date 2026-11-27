@@ -46,6 +46,7 @@ public sealed partial class TwoStrokeSimulator
                 {
                     CycleConvergenceException => TwoStrokeRunStatus.NonConverged,
                     ModelDomainException => TwoStrokeRunStatus.OutsideDomain,
+                    WorkBudgetExceededException => TwoStrokeRunStatus.WorkBudgetExceeded,
                     _ => TwoStrokeRunStatus.NumericalFailure
                 };
                 run = new(rpm, status, null, ex.Message, cycle?.Diagnostic, timer.Elapsed.TotalMilliseconds);
@@ -227,7 +228,7 @@ public sealed partial class TwoStrokeSimulator
                 while (angle < end - 1e-10)
                 {
                     if ((steps & 31) == 0) token.ThrowIfCancellationRequested();
-                    if (accepted + rejected > 2_000_000) throw new NumericalStateException("Se excedió el límite de pasos acoplados.");
+                    if (accepted + rejected > 2_000_000) throw new WorkBudgetExceededException("Se agotó el presupuesto de 2.000.000 de intentos de paso acoplados; se conserva el último estado completo.");
                     double time = Rates(angle - start, y, k1, first);
                     if (capture && angle >= nextSample)
                     {
@@ -255,10 +256,17 @@ public sealed partial class TwoStrokeSimulator
                             if (step <= limit)
                             {
                                 for (int i = 0; i < y.Length; i++) candidate[i] = y[i] + step * .5 * (k1[i] + k2[i]);
-                                bool contactShortened = false;
+                                // Locate every member's event against the same Heun candidate.
+                                // Sequentially shortening `step` makes simultaneous contacts
+                                // depend on member order (e.g. 0.5 then 0.8 incorrectly gives 0.4).
+                                double eventFraction = 1;
                                 foreach (var member in members)
-                                    contactShortened |= member.Cylinder.ShortenReedImpact(member.State(y), member.State(candidate), ref step);
-                                if (contactShortened) { rejected++; continue; }
+                                {
+                                    double candidateStep = step;
+                                    if (member.Cylinder.ShortenReedImpact(member.State(y), member.State(candidate), ref candidateStep))
+                                        eventFraction = Math.Min(eventFraction, candidateStep / step);
+                                }
+                                if (eventFraction < 1) { step *= eventFraction; rejected++; continue; }
                                 if (c.Reed.DynamicLeaf is { } energyLeaf)
                                 {
                                     for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)

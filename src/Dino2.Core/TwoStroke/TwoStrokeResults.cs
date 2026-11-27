@@ -60,7 +60,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public double FreshAccountingResidualKg => FreshTrappedKg - NetFreshTransferKg + NetFreshExhaustKg;
 }
 
-public enum TwoStrokeRunStatus { Periodic, NonConverged, OutsideDomain, NumericalFailure }
+public enum TwoStrokeRunStatus { Periodic, NonConverged, OutsideDomain, NumericalFailure, WorkBudgetExceeded }
+public sealed class WorkBudgetExceededException(string message) : ArithmeticException(message);
 public sealed record TwoStrokeConvergence(int Cycles, double Residual, double? PreviousResidual, string Dominant,
     int AcceptedSteps, int RejectedSteps)
 {

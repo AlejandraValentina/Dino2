@@ -69,6 +69,7 @@ public sealed class MultiTwoStrokeStudy
                     null => StudyStatus.Completed,
                     TwoStrokeRunStatus.NonConverged => StudyStatus.NonConverged,
                     TwoStrokeRunStatus.OutsideDomain => StudyStatus.Inadmissible,
+                    TwoStrokeRunStatus.WorkBudgetExceeded => StudyStatus.NonConverged,
                     _ => StudyStatus.NumericalFailure
                 };
                 evaluation = new(variant.Id, status, curve, failure?.Failure, elapsed.Elapsed.TotalMilliseconds);
