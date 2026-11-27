@@ -1,0 +1,3 @@
+status=Periodic; rpm=4000; steel=False; coupled=False; mesh=1; phase2_deg=180; jet_access=0; thermal=True; density_factor=0.85; reed_work_length_m=0; cycles=58; tolerance=2E-05; verification=5; shooting=; n1=2.03022011E-006; n2=2.75790173E-006; dominant=cilindro 1 · escape · celda 8 · marcador fresco; elapsed_ms=18489.2; allocated_bytes=951136; peak_rss_bytes=31277056; accepted_steps=77001; rejected_steps=1293; cell_evaluations=13666048; power_w=6708.758303862334; balance_j=1.16488243E-012; mass_kg=-1.77397381E-018; failure=
+cylinder=1; lift_m=1.91541480E-003; pressure_pa=4.77589368E+006; fresh_kg=6.74792163E-005; jet_to_exhaust_peak_kg_s=
+cylinder=2; lift_m=1.91541242E-003; pressure_pa=4.77589208E+006; fresh_kg=6.74792279E-005; jet_to_exhaust_peak_kg_s=

@@ -2,6 +2,8 @@
 
 Estado al 27 de noviembre de 2026 en la rama `stage15b/science`. La verificación de componentes y el cierre de la Etapa 15 tienen criterios distintos. Este informe conserva la matriz histórica de contraauditoría y registra la nueva evidencia sobre ella.
 
+La campaña posterior amplía la evidencia con disparo multicilíndrico, tres mallas de lámina de polímero, el factorial de barrido y pared y los dominios matemáticos de descarga. [Verificación de redes y dominios de componentes](etapa15-redes-y-dominios.md)
+
 ## Periodicidad de la lámina
 
 Se usa Anderson tipo II sobre el operador de doce ciclos convencionales, con cuatro direcciones de memoria, mínimos cuadrados reortogonalizados y cotas de rango, coeficientes y tamaño de la corrección. Las iteraciones de Aitken o extrapolación escalar sólo modelan una tasa de decaimiento. Los inventarios de transfer, cárter y escape dominaron en instantes distintos. Newton–Krylov exigiría evaluaciones para los productos Jacobiano–vector y control específico del ruido producido por cambios de contacto, limitador y rama de interfaz. Anderson permite iniciar la investigación sin derivar esos eventos. La memoria y el trabajo algebraico crecen linealmente con la dimensión del estado a profundidad fija. [Walker y Ni](https://doi.org/10.1137/10078356X) · [Toth y Kelley](https://doi.org/10.1137/130919398)

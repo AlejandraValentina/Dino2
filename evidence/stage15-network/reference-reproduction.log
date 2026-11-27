@@ -1,0 +1,4 @@
+cylinder=1; return_samples=39; direct_jet_fresh_out_kg=1.082136267e-05
+cylinder=2; return_samples=44; direct_jet_fresh_out_kg=1.396561453e-05
+independent_reference_max_absolute_difference=0
+independent_reference_sha256=c6120042e34cd6e51e084e0ebd3948f40713b899076c70f76b7020fcf218022a

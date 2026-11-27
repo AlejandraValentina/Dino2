@@ -43,5 +43,5 @@ Las instrucciones de empaquetado, capturas, cifras de rendimiento y estados de i
 | 6 | [Primera entrega 2T](etapa6.md) |
 | 7 | [Consolidación 2T, barrido RPM y validación posible](etapa7.md) |
 | 14C | [Contrato de interfaces y verificación adversarial](etapa14c.md) |
-| 15 | [Avance de cierre científico y dominio verificado](etapa15-cierre-cientifico.md) |
+| 15 | [Avance de cierre científico](etapa15-cierre-cientifico.md) · [Redes y dominios verificados](etapa15-redes-y-dominios.md) |
 | Evolución | [Decisiones anteriores y transición de modelos](evolucion.md) |
