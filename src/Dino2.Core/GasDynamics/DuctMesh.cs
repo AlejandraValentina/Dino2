@@ -265,6 +265,28 @@ internal sealed partial class DuctMesh
     internal double ReservoirArea => area[0];
     internal double Volume(int cell) => volume[cell];
 
+    // Used on the intake mesh, whose diameter is linear inside every cell.
+    internal void AddValvePower(Span<double> rates, double power, double supportLength)
+    {
+        if (supportLength <= Dx)
+        {
+            rates[(Cells - 1) * equation.Size + equation.Energy] += power / volume[^1];
+            return;
+        }
+
+        int start = Math.Max(0, Cells - (int)Math.Ceiling(supportLength / Dx));
+        double partialLength = Math.Clamp(supportLength - (Cells - start - 1) * Dx, 0, Dx);
+        double rightRadius = Math.Sqrt(area[start + 1]);
+        double leftRadius = rightRadius + (Math.Sqrt(area[start]) - rightRadius) * partialLength / Dx;
+        double overlap = partialLength * (leftRadius * leftRadius + leftRadius * rightRadius + rightRadius * rightRadius) / 3;
+        double supportVolume = overlap;
+        for (int cell = start + 1; cell < Cells; cell++) supportVolume += volume[cell];
+        double densityRate = power / supportVolume;
+        rates[start * equation.Size + equation.Energy] += densityRate * overlap / volume[start];
+        for (int cell = start + 1; cell < Cells; cell++)
+            rates[cell * equation.Size + equation.Energy] += densityRate;
+    }
+
     internal DuctMesh(DuctGeometry geometry, GasEquation equation, DuctScheme scheme = DuctScheme.FirstOrder,
         bool boundedPassiveTag = false, bool dynamicWall = false)
     {

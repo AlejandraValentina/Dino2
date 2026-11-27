@@ -157,6 +157,8 @@ public partial class TwoStrokeWindow
         Add(reed, "Conductancia lineal al ambiente de admisión [W/(m·K)]",
             c => c.IntakeDuct.Wall?.ThermalCapacity?.AmbientConductanceWPerMK ?? 0,
             (c,v) => c with { IntakeDuct = c.IntakeDuct with { Wall = WallConductance(c.IntakeDuct.Wall, v) } });
+        Add(reed, "Longitud de trabajo de lámina [mm] · 0 celda terminal",
+            c => c.ReedWorkLengthM * 1000, (c,v) => c with { ReedWorkLengthM = v / 1000 });
         Add(exhaust, "Rugosidad de expansión [µm] · −1 omite pared", c => c.Expansion.Wall is { } w ? w.RoughnessM * 1e6 : -1,
             (c,v) => c with { Expansion = c.Expansion with { Wall = WallRoughness(c.Expansion.Wall, v) } });
         Add(exhaust, "Pared de expansión [K] · 0 adiabática", c => c.Expansion.Wall?.TemperatureK ?? 0,

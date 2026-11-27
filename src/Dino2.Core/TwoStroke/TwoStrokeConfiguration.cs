@@ -210,6 +210,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public TransferDuctSet? IndependentTransfers { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeScavenging? Scavenging { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReedWorkLengthM { get; init; }
     [JsonIgnore]
     public string Stage15BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
         (IndependentTransfers is null ? "" : "-transfer-1d-faces-v2") +
@@ -221,7 +223,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true
             ? "-cell-wall-v1" : "") +
         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
-        (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "");
+        (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
+        (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -289,6 +292,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Reed.OpeningPressurePa, 0, 3000, "Umbral de láminas");
         Check(Reed.Cd, .1, 1, "Cd de láminas");
         Reed.DynamicLeaf?.Validate();
+        if (!(ReedWorkLengthM >= 0 && ReedWorkLengthM <= IntakeDuct.LengthM) ||
+            (ReedWorkLengthM > 0 && Reed.DynamicLeaf is null))
+            throw new ArgumentException("La longitud de trabajo de lámina debe caber en la admisión y requiere una lámina dinámica.");
         if (Scavenging is { } scavenging)
         {
             Check(scavenging.JetMixingTimeS, 1e-5, .1, "Tiempo de mezcla jet–masa");

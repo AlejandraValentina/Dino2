@@ -4,7 +4,7 @@ using Dino2.Core.Thermochemistry;
 namespace Dino2.Core.TwoStroke;
 
 internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] ghost, GasState reservoir,
-    ExteriorBoundary boundaryMode, TwoStrokeProfile? profile)
+    ExteriorBoundary boundaryMode, TwoStrokeProfile? profile, double reedWorkLength = 0)
 {
     internal int Size => mesh.Size;
     internal int GasSize => mesh.GasSize;
@@ -27,7 +27,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
 
     internal static TwoStrokeDuct Intake(TwoStrokeConfiguration c, GasEquation gas, double[] fractions, TwoStrokeProfile? profile) =>
         Create(new(c.IntakeDuct, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), gas, fractions,
-            c.Intake.PressurePa, c.Intake.TemperatureK, 1, c.Numerics.Exterior, profile);
+            c.Intake.PressurePa, c.Intake.TemperatureK, 1, c.Numerics.Exterior, profile, c.ReedWorkLengthM);
 
     internal static TwoStrokeDuct Exhaust(TwoStrokeConfiguration c, GasEquation gas, TwoStrokeProfile? profile)
         => Create(ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), gas, TailMixture(c), c.Tail.PressurePa,
@@ -49,11 +49,11 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     }
 
     private static TwoStrokeDuct Create(DuctMesh mesh, GasEquation gas, double[] fractions, double p, double t, double tag,
-        ExteriorBoundary boundaryMode, TwoStrokeProfile? profile)
+        ExteriorBoundary boundaryMode, TwoStrokeProfile? profile, double reedWorkLength = 0)
     {
         var ghost = new double[gas.Size];
         var boundary = gas.Encode(ghost, fractions, p, t, 0, tag);
-        return new(mesh, gas, ghost, boundary, boundaryMode, profile);
+        return new(mesh, gas, ghost, boundary, boundaryMode, profile, reedWorkLength);
     }
 
     // Positive flux enters the engine. The single port flux is also the duct right boundary.
@@ -173,9 +173,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         {
             // A moving leaf performs pressure work on the intake-side control volume.
             // The crankcase receives its own p dV term in TwoStrokeSimulator.
-            int lastCellEnergy = (mesh.Cells - 1) * gas.Size + gas.Energy;
-            rate[lastCellEnergy] -= facePressure * leaf.EffectivePressureAreaM2 * dynamicReedVelocityMps /
-                mesh.Volume(mesh.Cells - 1);
+            mesh.AddValvePower(rate, -facePressure * leaf.EffectivePressureAreaM2 * dynamicReedVelocityMps,
+                reedWorkLength);
         }
         if (profile is not null) profile.DuctBalance += TwoStrokeProfile.Timestamp() - start;
         return dt;

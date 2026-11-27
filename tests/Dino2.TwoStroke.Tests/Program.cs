@@ -16,7 +16,7 @@ if (args.Contains("--stage15-network-shooting"))
         int.Parse(Option("--cycles") ?? "96"), args.Contains("--steel"), args.Contains("--coupled"),
         Option("--save-project"), double.Parse(Option("--jet-access") ?? "0"),
         !args.Contains("--adiabatic"), double.Parse(Option("--initial-density") ?? "1"),
-        double.Parse(Option("--tolerance") ?? ".0002"));
+        double.Parse(Option("--tolerance") ?? ".0002"), args.Contains("--distributed-work"));
     return;
 }
 if (args.Contains("--stage15-periodic"))
@@ -85,6 +85,7 @@ RadiationLoadChecks();
 RadiatingDuctChecks();
 CellWallEnergyChecks();
 CycleAndersonChecks();
+DistributedReedWorkChecks();
 if (args is ["--stage15-local"]) return;
 var config = example with { Speeds = new(5000, 5000, 1) };
 var definition = new TwoStrokeStudyDefinition(config, [new(TwoStrokeParameter.DiffuserLength, 250, 290, 40)],
@@ -883,6 +884,28 @@ static void CellWallEnergyChecks()
             "ambient exchange uses local wall temperature and cell length");
     }
     Console.WriteLine("PASS cell-wall thermal storage and ambient balance in first-order and MUSCL ducts");
+}
+
+static void DistributedReedWorkChecks()
+{
+    var gas = new GasEquation(1);
+    foreach (int cells in new[] { 12, 24, 48 })
+    {
+        var mesh = new DuctMesh(new(.14, .029, .033, cells), gas);
+        var rate = new double[mesh.Size];
+        mesh.AddValvePower(rate, -3.7, .020);
+        int nonzero = 0;
+        double integrated = 0;
+        for (int cell = 0; cell < cells; cell++)
+        {
+            double powerDensity = rate[cell * gas.Size + gas.Energy];
+            if (powerDensity != 0) nonzero++;
+            integrated += powerDensity * mesh.Volume(cell);
+        }
+        Near(integrated, -3.7, 1e-14, "fixed work support conserves port power");
+        Check(nonzero == (int)Math.Ceiling(.020 / mesh.Dx), "work occupies the same physical end interval");
+    }
+    Console.WriteLine("PASS compact reed work preserves power over a fixed physical length across three meshes");
 }
 
 static void ScavengingZonesChecks()
