@@ -7,35 +7,39 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     ExteriorBoundary boundaryMode, TwoStrokeProfile? profile)
 {
     internal int Size => mesh.Size;
+    internal int GasSize => mesh.GasSize;
+    internal double StoredWallEnergy(ReadOnlySpan<double> tube) => mesh.StoredWallEnergy(tube);
     internal int Cells => mesh.Cells;
     internal double Volume(int cell) => mesh.Volume(cell);
     internal void Validate(ReadOnlySpan<double> tube)
     {
-        for (int i = 0; i < tube.Length; i += gas.Size)
+        for (int i = 0; i < mesh.GasSize; i += gas.Size)
             gas.ValidateMixture(tube.Slice(i, gas.Size));
+        mesh.ValidateWall(tube);
     }
 
     internal void Initialize(Span<double> values)
     {
         for (int cell = 0; cell < mesh.Cells; cell++)
             ghost.CopyTo(values.Slice(cell * gas.Size, gas.Size));
+        mesh.InitializeWall(values);
     }
 
     internal static TwoStrokeDuct Intake(TwoStrokeConfiguration c, GasEquation gas, double[] fractions, TwoStrokeProfile? profile) =>
-        Create(new(c.IntakeDuct, gas, c.Numerics.Scheme, boundedPassiveTag: true), gas, fractions,
+        Create(new(c.IntakeDuct, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), gas, fractions,
             c.Intake.PressurePa, c.Intake.TemperatureK, 1, c.Numerics.Exterior, profile);
 
     internal static TwoStrokeDuct Exhaust(TwoStrokeConfiguration c, GasEquation gas, TwoStrokeProfile? profile)
-        => Create(ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme), gas, TailMixture(c), c.Tail.PressurePa,
+        => Create(ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), gas, TailMixture(c), c.Tail.PressurePa,
             c.Tail.TemperatureK, 0, c.Numerics.Exterior, profile);
 
     internal static TwoStrokeDuct Primary(TwoStrokeConfiguration c, DuctGeometry primary, GasEquation gas) =>
-        Create(new(primary, gas, c.Numerics.Scheme, boundedPassiveTag: true), gas, TailMixture(c),
+        Create(new(primary, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), gas, TailMixture(c),
             c.Tail.PressurePa, c.Tail.TemperatureK, 0, c.Numerics.Exterior, null);
 
-    internal static DuctMesh ExpansionMesh(ExpansionChamber e, GasEquation gas, DuctScheme scheme) =>
+    internal static DuctMesh ExpansionMesh(ExpansionChamber e, GasEquation gas, DuctScheme scheme, bool dynamicWall = false) =>
         new(new DuctGeometry(e.LengthM, e.StingerDiameterM, e.InletDiameterM, e.Cells) { Wall = e.Wall }, gas,
-            scheme, e.DiameterFromTail, e.MeshKnots(), boundedPassiveTag: true);
+            scheme, e.DiameterFromTail, e.MeshKnots(), boundedPassiveTag: true, dynamicWall: dynamicWall);
 
     internal static double[] TailMixture(TwoStrokeConfiguration c)
     {

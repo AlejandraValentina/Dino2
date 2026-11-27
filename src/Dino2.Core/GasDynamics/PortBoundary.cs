@@ -18,7 +18,7 @@ internal readonly record struct PortTrace(double ThroatPressurePa, double Throat
     internal bool MapCapacityLimited { get; init; }
 }
 
-internal static class PortBoundary
+internal static partial class PortBoundary
 {
     private enum Regime { Step, Jet, SonicJet, Contraction, Free }
     private readonly record struct Solution(PortState Face, PortState Throat, int Iterations, Regime Regime, double? WaveResidual = null);
@@ -51,6 +51,23 @@ internal static class PortBoundary
         return pressure;
     }
 
+    internal static double MappedFluxAtLeft(GasEquation gas, double totalArea, double maximumOpenArea,
+        double referenceAreaM2, double normalizedOpening, string referenceAreaConvention,
+        string compatibleModel, DischargeMap? forwardMap, DischargeMap? reverseMap, bool reservoirToPipeIsForward,
+        ReadOnlySpan<double> chamber, GasState reservoir, ReadOnlySpan<double> edge, GasState pipe,
+        Span<double> flux, out PortTrace? trace)
+    {
+        Span<double> mirroredEdge = stackalloc double[gas.Size];
+        Span<double> mirroredFlux = stackalloc double[gas.Size];
+        edge.CopyTo(mirroredEdge);
+        mirroredEdge[gas.Momentum] = -mirroredEdge[gas.Momentum];
+        double pressure = MappedFlux(gas, totalArea, maximumOpenArea, referenceAreaM2, normalizedOpening,
+            referenceAreaConvention, compatibleModel, forwardMap, reverseMap, reservoirToPipeIsForward,
+            chamber, reservoir, mirroredEdge, pipe with { Velocity = -pipe.Velocity }, mirroredFlux, out trace);
+        for (int i = 0; i < gas.Size; i++) flux[i] = i == gas.Momentum ? mirroredFlux[i] : -mirroredFlux[i];
+        return pressure;
+    }
+
     /// <summary>
     /// Resolves an equivalent opening area so the ports-v4 solution carries the mass flow prescribed by
     /// a mass-based Cd map at the *same accepted* mixed-plane pressure. This replaces, rather than
@@ -78,9 +95,8 @@ internal static class PortBoundary
         // produce a tiny signed throat flow and spuriously request a Cd root.
         if (reservoir.Pressure == pipe.Pressure && reservoir.Velocity == 0 && pipe.Velocity == 0)
         {
-            flux.Clear();
             trace = null;
-            return pipe.Pressure;
+            return WallFlux(gas, totalArea, pipe.Pressure, flux);
         }
 
         double noFlowPressure = Flux(gas, totalArea, maximumOpenArea, chamber, reservoir, edge, pipe, flux, out var noFlowTrace);
@@ -97,61 +113,50 @@ internal static class PortBoundary
         double bestResidual = double.PositiveInfinity;
         int outOfDomainSamples = 0;
         double maximumCd = double.NaN;
+        double? closedStatePressure = null;
         double atHi;
         try { atHi = MapResidual(gas, totalArea, hi, referenceAreaM2, normalizedOpening, compatibleModel, forwardMap,
             reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, trialFlux, out _, out maximumCd); }
         catch (Exception ex) when (ex is NumericalStateException or ModelDomainException)
         { atHi = double.NaN; outOfDomainSamples++; }
-        if (noFlowTrace is { } directionTrace)
+        if (double.IsFinite(atHi) && noFlowTrace is { } directionTrace)
         {
             bool forward = directionTrace.FlowFromReservoir == reservoirToPipeIsForward;
             var selectedMap = SelectMap(forwardMap, reverseMap, forward);
-            if (selectedMap.Points.All(point => point.Cd == 0))
+            var zeroCoverage = selectedMap.ZeroCoverageAtOpening(normalizedOpening);
+            if (zeroCoverage.HasZero)
             {
-                // A zero-Cd map is a closed hydraulic face. Preserve the pressure-wall
-                // momentum flux but do not search for a positive-area root to zero mass.
-                double closedPressure = Flux(gas, totalArea, 0, chamber, reservoir, edge, pipe, flux, out trace);
-                if (trace is { } closedTrace)
-                    trace = closedTrace with { MapCd = 0, MapMassResidualKgPerS = 0,
-                        MapEffectiveAreaM2 = 0, MapIterations = 0 };
-                return closedPressure;
+                double closedPressure = Flux(gas, totalArea, 0, chamber, reservoir, edge, pipe, trialFlux, out _);
+                double closedRatio = directionTrace.FlowFromReservoir ? closedPressure / reservoir.Pressure :
+                    reservoir.Pressure / Stagnation(pipe).Pressure;
+                if (EvaluateMap(selectedMap, normalizedOpening, Math.Min(1, closedRatio)) == 0)
+                {
+                    if (zeroCoverage.AllZero)
+                    {
+                        trace = null;
+                        return WallFlux(gas, totalArea, closedPressure, flux);
+                    }
+                    closedStatePressure = closedPressure;
+                }
             }
         }
-        int rootCount = 0;
-        double rootLo = 0, rootHi = 0;
-        bool allNegative = true;
-        double residualMin = double.PositiveInfinity, residualMax = double.NegativeInfinity;
-        Span<double> sampleAreas = stackalloc double[32];
-        for (int i = 0; i < 16; i++) sampleAreas[i] = maximumOpenArea * Math.Pow(10, -10 + 10.0 * i / 15);
-        for (int i = 0; i < 16; i++) sampleAreas[16 + i] = maximumOpenArea * (i + 1) / 16;
-        sampleAreas.Sort();
-        double previousArea = 0;
-        double previousResidual = double.NaN;
-        foreach (double area in sampleAreas)
-        {
-            double residual;
-            try { residual = MapResidual(gas, totalArea, area, referenceAreaM2, normalizedOpening, compatibleModel,
-                forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, trialFlux, out _, out _); }
-            catch (Exception ex) when (ex is NumericalStateException or ModelDomainException)
-            { residual = double.NaN; outOfDomainSamples++; }
-            if (double.IsFinite(residual))
-            {
-                residualMin = Math.Min(residualMin, residual);
-                residualMax = Math.Max(residualMax, residual);
-            }
-            if (double.IsFinite(residual) && double.IsFinite(previousResidual) &&
-                Math.Sign(residual) != Math.Sign(previousResidual))
-            {
-                rootCount++;
-                if (rootCount == 1) (rootLo, rootHi) = (previousArea, area);
-            }
-            if (double.IsFinite(residual) && !(residual < 0)) allNegative = false;
-            previousArea = area;
-            previousResidual = residual;
-        }
+        var query = new MapPortQuery(gas, totalArea, referenceAreaM2, normalizedOpening, compatibleModel,
+            forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, trialFlux);
+        int rootCount = ScanMapRoots(ref query, maximumOpenArea, out var bracket,
+            out double residualMin, out double residualMax, out bool unresolved);
+        outOfDomainSamples += query.InvalidSamples;
         if (rootCount > 1)
             throw new ModelDomainException($"Mapa Cd ambiguo: ports-v4 detecta {rootCount} intervalos de raíz dentro de la apertura física; falta una observación de descarga/recuperación que seleccione la rama.");
-        if (rootCount == 0 && allNegative && atHi < -1e-10)
+        if (unresolved)
+            throw new ModelDomainException("Mapa Cd con contacto tangente o cambio de rama sin una raíz simple certificable.");
+        if (closedStatePressure is double wallPressure)
+        {
+            if (rootCount != 0)
+                throw new ModelDomainException("Mapa Cd ambiguo: coexisten un cierre hidráulico y una raíz de área positiva.");
+            trace = null;
+            return WallFlux(gas, totalArea, wallPressure, flux);
+        }
+        if (rootCount == 0 && outOfDomainSamples == 0 && residualMax < 0 && atHi < -1e-10)
         {
             // The requested mapped nozzle flow can exceed the certified capacity
             // of the geometric port. Keep the physical interface at its maximum
@@ -171,7 +176,7 @@ internal static class PortBoundary
         }
         if (rootCount == 0)
             throw new ModelDomainException($"Mapa Cd sin raíz aislable dentro de la apertura física (F∈[{residualMin:R},{residualMax:R}] kg/s); candidatos fuera de dominio={outOfDomainSamples}; no se clasifica como capacidad limitada ni se elige una raíz tangente implícitamente.");
-        (lo, hi) = (rootLo, rootHi);
+        (lo, hi) = (bracket.Low.Area, bracket.High.Area);
         int iterations = 0;
         for (; iterations < 48; iterations++)
         {
@@ -188,22 +193,24 @@ internal static class PortBoundary
                 bestResidual = Math.Abs(residual);
                 bestArea = mid;
             }
-            if (residual > 0) hi = mid; else lo = mid;
+            if (midTrace is { } direction && direction.FlowFromReservoir != bracket.High.Feeding)
+                throw new ModelDomainException("La raíz Cd atraviesa un cambio de sentido de flujo.");
+            if (Math.Sign(residual) == Math.Sign(bracket.Low.Residual)) lo = mid;
+            else hi = mid;
             if (Math.Abs(residual) <= 1e-10) break;
         }
         double effectiveArea = double.IsNaN(bestArea) ? (lo + hi) * .5 : bestArea;
-        double finalPressure = Flux(gas, totalArea, effectiveArea, chamber, reservoir, edge, pipe, flux, out trace);
+        double finalResidual = MapResidual(gas, totalArea, effectiveArea, referenceAreaM2, normalizedOpening, compatibleModel,
+            forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, flux,
+            out trace, out double finalCd);
         if (trace is not { } finalTrace)
             throw new NumericalStateException("El mapa Cd produjo caudal nulo en una abertura positiva.");
-        double finalResidual = MapResidual(gas, totalArea, effectiveArea, referenceAreaM2, normalizedOpening, compatibleModel,
-            forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, trialFlux,
-            out _, out double finalCd);
         trace = finalTrace with { MapCd = finalCd, MapMassResidualKgPerS = finalResidual,
             MapEffectiveAreaM2 = effectiveArea, MapIterations = iterations + 1,
             MapOutOfDomainSamples = outOfDomainSamples };
         if (Math.Abs(finalResidual) > Math.Max(1e-9, 1e-7 * Math.Abs(finalTrace.ThroatMassKgPerS)))
             throw new NumericalStateException($"No convergió el acoplamiento Cd–ports-v4: residuo {finalResidual:R} kg/s.");
-        return finalPressure;
+        return finalTrace.MixedPressurePa;
     }
 
     private static double MapResidual(GasEquation gas, double totalArea, double openingArea, double referenceAreaM2,
@@ -223,11 +230,20 @@ internal static class PortBoundary
         // pressure a few ulps above the reconstructed stagnation value; use that physical
         // limiting endpoint instead of extrapolating the map beyond r=1.
         double ratio = Math.Min(1, downstreamPressure / upstream.Pressure);
-        cd = map.Evaluate(normalizedOpening, ratio);
+        cd = EvaluateMap(map, normalizedOpening, ratio);
         double ideal = Math.Abs(ReactiveCylinder.Nozzle(referenceAreaM2 * cd,
             upstream.Pressure, upstream.Temperature, upstream.GasConstant, upstream.Gamma,
             downstreamPressure, tr.MixedTemperatureK, upstream.GasConstant, upstream.Gamma));
         return Math.Abs(tr.ThroatMassKgPerS) - ideal;
+    }
+
+    private static double EvaluateMap(DischargeMap map, double opening, double ratio)
+    {
+        try { return map.Evaluate(opening, ratio); }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw new ModelDomainException($"Mapa Cd fuera de cobertura en apertura={opening:R}, r={ratio:R}: {ex.Message}");
+        }
     }
 
     private static void ValidateMap(DischargeMap map, string referenceAreaConvention, string compatibleModel)

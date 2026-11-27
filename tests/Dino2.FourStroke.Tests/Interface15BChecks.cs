@@ -1,3 +1,4 @@
+using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 
 internal static class Interface15BChecks
@@ -42,7 +43,7 @@ internal static class Interface15BChecks
                 true, reservoirValues, reservoir, pipeValues, pipe, flux, out _);
             throw new Exception("Cd map silently extrapolated beyond its pressure-ratio coverage.");
         }
-        catch (ArgumentOutOfRangeException) { }
+        catch (ModelDomainException) { }
 
         Console.WriteLine("PASS ports-v4 mapped Cd: implicit accepted-state pressure ratio, forward/reverse, independent mass/enthalpy checks, explicit coverage rejection");
     }

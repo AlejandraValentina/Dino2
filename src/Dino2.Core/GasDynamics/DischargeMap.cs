@@ -26,6 +26,7 @@ public readonly record struct DischargeMapPoint(double Opening, double PressureR
 public sealed class DischargeMap
 {
     private readonly double[] openings, ratios, values;
+    internal ReadOnlySpan<double> PressureRatios => ratios;
     [JsonInclude]
     public DischargeMapMetadata Metadata { get; init; }
     [JsonInclude]
@@ -85,6 +86,21 @@ public sealed class DischargeMap
         double a = Lerp(values[i * ratios.Length + j], values[i * ratios.Length + j + 1], fy);
         double b = Lerp(values[(i + 1) * ratios.Length + j], values[(i + 1) * ratios.Length + j + 1], fy);
         return Lerp(a, b, fx);
+    }
+
+    internal (bool HasZero, bool AllZero) ZeroCoverageAtOpening(double opening)
+    {
+        if (opening < openings[0] || opening > openings[^1]) return (false, false);
+        int i = Bracket(openings, opening, nameof(opening));
+        double fraction = (opening - openings[i]) / (openings[i + 1] - openings[i]);
+        bool hasZero = false, allZero = true;
+        for (int j = 0; j < ratios.Length; j++)
+        {
+            bool zero = Lerp(values[i * ratios.Length + j], values[(i + 1) * ratios.Length + j], fraction) == 0;
+            hasZero |= zero;
+            allZero &= zero;
+        }
+        return (hasZero, allZero);
     }
 
     private static int Bracket(double[] axis, double value, string name)

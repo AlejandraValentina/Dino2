@@ -6,6 +6,135 @@ using Dino2.Storage;
 
 internal static class Stage15BPhysicalCampaign
 {
+    public static void RunCellWall(bool zoned, bool refine, string? configurationOutput, int spatialScale, double mixingTimeMs)
+    {
+        var basis = TwoStrokeConfiguration.RecoveryExample;
+        var wall = new DuctWall(0, 320) { ThermalCapacity = new(.22, 18) };
+        var configuration = basis with
+        {
+            IntakeDuct = basis.IntakeDuct with { Wall = wall, Cells = basis.IntakeDuct.Cells * spatialScale },
+            Expansion = basis.Expansion with { Wall = wall with { TemperatureK = 520 }, Cells = basis.Expansion.Cells * spatialScale },
+            IndependentTransfers = new TransferDuctSet([
+                new(new DuctGeometry(.12, .030, .026, 12 * spatialScale) { Wall = wall }, .5),
+                new(new DuctGeometry(.22, .026, .033, 20 * spatialScale) { Wall = wall }, .5)]),
+            Speeds = new(4000, 4000, 1),
+            FreshExtractionRatio = zoned ? 1 : basis.FreshExtractionRatio,
+            Scavenging = zoned ? new TwoStrokeScavenging(mixingTimeMs / 1000) : null,
+            Numerics = basis.Numerics with { MaximumCycles = 120, PeriodicTolerance = 1e-5,
+                MaximumStepDeg = refine ? basis.Numerics.MaximumStepDeg / 2 : basis.Numerics.MaximumStepDeg,
+                Courant = refine ? basis.Numerics.Courant / 2 : basis.Numerics.Courant }
+        };
+        if (configurationOutput is not null) TwoStrokeFiles.Save(configurationOutput, new(configuration, null));
+        var path = Path.Combine(Path.GetTempPath(), $"dino2-wall-{Guid.NewGuid():N}.json");
+        try
+        {
+            TwoStrokeFiles.Save(path, new(configuration, null));
+            if (TwoStrokeFiles.Load(path).Current != configuration)
+                throw new InvalidOperationException("Cell wall configuration changed after project round-trip.");
+        }
+        finally { File.Delete(path); }
+        var timer = Stopwatch.StartNew();
+        var run = TwoStrokeSimulator.Sweep(configuration, true).Runs.Single();
+        Console.WriteLine($"INTEGRATED single zoned={zoned}; refined={refine}; mesh_scale={spatialScale}; mix_ms={configuration.Scavenging?.JetMixingTimeS * 1000:R}; " +
+            $"elapsed_ms={timer.Elapsed.TotalMilliseconds:F1}; status={run.Status}; cycles={run.Convergence?.Cycles}; " +
+            $"residual={run.Convergence?.Residual:E7}; energy={run.Point?.Balance.EnergyJ:E7}; " +
+            $"marker={run.Point?.Balance.FreshMarkerKg:E7}; ambient={run.Point?.Balance.DuctWallHeatJ:E7}; failure={run.Failure}");
+        if (run.Point is null || Math.Abs(run.Point.Balance.EnergyJ) >= 1e-8 ||
+            Math.Abs(run.Point.Balance.FreshMarkerKg) >= 1e-11)
+            throw new InvalidOperationException("The single engine cell-wall test did not close.");
+        if (zoned)
+        {
+            if (!run.Point.Trace.Any(s => s.JetMassKg > 1e-8 && s.JetTemperatureK > 200))
+                throw new InvalidOperationException("The jet zone did not receive and store resolved transfer inflow.");
+            var control = TwoStrokeSimulator.Sweep(configuration with { Scavenging = null }, true).Runs.Single().Point ??
+                throw new InvalidOperationException("Homogeneous control did not reach periodicity.");
+            Console.WriteLine($"SCAVENGING jet_peak_kg={run.Point.Trace.Max(s => s.JetMassKg):E7}; " +
+                $"jet_peak_K={run.Point.Trace.Max(s => s.JetTemperatureK):F3}; " +
+                $"shaft_w={run.Point.ShaftPowerW:F6}; control_w={control.ShaftPowerW:F6}; " +
+                $"fresh_kg={run.Point.FreshTrappedKg:E7}; control_fresh_kg={control.FreshTrappedKg:E7}; " +
+                $"peak_pa={run.Point.PeakPressurePa:F2}; control_peak_pa={control.PeakPressurePa:F2}");
+        }
+
+        var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+        var cylinder = network.Cylinder;
+        network = network with
+        {
+            SharedIntake = network.SharedIntake! with { Trunk = network.SharedIntake.Trunk with { Wall = wall } },
+            Cylinder = cylinder with
+            {
+                Speeds = configuration.Speeds,
+                IntakeDuct = configuration.IntakeDuct,
+                Expansion = cylinder.Expansion with { Wall = wall with { TemperatureK = 520 }, Cells = cylinder.Expansion.Cells * spatialScale },
+                IndependentTransfers = configuration.IndependentTransfers,
+                FreshExtractionRatio = configuration.FreshExtractionRatio,
+                Scavenging = configuration.Scavenging,
+                Numerics = cylinder.Numerics with { MaximumStepDeg = configuration.Numerics.MaximumStepDeg,
+                    Courant = configuration.Numerics.Courant }
+            }
+        };
+        var joint = TwoStrokeSimulator.Sweep(network, true).Runs.Single();
+        Console.WriteLine($"INTEGRATED multi zoned={zoned}; status={joint.Status}; cycles={joint.Convergence?.Cycles}; " +
+            $"residual={joint.Convergence?.Residual:E7}; energy={joint.Point?.Balance.EnergyJ:E7}; " +
+            $"marker={joint.Point?.Balance.FreshMarkerKg:E7}; ambient={joint.Point?.Balance.DuctWallHeatJ:E7}; failure={joint.Failure}");
+        if (joint.Point is null || Math.Abs(joint.Point.Balance.EnergyJ) >= 1e-8)
+            throw new InvalidOperationException("The multicylinder cell-wall test did not close.");
+    }
+
+    public static void RunPeriodicExperiment(string snapshotPath, int cycles, bool conventional,
+        bool cold, bool refine, string? output, int verificationCycles, bool perturbCrankcase, bool doubleMesh)
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
+        var snapshot = JsonSerializer.Deserialize<Stage15StateSnapshot>(File.ReadAllText(snapshotPath), options)!;
+        var configuration = snapshot.Configuration with { Numerics = snapshot.Configuration.Numerics with
+            {
+                MaximumCycles = cycles,
+                Courant = refine ? snapshot.Configuration.Numerics.Courant / 2 : snapshot.Configuration.Numerics.Courant,
+                MaximumStepDeg = refine ? snapshot.Configuration.Numerics.MaximumStepDeg / 2 :
+                    snapshot.Configuration.Numerics.MaximumStepDeg
+            } };
+        long allocated = GC.GetTotalAllocatedBytes(true);
+        var timer = Stopwatch.StartNew();
+        if (perturbCrankcase && !cold)
+        {
+            // Temperature perturbation at fixed crankcase composition and volume.
+            int energyIndex = 3 * Dino2.Core.Thermochemistry.SpeciesThermodynamics.ExtendedCount + 1;
+            snapshot.State[energyIndex] += 1e-4;
+        }
+        double[] seed = snapshot.State;
+        if (doubleMesh) (configuration, seed) = TwoStrokeSimulator.RefineCycleSeed(configuration, snapshot.Rpm, seed);
+        var result = TwoStrokeSimulator.ExplorePeriodicAcceleration(configuration, snapshot.Rpm,
+            cold ? null : seed, !conventional, verificationCycles: verificationCycles);
+        timer.Stop();
+        using var process = Process.GetCurrentProcess();
+        long allocation = GC.GetTotalAllocatedBytes(true) - allocated;
+        Console.WriteLine($"PERIODIC_EXPERIMENT method={(conventional ? "conventional" : "anderson")}; " +
+            $"start={(cold ? "cold" : snapshot.CompletedCycles)}; refined={refine}; mesh_scale={(doubleMesh ? 2 : 1)}; perturb_case={perturbCrankcase}; " +
+            $"tolerance={configuration.Numerics.PeriodicTolerance:R}; verification_cycles={verificationCycles}; " +
+            $"evaluations={result.Evaluations}; accepted_restarts={result.AcceptedRestarts}; " +
+            $"rejected_restarts={result.RejectedRestarts}; invalid_proposals={result.InvalidProposals}; " +
+            $"period_two={result.PeriodTwoObserved}; periodic={result.Point is not null}; " +
+            $"milliseconds={timer.Elapsed.TotalMilliseconds:F1}; allocated_bytes={allocation}; peak_rss_bytes={process.PeakWorkingSet64}; " +
+            $"runtime={Environment.Version}; logical_cpu={Environment.ProcessorCount}; failure={result.Failure}");
+        foreach (var block in result.Blocks)
+        {
+            var last = block.Cycles.LastOrDefault();
+            Console.WriteLine($"BLOCK evaluation={block.Evaluations}; restart={block.Restart}; retained={block.Retained}; " +
+                $"n1={last?.Residual:E8}; n2={last?.PeriodTwoResidual:E8}; component={last?.Dominant}; " +
+                $"max_balance_j={block.Cycles.Select(c => Math.Abs(c.WholeSystemEnergyResidualJ)).DefaultIfEmpty().Max():E6}");
+        }
+        if (result.Point is { } p)
+            Console.WriteLine($"POINT shaft_w={p.ShaftPowerW:R}; pressure_pa={p.PeakPressurePa:R}; " +
+                $"lift_m={p.Trace.Max(s => s.ReedLiftM):R}; mass_kg={p.Balance.MassKg:R}; " +
+                $"energy_j={p.Balance.EnergyJ:R}; marker_kg={p.Balance.FreshMarkerKg:R}; trapped={p.TrappedCompositionKg}");
+        if (output is not null)
+            File.WriteAllText(output, JsonSerializer.Serialize(new
+            {
+                configuration, snapshot.Rpm, initialCycles = cold ? 0 : snapshot.CompletedCycles,
+                refined = refine, doubleMesh, conventional, verificationCycles, perturbCrankcase, elapsedMs = timer.Elapsed.TotalMilliseconds,
+                allocatedBytes = allocation, peakRssBytes = process.PeakWorkingSet64, result
+            }, options));
+    }
+
     public static void RunTransferFaceEngine()
     {
         var basis = TwoStrokeConfiguration.RecoveryExample;

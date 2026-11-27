@@ -6,7 +6,8 @@ namespace Dino2.Core.TwoStroke;
 public sealed partial class TwoStrokeSimulator
 {
     private TwoStrokePoint Run(bool trace, CancellationToken token, double[]? seed,
-        out double[]? periodicState, out TwoStrokeConvergence? diagnostic)
+        out double[]? periodicState, out TwoStrokeConvergence? diagnostic, int? cycleLimit = null,
+        int requiredPeriodicCycles = 2)
     {
         var state = new double[dimension];
         var previous = new double[dimension];
@@ -29,7 +30,8 @@ public sealed partial class TwoStrokeSimulator
         bool haveTwoCycleState = false;
         int streak = 0, totalSteps = 0, rejected = 0;
         var cycleHistory = new List<TwoStrokeCycleDiagnostic>(c.Numerics.MaximumCycles);
-        for (int cycle = 1; cycle <= c.Numerics.MaximumCycles; cycle++)
+        int maximumCycles = cycleLimit ?? c.Numerics.MaximumCycles;
+        for (int cycle = 1; cycle <= maximumCycles; cycle++)
         {
             token.ThrowIfCancellationRequested();
             state.AsSpan(Wc, IntakeOffset - Wc).Clear();
@@ -45,7 +47,7 @@ public sealed partial class TwoStrokeSimulator
             double angle = open, peakP = 0, peakT = 0, trap = 0, trapMass = 0, removedMarker = 0;
             var trappedSpecies = default(SpeciesMasses);
             var residualSpecies = default(SpeciesMasses);
-            bool record = trace && streak == 1;
+            bool record = trace && streak == requiredPeriodicCycles - 1;
             var samples = new List<TwoStrokeSample>();
             double nextSample = open;
             int steps = 0;
@@ -169,6 +171,7 @@ public sealed partial class TwoStrokeSimulator
 
                 if (end == soc)
                 {
+                    MergeScavengingZones(state);
                     removedMarker = SpeciesThermodynamics.TotalMass(state.AsSpan(0, N));
                     for (int i = 0; i < N; i++)
                     {
@@ -265,7 +268,7 @@ public sealed partial class TwoStrokeSimulator
             haveTwoCycleState = true;
             periodic = residual;
             streak = periodic <= c.Numerics.PeriodicTolerance ? streak + 1 : 0;
-            if (streak >= 2)
+            if (streak >= requiredPeriodicCycles)
             {
                 // Compare every species independently against stoichiometric reaction extents.
                 double co = (chemistry[5] - burnFuel * SpeciesThermodynamics.ReactionMassRatio(5)) /
@@ -314,7 +317,7 @@ public sealed partial class TwoStrokeSimulator
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly());
             }
         }
-        throw new CycleConvergenceException($"2T a {rpm} RPM: cambio {periodic:E3} tras {c.Numerics.MaximumCycles} ciclos. Componente dominante: {diagnostic?.Dominant}.");
+        throw new CycleConvergenceException($"2T a {rpm} RPM: cambio {periodic:E3} tras {maximumCycles} ciclos. Componente dominante: {diagnostic?.Dominant}.");
     }
 
     private void ValidateAccepted(double angle, ReadOnlySpan<double> state)
@@ -328,6 +331,8 @@ public sealed partial class TwoStrokeSimulator
         }
         Span<double> masses = stackalloc double[N];
         CylinderComposition(angle, state, SliderCrank.At(c.Geometry, angle).VolumeM3, masses, out _);
+        if (c.Scavenging is not null && !burning && angle <= soc)
+            _ = ReadScavengingState(state, SliderCrank.At(c.Geometry, angle).VolumeM3);
         var crankcase = state.Slice(Case, N);
         SpeciesThermodynamics.Temperature(crankcase, state[Uk], c.Intake.TemperatureK);
         inlet.Validate(state.Slice(IntakeOffset, inlet.Size));
@@ -358,7 +363,15 @@ public sealed partial class TwoStrokeSimulator
             energy += state[gas.Energy] * v;
             fresh += state[gas.Tag] * v;
         }
+        energy += duct.StoredWallEnergy(tube);
     }
+
+    private bool IsDuctWallState(int index) =>
+        index < outletOffset ? index >= IntakeOffset + inlet.GasSize :
+        index < transferOffset ? index >= outletOffset + outlet.GasSize : transferDucts?.IsWallState(index) == true;
+
+    private int DuctGasField(int index) => index < outletOffset ? (index - IntakeOffset) % Width :
+        index < transferOffset ? (index - outletOffset) % Width : transferDucts!.GasField(index);
 
     private (double Error, string Dominant) PeriodicError(ReadOnlySpan<double> before, ReadOnlySpan<double> after)
     {
@@ -371,8 +384,11 @@ public sealed partial class TwoStrokeSimulator
             if (c.Reed.DynamicLeaf is not null && (i == ReedDissipationIndex || i == ReedImpactDissipationIndex ||
                 i == ReedEnergyCorrectionIndex || i == ReedEnergySignedCorrectionIndex)) continue;
             // Keep the stage 6 normalization to compare convergence under the same acceptance criterion.
-            double floor = i < Wc ? (i is Uc or Uk ? referenceMass * 1e6 : referenceMass)
-                : ((i - IntakeOffset) % Width) switch { N => 350, N + 1 => 1e6, _ => 1 };
+            double floor = i >= JetOffset ? (i == JetEnergyIndex ? referenceMass * 1e6 : referenceMass)
+                : i < Wc ? (i is Uc or Uk ? referenceMass * 1e6 : referenceMass)
+                : i >= ReedLiftIndex ? ((i - IntakeOffset) % Width) switch { N => 350, N + 1 => 1e6, _ => 1 }
+                : IsDuctWallState(i) ? 300
+                : DuctGasField(i) switch { N => 350, N + 1 => 1e6, _ => 1 };
             double residual = Math.Abs(after[i] - before[i]) /
                 Math.Max(floor, Math.Max(Math.Abs(after[i]), Math.Abs(before[i])));
             if (residual > error) { error = residual; worst = i; }
@@ -406,25 +422,30 @@ public sealed partial class TwoStrokeSimulator
         if (index < Uk) return $"cárter · {SpeciesThermodynamics.Name(index - Case)}";
         if (index == Uk) return "energía del cárter";
         if (index == CaseTag) return "marcador fresco del cárter";
+        if (index >= JetOffset)
+            return index == JetEnergyIndex ? "energía de zona jet" :
+                $"zona jet · {(index - JetOffset < N ? "fresco" : "residual")} · {SpeciesThermodynamics.Name((index - JetOffset) % N)}";
         if (index >= IntakeOffset && index < outletOffset)
-            return DuctComponent("admisión", index - IntakeOffset);
+            return DuctComponent("admisión", index - IntakeOffset, inlet.GasSize);
         if (index >= outletOffset && index < transferOffset)
-            return DuctComponent("escape", index - outletOffset);
+            return DuctComponent("escape", index - outletOffset, outlet.GasSize);
         if (transferDucts is not null && index >= transferOffset && index < ReedLiftIndex)
         {
             int local = index - transferOffset;
             foreach (var (path, branch) in c.IndependentTransfers!.Paths.Select((path, branch) => (path, branch)))
             {
-                int branchSize = path.Geometry.Cells * Width;
+                int gasSize = path.Geometry.Cells * Width;
+                int branchSize = gasSize + (path.Geometry.Wall?.ThermalCapacity is null ? 0 : path.Geometry.Cells);
                 if (local < branchSize)
-                    return DuctComponent($"transfer rama {branch + 1}", local);
+                    return DuctComponent($"transfer rama {branch + 1}", local, gasSize);
                 local -= branchSize;
             }
         }
         return $"estado {index}";
 
-        string DuctComponent(string network, int local)
+        string DuctComponent(string network, int local, int gasSize)
         {
+            if (local >= gasSize) return $"{network} · celda {local - gasSize + 1} · temperatura de pared";
             int field = local % Width;
             string variable = field < N ? SpeciesThermodynamics.Name(field) :
                 field == gas.Momentum ? "momento" : field == gas.Energy ? "energía" : "marcador fresco";

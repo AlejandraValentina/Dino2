@@ -27,6 +27,8 @@ public sealed partial class TwoStrokeSimulator
     private int ReedImpactDissipationIndex => ReedDissipationIndex + 1;
     private int ReedEnergyCorrectionIndex => ReedImpactDissipationIndex + 1;
     private int ReedEnergySignedCorrectionIndex => ReedEnergyCorrectionIndex + 1;
+    private int JetOffset => ReedLiftIndex + (c.Reed.DynamicLeaf is null ? 0 : 6);
+    private int JetEnergyIndex => JetOffset + 2 * N;
     private readonly double dps, clearance, pistonArea, meanSpeed, open, close, soc, duration;
     private readonly double[] events;
     private double burnFuel;
@@ -53,7 +55,7 @@ public sealed partial class TwoStrokeSimulator
         transferOffset = outletOffset + outlet.Size;
         transferDucts = c.IndependentTransfers is null ? null :
             new TransferDuctMeshSet(c.IndependentTransfers, gas, c.Numerics.Scheme, transferOffset, c.Geometry, c.Transfer);
-        dimension = transferOffset + (transferDucts?.Size ?? 0) + (c.Reed.DynamicLeaf is null ? 0 : 6);
+        dimension = JetOffset + (c.Scavenging is null ? 0 : 2 * N + 1);
         var breaks = new List<double> { open, close, soc, soc + duration, open + 360 };
         foreach (var port in new[] { c.Exhaust, c.Transfer })
         {
@@ -106,7 +108,7 @@ public sealed partial class TwoStrokeSimulator
         y[Uk] = values[gas.Energy] * volume;
         y[CaseTag] = charge.Density * volume;
         inlet.Initialize(y.Slice(IntakeOffset, inlet.Size));
-        outlet.Initialize(y[outletOffset..]);
+        outlet.Initialize(y.Slice(outletOffset, outlet.Size));
         transferDucts?.Initialize(y[transferOffset..], freshMixture, c.Intake.PressurePa, c.Intake.TemperatureK);
     }
 
@@ -154,11 +156,21 @@ public sealed partial class TwoStrokeSimulator
         double rc = SpeciesThermodynamics.GasConstant(masses), rk = SpeciesThermodynamics.GasConstant(crankcase);
         double pc = mc * rc * tc / vc, pk = mk * rk * tk / vk;
         double fresh = SpeciesThermodynamics.TotalMass(y[..N]), fc = Fraction(fresh, mc), fk = Fraction(y[CaseTag], mk);
+        bool zoned = c.Scavenging is not null && !burning && angle <= soc;
+        EngineScavengingState zones = default;
+        if (zoned)
+        {
+            zones = ReadScavengingState(y, vc);
+            pc = zones.Closure.PressurePa;
+            tc = zones.Closure.BulkTemperatureK;
+        }
         double extracted = ExhaustFreshFraction(fc, c.FreshExtractionRatio);
+        if (zoned) extracted = zones.Closure.BulkFreshFraction;
         for (int i = 0; i < N; i++)
         {
             fractions[i] = crankcase[i] / mk;
-            outFractions[i] = fc <= 0 || fc >= 1 || c.FreshExtractionRatio == 1
+            outFractions[i] = zoned ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg :
+                fc <= 0 || fc >= 1 || c.FreshExtractionRatio == 1
                 ? masses[i] / mc
                 : extracted * y[i] / fresh + (1 - extracted) * y[Old + i] / (mc - fresh);
         }
@@ -166,8 +178,8 @@ public sealed partial class TwoStrokeSimulator
         var k = gas.EncodeFace(caseDonor, fractions, pk, tk, 0, fk);
         var e = gas.EncodeFace(cylinderDonor, outFractions, pc, tc, 0, extracted);
         Span<double> cylinderFractions = stackalloc double[N];
-        for (int i = 0; i < N; i++) cylinderFractions[i] = masses[i] / mc;
-        var transferCylinder = gas.EncodeFace(transferDonor, cylinderFractions, pc, tc, 0, fc);
+        for (int i = 0; i < N; i++) cylinderFractions[i] = zoned ? outFractions[i] : masses[i] / mc;
+        var transferCylinder = gas.EncodeFace(transferDonor, cylinderFractions, pc, tc, 0, zoned ? extracted : fc);
         Span<double> reedFlux = stackalloc double[Width], exhaustFlux = stackalloc double[Width];
         Span<double> outerIntake = stackalloc double[Width], outerExhaust = stackalloc double[Width];
         bool mappedReed = c.Reed.DischargeMap is not null || c.Reed.ReverseDischargeMap is not null;
@@ -187,16 +199,21 @@ public sealed partial class TwoStrokeSimulator
         for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
         for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
         Span<double> transferCaseSource = stackalloc double[Width], transferCylinderSource = stackalloc double[Width];
+        Span<double> deliveredFreshSpecies = stackalloc double[N];
+        Span<double> incomingCylinderSource = stackalloc double[zoned ? Width : 0];
         double transferWallHeat = 0;
         double dtT = double.PositiveInfinity;
         double transfer;
         double transferTag;
         double transferH;
+        double deliveredFresh, returnedFresh;
         if (transferDucts is null)
         {
             transfer = ReactiveCylinder.Nozzle(c.Transfer.Area(travel), pk, tk, rk, k.Gamma, pc, tc, rc,
                 SpeciesThermodynamics.Gamma(masses, tc));
             transferTag = transfer * (transfer >= 0 ? fk : fc);
+            deliveredFresh = Math.Max(0, transferTag);
+            returnedFresh = Math.Max(0, -transferTag);
             transferH = transfer * (transfer >= 0
                 ? SpeciesThermodynamics.Enthalpy(crankcase, tk) : SpeciesThermodynamics.Enthalpy(masses, tc));
             transferCaseSource.Clear();
@@ -206,7 +223,8 @@ public sealed partial class TwoStrokeSimulator
         {
             dtT = transferDucts.Rates(y[transferOffset..], rate[transferOffset..],
                 angle, caseDonor, k, transferDonor, transferCylinder,
-                transferCaseSource, transferCylinderSource, out transferWallHeat);
+                transferCaseSource, transferCylinderSource, deliveredFreshSpecies, incomingCylinderSource, out deliveredFresh,
+                out returnedFresh, out transferWallHeat);
             transfer = SpeciesThermodynamics.TotalMass(transferCylinderSource[..N]);
             transferTag = transferCylinderSource[gas.Tag];
             transferH = transferCylinderSource[gas.Energy];
@@ -230,6 +248,10 @@ public sealed partial class TwoStrokeSimulator
             // are converted from per-second to per-degree once in the shared tail.
         }
         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
+        double signedBulkOut = zoned
+            ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) + Math.Min(0, exhaustMass)) /
+                zones.Bulk.MassKg
+            : 0;
         for (int i = 0; i < N; i++)
         {
             double fromTransfer = transferDucts is null
@@ -237,12 +259,14 @@ public sealed partial class TwoStrokeSimulator
                 : transferCylinderSource[i];
             double taggedTransfer = transferDucts is null
                 ? transfer >= 0 ? fromTransfer * fk : transfer * y[i] / mc
-                : transfer > 1e-15 ? fromTransfer * Fraction(transferTag, transfer) : transfer < -1e-15 ?
-                    fresh > 0 ? transferTag * y[i] / fresh : 0 : 0;
+                : deliveredFreshSpecies[i] - (fresh > 0 ? returnedFresh * y[i] / fresh : 0);
             double taggedExhaust = exhaustMass >= 0 ? exhaustFlux[i] * enteringTag
                 : fresh > 0 ? exhaustTag * y[i] / fresh : 0;
-            rate[i] = (taggedTransfer + taggedExhaust) / dps;
-            rate[Old + i] = (fromTransfer - taggedTransfer + exhaustFlux[i] - taggedExhaust) / dps;
+            double tagged = zoned ? deliveredFreshSpecies[i] + exhaustFlux[i] * enteringTag +
+                signedBulkOut * (y[i] - y[JetOffset + i]) : taggedTransfer + taggedExhaust;
+            rate[i] = tagged / dps;
+            rate[Old + i] = (zoned ? fromTransfer + exhaustFlux[i] - tagged :
+                fromTransfer - taggedTransfer + exhaustFlux[i] - taggedExhaust) / dps;
             rate[Case + i] = transferDucts is null
                 ? (reedFlux[i] - fromTransfer) / dps
                 : (reedFlux[i] + transferCaseSource[i]) / dps;
@@ -252,6 +276,12 @@ public sealed partial class TwoStrokeSimulator
         double heat = c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(vc, pc, tc, meanSpeed)
             * piston.WettedAreaM2 * (tc - c.Thermal.WallTemperatureK) / dps;
         rate[Uc] = ((transferDucts is null ? transferH : transferCylinderSource[gas.Energy]) + exhaustFlux[gas.Energy]) / dps - workC - heat;
+        double dtZone = double.PositiveInfinity;
+        if (zoned)
+            dtZone = ApplyScavengingRates(y, rate, zones, incomingCylinderSource, deliveredFreshSpecies,
+                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut);
+        else if (c.Scavenging is not null)
+            rate[JetOffset..].Clear();
         rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - workK +
             (c.Reed.DynamicLeaf is { } activeLeaf
                 ? pk * activeLeaf.EffectivePressureAreaM2 * y[ReedVelocityIndex] / dps : 0);
@@ -260,8 +290,8 @@ public sealed partial class TwoStrokeSimulator
         rate[Wk] = workK;
         rate[Q] = heat;
         rate[FuelIn] = reedFlux[0] / dps;
-        rate[Delivered] = Math.Max(0, transferTag) / dps;
-        rate[TransferReturn] = Math.Max(0, -transferTag) / dps;
+        rate[Delivered] = deliveredFresh / dps;
+        rate[TransferReturn] = returnedFresh / dps;
         rate[ExhaustReturn] = Math.Max(0, exhaustTag) / dps;
         rate[Short] = Math.Max(0, -exhaustTag) / dps;
         rate[OuterH] = (outerIntake[gas.Energy] + outerExhaust[gas.Energy]) / dps;
@@ -279,9 +309,11 @@ public sealed partial class TwoStrokeSimulator
             ExhaustMapMassResidualKgPerS = exhaustMapTrace?.MapMassResidualKgPerS,
             ExhaustMapCapacityLimited = exhaustMapTrace?.MapCapacityLimited ?? false,
             ReedMapOutOfDomainSamples = reedMapTrace?.MapOutOfDomainSamples ?? 0,
-            ExhaustMapOutOfDomainSamples = exhaustMapTrace?.MapOutOfDomainSamples ?? 0
+            ExhaustMapOutOfDomainSamples = exhaustMapTrace?.MapOutOfDomainSamples ?? 0,
+            JetMassKg = zoned ? zones.Jet.MassKg : null,
+            JetTemperatureK = zoned && zones.Closure.JetVolumeM3 > 0 ? zones.Closure.JetTemperatureK : null
         };
-        return Math.Min(Math.Min(dtI, dtE), dtT) * c.Numerics.Courant * dps;
+        return Math.Min(Math.Min(dtI, dtE), Math.Min(dtT, dtZone)) * c.Numerics.Courant * dps;
     }
 
     private void ProjectReedContact(Span<double> state)

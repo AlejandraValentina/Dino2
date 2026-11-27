@@ -18,7 +18,7 @@ internal sealed partial class DuctMesh
             FaceValues(index).CopyTo(value);
             return faces[index];
         }
-        (right ? tube[^equation.Size..] : tube[..equation.Size]).CopyTo(value);
+        tube.Slice(right ? GasSize - equation.Size : 0, equation.Size).CopyTo(value);
         return equation.Decode(value);
     }
 

@@ -1,16 +1,28 @@
+using System.Text.Json.Serialization;
+
 namespace Dino2.Core.GasDynamics;
+
+public sealed record DuctWallThermalCapacity(double HeatCapacityJPerMK, double AmbientConductanceWPerMK);
 
 // Null wall temperature denotes an adiabatic wall. All roughness dimensions are SI.
 public sealed record DuctWall(double RoughnessM, double? TemperatureK)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DuctWallThermalCapacity? ThermalCapacity { get; init; }
+
     internal void Validate(double diameter)
     {
         if (!double.IsFinite(RoughnessM) || RoughnessM < 0 || RoughnessM > .05 * diameter ||
             (TemperatureK is double t && (!double.IsFinite(t) || t is < 220 or > 1500)))
             throw new ArgumentException("Pared de conducto: rugosidad 0–5 % del diámetro y temperatura 220–1500 K.");
+        if (ThermalCapacity is { } thermal && (TemperatureK is null ||
+            !(thermal.HeatCapacityJPerMK > 0) || !double.IsFinite(thermal.HeatCapacityJPerMK) ||
+            !(thermal.AmbientConductanceWPerMK >= 0) || !double.IsFinite(thermal.AmbientConductanceWPerMK)))
+            throw new ArgumentException("Pared dinámica: temperatura inicial y ambiente, capacidad lineal positiva y conductancia lineal no negativa.");
     }
 
-    internal (double Momentum, double Energy, double RelaxationS) Sources(GasState gas, double diameter)
+    internal (double Momentum, double Energy, double RelaxationS, double GasConductancePerVolume)
+        Sources(GasState gas, double diameter, double? cellWallTemperature = null)
     {
         const double pr = .71;
         double t = gas.Temperature, u = gas.Velocity;
@@ -29,15 +41,15 @@ public sealed record DuctWall(double RoughnessM, double? TemperatureK)
                 (1 + 12.7 * Math.Sqrt(smooth) * (Math.Pow(pr, 2.0 / 3) - 1));
             nu += blend * (turbulent - nu);
         }
-        double heat = 0, thermalRate = 0;
-        if (TemperatureK is double wall)
+        double heat = 0, thermalRate = 0, conductancePerVolume = 0;
+        if ((cellWallTemperature ?? TemperatureK) is double wall)
         {
             double cp = gas.Gamma * gas.GasConstant / (gas.Gamma - 1);
-            double conductancePerVolume = 4 * nu * mu * cp / (pr * diameter * diameter);
+            conductancePerVolume = 4 * nu * mu * cp / (pr * diameter * diameter);
             heat = conductancePerVolume * (wall - t);
             thermalRate = conductancePerVolume / (gas.Density * (cp - gas.GasConstant));
         }
         double rate = Math.Max(2 * linearResistance / gas.Density, thermalRate);
-        return (-linearResistance * u, heat, rate > 0 ? 1 / rate : double.PositiveInfinity);
+        return (-linearResistance * u, heat, rate > 0 ? 1 / rate : double.PositiveInfinity, conductancePerVolume);
     }
 }

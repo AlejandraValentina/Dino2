@@ -14,6 +14,25 @@ internal sealed class TransferDuctMeshSet
     private readonly PistonPort legacyWindow;
     internal int Size { get; }
     internal int Cells => paths.Sum(p => p.Mesh.Cells);
+    internal bool IsWallState(int index)
+    {
+        foreach (var path in paths)
+        {
+            int local = index - path.Offset;
+            if (local >= 0 && local < path.Mesh.Size) return local >= path.Mesh.GasSize;
+        }
+        return false;
+    }
+
+    internal int GasField(int index)
+    {
+        foreach (var path in paths)
+        {
+            int local = index - path.Offset;
+            if (local >= 0 && local < path.Mesh.GasSize) return local % gas.Size;
+        }
+        throw new ArgumentOutOfRangeException(nameof(index));
+    }
     internal double CellVolume(int index)
     {
         foreach (var path in paths)
@@ -35,7 +54,7 @@ internal sealed class TransferDuctMeshSet
         for (int i = 0; i < paths.Length; i++)
         {
             var spec = definition.Paths[i];
-            var mesh = new DuctMesh(spec.Geometry, gas, scheme, boundedPassiveTag: true);
+            var mesh = new DuctMesh(spec.Geometry, gas, scheme, boundedPassiveTag: true, dynamicWall: true);
             paths[i] = new(spec, mesh, at, new double[gas.Size], new double[gas.Size]);
             at += mesh.Size;
         }
@@ -47,8 +66,12 @@ internal sealed class TransferDuctMeshSet
         Span<double> q = stackalloc double[gas.Size];
         gas.Encode(q, fractions, pressurePa, temperatureK, 0, 1);
         foreach (var path in paths)
-        for (int cell = 0; cell < path.Mesh.Cells; cell++)
-            q.CopyTo(state.Slice(path.Offset - paths[0].Offset + cell * gas.Size, gas.Size));
+        {
+            var tube = state.Slice(path.Offset - paths[0].Offset, path.Mesh.Size);
+            for (int cell = 0; cell < path.Mesh.Cells; cell++)
+                q.CopyTo(tube.Slice(cell * gas.Size, gas.Size));
+            path.Mesh.InitializeWall(tube);
+        }
     }
 
     /// <summary>Flux sources are positive into their 0D volumes; both interfaces use the ports-v4 closure.</summary>
@@ -62,8 +85,23 @@ internal sealed class TransferDuctMeshSet
         ReadOnlySpan<double> caseDonor, GasState crankcase, ReadOnlySpan<double> cylinderDonor,
         GasState cylinder, Span<double> caseSource, Span<double> cylinderSource, out double wallHeat)
     {
+        Span<double> deliveredSpecies = stackalloc double[gas.SpeciesCount];
+        return Rates(state, rates, angleDeg, caseDonor, crankcase, cylinderDonor, cylinder,
+            caseSource, cylinderSource, deliveredSpecies, default, out _, out _, out wallHeat);
+    }
+
+    /// <summary>Accumulates each oriented face before forming net flux; delivery and return are positive magnitudes.</summary>
+    internal double Rates(ReadOnlySpan<double> state, Span<double> rates, double angleDeg,
+        ReadOnlySpan<double> caseDonor, GasState crankcase, ReadOnlySpan<double> cylinderDonor,
+        GasState cylinder, Span<double> caseSource, Span<double> cylinderSource,
+        Span<double> deliveredFreshSpecies, Span<double> incomingCylinderSource,
+        out double deliveredFresh, out double returnedFresh, out double wallHeat)
+    {
         caseSource.Clear();
         cylinderSource.Clear();
+        deliveredFreshSpecies.Clear();
+        incomingCylinderSource.Clear();
+        deliveredFresh = returnedFresh = 0;
         wallHeat = 0;
         double stableTime = double.PositiveInfinity;
         Span<double> leftEdge = stackalloc double[gas.Size];
@@ -88,7 +126,7 @@ internal sealed class TransferDuctMeshSet
             if (leftFace?.PortsV4DischargeMap is not null || leftFace?.PortsV4ReverseDischargeMap is not null)
             {
                 double referenceArea = Math.Max(1e-16, leftGeometric);
-                PortBoundary.MappedFlux(gas, path.Mesh.ReservoirArea, Math.Min(path.Mesh.ReservoirArea, leftGeometric),
+                PortBoundary.MappedFluxAtLeft(gas, path.Mesh.ReservoirArea, Math.Min(path.Mesh.ReservoirArea, leftGeometric),
                     referenceArea, leftFace!.OpeningFraction(leftTravel), "port_open_area", "ports-v4-equivalent-capacity-v1",
                     leftFace.PortsV4DischargeMap, leftFace.PortsV4ReverseDischargeMap, true,
                     caseDonor, crankcase, leftEdge, leftPipe, path.LeftFlux, out _);
@@ -108,6 +146,19 @@ internal sealed class TransferDuctMeshSet
             stableTime = Math.Min(stableTime,
                 path.Mesh.Rates(tube, rate, path.LeftFlux, path.RightFlux, out _, out double pathWallHeat));
             wallHeat += pathWallHeat;
+            double mass = 0;
+            for (int i = 0; i < gas.SpeciesCount; i++) mass += path.RightFlux[i];
+            double marker = path.RightFlux[gas.Tag];
+            if (mass > 0)
+            {
+                deliveredFresh += marker;
+                for (int i = 0; i < incomingCylinderSource.Length; i++)
+                    incomingCylinderSource[i] += path.RightFlux[i];
+                double fraction = marker / mass;
+                for (int i = 0; i < gas.SpeciesCount; i++)
+                    deliveredFreshSpecies[i] += path.RightFlux[i] * fraction;
+            }
+            else if (mass < 0) returnedFresh -= marker;
             for (int i = 0; i < gas.Size; i++)
             {
                 // The crankcase is outside the left face, the cylinder outside the right.
@@ -123,7 +174,8 @@ internal sealed class TransferDuctMeshSet
         foreach (var path in paths)
         {
             var tube = state.Slice(path.Offset - paths[0].Offset, path.Mesh.Size);
-            for (int i = 0; i < tube.Length; i += gas.Size) gas.ValidateMixture(tube.Slice(i, gas.Size));
+            for (int i = 0; i < path.Mesh.GasSize; i += gas.Size) gas.ValidateMixture(tube.Slice(i, gas.Size));
+            path.Mesh.ValidateWall(tube);
         }
     }
 
@@ -140,6 +192,7 @@ internal sealed class TransferDuctMeshSet
                 energy += q[gas.Energy] * volume;
                 fresh += q[gas.Tag] * volume;
             }
+            energy += path.Mesh.StoredWallEnergy(tube);
         }
     }
 }

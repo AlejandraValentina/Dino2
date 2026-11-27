@@ -176,6 +176,7 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
     internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
 }
 public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
+public sealed record TwoStrokeScavenging(double JetMixingTimeS);
 
 public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, double PeriodicTolerance,
     int MaximumCycles, DuctScheme Scheme) : IJsonOnDeserializing
@@ -203,10 +204,19 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public const string NumericalRevision = "two-stroke-ssprk2-passive-limiter-v2";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TransferDuctSet? IndependentTransfers { get; init; }
-    public string Revision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeScavenging? Scavenging { get; init; }
+    [JsonIgnore]
+    public string Stage15BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
         (IndependentTransfers is null ? "" : "-transfer-1d-faces-v2") +
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
+    public string Revision => Stage15BRevision +
+        (IndependentTransfers is null ? "" : "-branch-marker-v1") +
+        (IntakeDuct.Wall?.ThermalCapacity is not null || Expansion.Wall?.ThermalCapacity is not null ||
+            IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true
+            ? "-cell-wall-v1" : "") +
+        (Scavenging is null ? "" : "-scavenging-jet-bulk-v1");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -274,6 +284,13 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Reed.OpeningPressurePa, 0, 3000, "Umbral de láminas");
         Check(Reed.Cd, .1, 1, "Cd de láminas");
         Reed.DynamicLeaf?.Validate();
+        if (Scavenging is { } scavenging)
+        {
+            Check(scavenging.JetMixingTimeS, 1e-5, .1, "Tiempo de mezcla jet–masa");
+            if (IndependentTransfers is null || Numerics.Exterior != ExteriorBoundary.PressureReservoir ||
+                FreshExtractionRatio != 1)
+                throw new ArgumentException("El barrido jet–masa requiere transfers 1D, ports-v4 y extracción homogénea en cada zona.");
+        }
         if (IndependentTransfers is { } independentTransfers)
         {
             if (independentTransfers.Paths.Count is < 1 or > 16)

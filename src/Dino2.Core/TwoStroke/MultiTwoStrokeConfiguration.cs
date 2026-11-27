@@ -1,6 +1,7 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
+using System.Text.Json.Serialization;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -11,6 +12,11 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
 {
     public const string ModelId = "two-stroke-inline-reed-expansion-isooctane-v1";
     public double DisplacementM3 => Cylinder.Geometry.DisplacementM3 * Phases.Count;
+    [JsonIgnore]
+    public string Revision => Cylinder.Revision + "-network-recovery-v1" +
+        (Cylinder.Reed.DynamicLeaf is null ? "" : "-reed-member-work-v1") +
+        (SharedIntake?.Trunk.Wall?.ThermalCapacity is not null || SharedExhaust?.Primary.Wall?.ThermalCapacity is not null
+            ? "-shared-cell-wall-v1" : "");
 
     public static MultiTwoStrokeConfiguration Example(int cylinders = 2, ExteriorBoundary exterior = ExteriorBoundary.HistoricalRiemann)
     {

@@ -8,6 +8,16 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args.Contains("--stage15-periodic"))
+{
+    Stage15BPhysicalCampaign.RunPeriodicExperiment(
+        Option("--snapshot") ?? "evidence/stage15b/dynamic-state-Heun-5820.json",
+        int.Parse(Option("--cycles") ?? "240"), args.Contains("--conventional"),
+        args.Contains("--cold"), args.Contains("--refine"), Option("--experiment-output"),
+        int.Parse(Option("--verification-cycles") ?? "8"), args.Contains("--perturb-crankcase"),
+        args.Contains("--double-mesh"));
+    return;
+}
 if (args.Contains("--stage15b-physical"))
 {
     Stage15BPhysicalCampaign.Run(args.Contains("--rk4") ? TwoStrokeIntegrator.RungeKutta4 : TwoStrokeIntegrator.Heun,
@@ -18,6 +28,13 @@ if (args.Contains("--stage15b-physical"))
 if (args is ["--stage15-transfer-faces"])
 {
     Stage15BPhysicalCampaign.RunTransferFaceEngine();
+    return;
+}
+if (args.Contains("--stage15-cell-wall") || args.Contains("--stage15-scavenging"))
+{
+    Stage15BPhysicalCampaign.RunCellWall(args.Contains("--stage15-scavenging"), args.Contains("--refine"),
+        Option("--configuration-output"), int.Parse(Option("--spatial-scale") ?? "1"),
+        double.Parse(Option("--mixing-time-ms") ?? ".35"));
     return;
 }
 if (args.Contains("--stage10"))
@@ -53,6 +70,10 @@ TransferFaceContractChecks();
 ScavengingZonesChecks();
 TwoStrokeStateLabelChecks();
 AcousticModelsChecks();
+RadiationLoadChecks();
+CellWallEnergyChecks();
+CycleAndersonChecks();
+if (args is ["--stage15-local"]) return;
 var config = example with { Speeds = new(5000, 5000, 1) };
 var definition = new TwoStrokeStudyDefinition(config, [new(TwoStrokeParameter.DiffuserLength, 250, 290, 40)],
     new(ObjectiveKind.PeakTorque));
@@ -496,13 +517,42 @@ static void TwoStrokeMapPortsChecks()
     }
     catch (ModelDomainException) { ambiguous = true; }
     Check(ambiguous, "five-root Cd adversary is rejected as scientifically ambiguous instead of selecting the last root");
+
+    const double contactArea = .00031723;
+    PortBoundary.Flux(adversarialGas, .001, contactArea, chamberValues, upstream,
+        pipeValues, pipeState, mappedFlux, out var contactTrace);
+    var contact = contactTrace!.Value;
+    double contactRatio = contact.MixedPressurePa / upstream.Pressure;
+    double unitCapacity = ReactiveCylinder.Nozzle(.001, upstream.Pressure, upstream.Temperature,
+        upstream.GasConstant, upstream.Gamma, contact.MixedPressurePa, contact.MixedTemperatureK,
+        upstream.GasConstant, upstream.Gamma);
+    double tangentCd = Math.Abs(contact.ThroatMassKgPerS / unitCapacity);
+    foreach (double drop in new[] { 0d, 1e-5 })
+    {
+        var contactMap = new DischargeMap(adversarialMetadata,
+            [.. from opening in new[] { 0d, 1d }
+                from point in new[] { (.01, 3d), (contactRatio - .0001, 3d), (contactRatio, tangentCd - drop),
+                    (contactRatio + .0001, 3d), (1d, 3d) }
+                select new DischargeMapPoint(opening, point.Item1, point.Item2)]);
+        string? classification = null;
+        try
+        {
+            PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+                "ports-v4-equivalent-capacity-v1", contactMap, null, true,
+                chamberValues, upstream, pipeValues, pipeState, mappedFlux, out _);
+        }
+        catch (ModelDomainException ex) { classification = ex.Message; }
+        Check(classification?.Contains(drop == 0 ? "tangente" : "2 intervalos", StringComparison.Ordinal) == true,
+            $"Cd root scan recognizes {(drop == 0 ? "same-sign contact" : "a close pair of simple roots")} at an interior pressure knot");
+    }
     var equalValues = new double[adversarialGas.Size];
     var equalState = adversarialGas.Encode(equalValues, [1], 100000, 300, 0, 0);
     Array.Clear(mappedFlux);
     double equalPressure = PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
         "ports-v4-equivalent-capacity-v1", PortMap("both", .18), null, true,
         equalValues, equalState, equalValues, equalState, mappedFlux, out _);
-    Check(equalPressure > 0 && mappedFlux.All(value => value == 0),
+    Check(equalPressure > 0 && mappedFlux[0] == 0 && mappedFlux[adversarialGas.Energy] == 0 &&
+        mappedFlux[adversarialGas.Tag] == 0 && mappedFlux[adversarialGas.Momentum] == .001 * equalPressure,
         "equal-pressure mapped port returns the exact zero-flow limit without searching for a spurious area root");
     var zeroCdMap = PortMap("both", 0);
     Array.Clear(mappedFlux);
@@ -527,6 +577,32 @@ static void TwoStrokeMapPortsChecks()
         reverseReservoirValues, reverseReservoir, reversePipeValues, reversePipe, mappedFlux, out closedTrace);
     Check(closedReverse > 0 && mappedFlux[0] == 0 && closedTrace is null,
         "zero Cd closes reverse mapped mass flow at the pressure-wall limit without inventing an active throat trace");
+    var localZeroMap = new DischargeMap(adversarialMetadata,
+        [.. from opening in new[] { 0d, .2, .6, 1d } from ratio in new[] { .01, .7, 1d }
+            select new DischargeMapPoint(opening, ratio, opening is .2 or .6 ? 0 : .18)]);
+    foreach (double opening in new[] { .2, .4, .6 })
+    {
+        double wallPressure = PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, opening, "port_open_area",
+            "ports-v4-equivalent-capacity-v1", localZeroMap, null, true,
+            chamberValues, upstream, pipeValues, pipeState, mappedFlux, out closedTrace);
+        Check(closedTrace is null && mappedFlux[0] == 0 &&
+            mappedFlux[adversarialGas.Momentum] == .001 * wallPressure && mappedFlux[adversarialGas.Energy] == 0,
+            "a locally closed opening band preserves wall momentum and transports no mass or energy");
+    }
+    PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .9, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", localZeroMap, null, true,
+        chamberValues, upstream, pipeValues, pipeState, mappedFlux, out var localOpenTrace);
+    Check(localOpenTrace is { MapCd: > 0 } && mappedFlux[0] < 0,
+        "a variable map with a local Cd zero band remains active in adjacent openings");
+    var pressureZeroMap = new DischargeMap(adversarialMetadata,
+        [.. from opening in new[] { 0d, 1d }
+            from point in new[] { (.01, .01), (.70, 0d), (.73, 0d), (.76, .01), (1d, .01) }
+            select new DischargeMapPoint(opening, point.Item1, point.Item2)]);
+    double pressureClosed = PortBoundary.MappedFlux(adversarialGas, .001, .001, .001, .5, "port_open_area",
+        "ports-v4-equivalent-capacity-v1", pressureZeroMap, null, true,
+        chamberValues, upstream, pipeValues, pipeState, mappedFlux, out closedTrace);
+    Check(closedTrace is null && mappedFlux[0] == 0 && mappedFlux[adversarialGas.Momentum] == .001 * pressureClosed,
+        "a local zero near the wall pressure ratio closes a face despite positive Cd at full effective area");
     double vanishingArea = PortBoundary.MappedFlux(adversarialGas, .001, 1e-12, .001, .5, "port_open_area",
         "ports-v4-equivalent-capacity-v1", PortMap("both", .18), null, true,
         chamberValues, upstream, pipeValues, pipeState, mappedFlux, out _);
@@ -669,6 +745,99 @@ static void TransferDuctConservationChecks()
     Check(midpointPressure > 100100,
         $"a transfer pressure disturbance propagates to the duct midpoint ({midpointPressure:F1} Pa)");
     Console.WriteLine("PASS transfer ducts: independent waves and two-path ports-v4 species/energy/tag balance");
+}
+
+static void CycleAndersonChecks()
+{
+    var memory = new CycleAnderson([1, 1, 0], depth: 4);
+    double[] state = [.2, .15, 5];
+    const double steadyFirst = .3, steadySecond = .05;
+    for (int i = 0; i < 5; i++)
+    {
+        double[] next = [steadyFirst + .99 * (state[0] - steadyFirst),
+            steadySecond + .965 * (state[1] - steadySecond), state[2] + 5];
+        memory.Add(state, next);
+        state = next;
+    }
+    Check(memory.TryExtrapolate(out var proposal), "Anderson resolves two distinct slow modes");
+    Near(proposal[0], steadyFirst, 5e-10, "first slow mode Anderson fixed point");
+    Near(proposal[1], steadySecond, 5e-10, "second slow mode Anderson fixed point");
+    Near(proposal[2], state[2], 0, "cycle ledgers do not enter the shooting state");
+    Console.WriteLine("PASS Anderson resolves two slow modes and excludes the integration ledger");
+}
+
+static void RadiationLoadChecks()
+{
+    const double radius = .02, sound = 343;
+    const int stepsPerPeriod = 512;
+    foreach (bool flanged in new[] { false, true })
+    foreach (double ka in new[] { .05, .15, .25 })
+    {
+        var load = new LowFrequencyRadiationLoad(radius, 1.2, sound, flanged);
+        var state = new RadiationState();
+        var incident = System.Numerics.Complex.Zero;
+        var reflected = System.Numerics.Complex.Zero;
+        double energy = 0, residual = 0;
+        double omega = ka * sound / radius;
+        double dt = 2 * Math.PI / (stepsPerPeriod * omega);
+        for (int i = 0; i < 8 * stepsPerPeriod; i++)
+        {
+            double phase = (i + .5) * 2 * Math.PI / stepsPerPeriod;
+            double pressure = 5 * Math.Cos(phase);
+            var step = load.Advance(pressure, state, dt);
+            state = step.State;
+            Check(step.RadiatedEnergyJ >= 0 && step.ReflectedEnergyJ >= 0, "radiation load is passive");
+            residual += Math.Abs(step.EnergyResidualJ);
+            energy += step.IncidentEnergyJ;
+            if (i < 7 * stepsPerPeriod) continue;
+            var basis = System.Numerics.Complex.FromPolarCoordinates(1, -phase);
+            incident += pressure * basis;
+            reflected += step.MeanReflectedPressurePa * basis;
+        }
+        var measured = reflected / incident;
+        var reference = AcousticModels.PressureReflectionCoefficient(AcousticModels.LowFrequencyRadiationImpedance(ka, flanged));
+        double phaseError = Math.Abs((measured / reference).Phase * 180 / Math.PI);
+        Near(measured.Magnitude / reference.Magnitude, 1, .01, "radiation reflection amplitude");
+        Check(phaseError < 2 && residual / energy < 1e-11, "radiation phase and acoustic energy budget");
+        Console.WriteLine($"RADIATION flanged={flanged}; ka={ka:F2}; amplitude_ratio={measured.Magnitude / reference.Magnitude:F7}; " +
+            $"phase_error_deg={phaseError:F6}; relative_energy_residual={residual / energy:E3}");
+    }
+}
+
+static void CellWallEnergyChecks()
+{
+    var gas = new GasEquation(1);
+    var wall = new DuctWall(0, 310) { ThermalCapacity = new(6, 2) };
+    var geometry = new DuctGeometry(.1, .03, .03, 8) { Wall = wall };
+    foreach (DuctScheme scheme in Enum.GetValues<DuctScheme>())
+    {
+        var mesh = new DuctMesh(geometry, gas, scheme, dynamicWall: true);
+        var state = new double[mesh.Size];
+        var rate = new double[mesh.Size];
+        var edge = new double[gas.Size];
+        for (int i = 0; i < mesh.Cells; i++)
+            gas.Encode(state.AsSpan(i * gas.Size, gas.Size), [1], 100000, 400, 0, 0);
+        mesh.InitializeWall(state);
+        state[mesh.GasSize + 2] = 360;
+        mesh.Prepare(state);
+        var boundary = mesh.BoundaryState(state, true, edge);
+        Near(boundary.Temperature, 400, 1e-9, "wall state does not displace the last gas cell");
+        var flux = new double[gas.Size];
+        flux[gas.Momentum] = 100000 * mesh.ValveArea;
+        double step = mesh.Rates(state, rate, flux, flux, out _, out double ambient);
+        double gasPower = 0, wallPower = 0;
+        for (int i = 0; i < mesh.Cells; i++)
+        {
+            gasPower += rate[i * gas.Size + gas.Energy] * mesh.Volume(i);
+            wallPower += rate[mesh.GasSize + i] * wall.ThermalCapacity!.HeatCapacityJPerMK * mesh.Dx;
+        }
+        Check(step > 0 && gasPower < 0 && wallPower > 0 && ambient < 0,
+            "hot gas heats the local wall while the ambient removes energy");
+        Near(gasPower + wallPower, ambient, 1e-12, "gas and wall exchanges cancel in the integrated energy");
+        Near(ambient, -50 * wall.ThermalCapacity!.AmbientConductanceWPerMK * mesh.Dx, 1e-12,
+            "ambient exchange uses local wall temperature and cell length");
+    }
+    Console.WriteLine("PASS cell-wall thermal storage and ambient balance in first-order and MUSCL ducts");
 }
 
 static void ScavengingZonesChecks()
@@ -894,6 +1063,27 @@ static void TransferFaceContractChecks()
     double mappedFaceFlow = Math.Abs(SpeciesThermodynamics.TotalMass(mappedCylinderFlux.AsSpan(0, gas.SpeciesCount)));
     Check(mappedFaceFlow > 0 && mappedFaceFlow < constantFaceFlow,
         "ports-v4 transfer-face Cd map modifies the accepted flux through its implicit equivalent capacity");
+    var mappedLeft = new TransferDuctMeshSet(new TransferDuctSet([first with
+    {
+        CrankcaseFace = open with { PortsV4DischargeMap = lowCdMap }, CylinderFace = closed
+    }]), gas, DuctScheme.Muscl, 0, basis.Geometry, basis.Transfer);
+    foreach (double pressure in new[] { 120000d, 80000d })
+    {
+        var caseDonor = gas.EncodeFace(caseValues, fresh, pressure, 330, 0, 1);
+        mappedLeft.Rates(mappedState, mappedRate, 120, caseValues, caseDonor, cylinderValues, cylinderState,
+            mappedCaseFlux, mappedCylinderFlux);
+        double caseMassRate = mappedCaseFlux.Take(gas.SpeciesCount).Sum();
+        Check(Math.Sign(caseMassRate) == Math.Sign(100000 - pressure) &&
+            mappedCylinderFlux.Take(gas.SpeciesCount).All(x => x == 0),
+            "mapped crankcase face uses the left-face mass sign in delivery and reversal");
+        for (int k = 0; k < gas.SpeciesCount; k++)
+        {
+            double storage = 0;
+            for (int cell = 0; cell < mappedLeft.Cells; cell++)
+                storage += mappedRate[cell * gas.Size + k] * mappedLeft.CellVolume(cell);
+            Near(storage + mappedCaseFlux[k], 0, 1e-12, "mapped left face conserves each species");
+        }
+    }
     var pathSet = new TransferDuctSet([
         first with { AreaFraction = .4, CylinderFace = profiled, CylinderPhaseDeg = 3 },
         new TransferDuctPath(new DuctGeometry(.18, .026, .034, 20), .6)

@@ -25,6 +25,10 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     public bool ExhaustMapCapacityLimited { get; init; }
     public int ReedMapOutOfDomainSamples { get; init; }
     public int ExhaustMapOutOfDomainSamples { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? JetMassKg { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? JetTemperatureK { get; init; }
 }
 
 public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, double CarbonKg, double HydrogenKg,

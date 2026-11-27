@@ -32,7 +32,12 @@ public static class ScavengingZones
     /// </summary>
     public static ScavengingRateClosure CloseRates(ScavengingZoneState jet, ScavengingZoneState bulk,
         ScavengingZoneRate jetSource, ScavengingZoneRate bulkSource, double totalVolumeM3,
-        double totalVolumeRateM3PerS)
+        double totalVolumeRateM3PerS) =>
+        CloseRates(jet, bulk, jetSource, bulkSource, totalVolumeM3, totalVolumeRateM3PerS, 0);
+
+    internal static ScavengingRateClosure CloseRates(ScavengingZoneState jet, ScavengingZoneState bulk,
+        ScavengingZoneRate jetSource, ScavengingZoneRate bulkSource, double totalVolumeM3,
+        double totalVolumeRateM3PerS, double jetBirthPressureVolumeRate)
     {
         Validate(jet); Validate(bulk);
         ValidateRate(jetSource); ValidateRate(bulkSource);
@@ -43,6 +48,7 @@ public static class ScavengingZones
         double bulkLambda = PressureWorkCoefficient(bulk, state.BulkTemperatureK);
         double jetS = 0, bulkS = 0;
         jetS += SourcePressureVolumeRate(jet, jetSource, state.JetTemperatureK, jetLambda);
+        if (state.JetVolumeM3 == 0) jetS += jetBirthPressureVolumeRate;
         bulkS += SourcePressureVolumeRate(bulk, bulkSource, state.BulkTemperatureK, bulkLambda);
         double jetDenominator = 1 + jetLambda, bulkDenominator = 1 + bulkLambda;
         double denominator = state.JetVolumeM3 / jetDenominator + state.BulkVolumeM3 / bulkDenominator;
@@ -80,7 +86,7 @@ public static class ScavengingZones
         return activated;
     }
 
-    private static double InflowPressureVolume(ReadOnlySpan<double> species, double enthalpy, double pressure)
+    internal static double InflowPressureVolume(ReadOnlySpan<double> species, double enthalpy, double pressure)
     {
         double mass = SpeciesThermodynamics.TotalMass(species);
         double lo = 200, hi = 6000;

@@ -78,6 +78,10 @@ internal sealed class TransferFaceEditorWindow : Window
         AddColumn("D cilindro [m]", nameof(TransferFaceRow.CylinderDiameterM), 90);
         AddColumn("Celdas", nameof(TransferFaceRow.Cells), 66);
         AddColumn("Fracción", nameof(TransferFaceRow.AreaFraction), 72);
+        AddColumn("Rugosidad [µm] (−1 omite)", nameof(TransferFaceRow.WallRoughnessMicrometers), 130);
+        AddColumn("Pared [K] (0 adiabática)", nameof(TransferFaceRow.WallTemperatureK), 125);
+        AddColumn("Capacidad [J/(m·K)] (0 fija)", nameof(TransferFaceRow.WallCapacity), 145);
+        AddColumn("Conductancia [W/(m·K)]", nameof(TransferFaceRow.WallConductance), 146);
         AddFaceColumns("Cara cárter", nameof(TransferFaceRow.CaseRoofM), nameof(TransferFaceRow.CaseHeightM),
             nameof(TransferFaceRow.CaseWidthM), nameof(TransferFaceRow.CaseThroatM2), nameof(TransferFaceRow.CaseCd),
             nameof(TransferFaceRow.CasePhaseDeg));
@@ -200,6 +204,10 @@ internal sealed class TransferFaceEditorWindow : Window
         public double CylinderDiameterM { get; set; }
         public int Cells { get; set; }
         public double AreaFraction { get; set; }
+        public double WallRoughnessMicrometers { get; set; }
+        public double WallTemperatureK { get; set; }
+        public double WallCapacity { get; set; }
+        public double WallConductance { get; set; }
         public double CaseRoofM { get; set; }
         public double CaseHeightM { get; set; }
         public double CaseWidthM { get; set; }
@@ -220,6 +228,11 @@ internal sealed class TransferFaceEditorWindow : Window
             cylinderTemplate = path.CylinderFace ?? WithoutLegacyMaps(fallback);
             LengthM = path.Geometry.LengthM; CaseDiameterM = path.Geometry.ReservoirDiameterM;
             CylinderDiameterM = path.Geometry.ValveDiameterM; Cells = path.Geometry.Cells; AreaFraction = path.AreaFraction;
+            var wall = path.Geometry.Wall;
+            WallRoughnessMicrometers = wall is null ? -1 : wall.RoughnessM * 1e6;
+            WallTemperatureK = wall?.TemperatureK ?? 0;
+            WallCapacity = wall?.ThermalCapacity?.HeatCapacityJPerMK ?? 0;
+            WallConductance = wall?.ThermalCapacity?.AmbientConductanceWPerMK ?? 0;
             CaseRoofM = caseTemplate.RoofM; CaseHeightM = caseTemplate.HeightM; CaseWidthM = caseTemplate.WidthM;
             CaseThroatM2 = caseTemplate.ThroatM2; CaseCd = caseTemplate.Cd; CasePhaseDeg = path.CrankcasePhaseDeg;
             CylinderRoofM = cylinderTemplate.RoofM; CylinderHeightM = cylinderTemplate.HeightM;
@@ -233,6 +246,10 @@ internal sealed class TransferFaceEditorWindow : Window
                 caseTemplate) { AreaFraction = fraction };
             clone.LengthM = LengthM; clone.CaseDiameterM = CaseDiameterM; clone.CylinderDiameterM = CylinderDiameterM;
             clone.Cells = Cells;
+            clone.WallRoughnessMicrometers = WallRoughnessMicrometers;
+            clone.WallTemperatureK = WallTemperatureK;
+            clone.WallCapacity = WallCapacity;
+            clone.WallConductance = WallConductance;
             clone.CaseRoofM = CaseRoofM; clone.CaseHeightM = CaseHeightM; clone.CaseWidthM = CaseWidthM;
             clone.CaseThroatM2 = CaseThroatM2; clone.CaseCd = CaseCd; clone.CasePhaseDeg = CasePhaseDeg;
             clone.CylinderRoofM = CylinderRoofM; clone.CylinderHeightM = CylinderHeightM; clone.CylinderWidthM = CylinderWidthM;
@@ -265,7 +282,13 @@ internal sealed class TransferFaceEditorWindow : Window
                 ThroatM2 = CaseThroatM2, Cd = CaseCd };
             var cylinderFace = cylinderTemplate with { RoofM = CylinderRoofM, HeightM = CylinderHeightM,
                 WidthM = CylinderWidthM, ThroatM2 = CylinderThroatM2, Cd = CylinderCd };
-            var geometry = new DuctGeometry(LengthM, CaseDiameterM, CylinderDiameterM, Cells) { Wall = template.Geometry.Wall };
+            if ((WallRoughnessMicrometers == -1 && (WallTemperatureK != 0 || WallCapacity != 0)) ||
+                (WallCapacity == 0 && WallConductance != 0))
+                throw new ArgumentException("La temperatura, capacidad y conductancia requieren una pared habilitada y coherente.");
+            var wall = WallRoughnessMicrometers == -1 ? null :
+                new DuctWall(WallRoughnessMicrometers / 1e6, WallTemperatureK == 0 ? null : WallTemperatureK)
+                { ThermalCapacity = WallCapacity == 0 ? null : new(WallCapacity, WallConductance) };
+            var geometry = new DuctGeometry(LengthM, CaseDiameterM, CylinderDiameterM, Cells) { Wall = wall };
             return template with { Geometry = geometry, AreaFraction = AreaFraction, CrankcaseFace = caseFace,
                 CylinderFace = cylinderFace, CrankcasePhaseDeg = CasePhaseDeg, CylinderPhaseDeg = CylinderPhaseDeg };
         }

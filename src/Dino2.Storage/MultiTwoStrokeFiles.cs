@@ -77,7 +77,7 @@ public static partial class TwoStrokeFiles
         // Older comparisons recorded the model identifier instead of the numerical revision.
         var cylinder = a.Configuration.Cylinder;
         return revision == MultiTwoStrokeConfiguration.ModelId &&
-            (cylinder.Stage14BRevision == cylinder.Revision || recorded != cylinder.Revision + "-network-recovery-v1");
+            (cylinder.Stage14BRevision == cylinder.Revision || recorded != a.Configuration.Revision);
     }
 
     private static void CheckMulti(MultiTwoStrokeConfiguration? c, MultiTwoStrokeSweep? sweep, bool allowSummary = false)
@@ -87,7 +87,8 @@ public static partial class TwoStrokeFiles
             !c.Cylinder.Speeds.Values().SequenceEqual(sweep.Runs.Select(r => r.Rpm)))
             throw new InvalidDataException("Curva multicilíndrica incompatible con su configuración.");
         if (sweep.Provenance is { } provenance &&
-            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Revision + "-network-recovery-v1") &&
+            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Revision) &&
+            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage15BRevision + "-network-recovery-v1") &&
             !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage11Revision + "-network-recovery-v1") &&
             !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage14BRevision + "-network-recovery-v1") &&
             !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage13Revision + "-network-recovery-v1") &&
@@ -140,13 +141,16 @@ public static partial class TwoStrokeFiles
         using var csv = File.CreateText(path);
         MultiMetadata(csv, curve.Configuration);
         CsvProvenance(csv, curve.Provenance, "provenance");
-        csv.WriteLine("rpm,cylinder,phase_deg,angle_from_cylinder1_EVO_deg,p_cylinder_Pa,t_cylinder_K,p_crankcase_Pa,t_crankcase_K,p_intake_port_Pa,p_exhaust_port_Pa,p_intake_junction_Pa,p_exhaust_junction_Pa,p_intake_trunk_Pa,p_exhaust_trunk_Pa,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,fresh_cylinder_kg,mass_cylinder_kg,indicated_gas_torque_Nm");
+        bool zoned = curve.Configuration.Cylinder.Scavenging is not null;
+        csv.Write("rpm,cylinder,phase_deg,angle_from_cylinder1_EVO_deg,p_cylinder_Pa,t_cylinder_K,p_crankcase_Pa,t_crankcase_K,p_intake_port_Pa,p_exhaust_port_Pa,p_intake_junction_Pa,p_exhaust_junction_Pa,p_intake_trunk_Pa,p_exhaust_trunk_Pa,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,fresh_cylinder_kg,mass_cylinder_kg,indicated_gas_torque_Nm");
+        csv.WriteLine(zoned ? ",jet_mass_kg,jet_temperature_k" : "");
         foreach (var member in p.Cylinders)
             for (int i = 0; i < p.Cycle.Count; i++)
             {
                 var z = member.Point.Trace[i];
                 var m = p.Cycle[i];
-                csv.WriteLine(FormattableString.Invariant($"{rpm},{member.Number},{member.PhaseDeg:R},{m.AngleDeg:R},{z.CylinderPressurePa:R},{z.CylinderTemperatureK:R},{z.CrankcasePressurePa:R},{z.CrankcaseTemperatureK:R},{z.IntakeValvePressurePa:R},{z.ExhaustPortPressurePa:R},{m.IntakeJunctionPa:R},{m.ExhaustJunctionPa:R},{m.IntakeTrunkPa:R},{m.ExhaustTrunkPa:R},{z.ReedKgPerS:R},{z.TransferKgPerS:R},{z.ExhaustOutKgPerS:R},{z.FreshCylinderKg:R},{z.CylinderMassKg:R},{m.GasTorqueNm:R}"));
+                csv.Write(FormattableString.Invariant($"{rpm},{member.Number},{member.PhaseDeg:R},{m.AngleDeg:R},{z.CylinderPressurePa:R},{z.CylinderTemperatureK:R},{z.CrankcasePressurePa:R},{z.CrankcaseTemperatureK:R},{z.IntakeValvePressurePa:R},{z.ExhaustPortPressurePa:R},{m.IntakeJunctionPa:R},{m.ExhaustJunctionPa:R},{m.IntakeTrunkPa:R},{m.ExhaustTrunkPa:R},{z.ReedKgPerS:R},{z.TransferKgPerS:R},{z.ExhaustOutKgPerS:R},{z.FreshCylinderKg:R},{z.CylinderMassKg:R},{m.GasTorqueNm:R}"));
+                csv.WriteLine(zoned ? FormattableString.Invariant($",{z.JetMassKg:R},{z.JetTemperatureK:R}") : "");
             }
     }
 

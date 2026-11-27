@@ -67,6 +67,8 @@ public sealed record GasPath(DuctGeometry Intake, DuctGeometry Exhaust, double C
             throw new ArgumentException("Se requieren ambos conductos y CFL entre 0,05 y 0,5.");
         Intake.Validate();
         Exhaust.Validate();
+        if (Intake.Wall?.ThermalCapacity is not null || Exhaust.Wall?.ThermalCapacity is not null)
+            throw new ArgumentException("La pared dinámica por celda requiere un conducto local 2T.");
     }
 }
 
@@ -256,17 +258,21 @@ internal sealed partial class DuctMesh
     private readonly bool boundedPassiveTag;
     private readonly DuctWall? wall;
     internal int Cells { get; }
-    internal int Size => Cells * equation.Size;
+    internal int GasSize => Cells * equation.Size;
+    internal int Size => GasSize + (wall?.ThermalCapacity is null ? 0 : Cells);
     internal double Dx { get; }
     internal double ValveArea => area[^1];
     internal double ReservoirArea => area[0];
     internal double Volume(int cell) => volume[cell];
 
-    internal DuctMesh(DuctGeometry geometry, GasEquation equation, DuctScheme scheme = DuctScheme.FirstOrder, bool boundedPassiveTag = false)
+    internal DuctMesh(DuctGeometry geometry, GasEquation equation, DuctScheme scheme = DuctScheme.FirstOrder,
+        bool boundedPassiveTag = false, bool dynamicWall = false)
     {
         this.equation = equation;
         this.boundedPassiveTag = boundedPassiveTag;
         wall = geometry.Wall;
+        if (!dynamicWall && wall?.ThermalCapacity is not null)
+            throw new ArgumentException("La pared dinámica por celda requiere un conducto local 2T.");
         Cells = geometry.Cells;
         if (scheme == DuctScheme.Muscl)
         {
@@ -286,8 +292,9 @@ internal sealed partial class DuctMesh
     }
 
     internal DuctMesh(DuctGeometry geometry, GasEquation equation, DuctScheme scheme,
-        Func<double, double> diameterAtM, IReadOnlyList<double> knots, bool boundedPassiveTag = false)
-        : this(geometry, equation, scheme, boundedPassiveTag)
+        Func<double, double> diameterAtM, IReadOnlyList<double> knots, bool boundedPassiveTag = false,
+        bool dynamicWall = false)
+        : this(geometry, equation, scheme, boundedPassiveTag, dynamicWall)
     {
         double Area(double x)
         {
@@ -308,6 +315,27 @@ internal sealed partial class DuctMesh
             }
             volume[i] += Integrate(left, right);
         }
+    }
+
+    internal void InitializeWall(Span<double> state)
+    {
+        if (wall?.ThermalCapacity is not null) state.Slice(GasSize, Cells).Fill(wall.TemperatureK!.Value);
+    }
+
+    internal void ValidateWall(ReadOnlySpan<double> state)
+    {
+        if (wall?.ThermalCapacity is null) return;
+        foreach (double temperature in state.Slice(GasSize, Cells))
+            PortThermodynamics.RequireTemperature(temperature, "pared dinámica del conducto");
+    }
+
+    internal double StoredWallEnergy(ReadOnlySpan<double> state)
+    {
+        if (wall?.ThermalCapacity is not { } thermal) return 0;
+        double sum = 0;
+        foreach (double temperature in state.Slice(GasSize, Cells))
+            sum += temperature - wall.TemperatureK!.Value;
+        return thermal.HeatCapacityJPerMK * Dx * sum;
     }
     // Boundary fluxes are integrated over face area in SI, internal fluxes share one face value.
     internal double Rates(ReadOnlySpan<double> state, Span<double> rate,
@@ -360,10 +388,23 @@ internal sealed partial class DuctMesh
             if (wall is not null)
             {
                 double diameter = Math.Sqrt(4 * volume[i] / (Math.PI * Dx));
-                var (momentum, heat, relax) = wall.Sources(left, diameter);
+                double? wallTemperature = wall.ThermalCapacity is null ? null : state[GasSize + i];
+                if (wallTemperature is double temperature)
+                    PortThermodynamics.RequireTemperature(temperature, "pared dinámica del conducto");
+                var (momentum, heat, relax, conductance) = wall.Sources(left, diameter, wallTemperature);
                 force += momentum * volume[i];
                 rate[offset + equation.Energy] += heat;
-                wallHeat += heat * volume[i];
+                if (wall.ThermalCapacity is { } thermal)
+                {
+                    double capacity = thermal.HeatCapacityJPerMK * Dx;
+                    double ambientConductance = thermal.AmbientConductanceWPerMK * Dx;
+                    double ambientHeat = ambientConductance * (wall.TemperatureK!.Value - wallTemperature!.Value);
+                    rate[GasSize + i] = (ambientHeat - heat * volume[i]) / capacity;
+                    wallHeat += ambientHeat;
+                    // Bound the coupled exchange by the combined gas and solid relaxation.
+                    relax = 1 / (1 / relax + (ambientConductance + conductance * volume[i]) / capacity);
+                }
+                else wallHeat += heat * volume[i];
                 cflTime = Math.Min(cflTime, relax);
             }
             rate[offset + equation.Momentum] += force * inverseVolume;

@@ -383,7 +383,7 @@ public partial class MultiTwoStrokeWindow : Window
         M2Status.Text = "Proyecto 2T multicilíndrico abierto." +
             (curve is null ? "" : " " + Dino2.Core.ResultProvenance.Describe(curve.Provenance));
         if (project.Current.Cylinder.Numerics.BoundaryNotice() is { } notice) M2Status.Text += " " + notice;
-        if (curve is not null && curve.Provenance?.NumericalRevision != project.Current.Cylinder.Revision + "-network-recovery-v1")
+        if (curve is not null && curve.Provenance?.NumericalRevision != project.Current.Revision)
             M2Status.Text += " Recalculá antes de interpretar la curva histórica.";
     }
 

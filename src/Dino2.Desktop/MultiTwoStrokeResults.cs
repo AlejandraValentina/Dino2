@@ -147,7 +147,7 @@ public partial class MultiTwoStrokeWindow
     }
 
     private static bool CurrentRevision(MultiTwoStrokeSweep? result) => result is not null &&
-        result.Provenance?.NumericalRevision == result.Configuration.Cylinder.Revision + "-network-recovery-v1";
+        result.Provenance?.NumericalRevision == result.Configuration.Revision;
 
     private void Buttons()
     {

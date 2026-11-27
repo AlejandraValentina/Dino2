@@ -40,7 +40,7 @@ public sealed partial class TwoStrokeSimulator
             progress?.Report(run);
         }
         return new(configuration, results.AsReadOnly()) { Provenance = ResultProvenance.Capture(MultiTwoStrokeConfiguration.ModelId,
-            configuration.Cylinder.Revision + "-network-recovery-v1") };
+            configuration.Revision) };
     }
 
     private sealed class JointCycle
@@ -56,6 +56,8 @@ public sealed partial class TwoStrokeSimulator
             internal double SegmentStart, PeakP, PeakT, Trapped, TrappedMass, MarkerRemoved, Burned, Error;
             internal double PreviousWork = double.NaN, InitialFuel;
             internal bool InitiallyBurning;
+            internal double TwoCyclesAgoFuel, TwoCyclesAgoWork = double.NaN;
+            internal bool TwoCyclesAgoBurning;
             internal SpeciesMasses Composition, Residual;
             internal double[] Chemistry { get; } = new double[N];
             internal List<TwoStrokeSample> Trace { get; } = [];
@@ -69,7 +71,7 @@ public sealed partial class TwoStrokeSimulator
         private readonly GasEquation gas = new(N);
         private readonly SortedDictionary<double, List<(Member Member, double Local)>> events = new() { [360] = [] };
         private double[] y, candidate;
-        private readonly double[] before, k1, k2, stage;
+        private readonly double[] before, twoCyclesAgo, k1, k2, stage;
         private readonly TwoStrokeSample[] first, second;
         private readonly List<MultiTwoStrokeSample> trace = [];
         private int accepted, rejected, steps, cycle;
@@ -102,7 +104,7 @@ public sealed partial class TwoStrokeSimulator
             intakeOffset = size;
             if (configuration.SharedIntake is { } a)
             {
-                intake = new(new DuctMesh(a.Trunk, gas, c.Numerics.Scheme, boundedPassiveTag: true), a.VolumeM3,
+                intake = new(new DuctMesh(a.Trunk, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), a.VolumeM3,
                     gas, c.Intake, members[0].Cylinder.freshMixture, 1,
                     Area(c.IntakeDuct.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior);
                 size += intake.Dimension;
@@ -110,12 +112,13 @@ public sealed partial class TwoStrokeSimulator
             exhaustOffset = size;
             if (configuration.SharedExhaust is { } e)
             {
-                exhaust = new(TwoStrokeDuct.ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme), e.JunctionVolumeM3,
+                exhaust = new(TwoStrokeDuct.ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), e.JunctionVolumeM3,
                     gas, c.Tail, TwoStrokeDuct.TailMixture(c), 0,
                     Area(e.Primary.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior);
                 size += exhaust.Dimension;
             }
-            y = new double[size]; candidate = new double[size]; before = new double[size]; k1 = new double[size];
+            y = new double[size]; candidate = new double[size]; before = new double[size];
+            twoCyclesAgo = new double[size]; k1 = new double[size];
             k2 = new double[size]; stage = new double[size];
             first = new TwoStrokeSample[members.Length]; second = new TwoStrokeSample[members.Length];
             foreach (var member in members) member.Cylinder.Initialize(member.State(y), member.Local(0));
@@ -135,12 +138,17 @@ public sealed partial class TwoStrokeSimulator
                 cancellation.ThrowIfCancellationRequested();
                 StartCycle();
                 Integrate(capture && streak == 1, cancellation);
-                var (error, dominant) = Periodicity();
-                Diagnostic = new(cycle, error, previous, dominant, accepted, rejected);
+                var (error, dominant, periodTwo, periodTwoDominant) = Periodicity();
+                Diagnostic = new(cycle, error, previous, dominant, accepted, rejected)
+                {
+                    PeriodTwoResidual = periodTwo,
+                    PeriodTwoDominant = periodTwoDominant
+                };
                 if (cycle % 10 == 0) activity?.Report($"{rpm} RPM · ciclo {cycle} · periodicidad {error:E2}");
                 previous = error;
                 streak = error <= c.Numerics.PeriodicTolerance ? streak + 1 : 0;
                 if (streak >= 2) return Finish();
+                before.CopyTo(twoCyclesAgo, 0);
             }
             throw new CycleConvergenceException($"2T conjunto a {rpm} RPM: residual {Diagnostic?.Residual:E3}; {Diagnostic?.Dominant}.");
         }
@@ -232,7 +240,7 @@ public sealed partial class TwoStrokeSimulator
                                         double pressureWork = step * energyLeaf.EffectivePressureAreaM2 / (6.0 * rpm) * .5 *
                                             ((first[memberIndex].IntakeValvePressurePa - first[memberIndex].CrankcasePressurePa) * a[velocity] +
                                              (second[memberIndex].IntakeValvePressurePa - second[memberIndex].CrankcasePressurePa) *
-                                             (a[velocity] + step * k1[velocity]));
+                                             (a[velocity] + step * member.State(k1)[velocity]));
                                         double damping = b[dissipation] - a[dissipation];
                                         double energyResidual = finalEnergy - initialEnergy + damping - pressureWork;
                                         b[Uk] -= energyResidual;
@@ -325,6 +333,7 @@ public sealed partial class TwoStrokeSimulator
             }
             if (local == model.soc)
             {
+                model.MergeScavengingZones(s);
                 m.MarkerRemoved = SpeciesThermodynamics.TotalMass(s[..N]);
                 for (int i = 0; i < N; i++)
                 {
@@ -352,31 +361,58 @@ public sealed partial class TwoStrokeSimulator
             model.burnFuel = 0;
         }
 
-        private (double Error, string Dominant) Periodicity()
+        private (double Error, string Dominant, double? PeriodTwo, string? PeriodTwoDominant) Periodicity()
         {
             double error = 0;
             string dominant = "estado conjunto";
+            double periodTwo = 0;
+            string periodTwoDominant = "estado conjunto";
             foreach (var (m, i) in members.Select((m, i) => (m, i)))
             {
                 var (residual, field) = m.Cylinder.PeriodicError(m.State(before), m.State(y));
                 double work = m.State(y)[Wc] + m.State(y)[Wk];
                 double workError = double.IsNaN(m.PreviousWork) ? 1 :
                     Math.Abs(work - m.PreviousWork) / Math.Max(10, Math.Abs(work));
-                m.PreviousWork = work;
                 if (workError > residual) (residual, field) = (workError, "trabajo");
-                double burnError = m.InitiallyBurning != m.Cylinder.burning ? 1 : m.InitiallyBurning
-                    ? Math.Abs(m.InitialFuel - m.Cylinder.burnFuel) / (1e-7 + Math.Abs(m.Cylinder.burnFuel)) : 0;
+                double burnError = BurnDifference(m, m.InitiallyBurning, m.InitialFuel);
                 if (burnError > residual) (residual, field) = (burnError, "fase química");
                 m.Error = residual;
                 Worst(residual, $"cilindro {i + 1} · {field}");
+                if (cycle >= 2)
+                {
+                    var (r, f) = m.Cylinder.PeriodicError(m.State(twoCyclesAgo), m.State(y));
+                    double burnTwo = BurnDifference(m, m.TwoCyclesAgoBurning, m.TwoCyclesAgoFuel);
+                    if (burnTwo > r) (r, f) = (burnTwo, "fase química");
+                    if (double.IsFinite(m.TwoCyclesAgoWork))
+                    {
+                        double workTwo = Math.Abs(work - m.TwoCyclesAgoWork) / Math.Max(10, Math.Abs(work));
+                        if (workTwo > r) (r, f) = (workTwo, "trabajo");
+                    }
+                    WorstTwo(r, $"cilindro {i + 1} · {f}");
+                }
+                m.TwoCyclesAgoBurning = m.InitiallyBurning;
+                m.TwoCyclesAgoFuel = m.InitialFuel;
+                m.TwoCyclesAgoWork = m.PreviousWork;
+                m.PreviousWork = work;
             }
             if (intake is not null) Worst(intake.PeriodicError(Intake(before), Intake(y)), "colector y tronco de admisión");
             if (exhaust is not null) Worst(exhaust.PeriodicError(Exhaust(before), Exhaust(y)), "colector y expansión común");
-            return (error, dominant);
+            if (cycle >= 2 && intake is not null)
+                WorstTwo(intake.PeriodicError(Intake(twoCyclesAgo), Intake(y)), "colector y tronco de admisión");
+            if (cycle >= 2 && exhaust is not null)
+                WorstTwo(exhaust.PeriodicError(Exhaust(twoCyclesAgo), Exhaust(y)), "colector y expansión común");
+            return (error, dominant, cycle >= 2 ? periodTwo : null, cycle >= 2 ? periodTwoDominant : null);
             void Worst(double residual, string label)
             {
                 if (residual > error) (error, dominant) = (residual, label);
             }
+            void WorstTwo(double residual, string label)
+            {
+                if (residual > periodTwo) (periodTwo, periodTwoDominant) = (residual, label);
+            }
+            static double BurnDifference(Member member, bool burning, double fuel) =>
+                burning != member.Cylinder.burning ? 1 : burning
+                    ? Math.Abs(fuel - member.Cylinder.burnFuel) / (1e-7 + Math.Abs(member.Cylinder.burnFuel)) : 0;
         }
 
         private MultiTwoStrokePoint Finish()
@@ -395,7 +431,11 @@ public sealed partial class TwoStrokeSimulator
 
             var intakeError = JunctionResidual(intake, true, total);
             var exhaustError = JunctionResidual(exhaust, false, total);
-            var global = MakeBalance(total, chemistry);
+            var global = MakeBalance(total, chemistry) with
+            {
+                DuctWallHeatJ = results.Sum(r => r.Point.Balance.DuctWallHeatJ) +
+                    (intake is null ? 0 : Intake(y)[^1]) + (exhaust is null ? 0 : Exhaust(y)[^1])
+            };
             double wsk = results.Sum(r => r.Point.CylinderWorkJ + r.Point.CrankcaseWorkJ);
             double shaftPower = results.Sum(r => r.Point.ShaftPowerW);
             double shaftWork = shaftPower * 60 / rpm;
@@ -419,15 +459,14 @@ public sealed partial class TwoStrokeSimulator
             delta[gas.Energy] = ub - ua + b[Wc] + b[Wk] + b[Q] - b[OuterH] - b[DuctHeat] +
                 (member.Cylinder.c.Reed.DynamicLeaf is null ? 0 : b[member.Cylinder.ReedDissipationIndex] + b[member.Cylinder.ReedImpactDissipationIndex]);
             delta[gas.Tag] = tb - ta + member.MarkerRemoved - b[OuterTag];
-            var balance = MakeBalance(delta, member.Chemistry);
+            var balance = MakeBalance(delta, member.Chemistry) with { DuctWallHeatJ = b[DuctHeat] };
             return member.Cylinder.c.Reed.DynamicLeaf is null ? balance : balance with
             {
                 ReedDissipatedEnergyJ = b[member.Cylinder.ReedDissipationIndex] + b[member.Cylinder.ReedImpactDissipationIndex],
                 ReedViscousDissipationJ = b[member.Cylinder.ReedDissipationIndex],
                 ReedImpactDissipationJ = b[member.Cylinder.ReedImpactDissipationIndex],
                 ReedEnergyProjectionJ = b[member.Cylinder.ReedEnergyCorrectionIndex],
-                ReedEnergyProjectionSignedJ = b[member.Cylinder.ReedEnergySignedCorrectionIndex],
-                DuctWallHeatJ = b[DuctHeat]
+                ReedEnergyProjectionSignedJ = b[member.Cylinder.ReedEnergySignedCorrectionIndex]
             };
         }
 

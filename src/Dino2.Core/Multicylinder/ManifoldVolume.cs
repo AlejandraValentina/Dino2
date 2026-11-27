@@ -13,6 +13,7 @@ internal sealed class ManifoldVolume
     private readonly ExteriorBoundary boundaryMode;
     internal DuctBoundary Junction { get; }
     private int Integral => gas.Size + trunk.Size;
+    private int GasStateEnd => gas.Size + trunk.GasSize;
     internal int Dimension => Integral + gas.Size + 1;
     internal int Cells => trunk.Cells;
 
@@ -39,8 +40,9 @@ internal sealed class ManifoldVolume
 
     internal void Initialize(Span<double> state)
     {
-        for (int i = 0; i < Integral; i += gas.Size)
+        for (int i = 0; i < GasStateEnd; i += gas.Size)
             exterior.Values.CopyTo(state.Slice(i, gas.Size));
+        trunk.InitializeWall(state[gas.Size..Integral]);
     }
 
     internal double Evaluate(ReadOnlySpan<double> state, Span<double> rate)
@@ -84,7 +86,8 @@ internal sealed class ManifoldVolume
 
     internal void Validate(ReadOnlySpan<double> state)
     {
-        for (int i = 0; i < Integral; i += gas.Size) gas.ValidateMixture(state.Slice(i, gas.Size));
+        for (int i = 0; i < GasStateEnd; i += gas.Size) gas.ValidateMixture(state.Slice(i, gas.Size));
+        trunk.ValidateWall(state[gas.Size..Integral]);
     }
 
     internal void StartCycle(Span<double> state) => state[Integral..].Clear();
@@ -92,13 +95,16 @@ internal sealed class ManifoldVolume
     internal double PeriodicError(ReadOnlySpan<double> initial, ReadOnlySpan<double> final)
     {
         double error = 0;
-        for (int i = 0; i < Integral; i += gas.Size)
+        for (int i = 0; i < GasStateEnd; i += gas.Size)
             for (int k = 0; k < gas.Size; k++)
             {
                 double scale = k == gas.Energy ? exterior.State.Pressure : k == gas.Momentum
                     ? exterior.State.Density * exterior.State.SoundSpeed : exterior.State.Density;
                 error = Math.Max(error, Math.Abs(final[i + k] - initial[i + k]) / (scale + Math.Abs(final[i + k])));
             }
+        for (int i = GasStateEnd; i < Integral; i++)
+            error = Math.Max(error, Math.Abs(final[i] - initial[i]) /
+                Math.Max(300, Math.Max(Math.Abs(initial[i]), Math.Abs(final[i]))));
         return error;
     }
 
@@ -113,7 +119,8 @@ internal sealed class ManifoldVolume
                 residual[k] += trunk.Volume(cell) * (final[i] - initial[i]);
             }
         }
-        residual[gas.Energy] -= final[^1];
+        residual[gas.Energy] += trunk.StoredWallEnergy(final[gas.Size..Integral]) -
+            trunk.StoredWallEnergy(initial[gas.Size..Integral]) - final[^1];
     }
 
     internal (double JunctionPa, double TrunkPa) Pressures(ReadOnlySpan<double> state) =>

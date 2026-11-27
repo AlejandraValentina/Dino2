@@ -133,18 +133,43 @@ public partial class TwoStrokeWindow
         Add(numerics, "CFL", c => c.Numerics.Courant, (c,v) => c with { Numerics = c.Numerics with { Courant = v } });
         Add(numerics, "Boca exterior · 1 presión · 0 legacy · 2 ausente", c => (int)c.Numerics.Exterior,
             (c,v) => c with { Numerics = c.Numerics with { Exterior = (ExteriorBoundary)Integer(v) } });
-        static DuctWall? WallRoughness(DuctWall? wall, double value) => value == -1 ? null : new(value / 1e6, wall?.TemperatureK);
+        static DuctWall? WallRoughness(DuctWall? wall, double value) => value == -1 ? null :
+            new(value / 1e6, wall?.TemperatureK) { ThermalCapacity = wall?.ThermalCapacity };
         static DuctWall? WallTemperature(DuctWall? wall, double value) => value == 0 && wall is null ? null :
-            new(wall?.RoughnessM ?? 0, value == 0 ? null : value);
+            new(wall?.RoughnessM ?? 0, value == 0 ? null : value) { ThermalCapacity = wall?.ThermalCapacity };
+        static DuctWall? WallCapacity(DuctWall? wall, double value) => wall is null && value == 0 ? null :
+            (wall ?? new DuctWall(0, null)) with
+            { ThermalCapacity = value == 0 ? null : new(value, wall?.ThermalCapacity?.AmbientConductanceWPerMK ?? 0) };
+        static DuctWall? WallConductance(DuctWall? wall, double value)
+        {
+            if (wall?.ThermalCapacity is { } thermal)
+                return wall with { ThermalCapacity = thermal with { AmbientConductanceWPerMK = value } };
+            if (value != 0) throw new ArgumentException("La conductancia de pared requiere capacidad térmica positiva.");
+            return wall;
+        }
         Add(reed, "Rugosidad de admisión [µm] · −1 omite pared", c => c.IntakeDuct.Wall is { } w ? w.RoughnessM * 1e6 : -1,
             (c,v) => c with { IntakeDuct = c.IntakeDuct with { Wall = WallRoughness(c.IntakeDuct.Wall, v) } });
         Add(reed, "Pared de admisión [K] · 0 adiabática", c => c.IntakeDuct.Wall?.TemperatureK ?? 0,
             (c,v) => c with { IntakeDuct = c.IntakeDuct with { Wall = WallTemperature(c.IntakeDuct.Wall, v) } });
+        Add(reed, "Capacidad lineal de pared de admisión [J/(m·K)] · 0 fija",
+            c => c.IntakeDuct.Wall?.ThermalCapacity?.HeatCapacityJPerMK ?? 0,
+            (c,v) => c with { IntakeDuct = c.IntakeDuct with { Wall = WallCapacity(c.IntakeDuct.Wall, v) } });
+        Add(reed, "Conductancia lineal al ambiente de admisión [W/(m·K)]",
+            c => c.IntakeDuct.Wall?.ThermalCapacity?.AmbientConductanceWPerMK ?? 0,
+            (c,v) => c with { IntakeDuct = c.IntakeDuct with { Wall = WallConductance(c.IntakeDuct.Wall, v) } });
         Add(exhaust, "Rugosidad de expansión [µm] · −1 omite pared", c => c.Expansion.Wall is { } w ? w.RoughnessM * 1e6 : -1,
             (c,v) => c with { Expansion = c.Expansion with { Wall = WallRoughness(c.Expansion.Wall, v) } });
         Add(exhaust, "Pared de expansión [K] · 0 adiabática", c => c.Expansion.Wall?.TemperatureK ?? 0,
             (c,v) => c with { Expansion = c.Expansion with { Wall = WallTemperature(c.Expansion.Wall, v) } });
+        Add(exhaust, "Capacidad lineal de pared de expansión [J/(m·K)] · 0 fija",
+            c => c.Expansion.Wall?.ThermalCapacity?.HeatCapacityJPerMK ?? 0,
+            (c,v) => c with { Expansion = c.Expansion with { Wall = WallCapacity(c.Expansion.Wall, v) } });
+        Add(exhaust, "Conductancia lineal al ambiente de expansión [W/(m·K)]",
+            c => c.Expansion.Wall?.ThermalCapacity?.AmbientConductanceWPerMK ?? 0,
+            (c,v) => c with { Expansion = c.Expansion with { Wall = WallConductance(c.Expansion.Wall, v) } });
         Add(numerics, "Tolerancia periódica", c => c.Numerics.PeriodicTolerance, (c,v) => c with { Numerics = c.Numerics with { PeriodicTolerance = v } });
+        Add(combustion, "Mezcla jet–masa [ms] · 0 homogéneo", c => (c.Scavenging?.JetMixingTimeS ?? 0) * 1000,
+            (c,v) => c with { Scavenging = v == 0 ? null : new TwoStrokeScavenging(v / 1000) });
         Add(numerics, "Ciclos máximos", c => c.Numerics.MaximumCycles, (c,v) => c with { Numerics = c.Numerics with { MaximumCycles = Integer(v) } });
         return fields;
     }
