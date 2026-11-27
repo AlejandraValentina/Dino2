@@ -67,6 +67,8 @@ public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, do
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double SupportReactionImpulseNs { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double SharedExhaustMomentumResidualNs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double RadiatedAcousticEnergyJ { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double AcousticEnergyQuadratureCorrectionJ { get; init; }

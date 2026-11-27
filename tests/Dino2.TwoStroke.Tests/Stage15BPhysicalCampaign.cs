@@ -117,7 +117,10 @@ internal static class Stage15BPhysicalCampaign
     public static void RunNetworkShooting(bool conventional, int scale, bool offsetPhase, int rpm, int cycles,
         bool steel, bool coupled, string? saveProject, double jetAccess, bool thermal, double densityFactor,
         double tolerance, bool distributedWork, double? temporalScale = null, bool radiating = false,
-        double radiationBaseTemperature = 400, double initialTemperatureFactor = 1)
+        double radiationBaseTemperature = 400, double initialTemperatureFactor = 1,
+        bool acousticControl = false, bool flanged = false, bool compactExhaust = false, bool dryMotoring = false,
+        bool temperatureControlled = false, bool benchExhaust = false, bool compareRadiation = false,
+        long stepBudget = 0, bool archivedTopology = false, bool insulatedCylinder = false, bool thermalConditioner = false)
     {
         var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
         var basis = network.Cylinder;
@@ -137,9 +140,10 @@ internal static class Stage15BPhysicalCampaign
             Scavenging = coupled ? new(.00035) { ExhaustJetAccess = jetAccess } : null,
             FreshExtractionRatio = 1,
                 Numerics = basis.Numerics with { MaximumCycles = cycles, PeriodicTolerance = tolerance,
+                MaximumStepAttempts = stepBudget,
                 MaximumStepDeg = basis.Numerics.MaximumStepDeg * (temporalScale ?? 1.0 / scale),
                 Courant = Math.Min(.5, basis.Numerics.Courant * (temporalScale ?? 1.0 / scale)),
-                RadiatingExhaust = radiating, RadiationFlanged = false }
+                RadiatingExhaust = radiating, RadiationFlanged = flanged }
         };
         network = network with
         {
@@ -150,41 +154,84 @@ internal static class Stage15BPhysicalCampaign
             AcceleratePeriodicity = !conventional,
             PeriodicVerificationCycles = 5
         };
-        if (radiating)
+        if (radiating || acousticControl)
             network = network with
             {
                 Cylinder = network.Cylinder with
                 {
-                    IndependentTransfers = null,
-                    Scavenging = null,
+                    IndependentTransfers = archivedTopology ? network.Cylinder.IndependentTransfers : null,
+                    DryMotoring = dryMotoring,
+                    Scavenging = archivedTopology ? network.Cylinder.Scavenging : null,
                     Tail = new(130_000, radiationBaseTemperature),
                     Intake = new(130_000, radiationBaseTemperature),
                     Geometry = network.Cylinder.Geometry with { BoreM = .02, StrokeM = .02, RodLengthM = .04, CompressionRatio = 4 },
                     CrankcaseMinimumM3 = .000012,
                     Reed = network.Cylinder.Reed with
-                    { ThroatM2 = .00005, DynamicLeaf = null },
+                    { ThroatM2 = .00005, DynamicLeaf = archivedTopology ? leaf : null },
                     Transfer = network.Cylinder.Transfer with
                     { RoofM = .010, HeightM = .005, WidthM = .008, ThroatM2 = .00004 },
                     Exhaust = network.Cylinder.Exhaust with
                     { RoofM = .008, HeightM = .006, WidthM = .008, ThroatM2 = .00004, Cd = .1 },
                     Combustion = network.Cylinder.Combustion with { BurnFraction = 0 },
+                    Thermal = network.Cylinder.Thermal with
+                    {
+                        WallTemperatureK = temperatureControlled ? radiationBaseTemperature : network.Cylinder.Thermal.WallTemperatureK,
+                        HohenbergMultiplier = insulatedCylinder ? 0 : network.Cylinder.Thermal.HohenbergMultiplier
+                    },
                     Expansion = network.Cylinder.Expansion with
                     {
-                        InletDiameterM = .12, HeaderM = .8, DiffuserM = .8, BellyDiameterM = .18,
-                        BellyM = .8, ConeM = .8, StingerDiameterM = .12, StingerM = .8,
-                        Cells = Math.Max(64, scale * network.Cylinder.Expansion.Cells), Wall = null
+                        InletDiameterM = benchExhaust ? .06 : .12, BellyDiameterM = benchExhaust ? .08 : .18,
+                        StingerDiameterM = benchExhaust ? .06 : .12,
+                        HeaderM = compactExhaust ? .12 : .8, DiffuserM = compactExhaust ? .12 : .8,
+                        BellyM = thermalConditioner ? .45 : compactExhaust ? .12 : .8,
+                        ConeM = thermalConditioner ? .6 : compactExhaust ? .12 : .8,
+                        StingerM = thermalConditioner ? .8 : compactExhaust ? .12 : .8,
+                        Cells = compactExhaust ? (thermalConditioner ? 32 : 20) * scale :
+                            Math.Max(64, scale * network.Cylinder.Expansion.Cells),
+                        Wall = temperatureControlled ? new DuctWall(2e-5, radiationBaseTemperature) : null
                     }
                 },
-                SharedExhaust = network.SharedExhaust! with { JunctionVolumeM3 = .03 }
+                SharedExhaust = network.SharedExhaust! with { JunctionVolumeM3 = benchExhaust ? .0015 : compactExhaust ? .005 : .03 }
             };
         if (saveProject is not null) TwoStrokeFiles.SaveMulti(saveProject, new(network, null));
         long allocation = GC.GetTotalAllocatedBytes(true);
-        var seeded = densityFactor != 1
+        MultiTwoStrokeRun run;
+        if (compareRadiation)
+        {
+            var paired = TwoStrokeSimulator.CompareRadiation(network, flanged, new PrintProgress());
+            Console.WriteLine($"control={paired.Control.Status}; residual={paired.Control.Convergence?.Residual:E8}; cycles={paired.Control.Convergence?.Cycles}; failure={paired.Control.Failure}");
+            run = paired.Radiating ?? paired.Control;
+            if (paired.Checkpoint is { } checkpoint)
+            {
+                var loaded = network with { Cylinder = network.Cylinder with
+                {
+                    Numerics = network.Cylinder.Numerics with { RadiatingExhaust = true }
+                } };
+                string path = Path.Combine(Path.GetTempPath(), $"dino2-periodic-load-{Guid.NewGuid():N}.json");
+                try
+                {
+                    TwoStrokeFiles.SaveMultiRestart(path, checkpoint);
+                    var reopened = TwoStrokeFiles.LoadMultiRestart(path);
+                    var expected = TwoStrokeSimulator.Resume(loaded, checkpoint);
+                    var actual = TwoStrokeSimulator.Resume(loaded, reopened);
+                    if (!reopened.State.SequenceEqual(checkpoint.State) || actual.Status != TwoStrokeRunStatus.Periodic ||
+                        expected.Status != TwoStrokeRunStatus.Periodic || actual.Convergence != expected.Convergence ||
+                        actual.Point!.Balance != expected.Point!.Balance || actual.Point.ShaftPowerW != expected.Point.ShaftPowerW)
+                        throw new InvalidOperationException("El reinicio radiativo periódico no se reprodujo.");
+                    Console.WriteLine($"restart=Periodic; from_cycle={checkpoint.CompletedCycles}; residual={actual.Convergence!.Residual:E8}; power_w={actual.Point.ShaftPowerW:R}");
+                }
+                finally { File.Delete(path); }
+            }
+        }
+        else
+        {
+            var seeded = densityFactor != 1
             ? TwoStrokeSimulator.SweepFromDensitySeed(network, densityFactor)
             : initialTemperatureFactor != 1
                 ? TwoStrokeSimulator.SweepFromThermalSeed(network, initialTemperatureFactor)
-                : TwoStrokeSimulator.Sweep(network);
-        var run = seeded.Runs.Single();
+                : TwoStrokeSimulator.Sweep(network, activity: radiating || acousticControl ? new PrintProgress() : null);
+            run = seeded.Runs.Single();
+        }
         allocation = GC.GetTotalAllocatedBytes(true) - allocation;
         using var process = Process.GetCurrentProcess();
         var diagnostic = run.Convergence;
@@ -193,7 +240,7 @@ internal static class Stage15BPhysicalCampaign
             $"mesh={scale}; time_scale={temporalScale ?? 1.0 / scale:R}; phase2_deg={network.Phases.Cylinder2Deg}; jet_access={jetAccess:R}; thermal={thermal}; " +
             $"density_factor={densityFactor:R}; reed_work_length_m={cylinder.ReedWorkLengthM:R}; " +
             $"initial_temperature_factor={initialTemperatureFactor:R}; " +
-            $"radiating={radiating}; radiation_flanged={effectiveCylinder.Numerics.RadiationFlanged}; base_pressure_pa={effectiveCylinder.Tail.PressurePa:R}; " +
+            $"radiating={radiating || compareRadiation}; radiation_flanged={effectiveCylinder.Numerics.RadiationFlanged}; base_pressure_pa={effectiveCylinder.Tail.PressurePa:R}; " +
             $"base_temperature_k={effectiveCylinder.Tail.TemperatureK:R}; exhaust_cd={effectiveCylinder.Exhaust.Cd:R}; compression_ratio={effectiveCylinder.Geometry.CompressionRatio:R}; " +
             $"cycles={diagnostic?.Cycles}; tolerance={tolerance:R}; verification={network.PeriodicVerificationCycles}; shooting={diagnostic?.Shooting}; " +
             $"n1={diagnostic?.Residual:E8}; n2={diagnostic?.PeriodTwoResidual:E8}; dominant={diagnostic?.Dominant}; " +
@@ -201,6 +248,8 @@ internal static class Stage15BPhysicalCampaign
             $"accepted_steps={diagnostic?.AcceptedSteps}; rejected_steps={diagnostic?.RejectedSteps}; cell_evaluations={run.Point?.CellEvaluations}; " +
             $"power_w={run.Point?.ShaftPowerW:R}; balance_j={run.Point?.Balance.EnergyJ:E8}; " +
             $"mass_kg={run.Point?.Balance.MassKg:E8}; failure={run.Failure}");
+        if (run.Point is { } measured)
+            Console.WriteLine($"species_max_kg={measured.MaximumInterfaceSpeciesKg:E8}; momentum_ns={measured.Balance.SharedExhaustMomentumResidualNs:E8}; radiated_j={measured.Balance.RadiatedAcousticEnergyJ:E8}; radiation_quadrature_j={measured.Balance.AcousticEnergyQuadratureCorrectionJ:E8}");
         if (run.Point is { } point)
             foreach (var member in point.Cylinders)
                 Console.WriteLine($"cylinder={member.Number}; lift_m={member.Point.Trace.Max(s => s.ReedLiftM):E8}; " +
@@ -212,6 +261,11 @@ internal static class Stage15BPhysicalCampaign
                     $"viscous_loss_j={member.Point.Balance.ReedViscousDissipationJ:E8}; " +
                     $"projection_correction_j={member.Point.Balance.ReedEnergyProjectionSignedJ:E8}; " +
                     $"support_impulse_ns={member.Point.Balance.SupportReactionImpulseNs:E8}");
+    }
+
+    private sealed class PrintProgress : IProgress<string>
+    {
+        public void Report(string value) => Console.WriteLine(value);
     }
 
     public static void RunCellWall(bool zoned, bool refine, string? configurationOutput, int spatialScale, double mixingTimeMs)

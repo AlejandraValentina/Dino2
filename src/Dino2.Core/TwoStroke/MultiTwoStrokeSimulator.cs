@@ -42,6 +42,52 @@ public sealed partial class TwoStrokeSimulator
         }
     }
 
+    // Controlled comparison on the same gas state at the same crank phase.
+    // The only added physical state belongs to the new load.
+    internal static (MultiTwoStrokeRun Control, MultiTwoStrokeRun? Radiating, MultiTwoStrokeRestartState? Checkpoint) CompareRadiation(
+        MultiTwoStrokeConfiguration control, bool flanged, IProgress<string>? activity = null)
+    {
+        control.Validate();
+        if (control.SharedExhaust is null || control.Cylinder.Numerics.RadiatingExhaust)
+            throw new ArgumentException("La comparación requiere un escape común convencional.", nameof(control));
+        int rpm = control.Cylinder.Speeds.Values().Single();
+        control.Cylinder.ValidateOperatingPoint(rpm);
+        var timer = Stopwatch.StartNew();
+        var cycle = new JointCycle(control, rpm, 1, 1);
+        var reference = Run(cycle);
+        if (reference.Status != TwoStrokeRunStatus.Periodic) return (reference, null, null);
+        var radiating = control with { Cylinder = control.Cylinder with
+        {
+            Numerics = control.Cylinder.Numerics with { RadiatingExhaust = true, RadiationFlanged = flanged }
+        } };
+        radiating.Validate();
+        var loaded = new JointCycle(radiating, rpm, 1, 1);
+        timer.Restart();
+        var response = Run(loaded, cycle);
+        return (reference, response, response.Status == TwoStrokeRunStatus.Periodic ? loaded.LastCheckpoint : null);
+
+        MultiTwoStrokeRun Run(JointCycle model, JointCycle? initial = null)
+        {
+            try
+            {
+                if (initial is not null) model.InitializeFromConventionalExhaust(initial);
+                var point = model.Run(true, default, activity);
+                return new(rpm, TwoStrokeRunStatus.Periodic, point, null, model.Diagnostic, timer.Elapsed.TotalMilliseconds);
+            }
+            catch (ArithmeticException error)
+            {
+                var status = error switch
+                {
+                    ModelDomainException => TwoStrokeRunStatus.OutsideDomain,
+                    CycleConvergenceException => TwoStrokeRunStatus.NonConverged,
+                    WorkBudgetExceededException => TwoStrokeRunStatus.WorkBudgetExceeded,
+                    _ => TwoStrokeRunStatus.NumericalFailure
+                };
+                return new(rpm, status, null, error.Message, model.Diagnostic, timer.Elapsed.TotalMilliseconds);
+            }
+        }
+    }
+
     internal static MultiTwoStrokeSweep SweepFromDensitySeed(MultiTwoStrokeConfiguration configuration, double factor)
     {
         if (!(factor is >= .8 and <= 1.2))
@@ -131,6 +177,7 @@ public sealed partial class TwoStrokeSimulator
         private long cellEvaluations;
         private MultiTwoStrokeRestartState? restartCheckpoint;
         internal TwoStrokeConvergence? Diagnostic { get; private set; }
+        internal MultiTwoStrokeRestartState? LastCheckpoint => restartCheckpoint;
 
         internal JointCycle(MultiTwoStrokeConfiguration configuration, int rpm, double initialDensityFactor,
             double initialThermalFactor,
@@ -215,6 +262,17 @@ public sealed partial class TwoStrokeSimulator
         private Span<double> Intake(double[] vector) => vector.AsSpan(intakeOffset, intake!.Dimension);
         private Span<double> Exhaust(double[] vector) => vector.AsSpan(exhaustOffset, exhaust!.Dimension);
 
+        internal void InitializeFromConventionalExhaust(JointCycle control)
+        {
+            control.y.AsSpan().CopyTo(y);
+            for (int i = 0; i < members.Length; i++)
+            {
+                members[i].Cylinder.burnFuel = control.members[i].Cylinder.burnFuel;
+                members[i].Cylinder.burning = control.members[i].Cylinder.burning;
+            }
+            exhaust!.InitializeRadiationMemory(Exhaust(y));
+        }
+
         internal MultiTwoStrokePoint Run(bool capture, CancellationToken cancellation, IProgress<string>? activity)
             => RunBlock(Math.Max(0, c.Numerics.MaximumCycles - cycle), configuration.RequiredVerificationCycles, capture, cancellation, activity) ??
                 throw NoConvergence();
@@ -240,7 +298,12 @@ public sealed partial class TwoStrokeSimulator
                     PeriodTwoResidual = periodTwo,
                     PeriodTwoDominant = periodTwoDominant
                 };
-                if (cycle % 10 == 0) activity?.Report($"{rpm} RPM · ciclo {cycle} · periodicidad {error:E2}");
+                if (cycle % 10 == 0 && activity is not null)
+                {
+                    activity.Report($"{rpm} RPM · ciclo {cycle} · periodicidad {error:E2} · {dominant}");
+                    if (exhaust is not null)
+                        activity.Report(exhaust.CycleDiagnostic(Exhaust(before), Exhaust(y)));
+                }
                 previous = error;
                 periodicStreak = error <= c.Numerics.PeriodicTolerance ? periodicStreak + 1 : 0;
                 if (shooting)
@@ -581,11 +644,14 @@ public sealed partial class TwoStrokeSimulator
 
             var intakeError = JunctionResidual(intake, true, total);
             var exhaustError = JunctionResidual(exhaust, false, total);
+            var momentum = exhaust is null ? default : exhaust.MomentumBalance(Exhaust(before), Exhaust(y),
+                members.Sum(member => member.Boundary(y, false)[gas.Momentum]));
             var global = MakeBalance(total, chemistry) with
             {
                 DuctWallHeatJ = results.Sum(r => r.Point.Balance.DuctWallHeatJ) +
                     (intake is null ? 0 : intake.WallHeatIntegral(Intake(y))) + (exhaust is null ? 0 : exhaust.WallHeatIntegral(Exhaust(y))),
-                SupportReactionImpulseNs = results.Sum(r => r.Point.Balance.SupportReactionImpulseNs),
+                SupportReactionImpulseNs = results.Sum(r => r.Point.Balance.SupportReactionImpulseNs) + momentum.SupportImpulse,
+                SharedExhaustMomentumResidualNs = momentum.Residual,
                 RadiatedAcousticEnergyJ = exhaust is null ? results.Sum(r => r.Point.Balance.RadiatedAcousticEnergyJ) : exhaust.RadiatedEnergy(Exhaust(y)),
                 AcousticEnergyQuadratureCorrectionJ = exhaust is null ? results.Sum(r => r.Point.Balance.AcousticEnergyQuadratureCorrectionJ) : exhaust.RadiationQuadratureCorrection(Exhaust(y))
             };

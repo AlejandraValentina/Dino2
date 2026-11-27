@@ -129,11 +129,11 @@ public static partial class TwoStrokeFiles
         using var csv = File.CreateText(path);
         MultiMetadata(csv, curve.Configuration);
         CsvProvenance(csv, curve.Provenance, "provenance");
-        csv.WriteLine("rpm,status,indicated_power_W,shaft_power_W,indicated_torque_Nm,shaft_torque_Nm,imep_Pa,bmep_Pa,bsfc_g_kWh,cycles,periodic_error,mass_error_kg,energy_error_J,radiated_acoustic_energy_J,acoustic_energy_quadrature_correction_J,maximum_interface_species_error_kg,maximum_interface_energy_error_J,elapsed_ms,cell_evaluations,detail");
+        csv.WriteLine("rpm,status,indicated_power_W,shaft_power_W,indicated_torque_Nm,shaft_torque_Nm,imep_Pa,bmep_Pa,bsfc_g_kWh,cycles,periodic_error,mass_error_kg,energy_error_J,radiated_acoustic_energy_J,acoustic_energy_quadrature_correction_J,maximum_interface_species_error_kg,maximum_interface_energy_error_J,elapsed_ms,cell_evaluations,detail,shared_exhaust_momentum_error_Ns");
         foreach (var r in curve.Runs)
         {
             var p = r.Point;
-            csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{r.Status},{p?.IndicatedPowerW:R},{p?.ShaftPowerW:R},{p?.IndicatedTorqueNm:R},{p?.ShaftTorqueNm:R},{p?.ImepPa:R},{p?.BmepPa:R},{p?.BsfcGPerKwh:R},{r.Convergence?.Cycles},{r.Convergence?.Residual:R},{p?.Balance.MassKg:R},{p?.Balance.EnergyJ:R},{p?.Balance.RadiatedAcousticEnergyJ:R},{p?.Balance.AcousticEnergyQuadratureCorrectionJ:R},{p?.MaximumInterfaceSpeciesKg:R},{p?.MaximumInterfaceEnergyJ:R},{r.Milliseconds:R},{p?.CellEvaluations},{Quote(r.Failure ?? "")}"));
+            csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{r.Status},{p?.IndicatedPowerW:R},{p?.ShaftPowerW:R},{p?.IndicatedTorqueNm:R},{p?.ShaftTorqueNm:R},{p?.ImepPa:R},{p?.BmepPa:R},{p?.BsfcGPerKwh:R},{r.Convergence?.Cycles},{r.Convergence?.Residual:R},{p?.Balance.MassKg:R},{p?.Balance.EnergyJ:R},{p?.Balance.RadiatedAcousticEnergyJ:R},{p?.Balance.AcousticEnergyQuadratureCorrectionJ:R},{p?.MaximumInterfaceSpeciesKg:R},{p?.MaximumInterfaceEnergyJ:R},{r.Milliseconds:R},{p?.CellEvaluations},{Quote(r.Failure ?? "")},{p?.Balance.SharedExhaustMomentumResidualNs:R}"));
         }
     }
 

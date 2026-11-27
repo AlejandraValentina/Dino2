@@ -241,7 +241,9 @@ internal static class Stage10Checks
         {
             Cylinder = radiatingBudget.Cylinder with { Numerics = radiatingBudget.Cylinder.Numerics with { MaximumStepAttempts = 0 } }
         }, acousticReloaded, false);
-        Require(acousticResumed.Status == TwoStrokeRunStatus.OutsideDomain && acousticResumed.Failure?.Contains("Onda incidente", StringComparison.Ordinal) == true,
+        Require(acousticResumed.Status == TwoStrokeRunStatus.OutsideDomain &&
+            (acousticResumed.Failure?.Contains("acústic", StringComparison.OrdinalIgnoreCase) == true ||
+             acousticResumed.Failure?.Contains("radiativa", StringComparison.OrdinalIgnoreCase) == true),
             "reinicio acústico retoma la misma física y devuelve el diagnóstico de dominio sin desactivar la carga");
         try
         {

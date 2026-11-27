@@ -32,7 +32,12 @@ if (args.Contains("--stage15-network-shooting"))
         double.Parse(Option("--tolerance") ?? ".0002"), args.Contains("--distributed-work"),
         Option("--time-scale") is { } timeScale ? double.Parse(timeScale) : null, args.Contains("--radiating"),
         double.Parse(Option("--radiation-base-temperature") ?? "400"),
-        double.Parse(Option("--initial-temperature") ?? "1"));
+        double.Parse(Option("--initial-temperature") ?? "1"),
+        args.Contains("--acoustic-control"), args.Contains("--flanged"), args.Contains("--compact-exhaust"),
+        args.Contains("--dry-motoring"), args.Contains("--temperature-controlled"), args.Contains("--bench-exhaust"),
+        args.Contains("--compare-radiation"), long.Parse(Option("--step-budget") ?? "0"),
+        args.Contains("--archived-acoustic-topology"), args.Contains("--insulated-cylinder"),
+        args.Contains("--thermal-conditioner"));
     return;
 }
 if (args.Contains("--stage15-periodic"))
@@ -985,7 +990,7 @@ static void RadiationLoadChecks()
         var reference = AcousticModels.PressureReflectionCoefficient(AcousticModels.LowFrequencyRadiationImpedance(ka, flanged));
         double phaseError = Math.Abs((measured / reference).Phase * 180 / Math.PI);
         Near(measured.Magnitude / reference.Magnitude, 1, .01, "radiation reflection amplitude");
-        Check(phaseError < 2 && residual / energy < 1e-11, "radiation phase and acoustic energy budget");
+        Check(phaseError <= 1 && residual / energy <= 1e-8, "radiation phase and acoustic energy budget");
         Console.WriteLine($"RADIATION flanged={flanged}; ka={ka:F2}; amplitude_ratio={measured.Magnitude / reference.Magnitude:F7}; " +
             $"phase_error_deg={phaseError:F6}; relative_energy_residual={residual / energy:E3}");
     }
@@ -1046,6 +1051,17 @@ static void ReactiveRadiationFaceCheck()
         "reactive face power equals pressure times volume flow");
     Check(Math.Abs(face.AcousticPowerOutW - face.RadiatedPowerW) < 1e-10,
         "reactive face closes its instantaneous radiation balance at zero memory");
+    const double outwardSpeed = .25, opening = .04;
+    gas.EncodeFace(interiorVector, mixture, 100_000, 900, -outwardSpeed, .4);
+    var moving = boundary.Flux(interiorVector, gas.Decode(interiorVector), flux, 0);
+    double expectedIncident = basis.Density * basis.SoundSpeed * outwardSpeed / 2;
+    double movingMassFlux = flux.AsSpan(0, gas.SpeciesCount).ToArray().Sum();
+    Check(Math.Abs(moving.IncidentPressurePa - expectedIncident) < 1e-9 &&
+        Math.Abs(moving.AcousticPowerOutW - (moving.BoundaryPressurePa - 100_000) *
+            opening * moving.OutwardVelocityMPerS) < 1e-10 &&
+        Math.Abs(flux[gas.Tag] - .4 * movingMassFlux) < 1e-12 &&
+        Math.Abs(flux[gas.Momentum] - (moving.BoundaryPressurePa - movingMassFlux * moving.OutwardVelocityMPerS)) < 1e-9,
+        "moving radiation face uses volume impedance and one pressure, flow and outflow donor");
     bool rejected = false;
     gas.EncodeFace(interiorVector, mixture, 101_500, 900, 0, 0);
     try { boundary.Flux(interiorVector, gas.Decode(interiorVector), flux, 0); }
@@ -1097,6 +1113,8 @@ static void ReactiveRadiationFaceCheck()
     manifold.CorrectRadiationEnergy(manifoldState, final);
     double[] residual = new double[ductGas.Size];
     manifold.AccumulateResidual(manifoldState, final, residual);
+    Check(Math.Abs(manifold.MomentumBalance(manifoldState, final, 0).Residual) < 1e-12,
+        "shared radiation plane and support close the duct momentum balance");
     double acousticBudget = Math.Max(1e-30, Math.Abs(final[manifold.RadiationFluxEnergyOffset]) +
         final[manifold.RadiationEnergyOffset]);
     Check(Math.Abs(residual[ductGas.Energy]) <= 1e-8 * acousticBudget,

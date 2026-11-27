@@ -183,6 +183,8 @@ public partial class TwoStrokeWindow
             (c,v) => c with { Numerics = c.Numerics with { CdPolicy = (CdMapPolicy)Integer(v) } });
         Add(numerics, "Carga radiativa de escape (0 no, 1 sí)", c => c.Numerics.RadiatingExhaust ? 1 : 0,
             (c,v) => c with { Numerics = c.Numerics with { RadiatingExhaust = Integer(v) != 0 } });
+        Add(combustion, "Arrastre con aire seco (0 no, 1 sí)", c => c.DryMotoring ? 1 : 0,
+            (c,v) => c with { DryMotoring = Integer(v) != 0 });
         Add(numerics, "Boca embridada (0 libre, 1 embridada)", c => c.Numerics.RadiationFlanged ? 1 : 0,
             (c,v) => c with { Numerics = c.Numerics with { RadiationFlanged = Integer(v) != 0 } });
         return fields;

@@ -23,7 +23,9 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
             AcceleratePeriodicity = false,
             PeriodicVerificationCycles = 2
         };
-        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(normalized)));
+        return Convert.ToHexString(SHA256.HashData(configuration.Cylinder.Numerics.RadiatingExhaust
+            ? JsonSerializer.SerializeToUtf8Bytes(new { Configuration = normalized, normalized.Revision })
+            : JsonSerializer.SerializeToUtf8Bytes(normalized)));
     }
 
     public const string ModelId = "two-stroke-inline-reed-expansion-isooctane-v1";

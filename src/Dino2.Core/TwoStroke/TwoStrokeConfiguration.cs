@@ -224,7 +224,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         {
             Numerics = configuration.Numerics with { MaximumCycles = 2000, MaximumStepAttempts = 0 }
         };
-        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(physical)));
+        return Convert.ToHexString(SHA256.HashData(configuration.Numerics.RadiatingExhaust
+            ? JsonSerializer.SerializeToUtf8Bytes(new { Configuration = physical, physical.Revision })
+            : JsonSerializer.SerializeToUtf8Bytes(physical)));
     }
 
     public const string ModelId = "two-stroke-reed-expansion-isooctane-v1";
@@ -235,10 +237,12 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public TwoStrokeScavenging? Scavenging { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedWorkLengthM { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DryMotoring { get; init; }
     [JsonIgnore]
     public string Stage15BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
         (Numerics.CdPolicy == CdMapPolicy.Certified ? "-cd-certified-v1" : "") +
-        (Numerics.RadiatingExhaust ? "-radiating-exhaust-lowka-v1" : "") +
+        (Numerics.RadiatingExhaust ? "-radiating-exhaust-lowka-v2" : "") +
         (IndependentTransfers is null ? "" : "-transfer-1d-faces-v2") +
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
@@ -249,7 +253,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             ? "-cell-wall-v1" : "") +
         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
-        (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "");
+        (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
+        (DryMotoring ? "-dry-motoring-v1" : "");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -289,6 +294,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             Exhaust is null || IntakeDuct is null || Expansion is null || Combustion is null || Thermal is null ||
             Friction is null || Speeds is null || Numerics is null)
             throw new ArgumentException("La configuración 2T contiene una sección nula.");
+        if (DryMotoring && Combustion.BurnFraction != 0)
+            throw new ArgumentException("El arrastre con aire seco requiere combustión desactivada.");
         Check(Geometry.BoreM, .02, .12, "Diámetro");
         Check(Geometry.StrokeM, .02, .12, "Carrera");
         Check(Geometry.RodLengthM, Geometry.StrokeM * .75, .3, "Biela");

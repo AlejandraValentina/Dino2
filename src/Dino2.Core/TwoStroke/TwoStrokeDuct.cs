@@ -210,6 +210,6 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
                 reedWorkLength);
         }
         if (profile is not null) profile.DuctBalance += TwoStrokeProfile.Timestamp() - start;
-        return dt;
+        return Radiation is null ? dt : Math.Min(dt, Radiation.TimeConstant);
     }
 }

@@ -61,7 +61,8 @@ public sealed partial class TwoStrokeSimulator
         close = 360 - open;
         soc = 360 - c.Combustion.AdvanceDeg + dps * c.Combustion.DelayS;
         duration = c.Combustion.CrankDuration(rpm);
-        freshMixture = Extended(SpeciesThermodynamics.FreshMixture(c.Combustion.AirFuelRatio));
+        freshMixture = c.DryMotoring ? TwoStrokeDuct.TailMixture(c)
+            : Extended(SpeciesThermodynamics.FreshMixture(c.Combustion.AirFuelRatio));
         inlet = TwoStrokeDuct.Intake(c, gas, freshMixture, profile);
         outlet = exhaustPrimary is null ? TwoStrokeDuct.Exhaust(c, gas, profile) : TwoStrokeDuct.Primary(c, exhaustPrimary, gas);
         outletOffset = IntakeOffset + inlet.Size;
@@ -151,8 +152,10 @@ public sealed partial class TwoStrokeSimulator
     {
         Span<double> values = stackalloc double[Width];
         double volume = SliderCrank.At(c.Geometry, angle).VolumeM3;
-        gas.Encode(values, Extended(SpeciesThermodynamics.ExhaustMixture(Math.Max(c.Combustion.AirFuelRatio, SpeciesThermodynamics.StoichiometricAfr))),
-            c.Tail.PressurePa, Math.Max(500, c.Tail.TemperatureK), 0, 0);
+        var initialMixture = c.DryMotoring ? freshMixture
+            : Extended(SpeciesThermodynamics.ExhaustMixture(Math.Max(c.Combustion.AirFuelRatio, SpeciesThermodynamics.StoichiometricAfr)));
+        gas.Encode(values, initialMixture, c.Tail.PressurePa,
+            c.DryMotoring ? c.Tail.TemperatureK : Math.Max(500, c.Tail.TemperatureK), 0, 0);
         for (int i = 0; i < N; i++) y[Old + i] = values[i] * volume;
         y[Uc] = values[gas.Energy] * volume;
         volume = CrankcaseVolume(volume);

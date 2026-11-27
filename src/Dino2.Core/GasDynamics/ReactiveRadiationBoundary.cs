@@ -34,6 +34,9 @@ internal sealed class ReactiveRadiationBoundary
     }
 
     internal double StoredEnergy(double state) => .5 * load.Inertance * state * state;
+    internal double TimeConstant => load.Inertance / resistanceEffective;
+    internal double EquilibriumMemory(GasState interior) =>
+        (interior.Pressure - basePressure) / load.CharacteristicImpedance - area * interior.Velocity;
 
     internal ReactiveRadiationFace Flux(ReadOnlySpan<double> edge, GasState interior, Span<double> flux,
         double inertialVolumeFlow)
@@ -52,7 +55,7 @@ internal sealed class ReactiveRadiationBoundary
             if (Math.Abs(actual - baseFractions[i]) > 1e-6)
                 throw new ModelDomainException($"Carga acústica congelada fuera de dominio: la fracción de especie {i} cambió más de 1e-6.");
         }
-        double incident = .5 * (pressurePerturbation + z0 * outwardVelocity);
+        double incident = .5 * (pressurePerturbation + z0 * area * outwardVelocity);
         if (Math.Abs(incident) > .01 * basePressure)
             throw new ModelDomainException($"Onda incidente fuera del límite acústico del 1 %: a+ / pbase={incident / basePressure:R}.");
         double targetFlow = 2 * incident / z0;
@@ -60,20 +63,35 @@ internal sealed class ReactiveRadiationBoundary
         double boundaryPerturbation = load.Inertance * stateRate;
         double reflected = boundaryPerturbation - incident;
         double totalPressure = basePressure + boundaryPerturbation;
-        double totalOutwardVelocity = (incident - reflected) / z0;
+        double totalOutwardVelocity = (incident - reflected) / (z0 * area);
         if (!(totalPressure > 0) || Math.Abs(boundaryPerturbation) > .01 * basePressure)
             throw new ModelDomainException($"La carga radiativa produjo Δpb/pbase={boundaryPerturbation / basePressure:R}, fuera del límite lineal del 1 %.");
+        if (Math.Abs(totalOutwardVelocity) > .01 * baseSoundSpeed)
+            throw new ModelDomainException($"La velocidad en la cara acústica produjo ub/cbase={totalOutwardVelocity / baseSoundSpeed:R}, fuera del límite lineal del 1 %.");
 
-        Span<double> ghost = stackalloc double[gas.Size];
-        gas.EncodeFace(ghost, baseFractions, totalPressure, baseTemperature, -totalOutwardVelocity, 0);
-        gas.Flux(ghost, gas.Decode(ghost), edge, interior, flux);
-        double massFlux = 0;
-        for (int i = 0; i < gas.SpeciesCount; i++) massFlux += flux[i];
+        // The load already supplies the incoming characteristic. A second Riemann solve
+        // would change both the imposed pressure and the flow used by the acoustic ledger.
+        bool leaving = totalOutwardVelocity >= 0;
+        double velocity = -totalOutwardVelocity;
+        double donorPressure = leaving ? interior.Pressure : basePressure;
+        double donorDensity = leaving ? interior.Density : baseDensity;
+        double donorSoundSpeed = leaving ? interior.SoundSpeed : baseSoundSpeed;
+        double faceDensity = donorDensity + (totalPressure - donorPressure) / (donorSoundSpeed * donorSoundSpeed);
+        double massFlux = faceDensity * velocity;
+        for (int i = 0; i < gas.SpeciesCount; i++)
+            flux[i] = massFlux * (leaving ? edge[i] / interior.Density : baseFractions[i]);
+        flux[gas.Tag] = leaving ? massFlux * edge[gas.Tag] / interior.Density : 0;
+        flux[gas.Momentum] = totalPressure + massFlux * velocity;
         double radiation = boundaryPerturbation * boundaryPerturbation / load.Resistance;
-        double acousticPower = (incident * incident - reflected * reflected) / z0;
+        double acousticPower = boundaryPerturbation * area * totalOutwardVelocity;
         // Positive Euler flux points into the engine; outgoing acoustic power is negative there.
-        // Keep mean enthalpy transport and the linear acoustic port power in one conservative face flux.
-        flux[gas.Energy] = massFlux * baseEnthalpy - acousticPower / area;
+        // Remove the first-order isentropic pressure contribution from the donor enthalpy
+        // before adding the pressure work prescribed by the load.
+        double advectedEnthalpy = leaving
+            ? (interior.Energy + interior.Pressure) / interior.Density -
+                .5 * interior.Velocity * interior.Velocity - pressurePerturbation / interior.Density
+            : baseEnthalpy;
+        flux[gas.Energy] = massFlux * (advectedEnthalpy + .5 * velocity * velocity) - acousticPower / area;
         return new(incident, totalPressure, totalOutwardVelocity, stateRate, radiation,
             StoredEnergy(inertialVolumeFlow), acousticPower);
     }

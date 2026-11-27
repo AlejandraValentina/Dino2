@@ -20,10 +20,11 @@ internal sealed class ManifoldVolume
     private int RadiationEnergyIndex => RadiationStateIndex + 1;
     private int RadiationFluxEnergyIndex => RadiationEnergyIndex + 1;
     private int RadiationCorrectionIndex => RadiationFluxEnergyIndex + 1;
+    private int SupportImpulseIndex => RadiationCorrectionIndex + 1;
     internal int RadiationStateOffset => radiation is null ? -1 : RadiationStateIndex;
     internal int RadiationEnergyOffset => radiation is null ? -1 : RadiationEnergyIndex;
     internal int RadiationFluxEnergyOffset => radiation is null ? -1 : RadiationFluxEnergyIndex;
-    internal int Dimension => HeatIndex + (radiation is null ? 1 : 5);
+    internal int Dimension => HeatIndex + (radiation is null ? 1 : 6);
     internal int Cells => trunk.Cells;
     internal double WallHeatIntegral(ReadOnlySpan<double> state) => state[HeatIndex];
     internal double RadiatedEnergy(ReadOnlySpan<double> state) => radiation is null ? 0 : state[RadiationEnergyIndex];
@@ -61,6 +62,19 @@ internal sealed class ManifoldVolume
         trunk.InitializeWall(state[gas.Size..Integral]);
     }
 
+    internal void InitializeRadiationMemory(Span<double> state)
+    {
+        if (radiation is null) throw new InvalidOperationException();
+        var tube = state[gas.Size..Integral];
+        trunk.Prepare(tube);
+        Span<double> edge = stackalloc double[gas.Size];
+        var mouth = trunk.BoundaryState(tube, false, edge);
+        double memory = radiation.EquilibriumMemory(mouth);
+        Span<double> flux = stackalloc double[gas.Size];
+        radiation.Flux(edge, mouth, flux, memory);
+        state[RadiationStateIndex] = memory;
+    }
+
     internal double Evaluate(ReadOnlySpan<double> state, Span<double> rate)
     {
         state[..gas.Size].CopyTo(Junction.Values);
@@ -91,7 +105,9 @@ internal sealed class ManifoldVolume
             outer[i] *= trunk.ReservoirArea;
             inner[i] *= trunk.ValveArea;
         }
-        double time = trunk.Rates(tube, rate[gas.Size..Integral], outer, inner, out _, out double heat);
+        double time = trunk.Rates(tube, rate[gas.Size..Integral], outer, inner, out double wallForce, out double heat);
+        if (radiation is not null)
+            rate[SupportImpulseIndex] = (inner[gas.Momentum] - wallForce) / degreesPerSecond;
         rate[HeatIndex] = heat / degreesPerSecond;
         for (int i = gas.Size; i < Integral; i++) rate[i] /= degreesPerSecond;
         for (int i = 0; i < gas.Size; i++)
@@ -100,11 +116,14 @@ internal sealed class ManifoldVolume
             rate[i] = i == gas.Momentum ? 0 : inner[i] / (volume * degreesPerSecond);
         }
         // A mixed volume must also satisfy its own characteristic time, independent of duct cell length.
-        return Math.Min(time, volume / (flowArea * Junction.State.SoundSpeed));
+        double stable = Math.Min(time, volume / (flowArea * Junction.State.SoundSpeed));
+        return radiation is null ? stable : Math.Min(stable, radiation.TimeConstant);
     }
 
     internal void ExchangeWithRunner(ReadOnlySpan<double> fluxPerDegree, Span<double> rate)
     {
+        if (radiation is not null)
+            rate[SupportImpulseIndex] -= fluxPerDegree[gas.Momentum];
         for (int i = 0; i < gas.Size; i++)
             if (i != gas.Momentum) rate[i] -= fluxPerDegree[i] / volume;
     }
@@ -123,7 +142,22 @@ internal sealed class ManifoldVolume
             state[RadiationEnergyIndex] = 0;
             state[RadiationFluxEnergyIndex] = 0;
             state[RadiationCorrectionIndex] = 0;
+            state[SupportImpulseIndex] = 0;
         }
+    }
+
+    internal (double SupportImpulse, double Residual) MomentumBalance(ReadOnlySpan<double> initial,
+        ReadOnlySpan<double> final, double runnerImpulse)
+    {
+        if (radiation is null) return default;
+        double change = 0;
+        for (int cell = 0; cell < trunk.Cells; cell++)
+        {
+            int index = (cell + 1) * gas.Size + gas.Momentum;
+            change += trunk.Volume(cell) * (final[index] - initial[index]);
+        }
+        double support = final[SupportImpulseIndex];
+        return (support, change - final[Integral + gas.Momentum] + runnerImpulse + support);
     }
 
     internal void CorrectRadiationEnergy(ReadOnlySpan<double> initial, Span<double> final)
@@ -168,25 +202,60 @@ internal sealed class ManifoldVolume
         return true;
     }
 
-    internal double PeriodicError(ReadOnlySpan<double> initial, ReadOnlySpan<double> final)
+    internal double PeriodicError(ReadOnlySpan<double> initial, ReadOnlySpan<double> final) =>
+        PeriodicError(initial, final, out _);
+
+    internal double PeriodicError(ReadOnlySpan<double> initial, ReadOnlySpan<double> final, out int dominant)
     {
         double error = 0;
+        dominant = -1;
         for (int i = 0; i < GasStateEnd; i += gas.Size)
             for (int k = 0; k < gas.Size; k++)
             {
                 double scale = k == gas.Energy ? exterior.State.Pressure : k == gas.Momentum
                     ? exterior.State.Density * exterior.State.SoundSpeed : exterior.State.Density;
-                error = Math.Max(error, Math.Abs(final[i + k] - initial[i + k]) / (scale + Math.Abs(final[i + k])));
+                double difference = Math.Abs(final[i + k] - initial[i + k]) / (scale + Math.Abs(final[i + k]));
+                if (difference > error) (error, dominant) = (difference, i + k);
             }
         for (int i = GasStateEnd; i < Integral; i++)
-            error = Math.Max(error, Math.Abs(final[i] - initial[i]) /
-                Math.Max(300, Math.Max(Math.Abs(initial[i]), Math.Abs(final[i]))));
+        {
+            double difference = Math.Abs(final[i] - initial[i]) /
+                Math.Max(300, Math.Max(Math.Abs(initial[i]), Math.Abs(final[i])));
+            if (difference > error) (error, dominant) = (difference, i);
+        }
         if (radiation is not null)
         {
-            error = Math.Max(error, Math.Abs(final[RadiationStateIndex] - initial[RadiationStateIndex]) /
-                (1e-4 + Math.Abs(final[RadiationStateIndex])));
+            double difference = Math.Abs(final[RadiationStateIndex] - initial[RadiationStateIndex]) /
+                (1e-4 + Math.Abs(final[RadiationStateIndex]));
+            if (difference > error) (error, dominant) = (difference, RadiationStateIndex);
         }
         return error;
+    }
+
+    internal string CycleDiagnostic(ReadOnlySpan<double> initial, ReadOnlySpan<double> final)
+    {
+        double error = PeriodicError(initial, final, out int index);
+        var start = gas.Decode(initial[..gas.Size]);
+        var end = gas.Decode(final[..gas.Size]);
+        var mouth = gas.Decode(final.Slice(gas.Size, gas.Size));
+        double deltaEnergy = volume * (end.Energy - start.Energy);
+        for (int cell = 0; cell < trunk.Cells; cell++)
+        {
+            int energy = (cell + 1) * gas.Size + gas.Energy;
+            deltaEnergy += trunk.Volume(cell) * (final[energy] - initial[energy]);
+        }
+        double mass = 0;
+        for (int k = 0; k < gas.SpeciesCount; k++) mass += final[Integral + k];
+        string field = index switch
+        {
+            < 0 => "ninguno",
+            _ when radiation is not null && index == RadiationStateIndex => "memoria acústica",
+            _ when index >= GasStateEnd => "temperatura de pared",
+            _ => (index < gas.Size ? "colector" : $"celda {index / gas.Size}") + " / " +
+                (index % gas.Size == gas.Tag ? "marcador" : index % gas.Size == gas.Energy ? "energía" :
+                    index % gas.Size == gas.Momentum ? "momento" : $"especie {index % gas.Size}")
+        };
+        return FormattableString.Invariant($"norm={error:E6}, field={field}, index={index}, q0={(radiation is null ? 0 : initial[RadiationStateIndex]):E6}, q1={(radiation is null ? 0 : final[RadiationStateIndex]):E6}, junctionP={start.Pressure:F4}/{end.Pressure:F4}, junctionT={start.Temperature:F4}/{end.Temperature:F4}, mouthP={mouth.Pressure:F4}, mouthT={mouth.Temperature:F4}, mouthU={mouth.Velocity:E5}, gasDeltaJ={deltaEnergy:E6}, boundaryJ={final[Integral + gas.Energy]:E6}, boundaryKg={mass:E6}, radiatedJ={RadiatedEnergy(final):E6}");
     }
 
     internal void AccumulateResidual(ReadOnlySpan<double> initial, ReadOnlySpan<double> final, Span<double> residual)
