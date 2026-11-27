@@ -1,5 +1,19 @@
 # Stage 15 final execution record
 
+## Seguimiento desde `78ec0ce`
+
+La causa del residuo histórico quedó reproducida en la revisión de producción anterior. La norma `0,218741053` pertenecía al caudal de memoria de la carga. La característica usaba la impedancia volumétrica con una velocidad lineal. La revisión `bad2338` usa el caudal volumétrico y el flujo único de la cara exterior, aplica donantes según el sentido e integra el impulso del soporte del escape común. `2d305cd` incorpora la traza angular de la boca y su exportación. El espectro se calcula a partir de la presión incidente sin componente continua.
+
+La red 2T motorizada de dos cilindros, con arrastre seco y escape con baño térmico prescrito, convergió en marcha convencional. El control mantuvo la misma geometría, temperaturas de depósitos, pared, Cd y fase que el caso radiativo. La transición partió del estado completo del control en su sección de retorno y estableció la memoria de la carga con la característica incidente en esa fase. La comparación larga con acondicionador, la comparación compacta con baño de 514 K y los casos de enfriamiento fuera de dominio se documentan en [los resultados acústicos](../evidence/stage15-acoustic/README.md).
+
+El criterio acústico queda satisfecho para el banco preacondicionado, con residuos `1,2002e-5`, `1,2033e-5` y `8,6541e-6` en el caso nominal, el refinamiento temporal y el espacial. Los tres conservan el retorno de cinco vueltas y el reinicio reproducible. El banco caliente de producción reproduce el retorno del pulso en el 0,084 % de la referencia. La traza compacta contiene el 99,812 % de la varianza incidente dentro de `ka ≤ 0,25`. Las guardias de amplitud, velocidad, temperatura, densidad y composición quedan activas. El arranque frío, las inversiones de la media, las bocas móviles y los pulsos fuertes quedan fuera de la garantía.
+
+La revisión de la matriz recupera los contrastes del factorial archivado y exige ahora `2e-5` durante cinco vueltas en las campañas de contacto de polímero de dos y cuatro cilindros, las tres mallas y el caso reservado con tope. La matriz mantiene la chapa de acero como caso adversarial. La calibración experimental de Cd, trazadores, láminas, pared e impedancia conserva su asignación a etapa 16. [Matriz y bancos de la revisión](../evidence/stage15-acoustic/README.md).
+
+`scripts/verify.ps1` terminó con `VERIFY_EXIT=0` en la revisión de código `2d305cd0f314066494bf21e235c052cfa2f76df8`. La evidencia incluye Core, 4T, combustión reactiva, estudios, 2T, redes multicilíndricas, Desktop y CLI. [Regresión integral](../evidence/stage15-acoustic/verify-delivery.log).
+
+### Registro histórico de `a0522a2`
+
 ## Run identity and verdict
 
 The final mission was continued in `E:\dino2-science`, branch `stage15b/science`, from the user-designated revision `9068e5a`. The scientific acceptance criteria remain those in `E:\dino2-research\stage15-final\MISION-FINAL-CODEX.md`, informed by its report, counter-audit, README, independent banks, and archived reproductions. Historical results and the unrelated `--audit-smoke/` tree were preserved.

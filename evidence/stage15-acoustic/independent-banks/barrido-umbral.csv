@@ -1,0 +1,2 @@
+mass_kg,gas_R,T_K,V_m3,pressure_jump_Pa,ratio_at_1_bar
+1e-10,287,410,5e-05,0.23534000000000002,2.3534e-06
