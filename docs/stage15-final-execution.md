@@ -9,7 +9,7 @@ Execution started from `stage15b/science` at `f5e6a6cefb01a38d1794cf16d985599ee1
 
 ## Verification run
 
-Machine: Windows x64, .NET SDK 10.0.404 from `E:\dino2\.tools\dotnet`, runtime 10.0.15. Command: `./scripts/verify.ps1`, with that SDK directory prepended to `PATH` because the repo's local `.tools/dotnet` directory is absent. The script completed successfully on the changed source tree. It built Release with 0 warnings and 0 errors; Core, 4T, reactive, 2T, multicylinder, studies, and Desktop checks passed; CLI 2T and 4T reference runs completed. This run preceded the documentation-only commit that records it.
+Machine: Windows x64, .NET SDK 10.0.404 from `E:\dino2\.tools\dotnet`, runtime 10.0.15. Command: `./scripts/verify.ps1`, with that SDK directory prepended to `PATH` because the repo's local `.tools/dotnet` directory is absent. The script completed successfully on the changed source tree. It built Release with 0 warnings and 0 errors; Core, 4T, reactive, 2T, multicylinder, studies, and Desktop checks passed; CLI 2T and 4T reference runs completed. The run used the same source tree recorded in commit `4b473614cf708a609719a4bae61a1689f8b2cf2e`; only this execution record was added afterward.
 
 Portable command: `./scripts/publish.ps1`. The ZIP was extracted to `artifacts/portable-smoke-final` and tested with `./scripts/smoke-publish.ps1 -Application artifacts/portable-smoke-final/Dino2.Desktop.exe`. The extracted executable opened, calculated the default 4T case, opened the independent Otto reference, loaded `coreclr.dll` from its own extracted directory, and completed the 11/11 RPM MUSCL 1D run. The smoke script does not exercise 2T or multired save/reopen/export.
 
