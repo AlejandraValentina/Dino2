@@ -107,8 +107,9 @@ internal static class Interface15BChecks
     private static void VerifyIndependent(GasEquation gas, DischargeMap map, bool fromReservoir,
         GasState reservoir, GasState pipe, ReadOnlySpan<double> flux, PortTrace trace)
     {
-        double p0 = fromReservoir ? reservoir.Pressure : pipe.Pressure;
-        double t0 = fromReservoir ? reservoir.Temperature : pipe.Temperature;
+        double stagnation = 1 + (Gamma - 1) * pipe.Velocity * pipe.Velocity / (2 * Gamma * R * pipe.Temperature);
+        double p0 = fromReservoir ? reservoir.Pressure : pipe.Pressure * Math.Pow(stagnation, Gamma / (Gamma - 1));
+        double t0 = fromReservoir ? reservoir.Temperature : pipe.Temperature * stagnation;
         double downstream = fromReservoir ? trace.MixedPressurePa : reservoir.Pressure;
         double cd = map.Evaluate(.65, downstream / p0);
         double ratio = downstream / p0;
