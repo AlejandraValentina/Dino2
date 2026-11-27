@@ -92,6 +92,33 @@ internal sealed class ManifoldVolume
 
     internal void StartCycle(Span<double> state) => state[Integral..].Clear();
 
+    internal void ScaleInitialGas(Span<double> state, double factor)
+    {
+        for (int i = 0; i < GasStateEnd; i++) state[i] *= factor;
+    }
+
+    internal void ShootingScales(Span<double> scales)
+    {
+        for (int i = 0; i < GasStateEnd; i++)
+            scales[i] = (i % gas.Size) switch
+            {
+                var field when field == gas.Momentum => exterior.State.Density * exterior.State.SoundSpeed,
+                var field when field == gas.Energy => 1e6 * exterior.State.Density,
+                _ => exterior.State.Density
+            };
+        scales[GasStateEnd..Integral].Fill(300);
+    }
+
+    internal bool IsAdmissibleSeed(Span<double> state)
+    {
+        if (state[gas.Momentum] != 0) return false;
+        for (int i = 0; i < GasStateEnd; i += gas.Size)
+            if (!TwoStroke.TwoStrokeSimulator.TaggedInventory(state.Slice(i, gas.SpeciesCount), ref state[i + gas.Tag]))
+                return false;
+        Validate(state);
+        return true;
+    }
+
     internal double PeriodicError(ReadOnlySpan<double> initial, ReadOnlySpan<double> final)
     {
         double error = 0;

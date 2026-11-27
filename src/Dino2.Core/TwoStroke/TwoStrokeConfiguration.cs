@@ -176,7 +176,11 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
     internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
 }
 public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
-public sealed record TwoStrokeScavenging(double JetMixingTimeS);
+public sealed record TwoStrokeScavenging(double JetMixingTimeS)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ExhaustJetAccess { get; init; }
+}
 
 public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, double PeriodicTolerance,
     int MaximumCycles, DuctScheme Scheme) : IJsonOnDeserializing
@@ -216,7 +220,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (IntakeDuct.Wall?.ThermalCapacity is not null || Expansion.Wall?.ThermalCapacity is not null ||
             IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true
             ? "-cell-wall-v1" : "") +
-        (Scavenging is null ? "" : "-scavenging-jet-bulk-v1");
+        (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
+        (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -287,6 +292,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         if (Scavenging is { } scavenging)
         {
             Check(scavenging.JetMixingTimeS, 1e-5, .1, "Tiempo de mezcla jet–masa");
+            if (!(scavenging.ExhaustJetAccess >= 0) || !double.IsFinite(scavenging.ExhaustJetAccess))
+                throw new ArgumentException("El acceso relativo del jet al escape debe ser finito y no negativo.");
             if (IndependentTransfers is null || Numerics.Exterior != ExteriorBoundary.PressureReservoir ||
                 FreshExtractionRatio != 1)
                 throw new ArgumentException("El barrido jet–masa requiere transfers 1D, ports-v4 y extracción homogénea en cada zona.");
@@ -381,10 +388,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
 
     private static void ValidatePortsV4Map(DischargeMap map)
     {
-        if (!string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("El mapa de cara transfer debe declarar ports-v4, área port_open_area y presión remanso-estática.");
+        if (!map.SupportsPortContract("port_open_area"))
+            throw new ArgumentException("El mapa de cara transfer requiere un contrato de puerto compatible con port_open_area.");
     }
 
     internal void ValidateOperatingPoint(int rpm)

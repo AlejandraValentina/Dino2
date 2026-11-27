@@ -86,6 +86,9 @@ internal static partial class PortBoundary
             throw new ArgumentException("Se requiere al menos un mapa Cd direccional.");
         if (forwardMap is not null) ValidateMap(forwardMap, referenceAreaConvention, compatibleModel);
         if (reverseMap is not null) ValidateMap(reverseMap, referenceAreaConvention, compatibleModel);
+        if (forwardMap is not null && reverseMap is not null &&
+            !string.Equals(forwardMap.Metadata.CompatibleModel, reverseMap.Metadata.CompatibleModel, StringComparison.OrdinalIgnoreCase))
+            throw new ModelDomainException("Las dos direcciones de una cara deben usar el mismo contrato de mapa.");
         if (maximumOpenArea == 0)
             return Flux(gas, totalArea, 0, chamber, reservoir, edge, pipe, flux, out trace);
 
@@ -98,6 +101,10 @@ internal static partial class PortBoundary
             trace = null;
             return WallFlux(gas, totalArea, pipe.Pressure, flux);
         }
+        if (string.Equals((forwardMap ?? reverseMap)!.Metadata.CompatibleModel, DischargeMap.PrescribedAreaModel,
+            StringComparison.OrdinalIgnoreCase))
+            return PrescribedAreaFlux(gas, totalArea, maximumOpenArea, referenceAreaM2, normalizedOpening,
+                forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, flux, out trace);
 
         double noFlowPressure = Flux(gas, totalArea, maximumOpenArea, chamber, reservoir, edge, pipe, flux, out var noFlowTrace);
         if (noFlowTrace is null || Math.Abs(noFlowTrace.Value.ThroatMassKgPerS) <= 1e-15)
@@ -213,6 +220,28 @@ internal static partial class PortBoundary
         return finalTrace.MixedPressurePa;
     }
 
+    private static double PrescribedAreaFlux(GasEquation gas, double totalArea, double maximumOpenArea,
+        double referenceArea, double normalizedOpening, DischargeMap? forwardMap, DischargeMap? reverseMap,
+        bool reservoirToPipeIsForward, ReadOnlySpan<double> chamber, GasState reservoir, ReadOnlySpan<double> edge,
+        GasState pipe, Span<double> flux, out PortTrace? trace)
+    {
+        if (!(Math.Abs(pipe.Velocity) < pipe.SoundSpeed))
+            throw new ModelDomainException("El mapa de área prescrita requiere una onda incidente subsónica.");
+        double wallPressure = Flux(gas, totalArea, 0, chamber, reservoir, edge, pipe, flux, out trace);
+        if (wallPressure == reservoir.Pressure) return wallPressure;
+        bool feeding = reservoir.Pressure > wallPressure;
+        var map = SelectMap(forwardMap, reverseMap, feeding == reservoirToPipeIsForward);
+        double ratio = Math.Min(wallPressure, reservoir.Pressure) / Math.Max(wallPressure, reservoir.Pressure);
+        double cd = EvaluateMap(map, normalizedOpening, ratio);
+        double area = Math.Min(maximumOpenArea, referenceArea * cd);
+        if (area == 0) return wallPressure;
+        double pressure = Flux(gas, totalArea, area, chamber, reservoir, edge, pipe, flux, out trace);
+        if (trace is not { } face || face.FlowFromReservoir != feeding)
+            throw new ModelDomainException("La solución de área prescrita debe conservar el sentido de la onda de pared.");
+        trace = face with { MapCd = cd, MapEffectiveAreaM2 = area };
+        return pressure;
+    }
+
     private static double MapResidual(GasEquation gas, double totalArea, double openingArea, double referenceAreaM2,
         double normalizedOpening, string compatibleModel, DischargeMap? forwardMap, DischargeMap? reverseMap, bool reservoirToPipeIsForward,
         ReadOnlySpan<double> chamber, GasState reservoir, ReadOnlySpan<double> edge, GasState pipe,
@@ -248,9 +277,9 @@ internal static partial class PortBoundary
 
     private static void ValidateMap(DischargeMap map, string referenceAreaConvention, string compatibleModel)
     {
-        if (!string.Equals(map.Metadata.CompatibleModel, compatibleModel, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.ReferenceArea, referenceAreaConvention, StringComparison.OrdinalIgnoreCase))
+        if (!map.SupportsPortContract(referenceAreaConvention) ||
+            !(string.Equals(map.Metadata.CompatibleModel, compatibleModel, StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(map.Metadata.CompatibleModel, DischargeMap.PrescribedAreaModel, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("El mapa Cd no declara la convención compatible con el acoplamiento de capacidad de ports-v4.");
     }
 

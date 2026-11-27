@@ -188,10 +188,8 @@ internal sealed class TransferFaceEditorWindow : Window
     internal void SetFaceMap(int branchIndex, bool crankcase, DischargeMap map)
     {
         if (branchIndex < 0 || branchIndex >= rows.Count) throw new ArgumentOutOfRangeException(nameof(branchIndex));
-        if (!string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Se requiere un mapa ports-v4, port_open_area y remanso→estática.");
+        if (!map.SupportsPortContract("port_open_area"))
+            throw new InvalidDataException("El mapa requiere un contrato de puerto compatible con port_open_area.");
         rows[branchIndex].SetFaceMap(crankcase, map);
     }
 

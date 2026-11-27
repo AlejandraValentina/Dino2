@@ -80,11 +80,11 @@ public partial class FourStrokeWindow : Window
         var config = ReadConfiguration(false);
         var valve = intake ? config.IntakeValve : config.ExhaustValve;
         var map = imported.Map;
-        if (!string.Equals(map.Metadata.ReferenceArea, "curtain_area", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase) ||
-            !(string.Equals(map.Metadata.CompatibleModel, "four-stroke-0d-isentropic-nozzle", StringComparison.OrdinalIgnoreCase) ||
-              string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("El mapa requiere área curtain_area, remanso→estática y un modelo 4T compatible.");
+        bool nozzle = string.Equals(map.Metadata.ReferenceArea, "curtain_area", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(map.Metadata.PressureConvention, DischargeMap.NozzlePressureConvention, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(map.Metadata.CompatibleModel, "four-stroke-0d-isentropic-nozzle", StringComparison.OrdinalIgnoreCase);
+        if (!nozzle && !map.SupportsPortContract("curtain_area"))
+            throw new InvalidDataException("El mapa requiere curtain_area y un contrato compatible con el puerto 4T.");
         var updated = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)
             ? valve with { ReverseDischargeMap = map } : valve with { DischargeMap = map };
         editorTemplate = intake ? config with { IntakeValve = updated } : config with { ExhaustValve = updated };

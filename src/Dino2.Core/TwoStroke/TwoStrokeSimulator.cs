@@ -166,6 +166,9 @@ public sealed partial class TwoStrokeSimulator
         }
         double extracted = ExhaustFreshFraction(fc, c.FreshExtractionRatio);
         if (zoned) extracted = zones.Closure.BulkFreshFraction;
+        double jetExhaustShare = zoned && zones.Closure.JetVolumeM3 > 0
+            ? ExhaustJetShare(c.Scavenging!.ExhaustJetAccess, zones.Jet.MassKg, zones.Bulk.MassKg)
+            : 0;
         for (int i = 0; i < N; i++)
         {
             fractions[i] = crankcase[i] / mk;
@@ -176,10 +179,16 @@ public sealed partial class TwoStrokeSimulator
         }
         Span<double> caseDonor = stackalloc double[Width], cylinderDonor = stackalloc double[Width], transferDonor = stackalloc double[Width];
         var k = gas.EncodeFace(caseDonor, fractions, pk, tk, 0, fk);
-        var e = gas.EncodeFace(cylinderDonor, outFractions, pc, tc, 0, extracted);
         Span<double> cylinderFractions = stackalloc double[N];
         for (int i = 0; i < N; i++) cylinderFractions[i] = zoned ? outFractions[i] : masses[i] / mc;
         var transferCylinder = gas.EncodeFace(transferDonor, cylinderFractions, pc, tc, 0, zoned ? extracted : fc);
+        double exhaustTemperature = tc;
+        if (jetExhaustShare > 0)
+        {
+            exhaustTemperature = MixExhaustDonors(zones, jetExhaustShare, outFractions);
+            extracted += jetExhaustShare * (zones.Closure.JetFreshFraction - extracted);
+        }
+        var e = gas.EncodeFace(cylinderDonor, outFractions, pc, exhaustTemperature, 0, extracted);
         Span<double> reedFlux = stackalloc double[Width], exhaustFlux = stackalloc double[Width];
         Span<double> outerIntake = stackalloc double[Width], outerExhaust = stackalloc double[Width];
         bool mappedReed = c.Reed.DischargeMap is not null || c.Reed.ReverseDischargeMap is not null;
@@ -249,9 +258,11 @@ public sealed partial class TwoStrokeSimulator
         }
         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
         double signedBulkOut = zoned
-            ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) + Math.Min(0, exhaustMass)) /
+            ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) +
+                (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) /
                 zones.Bulk.MassKg
             : 0;
+        double signedJetOut = jetExhaustShare > 0 ? jetExhaustShare * Math.Min(0, exhaustMass) / zones.Jet.MassKg : 0;
         for (int i = 0; i < N; i++)
         {
             double fromTransfer = transferDucts is null
@@ -263,7 +274,7 @@ public sealed partial class TwoStrokeSimulator
             double taggedExhaust = exhaustMass >= 0 ? exhaustFlux[i] * enteringTag
                 : fresh > 0 ? exhaustTag * y[i] / fresh : 0;
             double tagged = zoned ? deliveredFreshSpecies[i] + exhaustFlux[i] * enteringTag +
-                signedBulkOut * (y[i] - y[JetOffset + i]) : taggedTransfer + taggedExhaust;
+                signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i] : taggedTransfer + taggedExhaust;
             rate[i] = tagged / dps;
             rate[Old + i] = (zoned ? fromTransfer + exhaustFlux[i] - tagged :
                 fromTransfer - taggedTransfer + exhaustFlux[i] - taggedExhaust) / dps;
@@ -279,7 +290,7 @@ public sealed partial class TwoStrokeSimulator
         double dtZone = double.PositiveInfinity;
         if (zoned)
             dtZone = ApplyScavengingRates(y, rate, zones, incomingCylinderSource, deliveredFreshSpecies,
-                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut);
+                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut);
         else if (c.Scavenging is not null)
             rate[JetOffset..].Clear();
         rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - workK +
@@ -311,7 +322,9 @@ public sealed partial class TwoStrokeSimulator
             ReedMapOutOfDomainSamples = reedMapTrace?.MapOutOfDomainSamples ?? 0,
             ExhaustMapOutOfDomainSamples = exhaustMapTrace?.MapOutOfDomainSamples ?? 0,
             JetMassKg = zoned ? zones.Jet.MassKg : null,
-            JetTemperatureK = zoned && zones.Closure.JetVolumeM3 > 0 ? zones.Closure.JetTemperatureK : null
+            JetTemperatureK = zoned && zones.Closure.JetVolumeM3 > 0 ? zones.Closure.JetTemperatureK : null,
+            JetFreshExhaustKgPerS = zoned && c.Scavenging!.ExhaustJetAccess > 0
+                ? -signedJetOut * zones.Jet.FreshTracerKg : null
         };
         return Math.Min(Math.Min(dtI, dtE), Math.Min(dtT, dtZone)) * c.Numerics.Courant * dps;
     }

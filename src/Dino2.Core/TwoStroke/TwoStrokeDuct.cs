@@ -100,11 +100,6 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             {
                 var forwardMap = mappedReed.DischargeMap;
                 var reverseMap = mappedReed.ReverseDischargeMap;
-                if ((forwardMap is not null && !string.Equals(forwardMap.Metadata.CompatibleModel,
-                        "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)) ||
-                    (reverseMap is not null && !string.Equals(reverseMap.Metadata.CompatibleModel,
-                        "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("El mapa de láminas debe declarar compatibleModel=ports-v4-equivalent-capacity-v1.");
                 double geometric = dynamicReed
                     ? mappedReed.GeometricDynamicArea(dynamicReedLiftM)
                     : mappedReed.GeometricEffectiveArea(wall - plenum.Pressure);
@@ -118,11 +113,6 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             {
                 var forwardMap = mappedPort.DischargeMap;
                 var reverseMap = mappedPort.ReverseDischargeMap;
-                if ((forwardMap is not null && !string.Equals(forwardMap.Metadata.CompatibleModel,
-                        "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)) ||
-                    (reverseMap is not null && !string.Equals(reverseMap.Metadata.CompatibleModel,
-                        "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("El mapa del escape 2T debe declarar compatibleModel=ports-v4-equivalent-capacity-v1.");
                 double geometric = mappedPort.GeometricArea(pistonTravelM);
                 double opening = mappedPort.OpeningFraction(pistonTravelM);
                 facePressure = geometric <= 0

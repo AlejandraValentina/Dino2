@@ -169,7 +169,11 @@ public partial class TwoStrokeWindow
             (c,v) => c with { Expansion = c.Expansion with { Wall = WallConductance(c.Expansion.Wall, v) } });
         Add(numerics, "Tolerancia periódica", c => c.Numerics.PeriodicTolerance, (c,v) => c with { Numerics = c.Numerics with { PeriodicTolerance = v } });
         Add(combustion, "Mezcla jet–masa [ms] · 0 homogéneo", c => (c.Scavenging?.JetMixingTimeS ?? 0) * 1000,
-            (c,v) => c with { Scavenging = v == 0 ? null : new TwoStrokeScavenging(v / 1000) });
+            (c,v) => c with { Scavenging = v == 0 ? null : new TwoStrokeScavenging(v / 1000)
+                { ExhaustJetAccess = c.Scavenging?.ExhaustJetAccess ?? 0 } });
+        Add(combustion, "Acceso relativo del jet al escape", c => c.Scavenging?.ExhaustJetAccess ?? 0,
+            (c,v) => c.Scavenging is { } zones ? c with { Scavenging = zones with { ExhaustJetAccess = v } } :
+                v == 0 ? c : throw new ArgumentException("El acceso del jet requiere el barrido jet–masa."));
         Add(numerics, "Ciclos máximos", c => c.Numerics.MaximumCycles, (c,v) => c with { Numerics = c.Numerics with { MaximumCycles = Integer(v) } });
         return fields;
     }

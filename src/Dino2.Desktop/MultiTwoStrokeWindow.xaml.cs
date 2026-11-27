@@ -31,6 +31,7 @@ public partial class MultiTwoStrokeWindow : Window
     private readonly Dictionary<string, TextBox> reedLeafInputs = [];
     private readonly CheckBox sharedIntake = new() { Content = "Admisión compartida", Name = "M2SharedIntake" };
     private readonly CheckBox sharedExhaust = new() { Content = "Escape compartido", Name = "M2SharedExhaust" };
+    private readonly CheckBox periodicShooting = new() { Content = "Acelerar búsqueda periódica de la red", Name = "M2PeriodicShooting" };
     private readonly TextBox[] phases = [new(), new(), new()];
     private readonly TextBlock diagram = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
 
@@ -89,7 +90,7 @@ public partial class MultiTwoStrokeWindow : Window
             Label(general, $"Cilindro {i + 2} · desfase [°]", phases[i]);
             phases[i].TextChanged += (_, _) => Edited();
         }
-        foreach (var toggle in new[] { sharedIntake, sharedExhaust })
+        foreach (var toggle in new[] { sharedIntake, sharedExhaust, periodicShooting })
         {
             RegisterName(toggle.Name, toggle);
             toggle.Margin = new Thickness(0, 7, 0, 3);
@@ -204,10 +205,12 @@ public partial class MultiTwoStrokeWindow : Window
             return value == old * 1000 ? old : value / 1000;
         }
         DuctGeometry Geometry(string suffix, DuctGeometry old) => new(Si(suffix + "Length", old.LengthM),
-            Si(suffix + "Outer", old.ReservoirDiameterM), Si(suffix + "Inner", old.ValveDiameterM), Integer(network[suffix + "Cells"]));
+            Si(suffix + "Outer", old.ReservoirDiameterM), Si(suffix + "Inner", old.ValveDiameterM), Integer(network[suffix + "Cells"]))
+            { Wall = old.Wall };
         var config = new MultiTwoStrokeConfiguration(c, ReadPhases(),
             sharedIntake.IsChecked == true ? new(Geometry("A", a.Trunk), Si("AVolume", a.VolumeM3)) : null,
-            sharedExhaust.IsChecked == true ? new(Geometry("E", e.Primary), Si("EVolume", e.JunctionVolumeM3)) : null);
+            sharedExhaust.IsChecked == true ? new(Geometry("E", e.Primary), Si("EVolume", e.JunctionVolumeM3)) : null)
+            { AcceleratePeriodicity = periodicShooting.IsChecked == true, PeriodicVerificationCycles = template.PeriodicVerificationCycles };
         config.Validate();
         return config;
     }
@@ -232,6 +235,7 @@ public partial class MultiTwoStrokeWindow : Window
         scheme.SelectedItem = config.Cylinder.Numerics.Scheme;
         sharedIntake.IsChecked = config.SharedIntake is not null;
         sharedExhaust.IsChecked = config.SharedExhaust is not null;
+        periodicShooting.IsChecked = config.AcceleratePeriodicity;
         foreach (var (field, box) in editor) box.Text = Text(field.Read(config.Cylinder));
         var sample = MultiTwoStrokeConfiguration.Example();
         var a = config.SharedIntake ?? sample.SharedIntake!;

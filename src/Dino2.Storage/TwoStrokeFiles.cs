@@ -139,7 +139,9 @@ public static partial class TwoStrokeFiles
         using var csv = File.CreateText(path);
         bool zoned = point.Trace.Any(s => s.JetMassKg is not null);
         csv.Write("rpm,angle_from_tdc_deg,p_cylinder_pa,t_cylinder_k,p_crankcase_pa,t_crankcase_k,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,v_cylinder_m3,v_crankcase_m3,fresh_cylinder_kg,total_cylinder_kg,reed_face_pressure_pa,exhaust_face_pressure_pa,reed_lift_m,reed_map_cd,reed_map_mass_residual_kg_s,reed_map_capacity_limited,reed_map_out_of_domain_samples,exhaust_map_cd,exhaust_map_mass_residual_kg_s,exhaust_map_capacity_limited,exhaust_map_out_of_domain_samples");
-        csv.WriteLine(zoned ? ",jet_mass_kg,jet_temperature_k" : "");
+        bool access = point.Trace.Any(s => s.JetFreshExhaustKgPerS is not null);
+        if (zoned) csv.Write(",jet_mass_kg,jet_temperature_k");
+        csv.WriteLine(access ? ",jet_fresh_exhaust_kg_s" : "");
         foreach (var s in point.Trace)
         {
             string mapCd = s.ExhaustMapCd?.ToString("R", CultureInfo.InvariantCulture) ?? "";
@@ -147,7 +149,8 @@ public static partial class TwoStrokeFiles
             string reedMapCd = s.ReedMapCd?.ToString("R", CultureInfo.InvariantCulture) ?? "";
             string reedResidual = s.ReedMapMassResidualKgPerS?.ToString("R", CultureInfo.InvariantCulture) ?? "";
             csv.Write(FormattableString.Invariant($"{point.Rpm},{s.AngleDeg:R},{s.CylinderPressurePa:R},{s.CylinderTemperatureK:R},{s.CrankcasePressurePa:R},{s.CrankcaseTemperatureK:R},{s.ReedKgPerS:R},{s.TransferKgPerS:R},{s.ExhaustOutKgPerS:R},{s.CylinderVolumeM3:R},{s.CrankcaseVolumeM3:R},{s.FreshCylinderKg:R},{s.CylinderMassKg:R},{s.IntakeValvePressurePa:R},{s.ExhaustPortPressurePa:R},{s.ReedLiftM:R},{reedMapCd},{reedResidual},{s.ReedMapCapacityLimited},{s.ReedMapOutOfDomainSamples},{mapCd},{residual},{s.ExhaustMapCapacityLimited},{s.ExhaustMapOutOfDomainSamples}"));
-            csv.WriteLine(zoned ? FormattableString.Invariant($",{s.JetMassKg:R},{s.JetTemperatureK:R}") : "");
+            if (zoned) csv.Write(FormattableString.Invariant($",{s.JetMassKg:R},{s.JetTemperatureK:R}"));
+            csv.WriteLine(access ? FormattableString.Invariant($",{s.JetFreshExhaustKgPerS:R}") : "");
         }
         CsvProvenance(csv, provenance, "provenance");
     }

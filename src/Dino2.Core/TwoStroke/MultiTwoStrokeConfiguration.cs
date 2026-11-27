@@ -11,6 +11,12 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
     ManifoldSide? SharedIntake = null, TwoStrokeSharedExhaust? SharedExhaust = null)
 {
     public const string ModelId = "two-stroke-inline-reed-expansion-isooctane-v1";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AcceleratePeriodicity { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PeriodicVerificationCycles { get; init; }
+    internal int RequiredVerificationCycles => PeriodicVerificationCycles != 0 ? PeriodicVerificationCycles :
+        AcceleratePeriodicity ? 5 : 2;
     public double DisplacementM3 => Cylinder.Geometry.DisplacementM3 * Phases.Count;
     [JsonIgnore]
     public string Revision => Cylinder.Revision + "-network-recovery-v1" +
@@ -38,6 +44,11 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
     {
         if (Cylinder is null || Phases is null) throw new ArgumentException("Falta la configuración 2T o sus fases.");
         Cylinder.Validate();
+        if (Cylinder.Numerics.Integrator != TwoStrokeIntegrator.Heun)
+            throw new ArgumentException("La red 2T usa el integrador conjunto Heun.");
+        if (PeriodicVerificationCycles != 0 &&
+            (PeriodicVerificationCycles < 2 || PeriodicVerificationCycles > Cylinder.Numerics.MaximumCycles))
+            throw new ArgumentException("La verificación periódica requiere entre dos ciclos y el presupuesto total.");
         Phases.Validate(360);
         SharedIntake?.Validate();
         if (SharedExhaust is { } e)

@@ -1,11 +1,61 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Multicylinder;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 internal static class Stage15BPhysicalCampaign
 {
+    public static void RunNetworkShooting(bool conventional, bool refine, bool offsetPhase, int rpm, int cycles,
+        bool steel, bool coupled, string? saveProject, double jetAccess, bool thermal, double densityFactor, double tolerance)
+    {
+        var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+        var basis = network.Cylinder;
+        int scale = refine ? 2 : 1;
+        // The polymer dimensions and modulus are the archived 15B dynamic case.
+        var leaf = steel ? new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4)
+            : new ReedLeaf(.020, .020, .001, 1000, 2e9, .9, .002, 2e-4);
+        var wall = new DuctWall(0, 320) { ThermalCapacity = new(.22, 18) };
+        var cylinder = basis with
+        {
+            Speeds = new(rpm, rpm, 1),
+            Reed = basis.Reed with { DynamicLeaf = leaf },
+            IntakeDuct = basis.IntakeDuct with { Cells = scale * basis.IntakeDuct.Cells, Wall = coupled && thermal ? wall : null },
+            Expansion = basis.Expansion with { Cells = scale * basis.Expansion.Cells, Wall = coupled && thermal ? wall with { TemperatureK = 520 } : null },
+            IndependentTransfers = coupled ? new TransferDuctSet([
+                new(new(.12, .030, .026, 12 * scale), .5), new(new(.22, .026, .033, 20 * scale), .5)]) : null,
+            Scavenging = coupled ? new(.00035) { ExhaustJetAccess = jetAccess } : null,
+            FreshExtractionRatio = 1,
+            Numerics = basis.Numerics with { MaximumCycles = cycles, PeriodicTolerance = tolerance,
+                MaximumStepDeg = basis.Numerics.MaximumStepDeg / scale }
+        };
+        network = network with
+        {
+            Cylinder = cylinder,
+            Phases = offsetPhase ? new FiringPhases(150) : network.Phases,
+            SharedIntake = network.SharedIntake! with { Trunk = network.SharedIntake.Trunk with { Cells = scale * network.SharedIntake.Trunk.Cells } },
+            SharedExhaust = network.SharedExhaust! with { Primary = network.SharedExhaust.Primary with { Cells = scale * network.SharedExhaust.Primary.Cells } },
+            AcceleratePeriodicity = !conventional,
+            PeriodicVerificationCycles = 5
+        };
+        if (saveProject is not null) TwoStrokeFiles.SaveMulti(saveProject, new(network, null));
+        var run = (densityFactor == 1 ? TwoStrokeSimulator.Sweep(network) :
+            TwoStrokeSimulator.SweepFromDensitySeed(network, densityFactor)).Runs.Single();
+        var diagnostic = run.Convergence;
+        Console.WriteLine($"status={run.Status}; rpm={rpm}; steel={steel}; coupled={coupled}; " +
+            $"mesh={scale}; phase2_deg={network.Phases.Cylinder2Deg}; jet_access={jetAccess:R}; thermal={thermal}; density_factor={densityFactor:R}; " +
+            $"cycles={diagnostic?.Cycles}; tolerance={tolerance:R}; verification={network.PeriodicVerificationCycles}; shooting={diagnostic?.Shooting}; " +
+            $"n1={diagnostic?.Residual:E8}; n2={diagnostic?.PeriodTwoResidual:E8}; dominant={diagnostic?.Dominant}; " +
+            $"elapsed_ms={run.Milliseconds:F1}; power_w={run.Point?.ShaftPowerW:R}; balance_j={run.Point?.Balance.EnergyJ:E8}; " +
+            $"mass_kg={run.Point?.Balance.MassKg:E8}; failure={run.Failure}");
+        if (run.Point is { } point)
+            foreach (var member in point.Cylinders)
+                Console.WriteLine($"cylinder={member.Number}; lift_m={member.Point.Trace.Max(s => s.ReedLiftM):E8}; " +
+                    $"pressure_pa={member.Point.PeakPressurePa:E8}; fresh_kg={member.Point.FreshTrappedKg:E8}; " +
+                    $"jet_to_exhaust_peak_kg_s={member.Point.Trace.Max(s => s.JetFreshExhaustKgPerS):E8}");
+    }
+
     public static void RunCellWall(bool zoned, bool refine, string? configurationOutput, int spatialScale, double mixingTimeMs)
     {
         var basis = TwoStrokeConfiguration.RecoveryExample;

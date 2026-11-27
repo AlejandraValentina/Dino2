@@ -10,6 +10,18 @@ public sealed partial class TwoStrokeSimulator
 {
     public static MultiTwoStrokeSweep Sweep(MultiTwoStrokeConfiguration configuration, bool trace = true,
         IProgress<MultiTwoStrokeRun>? progress = null, CancellationToken cancellation = default, IProgress<string>? activity = null)
+        => SweepNetwork(configuration, trace, progress, cancellation, activity, 1);
+
+    internal static MultiTwoStrokeSweep SweepFromDensitySeed(MultiTwoStrokeConfiguration configuration, double factor)
+    {
+        if (!(factor is >= .8 and <= 1.2))
+            throw new ArgumentOutOfRangeException(nameof(factor));
+        return SweepNetwork(configuration, true, null, default, null, factor);
+    }
+
+    private static MultiTwoStrokeSweep SweepNetwork(MultiTwoStrokeConfiguration configuration, bool trace,
+        IProgress<MultiTwoStrokeRun>? progress, CancellationToken cancellation, IProgress<string>? activity,
+        double initialDensityFactor)
     {
         configuration.Validate();
         var results = new List<MultiTwoStrokeRun>();
@@ -22,8 +34,10 @@ public sealed partial class TwoStrokeSimulator
             try
             {
                 configuration.Cylinder.ValidateOperatingPoint(rpm);
-                cycle = new JointCycle(configuration, rpm);
-                var point = cycle.Run(trace, cancellation, activity);
+                cycle = new JointCycle(configuration, rpm, initialDensityFactor);
+                var point = configuration.AcceleratePeriodicity
+                    ? cycle.RunAccelerated(trace, cancellation, activity)
+                    : cycle.Run(trace, cancellation, activity);
                 run = new(rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
             }
             catch (ArithmeticException ex)
@@ -43,7 +57,7 @@ public sealed partial class TwoStrokeSimulator
             configuration.Revision) };
     }
 
-    private sealed class JointCycle
+    private sealed partial class JointCycle
     {
         private sealed class Member(TwoStrokeSimulator cylinder, int offset, double phase)
         {
@@ -75,10 +89,11 @@ public sealed partial class TwoStrokeSimulator
         private readonly TwoStrokeSample[] first, second;
         private readonly List<MultiTwoStrokeSample> trace = [];
         private int accepted, rejected, steps, cycle;
+        private int periodicStreak, continuousCycles;
         private long cellEvaluations;
         internal TwoStrokeConvergence? Diagnostic { get; private set; }
 
-        internal JointCycle(MultiTwoStrokeConfiguration configuration, int rpm)
+        internal JointCycle(MultiTwoStrokeConfiguration configuration, int rpm, double initialDensityFactor)
         {
             this.configuration = configuration;
             c = configuration.Cylinder;
@@ -124,21 +139,38 @@ public sealed partial class TwoStrokeSimulator
             foreach (var member in members) member.Cylinder.Initialize(member.State(y), member.Local(0));
             intake?.Initialize(Intake(y));
             exhaust?.Initialize(Exhaust(y));
+            if (initialDensityFactor != 1)
+            {
+                foreach (var member in members)
+                    member.Cylinder.ScaleInitialGas(member.State(y), initialDensityFactor);
+                if (intake is not null) intake.ScaleInitialGas(Intake(y), initialDensityFactor);
+                if (exhaust is not null) exhaust.ScaleInitialGas(Exhaust(y), initialDensityFactor);
+            }
         }
 
         private Span<double> Intake(double[] vector) => vector.AsSpan(intakeOffset, intake!.Dimension);
         private Span<double> Exhaust(double[] vector) => vector.AsSpan(exhaustOffset, exhaust!.Dimension);
 
         internal MultiTwoStrokePoint Run(bool capture, CancellationToken cancellation, IProgress<string>? activity)
+            => RunBlock(c.Numerics.MaximumCycles, configuration.RequiredVerificationCycles, capture, cancellation, activity) ??
+                throw NoConvergence();
+
+        private CycleConvergenceException NoConvergence() =>
+            new($"2T conjunto a {rpm} RPM: residual {Diagnostic?.Residual:E3}; {Diagnostic?.Dominant}.");
+
+        private MultiTwoStrokePoint? RunBlock(int budget, int verification, bool capture,
+            CancellationToken cancellation, IProgress<string>? activity, bool shooting = false)
         {
-            int streak = 0;
-            double? previous = null;
-            for (cycle = 1; cycle <= c.Numerics.MaximumCycles; cycle++)
+            double? previous = continuousCycles > 0 ? Diagnostic?.Residual : null;
+            int lastCycle = cycle + budget;
+            while (cycle < lastCycle)
             {
+                cycle++;
                 cancellation.ThrowIfCancellationRequested();
                 StartCycle();
-                Integrate(capture && streak == 1, cancellation);
-                var (error, dominant, periodTwo, periodTwoDominant) = Periodicity();
+                Integrate(capture && periodicStreak == verification - 1, cancellation);
+                continuousCycles++;
+                var (error, dominant, periodTwo, periodTwoDominant) = Periodicity(continuousCycles > 1);
                 Diagnostic = new(cycle, error, previous, dominant, accepted, rejected)
                 {
                     PeriodTwoResidual = periodTwo,
@@ -146,11 +178,14 @@ public sealed partial class TwoStrokeSimulator
                 };
                 if (cycle % 10 == 0) activity?.Report($"{rpm} RPM · ciclo {cycle} · periodicidad {error:E2}");
                 previous = error;
-                streak = error <= c.Numerics.PeriodicTolerance ? streak + 1 : 0;
-                if (streak >= 2) return Finish();
+                periodicStreak = error <= c.Numerics.PeriodicTolerance ? periodicStreak + 1 : 0;
+                if (shooting)
+                    alternatingStreak = periodTwo <= c.Numerics.PeriodicTolerance && error > c.Numerics.PeriodicTolerance
+                        ? alternatingStreak + 1 : 0;
+                if (periodicStreak >= verification) return Finish();
                 before.CopyTo(twoCyclesAgo, 0);
             }
-            throw new CycleConvergenceException($"2T conjunto a {rpm} RPM: residual {Diagnostic?.Residual:E3}; {Diagnostic?.Dominant}.");
+            return null;
         }
 
         private void StartCycle()
@@ -361,7 +396,7 @@ public sealed partial class TwoStrokeSimulator
             model.burnFuel = 0;
         }
 
-        private (double Error, string Dominant, double? PeriodTwo, string? PeriodTwoDominant) Periodicity()
+        private (double Error, string Dominant, double? PeriodTwo, string? PeriodTwoDominant) Periodicity(bool compareTwo)
         {
             double error = 0;
             string dominant = "estado conjunto";
@@ -378,7 +413,7 @@ public sealed partial class TwoStrokeSimulator
                 if (burnError > residual) (residual, field) = (burnError, "fase química");
                 m.Error = residual;
                 Worst(residual, $"cilindro {i + 1} · {field}");
-                if (cycle >= 2)
+                if (compareTwo)
                 {
                     var (r, f) = m.Cylinder.PeriodicError(m.State(twoCyclesAgo), m.State(y));
                     double burnTwo = BurnDifference(m, m.TwoCyclesAgoBurning, m.TwoCyclesAgoFuel);
@@ -397,11 +432,11 @@ public sealed partial class TwoStrokeSimulator
             }
             if (intake is not null) Worst(intake.PeriodicError(Intake(before), Intake(y)), "colector y tronco de admisión");
             if (exhaust is not null) Worst(exhaust.PeriodicError(Exhaust(before), Exhaust(y)), "colector y expansión común");
-            if (cycle >= 2 && intake is not null)
+            if (compareTwo && intake is not null)
                 WorstTwo(intake.PeriodicError(Intake(twoCyclesAgo), Intake(y)), "colector y tronco de admisión");
-            if (cycle >= 2 && exhaust is not null)
+            if (compareTwo && exhaust is not null)
                 WorstTwo(exhaust.PeriodicError(Exhaust(twoCyclesAgo), Exhaust(y)), "colector y expansión común");
-            return (error, dominant, cycle >= 2 ? periodTwo : null, cycle >= 2 ? periodTwoDominant : null);
+            return (error, dominant, compareTwo ? periodTwo : null, compareTwo ? periodTwoDominant : null);
             void Worst(double residual, string label)
             {
                 if (residual > error) (error, dominant) = (residual, label);

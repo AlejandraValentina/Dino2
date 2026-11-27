@@ -25,6 +25,10 @@ public readonly record struct DischargeMapPoint(double Opening, double PressureR
 /// </summary>
 public sealed class DischargeMap
 {
+    public const string EquivalentCapacityModel = "ports-v4-equivalent-capacity-v1";
+    public const string PrescribedAreaModel = "ports-v4-prescribed-area-v1";
+    public const string WallPressureConvention = "lower_to_higher_closed_wall_and_reservoir_pressure";
+    public const string NozzlePressureConvention = "upstream_stagnation_to_downstream_static";
     private readonly double[] openings, ratios, values;
     internal ReadOnlySpan<double> PressureRatios => ratios;
     [JsonInclude]
@@ -60,10 +64,21 @@ public sealed class DischargeMap
             int i = Array.BinarySearch(openings, p.Opening), j = Array.BinarySearch(ratios, p.PressureRatio);
             values[i * ratios.Length + j] = p.Cd;
         }
+        if (string.Equals(Metadata.CompatibleModel, PrescribedAreaModel, StringComparison.OrdinalIgnoreCase) &&
+            (rows.Any(p => p.Cd > 1 || p.Opening > 1) ||
+             !string.Equals(Metadata.PressureConvention, WallPressureConvention, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("El mapa de área prescrita requiere fracciones de área y apertura en [0,1] y la presión de pared cerrada.", nameof(points));
         if (openings.Zip(openings.Skip(1)).Any(p => p.Second <= p.First) ||
             ratios.Zip(ratios.Skip(1)).Any(p => p.Second <= p.First))
             throw new ArgumentException("Ejes del mapa Cd no estrictamente crecientes.", nameof(points));
     }
+
+    public bool SupportsPortContract(string referenceArea) =>
+        string.Equals(Metadata.ReferenceArea, referenceArea, StringComparison.OrdinalIgnoreCase) &&
+        (string.Equals(Metadata.CompatibleModel, EquivalentCapacityModel, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Metadata.PressureConvention, NozzlePressureConvention, StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(Metadata.CompatibleModel, PrescribedAreaModel, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Metadata.PressureConvention, WallPressureConvention, StringComparison.OrdinalIgnoreCase));
 
     public bool Equals(DischargeMap? other) => other is not null && Metadata == other.Metadata && Points.SequenceEqual(other.Points);
 

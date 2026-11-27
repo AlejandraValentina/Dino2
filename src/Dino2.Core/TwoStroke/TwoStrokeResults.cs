@@ -29,6 +29,8 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     public double? JetMassKg { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? JetTemperatureK { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? JetFreshExhaustKgPerS { get; init; }
 }
 
 public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, double CarbonKg, double HydrogenKg,
@@ -62,10 +64,15 @@ public enum TwoStrokeRunStatus { Periodic, NonConverged, OutsideDomain, Numerica
 public sealed record TwoStrokeConvergence(int Cycles, double Residual, double? PreviousResidual, string Dominant,
     int AcceptedSteps, int RejectedSteps)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PeriodicShootingDiagnostic? Shooting { get; init; }
     public double? PeriodTwoResidual { get; init; }
     public string? PeriodTwoDominant { get; init; }
     public IReadOnlyList<TwoStrokeCycleDiagnostic> History { get; init; } = [];
 }
+
+public sealed record PeriodicShootingDiagnostic(int Evaluations, int AcceptedRestarts, int RejectedRestarts,
+    int InvalidProposals, bool AlternatingResponse);
 
 public sealed record TwoStrokeCycleDiagnostic(int Cycle, double Residual, double? PeriodTwoResidual,
     string Dominant, double EscapeEnergyStateDeltaJ, double MaximumEscapeEnergyRelativeDelta, int EscapeEnergyWorstCell,

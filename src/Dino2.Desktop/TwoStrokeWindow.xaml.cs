@@ -233,10 +233,8 @@ public partial class TwoStrokeWindow : Window
     {
         var configuration = CurrentConfiguration();
         var map = imported.Map;
-        if (!string.Equals(map.Metadata.CompatibleModel, "ports-v4-equivalent-capacity-v1", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.ReferenceArea, "reed_open_area", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("El mapa de láminas requiere ports-v4-equivalent-capacity-v1, reed_open_area y remanso→estática.");
+        if (!map.SupportsPortContract("reed_open_area"))
+            throw new InvalidDataException("El mapa de láminas requiere un contrato de puerto compatible con reed_open_area.");
         if (configuration.Numerics.Exterior != Dino2.Core.GasDynamics.ExteriorBoundary.PressureReservoir)
             throw new InvalidDataException("El mapa de láminas requiere el contorno de presión ports-v4.");
         var reed = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)
@@ -266,10 +264,11 @@ public partial class TwoStrokeWindow : Window
         var port = transfer ? configuration.Transfer : configuration.Exhaust;
         var map = imported.Map;
         string compatible = transfer ? "two-stroke-0d-isentropic-nozzle" : "ports-v4-equivalent-capacity-v1";
-        if (!string.Equals(map.Metadata.CompatibleModel, compatible, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Contrato incompatible: se requiere {compatible}, port_open_area y remanso→estática.");
+        bool compatibleTransfer = string.Equals(map.Metadata.CompatibleModel, compatible, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(map.Metadata.PressureConvention, DischargeMap.NozzlePressureConvention, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase);
+        if (transfer ? !compatibleTransfer : !map.SupportsPortContract("port_open_area"))
+            throw new InvalidDataException($"El mapa requiere port_open_area y un contrato compatible con {compatible}.");
         if (!transfer && configuration.Numerics.Exterior != Dino2.Core.GasDynamics.ExteriorBoundary.PressureReservoir)
             throw new InvalidDataException("El mapa de escape 2T requiere el contorno de presión ports-v4; seleccione ese modelo de interfaz antes de importar.");
         var updated = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)

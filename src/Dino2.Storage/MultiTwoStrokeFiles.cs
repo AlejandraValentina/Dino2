@@ -143,14 +143,17 @@ public static partial class TwoStrokeFiles
         CsvProvenance(csv, curve.Provenance, "provenance");
         bool zoned = curve.Configuration.Cylinder.Scavenging is not null;
         csv.Write("rpm,cylinder,phase_deg,angle_from_cylinder1_EVO_deg,p_cylinder_Pa,t_cylinder_K,p_crankcase_Pa,t_crankcase_K,p_intake_port_Pa,p_exhaust_port_Pa,p_intake_junction_Pa,p_exhaust_junction_Pa,p_intake_trunk_Pa,p_exhaust_trunk_Pa,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,fresh_cylinder_kg,mass_cylinder_kg,indicated_gas_torque_Nm");
-        csv.WriteLine(zoned ? ",jet_mass_kg,jet_temperature_k" : "");
+        bool access = curve.Configuration.Cylinder.Scavenging?.ExhaustJetAccess > 0;
+        if (zoned) csv.Write(",jet_mass_kg,jet_temperature_k");
+        csv.WriteLine(access ? ",jet_fresh_exhaust_kg_s" : "");
         foreach (var member in p.Cylinders)
             for (int i = 0; i < p.Cycle.Count; i++)
             {
                 var z = member.Point.Trace[i];
                 var m = p.Cycle[i];
                 csv.Write(FormattableString.Invariant($"{rpm},{member.Number},{member.PhaseDeg:R},{m.AngleDeg:R},{z.CylinderPressurePa:R},{z.CylinderTemperatureK:R},{z.CrankcasePressurePa:R},{z.CrankcaseTemperatureK:R},{z.IntakeValvePressurePa:R},{z.ExhaustPortPressurePa:R},{m.IntakeJunctionPa:R},{m.ExhaustJunctionPa:R},{m.IntakeTrunkPa:R},{m.ExhaustTrunkPa:R},{z.ReedKgPerS:R},{z.TransferKgPerS:R},{z.ExhaustOutKgPerS:R},{z.FreshCylinderKg:R},{z.CylinderMassKg:R},{m.GasTorqueNm:R}"));
-                csv.WriteLine(zoned ? FormattableString.Invariant($",{z.JetMassKg:R},{z.JetTemperatureK:R}") : "");
+                if (zoned) csv.Write(FormattableString.Invariant($",{z.JetMassKg:R},{z.JetTemperatureK:R}"));
+                csv.WriteLine(access ? FormattableString.Invariant($",{z.JetFreshExhaustKgPerS:R}") : "");
             }
     }
 

@@ -45,6 +45,34 @@ internal static class Interface15BChecks
         }
         catch (ModelDomainException) { }
 
+        var metadata = forward.Metadata with
+        {
+            CompatibleModel = DischargeMap.PrescribedAreaModel,
+            PressureConvention = DischargeMap.WallPressureConvention,
+            Direction = "both"
+        };
+        var prescribed = new DischargeMap(metadata, [new(0,.2,.12), new(0,1,.24), new(1,.2,.36), new(1,1,.48)]);
+        var expectedFlux = new double[gas.Size];
+        foreach (double pipePressure in new[] { 100000d, 200000d })
+        {
+            pipe = gas.Encode(pipeValues, Perfect, pipePressure, 320, 0, .1);
+            double ratio = Math.Min(pipePressure, reservoir.Pressure) / Math.Max(pipePressure, reservoir.Pressure);
+            double cd = prescribed.Evaluate(.65, ratio);
+            PortBoundary.Flux(gas, .001, .0006 * cd, reservoirValues, reservoir, pipeValues, pipe, expectedFlux);
+            PortBoundary.MappedFlux(gas, .001, .0006, .0006, .65, "curtain_area",
+                DischargeMap.EquivalentCapacityModel, prescribed, null, true, reservoirValues, reservoir,
+                pipeValues, pipe, flux, out var direct);
+            Check(direct is { MapIterations: 0, MapMassResidualKgPerS: null } && direct.Value.MapEffectiveAreaM2 == .0006 * cd &&
+                flux.SequenceEqual(expectedFlux), "prescribed aperture matches the unique bilinear area in both directions");
+        }
+        try
+        {
+            _ = new DischargeMap(metadata, [new(0,.2,.1), new(0,1,.2), new(1,.2,.3), new(1,1,1.01)]);
+            throw new Exception("Prescribed area exceeded its geometric reference.");
+        }
+        catch (ArgumentException) { }
+        Console.WriteLine("PASS prescribed port area: unique bounded bilinear area, forward/reverse flux, malformed capacity rejected");
+
         Console.WriteLine("PASS ports-v4 mapped Cd: implicit accepted-state pressure ratio, forward/reverse, independent mass/enthalpy checks, explicit coverage rejection");
     }
 

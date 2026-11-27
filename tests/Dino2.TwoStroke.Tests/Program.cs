@@ -8,6 +8,16 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args.Contains("--stage15-network-shooting"))
+{
+    Stage15BPhysicalCampaign.RunNetworkShooting(args.Contains("--conventional"), args.Contains("--refine"),
+        args.Contains("--offset-phase"), int.Parse(Option("--rpm") ?? "4000"),
+        int.Parse(Option("--cycles") ?? "96"), args.Contains("--steel"), args.Contains("--coupled"),
+        Option("--save-project"), double.Parse(Option("--jet-access") ?? "0"),
+        !args.Contains("--adiabatic"), double.Parse(Option("--initial-density") ?? "1"),
+        double.Parse(Option("--tolerance") ?? ".0002"));
+    return;
+}
 if (args.Contains("--stage15-periodic"))
 {
     Stage15BPhysicalCampaign.RunPeriodicExperiment(
@@ -71,6 +81,7 @@ ScavengingZonesChecks();
 TwoStrokeStateLabelChecks();
 AcousticModelsChecks();
 RadiationLoadChecks();
+RadiatingDuctChecks();
 CellWallEnergyChecks();
 CycleAndersonChecks();
 if (args is ["--stage15-local"]) return;
@@ -804,6 +815,39 @@ static void RadiationLoadChecks()
     }
 }
 
+static void RadiatingDuctChecks()
+{
+    const double speed = 343, length = .24, radius = .02, density = 1.2;
+    const double ka = .15;
+    double omega = ka * speed / radius;
+    foreach (int cells in new[] { 12, 24, 48 })
+    {
+        var line = new LinearRadiatingDuct(length, cells, radius, density, speed, flanged: false);
+        double dt = line.StepSeconds;
+        double incident = 0, returned = 0, radiated = 0, stored = 0, balance = 0;
+        double arrival = double.NaN;
+        for (int i = 0; i < 150 * cells; i++)
+        {
+            double time = i * dt;
+            double phase = omega * time;
+            double pressure = phase < 4 * Math.PI ? 20 * Math.Pow(Math.Sin(phase / 4), 2) * Math.Sin(phase) : 0;
+            var step = line.Advance(pressure);
+            if (i <= 2 * cells) Near(step.ReturnedPressurePa, 0, 0, "causality before round-trip");
+            if (double.IsNaN(arrival) && step.ReturnedPressurePa != 0) arrival = time;
+            incident += step.InjectedEnergyJ;
+            returned += step.ReturnedEnergyJ;
+            radiated += step.RadiatedEnergyJ;
+            stored += step.LineStorageChangeJ + step.LoadStorageChangeJ;
+            balance += Math.Abs(step.EnergyResidualJ);
+        }
+        Near(arrival, (2 * cells + 1) * dt, 1e-14, "first reflected packet after two duct transits");
+        Check(incident > 0 && returned > 0 && radiated > 0 && balance / incident < 1e-12 &&
+            Math.Abs(stored) / incident < 1e-12, "two-port pulse energy and relaxation");
+        Console.WriteLine($"RADIATING_DUCT cells={cells}; transit_s={length / speed:R}; return_s={arrival:R}; " +
+            $"radiated_fraction={radiated / incident:E8}; relative_residual={balance / incident:E3}");
+    }
+}
+
 static void CellWallEnergyChecks()
 {
     var gas = new GasEquation(1);
@@ -842,6 +886,10 @@ static void CellWallEnergyChecks()
 
 static void ScavengingZonesChecks()
 {
+    Near(TwoStrokeSimulator.ExhaustJetShare(0, .2, .8), 0, 0, "zero jet access");
+    Near(TwoStrokeSimulator.ExhaustJetShare(1, 0, .8), 0, 0, "empty jet cannot supply exhaust");
+    Near(TwoStrokeSimulator.ExhaustJetShare(1, .2, .8), .2, 1e-15, "equal specific access gives inventory weighting");
+    Near(TwoStrokeSimulator.ExhaustJetShare(4, .2, .8), .5, 1e-15, "weighted access matches equal contributions");
     var fresh = SpeciesThermodynamics.FreshMixture(14.7);
     var residual = SpeciesThermodynamics.ExhaustMixture(20);
     double[] jetSpecies = new double[SpeciesThermodynamics.ExtendedCount];

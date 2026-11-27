@@ -98,9 +98,14 @@ try
             TwoStrokeFiles.ExportMultiComparison(Path.ChangeExtension(args[2], ".comparison.csv"), baseline, sweep, null);
         }
         foreach (var run in sweep.Runs)
+        {
             Console.WriteLine(run.Point is { } p
                 ? FormattableString.Invariant($"{run.Rpm}: Pi={p.IndicatedPowerW:F2} W, P={p.ShaftPowerW:F2} W, T={p.ShaftTorqueNm:F4} Nm, cycles={run.Convergence?.Cycles}, periodic={run.Convergence?.Residual:E3}")
                 : $"{run.Rpm}: {run.Status} · {run.Failure}");
+            if (run.Convergence?.Shooting is { } shooting)
+                Console.WriteLine(FormattableString.Invariant(
+                    $"evaluations={shooting.Evaluations}, restarts={shooting.AcceptedRestarts}, rejected={shooting.RejectedRestarts}, invalid={shooting.InvalidProposals}, period_two={run.Convergence.PeriodTwoResidual:E3}"));
+        }
         return sweep.Complete ? 0 : 1;
     }
     if (args[0] == "--example-multi" && args.Length == 3 && int.TryParse(args[2], out int count))

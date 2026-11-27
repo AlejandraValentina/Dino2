@@ -153,7 +153,7 @@ public sealed partial class TwoStrokeSimulator
         return new(null, state, evaluations, accepted, rejected, invalid, periodTwo, null, blocks);
     }
 
-    private double[] AccelerationScales(double[] state)
+    private double[] AccelerationScales(ReadOnlySpan<double> state)
     {
         var scales = new double[dimension];
         double density = c.Intake.PressurePa /
@@ -174,9 +174,21 @@ public sealed partial class TwoStrokeSimulator
             scales[ReedLiftIndex] = leaf.LimitM;
             scales[ReedVelocityIndex] = leaf.LimitM * 2 * Math.PI * leaf.NaturalFrequencyHz;
         }
+        if (c.Scavenging is not null)
+        {
+            scales.AsSpan(JetOffset, 2 * N).Fill(mass);
+            scales[JetEnergyIndex] = mass * specificEnergy;
+        }
         for (int i = 0; i < dimension; i++)
             if (scales[i] > 0) scales[i] = Math.Max(scales[i], Math.Abs(state[i]));
         return scales;
+    }
+
+    private void ScaleInitialGas(Span<double> state, double factor)
+    {
+        for (int i = 0; i < Wc; i++) state[i] *= factor;
+        for (int i = IntakeOffset; i < ReedLiftIndex; i++)
+            if (!IsDuctWallState(i)) state[i] *= factor;
     }
 
     private double[]? AdmissibleProposal(double[] endpoint, double[] extrapolated)
@@ -199,19 +211,19 @@ public sealed partial class TwoStrokeSimulator
         return null;
     }
 
-    private bool HasPhysicalInventories(double[] trial) =>
-        Nonnegative(trial.AsSpan(0, 2 * N)) &&
-        TaggedInventory(trial.AsSpan(Case, N), ref trial[CaseTag]) && DuctInventories(trial);
+    private bool HasPhysicalInventories(Span<double> trial) =>
+        Nonnegative(trial[..(2 * N)]) &&
+        TaggedInventory(trial.Slice(Case, N), ref trial[CaseTag]) && DuctInventories(trial);
 
-    private bool DuctInventories(double[] trial)
+    private bool DuctInventories(Span<double> trial)
     {
         for (int offset = IntakeOffset; offset < ReedLiftIndex; offset++)
             if (!IsDuctWallState(offset) && DuctGasField(offset) == 0 &&
-                !TaggedInventory(trial.AsSpan(offset, N), ref trial[offset + gas.Tag])) return false;
+                !TaggedInventory(trial.Slice(offset, N), ref trial[offset + gas.Tag])) return false;
         return true;
     }
 
-    private static bool TaggedInventory(ReadOnlySpan<double> species, ref double marker)
+    internal static bool TaggedInventory(ReadOnlySpan<double> species, ref double marker)
     {
         if (!Nonnegative(species)) return false;
         double total = SpeciesThermodynamics.TotalMass(species);
