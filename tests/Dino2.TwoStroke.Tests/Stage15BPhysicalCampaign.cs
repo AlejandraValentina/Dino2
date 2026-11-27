@@ -121,7 +121,7 @@ internal static class Stage15BPhysicalCampaign
         bool acousticControl = false, bool flanged = false, bool compactExhaust = false, bool dryMotoring = false,
         bool temperatureControlled = false, bool benchExhaust = false, bool compareRadiation = false,
         long stepBudget = 0, bool archivedTopology = false, bool insulatedCylinder = false,
-        bool thermalConditioner = false, bool conditionedIntake = false)
+        bool thermalConditioner = false, bool conditionedIntake = false, double? exhaustBathTemperatureK = null)
     {
         var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
         var basis = network.Cylinder;
@@ -194,7 +194,7 @@ internal static class Stage15BPhysicalCampaign
                         StingerM = thermalConditioner ? .8 : compactExhaust ? .12 : .8,
                         Cells = compactExhaust ? (thermalConditioner ? 32 : 20) * scale :
                             Math.Max(64, scale * network.Cylinder.Expansion.Cells),
-                        Wall = temperatureControlled ? new DuctWall(2e-5, radiationBaseTemperature) : null
+                        Wall = temperatureControlled ? new DuctWall(2e-5, exhaustBathTemperatureK ?? radiationBaseTemperature) : null
                     }
                 },
                 SharedExhaust = network.SharedExhaust! with { JunctionVolumeM3 = benchExhaust ? .0015 : compactExhaust ? .005 : .03 }

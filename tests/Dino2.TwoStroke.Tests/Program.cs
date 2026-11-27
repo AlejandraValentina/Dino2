@@ -37,7 +37,8 @@ if (args.Contains("--stage15-network-shooting"))
         args.Contains("--dry-motoring"), args.Contains("--temperature-controlled"), args.Contains("--bench-exhaust"),
         args.Contains("--compare-radiation"), long.Parse(Option("--step-budget") ?? "0"),
         args.Contains("--archived-acoustic-topology"), args.Contains("--insulated-cylinder"),
-        args.Contains("--thermal-conditioner"), args.Contains("--conditioned-intake"));
+        args.Contains("--thermal-conditioner"), args.Contains("--conditioned-intake"),
+        Option("--exhaust-bath-k") is { } bath ? double.Parse(bath) : null);
     return;
 }
 if (args.Contains("--stage15-periodic"))
