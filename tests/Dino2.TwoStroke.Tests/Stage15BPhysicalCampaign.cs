@@ -120,7 +120,8 @@ internal static class Stage15BPhysicalCampaign
         double radiationBaseTemperature = 400, double initialTemperatureFactor = 1,
         bool acousticControl = false, bool flanged = false, bool compactExhaust = false, bool dryMotoring = false,
         bool temperatureControlled = false, bool benchExhaust = false, bool compareRadiation = false,
-        long stepBudget = 0, bool archivedTopology = false, bool insulatedCylinder = false, bool thermalConditioner = false)
+        long stepBudget = 0, bool archivedTopology = false, bool insulatedCylinder = false,
+        bool thermalConditioner = false, bool conditionedIntake = false)
     {
         var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
         var basis = network.Cylinder;
@@ -164,6 +165,11 @@ internal static class Stage15BPhysicalCampaign
                     Scavenging = archivedTopology ? network.Cylinder.Scavenging : null,
                     Tail = new(130_000, radiationBaseTemperature),
                     Intake = new(130_000, radiationBaseTemperature),
+                    IntakeDuct = network.Cylinder.IntakeDuct with
+                    {
+                        Wall = conditionedIntake ? new DuctWall(2e-5, radiationBaseTemperature) :
+                            network.Cylinder.IntakeDuct.Wall
+                    },
                     Geometry = network.Cylinder.Geometry with { BoreM = .02, StrokeM = .02, RodLengthM = .04, CompressionRatio = 4 },
                     CrankcaseMinimumM3 = .000012,
                     Reed = network.Cylinder.Reed with

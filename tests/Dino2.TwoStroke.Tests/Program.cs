@@ -37,7 +37,7 @@ if (args.Contains("--stage15-network-shooting"))
         args.Contains("--dry-motoring"), args.Contains("--temperature-controlled"), args.Contains("--bench-exhaust"),
         args.Contains("--compare-radiation"), long.Parse(Option("--step-budget") ?? "0"),
         args.Contains("--archived-acoustic-topology"), args.Contains("--insulated-cylinder"),
-        args.Contains("--thermal-conditioner"));
+        args.Contains("--thermal-conditioner"), args.Contains("--conditioned-intake"));
     return;
 }
 if (args.Contains("--stage15-periodic"))
@@ -999,6 +999,7 @@ static void RadiationLoadChecks()
 static void RadiatingDuctChecks()
 {
     ReactiveRadiationFaceCheck();
+    HotRadiatingPulseCheck();
     const double speed = 343, length = .24, radius = .02, density = 1.2;
     const double ka = .15;
     double omega = ka * speed / radius;
@@ -1028,6 +1029,62 @@ static void RadiatingDuctChecks()
         Console.WriteLine($"RADIATING_DUCT cells={cells}; transit_s={length / speed:R}; return_s={arrival:R}; " +
             $"radiated_fraction={radiated / incident:E8}; relative_residual={balance / incident:E3}");
     }
+}
+
+static void HotRadiatingPulseCheck()
+{
+    const double pressure = 100_000, temperature = 550, diameter = .06, length = .4;
+    const double pulseCenter = .22, pulseWidth = .035, pulseAmplitude = 15;
+    const int cells = 96, probeCell = 19;
+    var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    var mixture = TwoStrokeDuct.TailMixture(TwoStrokeConfiguration.Example);
+    double[] baseCell = new double[gas.Size];
+    var basis = gas.Encode(baseCell, mixture, pressure, temperature, 0, 0);
+    var geometry = new DuctGeometry(length, diameter, diameter, cells) { Wall = new(2e-5, temperature) };
+    var mesh = new DuctMesh(geometry, gas, DuctScheme.Muscl, boundedPassiveTag: true);
+    double area = Math.PI * diameter * diameter / 4;
+    var manifold = new ManifoldVolume(mesh, .003, gas, new(pressure, temperature), mixture, 0,
+        area, 1, 1, ExteriorBoundary.PressureReservoir, radiating: true);
+    double[] state = new double[manifold.Dimension], trial = new double[state.Length];
+    double[] k1 = new double[state.Length], k2 = new double[state.Length];
+    manifold.Initialize(state);
+    for (int i = 0; i < cells; i++)
+    {
+        double p = Pulse((i + .5) * length / cells);
+        gas.EncodeFace(state.AsSpan((i + 1) * gas.Size, gas.Size), mixture, pressure + p,
+            temperature + p * (basis.Gamma - 1) * temperature / (basis.Gamma * pressure),
+            -p / (basis.Density * basis.SoundSpeed), 0);
+    }
+    double probe = (probeCell + .5) * length / cells;
+    double dt = .28 * length / cells / basis.SoundSpeed;
+    double delay = probe / basis.SoundSpeed;
+    double energy = 0, moment = 0, exactEnergy = 0, exactMoment = 0;
+    var load = new LowFrequencyRadiationLoad(diameter / 2, basis.Density, basis.SoundSpeed, false);
+    var memory = new RadiationState();
+    for (double t = 0; t < .56 / basis.SoundSpeed; t += dt)
+    {
+        manifold.Evaluate(state, k1);
+        for (int i = 0; i < state.Length; i++) trial[i] = state[i] + dt * k1[i];
+        manifold.Evaluate(trial, k2);
+        for (int i = 0; i < state.Length; i++) state[i] += .5 * dt * (k1[i] + k2[i]);
+        var probeGas = gas.Decode(state.AsSpan((probeCell + 1) * gas.Size, gas.Size));
+        double reflected = .5 * (probeGas.Pressure - pressure + basis.Density * basis.SoundSpeed * probeGas.Velocity);
+        energy += dt * reflected * reflected;
+        moment += dt * reflected * reflected * (t + dt);
+        if (t < delay) continue;
+        var reference = load.Advance(Pulse((t + .5 * dt - delay) * basis.SoundSpeed), memory, dt);
+        memory = reference.State;
+        double b = reference.MeanReflectedPressurePa;
+        exactEnergy += dt * b * b;
+        exactMoment += dt * b * b * (t + .5 * dt);
+    }
+    double measured = moment / energy, expected = exactMoment / exactEnergy;
+    Console.WriteLine($"HOT_RADIATING_PULSE cells={cells}; return_s={measured:R}; reference_s={expected:R}; reflected_energy_ratio={energy / exactEnergy:R}");
+    Check(Math.Abs(measured / expected - 1) <= .01 && energy / exactEnergy is > .9 and < 1.05,
+        "production hot pulse returns within one percent of the reference including load phase");
+
+    static double Pulse(double position) => pulseAmplitude *
+        Math.Exp(-.5 * Math.Pow((position - pulseCenter) / pulseWidth, 2));
 }
 
 static void ReactiveRadiationFaceCheck()
