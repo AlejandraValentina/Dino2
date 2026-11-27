@@ -10,7 +10,8 @@ using Dino2.Storage;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args.Contains("--stage15-network-shooting"))
 {
-    Stage15BPhysicalCampaign.RunNetworkShooting(args.Contains("--conventional"), args.Contains("--refine"),
+    Stage15BPhysicalCampaign.RunNetworkShooting(args.Contains("--conventional"),
+        int.Parse(Option("--mesh-scale") ?? (args.Contains("--refine") ? "2" : "1")),
         args.Contains("--offset-phase"), int.Parse(Option("--rpm") ?? "4000"),
         int.Parse(Option("--cycles") ?? "96"), args.Contains("--steel"), args.Contains("--coupled"),
         Option("--save-project"), double.Parse(Option("--jet-access") ?? "0"),

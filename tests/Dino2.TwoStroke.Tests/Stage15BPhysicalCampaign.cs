@@ -7,12 +7,11 @@ using Dino2.Storage;
 
 internal static class Stage15BPhysicalCampaign
 {
-    public static void RunNetworkShooting(bool conventional, bool refine, bool offsetPhase, int rpm, int cycles,
+    public static void RunNetworkShooting(bool conventional, int scale, bool offsetPhase, int rpm, int cycles,
         bool steel, bool coupled, string? saveProject, double jetAccess, bool thermal, double densityFactor, double tolerance)
     {
         var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
         var basis = network.Cylinder;
-        int scale = refine ? 2 : 1;
         // The polymer dimensions and modulus are the archived 15B dynamic case.
         var leaf = steel ? new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4)
             : new ReedLeaf(.020, .020, .001, 1000, 2e9, .9, .002, 2e-4);
@@ -40,14 +39,19 @@ internal static class Stage15BPhysicalCampaign
             PeriodicVerificationCycles = 5
         };
         if (saveProject is not null) TwoStrokeFiles.SaveMulti(saveProject, new(network, null));
+        long allocation = GC.GetTotalAllocatedBytes(true);
         var run = (densityFactor == 1 ? TwoStrokeSimulator.Sweep(network) :
             TwoStrokeSimulator.SweepFromDensitySeed(network, densityFactor)).Runs.Single();
+        allocation = GC.GetTotalAllocatedBytes(true) - allocation;
+        using var process = Process.GetCurrentProcess();
         var diagnostic = run.Convergence;
         Console.WriteLine($"status={run.Status}; rpm={rpm}; steel={steel}; coupled={coupled}; " +
             $"mesh={scale}; phase2_deg={network.Phases.Cylinder2Deg}; jet_access={jetAccess:R}; thermal={thermal}; density_factor={densityFactor:R}; " +
             $"cycles={diagnostic?.Cycles}; tolerance={tolerance:R}; verification={network.PeriodicVerificationCycles}; shooting={diagnostic?.Shooting}; " +
             $"n1={diagnostic?.Residual:E8}; n2={diagnostic?.PeriodTwoResidual:E8}; dominant={diagnostic?.Dominant}; " +
-            $"elapsed_ms={run.Milliseconds:F1}; power_w={run.Point?.ShaftPowerW:R}; balance_j={run.Point?.Balance.EnergyJ:E8}; " +
+            $"elapsed_ms={run.Milliseconds:F1}; allocated_bytes={allocation}; peak_rss_bytes={process.PeakWorkingSet64}; " +
+            $"accepted_steps={diagnostic?.AcceptedSteps}; rejected_steps={diagnostic?.RejectedSteps}; cell_evaluations={run.Point?.CellEvaluations}; " +
+            $"power_w={run.Point?.ShaftPowerW:R}; balance_j={run.Point?.Balance.EnergyJ:E8}; " +
             $"mass_kg={run.Point?.Balance.MassKg:E8}; failure={run.Failure}");
         if (run.Point is { } point)
             foreach (var member in point.Cylinders)
