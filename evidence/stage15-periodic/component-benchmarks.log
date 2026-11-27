@@ -1,0 +1,20 @@
+PASS synthetic cantilever leaf: k=20.249999999999993 N/m f1=126.88484680980521 Hz
+PASS 2T 1D exhaust Cd map: forward/reverse ports-v4, accepted mass conservation, residual and trace values
+PASS 2T reed Cd maps: quasi-static and dynamic ports-v4 flow with directional selection
+PASS transfer ducts: independent waves and two-path ports-v4 species/energy/tag balance
+PASS transfer branch directions: delivered=5.7524E-002 kg/s returned=6.6417E-002 kg/s net=-8.8924E-003 kg/s; balanced_return_p=83810.6 Pa
+PASS transfer face contracts: independent openings, reflux donor and width-profile provenance
+PASS 15C two-zone exchange: mass=2.000E-004 kg, energy=-1.814812E+002 J, common_pressure=531913.4 Pa, compression_dpdt=1.371873E+006 Pa/s, activation_T=550 K, jet_volume=3.998E-005 m3
+PASS 2T state labels: exhaust and independent transfer branches are mapped to their actual meshes
+15D wall harmonic f=0.3 Hz measured_gain=0.07918613 reference_gain=0.07918667 measured_phase_deg=-84.319382 reference_phase_deg=-84.319370
+15D wall harmonic f=1.0 Hz measured_gain=0.02385857 reference_gain=0.02386262 measured_phase_deg=-88.290691 reference_phase_deg=-88.290712
+15D wall harmonic f=3.0 Hz measured_gain=0.00795664 reference_gain=0.00795735 measured_phase_deg=-89.430075 reference_phase_deg=-89.430087
+PASS 15D acoustic references: |R|=0.999950; input=8.7900E-008 J stored=6.7931E-008 J dissipated=1.9970E-008 J; wall_T=459.45 K wall_residual=1.819E-012 J
+RADIATION flanged=False; ka=0.05; amplitude_ratio=0.9999855; phase_error_deg=0.001449; relative_energy_residual=3.363E-016
+RADIATION flanged=False; ka=0.15; amplitude_ratio=1.0000258; phase_error_deg=0.038914; relative_energy_residual=9.799E-016
+RADIATION flanged=False; ka=0.25; amplitude_ratio=1.0002847; phase_error_deg=0.176560; relative_energy_residual=1.649E-015
+RADIATION flanged=True; ka=0.05; amplitude_ratio=0.9999879; phase_error_deg=0.004339; relative_energy_residual=4.381E-016
+RADIATION flanged=True; ka=0.15; amplitude_ratio=1.0001634; phase_error_deg=0.114992; relative_energy_residual=1.366E-015
+RADIATION flanged=True; ka=0.25; amplitude_ratio=1.0012376; phase_error_deg=0.512692; relative_energy_residual=2.334E-015
+PASS cell-wall thermal storage and ambient balance in first-order and MUSCL ducts
+PASS Anderson resolves two slow modes and excludes the integration ledger

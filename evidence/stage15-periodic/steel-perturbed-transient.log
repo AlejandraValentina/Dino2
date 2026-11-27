@@ -1,0 +1,4 @@
+PERIODIC_EXPERIMENT method=conventional; start=0; refined=False; perturb_case=True; tolerance=1E-06; verification_cycles=24; evaluations=60; accepted_restarts=0; rejected_restarts=0; invalid_proposals=0; period_two=False; periodic=False; milliseconds=54842.5; allocated_bytes=702664; peak_rss_bytes=41496576; runtime=10.0.15; logical_cpu=12; failure=
+BLOCK evaluation=24; restart=False; retained=True; n1=1.03074824E-006; n2=2.06357335E-006; component=transfer rama 2 · celda 9 · energía; max_balance_j=1.513223E-011
+BLOCK evaluation=48; restart=False; retained=True; n1=1.01567189E-006; n2=2.03212189E-006; component=transfer rama 2 · celda 16 · energía; max_balance_j=8.781293E-012
+BLOCK evaluation=60; restart=False; retained=True; n1=9.84790291E-007; n2=1.97463123E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=9.347003E-012

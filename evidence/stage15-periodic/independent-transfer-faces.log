@@ -1,0 +1,2 @@
+TRANSFER_FACES status=Periodic; cycles=80; residual=3.606135E-007; dominant=escape · celda 4 · energía; revision=two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2; wall_ms=24082.5; failure=
+TRANSFER_FACES_RESULT shaft_W=1880.9575; mass_residual=-6.626E-019; energy_residual=-4.619E-013; fresh_residual=-4.743E-020

@@ -1,0 +1,3 @@
+INTEGRATED single zoned=True; refined=True; mesh_scale=1; mix_ms=0.35; elapsed_ms=22302.3; status=Periodic; cycles=31; residual=2.9411126E-006; energy=1.6200374E-012; marker=-8.5380921E-019; ambient=-1.8048183E+001; failure=
+SCAVENGING jet_peak_kg=2.6427373E-005; jet_peak_K=515.138; shaft_w=3386.895433; control_w=3143.542448; fresh_kg=6.8201763E-005; control_fresh_kg=6.4686678E-005; peak_pa=4802518.02; control_peak_pa=4629479.28
+INTEGRATED multi zoned=True; status=Periodic; cycles=27; residual=1.3186325E-004; energy=-3.9781511E-012; marker=-8.6600649E-018; ambient=-2.4219525E+001; failure=

@@ -15,12 +15,20 @@ El snapshot histórico de 5820 ciclos tenía un exceso de marcador de 3,49 × 10
 | Caso sintético a 5000 RPM | Evaluaciones | Residuo al final retenido | Resultado |
 | --- | ---: | ---: | --- |
 | Historia convencional de referencia | 5820 | 4,006684 × 10⁻⁶ | No periódico |
+| Convencional desde 5820 | 300 | 3,058997 × 10⁻⁶ | No periódico |
 | Anderson desde 5820, primera fase | 240 | 1,641137 × 10⁻⁶ | 2 propuestas aceptadas, 2 descartadas |
 | Anderson desde el último estado retenido | 60 | 9,581985 × 10⁻⁷ | 1 propuesta aceptada y 8 ciclos convencionales consecutivos aceptados |
 | Anderson desde 5820, paso temporal 2× | 144 | 2,197407 × 10⁻⁶ | No periódico en ese presupuesto |
 | Anderson desde arranque frío | 144 | 8,994881 × 10⁻³ | No periódico en ese presupuesto |
+| Anderson desde la semilla periódica, malla y paso 2× | 96 | 5,172419 × 10⁻⁴ | No periódico en ese presupuesto |
 
-El tramo que alcanzó periodicidad produjo −1012,50 W de potencia al eje, 1,499 × 10⁶ Pa de presión máxima y 9,01 µm de alzada máxima según el muestreo angular. El residual en energía de la última vuelta fue −4,69 × 10⁻¹² J. La potencia negativa describe la configuración sintética con la lámina muy restrictiva. Los resultados completos por especie, memoria y tiempo están en los registros. La aceleración sigue como modo de campaña de investigación de un cilindro. En redes el estado de disparo debe incluir fase química, combustible de combustión y los colectores, además de inventarios y láminas.
+El tramo que alcanzó periodicidad produjo −1012,50 W de potencia al eje, 1,499 × 10⁶ Pa de presión máxima y 9,01 µm de alzada máxima según el muestreo angular. El residual en energía de la última vuelta fue −4,69 × 10⁻¹² J. La potencia negativa describe la configuración sintética con la lámina muy restrictiva. Desde el estado retenido, la marcha convencional sostuvo 24 vueltas consecutivas a 9,515 × 10⁻⁷ de residuo final. Con paso temporal 2×, la marcha convencional repitió el criterio con residuo final de 9,327 × 10⁻⁷. Frente a la marcha base, el punto refinado cambió 0,00048 W de potencia, 1,44 Pa de presión máxima, 4,74 × 10⁻¹² m de alzada y 8,2 × 10⁻¹² kg de masa atrapada. Los resultados por especie, memoria y tiempo están en los registros. La aceleración está disponible como campaña de investigación de un cilindro. En redes el estado de disparo debe incluir fase química, combustible de combustión y colectores, además de inventarios y láminas.
+
+Una perturbación de +10⁻⁴ J en el cárter, con volumen y composición fijos, necesitó 60 ciclos para caer por debajo de 10⁻⁶ en la última vuelta. Su continuación convencional satisfizo las 24 vueltas de verificación, con residuo final de 8,63 × 10⁻⁷. El comportamiento mide estabilidad cercana al estado hallado. El arranque frío queda separado en la tabla.
+
+Las dos repeticiones desde la semilla periódica produjeron los mismos bits en las 808 variables de estado. El cambio de malla repartió cada promedio conservativo en dos celdas hijas y mantuvo el balance global. En esa malla el residuo volvió a estar dominado por el escape, con una propuesta rechazada y otra inadmisible. Esto impide comparar presión, potencia y alzada entre dos soluciones periódicas a distinta resolución espacial.
+
+Las 300 evaluaciones convencionales desde el snapshot tardío tomaron 225,7 s y asignaron 3,98 MB gestionados. Las dos fases aceleradas tomaron 224,1 s en total y asignaron 4,62 MB. El pico de memoria de proceso fue 44,8 MB en marcha convencional y 43,3 MB como máximo en las fases aceleradas. La diferencia demostrada a igual costo de evaluaciones es el cruce de la tolerancia. Los tiempos se midieron con carga concurrente.
 
 ## Flujos y descarga · 15B
 
@@ -28,13 +36,21 @@ Las ramas transfer acumulan los flujos orientados por cara antes de sumar. La co
 
 El barrido de Cd inserta cruces de nudos de presión y refina extremos locales. Los bancos cubren cinco raíces, contacto tangente y dos raíces próximas dentro de un intervalo inicial, recuperación de fuerza a presión igual, una banda de Cd nulo localizada en apertura y otra localizada en relación de presión. Los cambios de sentido se tratan como dominio no resuelto. La certificación del flujo conserva la comprobación del residuo y exige cobertura de las muestras para declarar limitación. Una búsqueda finita con extremos observados carece de garantía matemática de aislamiento para mapas arbitrarios. Quedan abiertos los casos con ramas no muestreadas y la validación del presupuesto de déficit aceptado sobre un ciclo con mapas medidos.
 
-En la integración conjunta se corrigió el índice de la velocidad de predicción utilizado en el trabajo de lámina de cada cilindro. El diagnóstico de retardo de dos ciclos de la red incluye estados distribuidos, colectores y fase de combustión. La campaña histórica de la lámina dinámica multicilíndrica sigue abierta aunque el motor individual alcanzó periodicidad.
+En la integración conjunta se corrigió el índice de la velocidad de predicción utilizado en el trabajo de lámina de cada cilindro. El diagnóstico de retardo de dos ciclos de la red incluye estados distribuidos, colectores y fase de combustión. La campaña de red con lámina de acero y colectores compartidos quedó en 7,660 × 10⁻³ a 4000 RPM y 7,172 × 10⁻³ a 5000 RPM, tras 160 vueltas por punto con tolerancia 2 × 10⁻⁴. El caso multicilíndrico sigue abierto.
 
 ## Barrido y paredes · 15C y 15D
 
 El cierre experimental jet–masa añade especies e inventario energético de jet a los totales extensivos del cilindro. El jet admite cada entrada de transfer, intercambia con el volumen principal con tasa mⱼ/τ y comparte presión con él. Retornos y escape toman el donante principal, incluyendo sus especies, entalpía y marcador. Esta elección se declara en el dominio del modelo. El nacimiento del jet usa el flujo entrante de entalpía y su contribución p·dV/dt. Antes de SOC se incorpora el inventario de jet al cierre de combustión homogéneo mediante los totales existentes. El modo requiere transfers resueltos, puertos de presión y una parametrización de extracción homogénea de cada zona. El tiempo de mezcla es un parámetro sintético en estas campañas. La calibración del acceso directo del jet al escape requiere señal de trazador y geometría independientes.
 
 La pared por celda usa capacidad y conductancia al ambiente por metro. Cada flujo gas–pared se aplica con signos opuestos. Los balances incluyen el almacenamiento sólido y el intercambio térmico externo se informa en `DuctWallHeatJ`; para una pared a temperatura prescrita se conserva la interpretación anterior. En modo dinámico la temperatura prescrita es el ambiente y el valor inicial. La pared está integrada en conductos locales y compartidos de 2T, incluidos los transfers. Desktop y CLI comparten configuración y persistencia, y las trazas de caso zonal exportan masa y temperatura de jet. Para la traza zonal `t_cylinder_k` representa la temperatura de la zona principal mientras están activas las zonas.
+
+| Motor 2T con pared por celda, 4000 RPM | Masa máxima del jet (mg) | Potencia con zonas (W) | Control homogéneo (W) | Residuo de energía (J) |
+| --- | ---: | ---: | ---: | ---: |
+| Malla base, mezcla 0,35 ms | 26,43 | 3386,80 | 3143,35 | −7,99 × 10⁻¹³ |
+| Malla y paso 2×, mezcla 0,35 ms | 27,12 | 3404,86 | 3147,70 | 5,19 × 10⁻¹³ |
+| Paso 2×, mezcla 0,035 ms | 3,06 | 3172,50 | 3143,54 | −1,37 × 10⁻¹² |
+
+El efecto de potencia del cierre jet–masa mantuvo el signo en las dos mallas y se redujo de 243,46 a 28,96 W al acortar diez veces el tiempo de mezcla. La red de dos cilindros con admisión y escape compartidos convergió en 27 vueltas bajo su tolerancia declarada de 2 × 10⁻⁴ y cerró la energía a 2,09 × 10⁻¹³ J en la malla base.
 
 La radiación causal usa una carga de un polo `Z(s)=Ls/(1+sL/R)` en el extremo geométrico, con los dos primeros órdenes de la impedancia de baja frecuencia. El balance de energía incidente, reflejada, almacenada y radiada cierra por paso. El banco de onda plana y flujo medio cero cubre tres números ka hasta 0,25 y ambos tipos de extremo. El error máximo frente a la referencia de baja frecuencia fue 0,124 % en módulo y 0,513° en fase. Queda pendiente el acoplamiento con el escape caliente pulsante con flujo medio e inversión. La apertura móvil aporta trabajo paramétrico a cualquier inercia compacta variable. Su incorporación exige mediciones de presión, fase y amplitud en planos definidos, y una contabilidad que no replique la longitud, la recuperación o el Cd de la misma abertura.
 

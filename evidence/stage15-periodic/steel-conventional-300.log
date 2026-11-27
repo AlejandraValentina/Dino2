@@ -1,0 +1,26 @@
+PERIODIC_EXPERIMENT method=conventional; start=5820; refined=False; perturb_case=False; tolerance=1E-06; verification_cycles=8; evaluations=300; accepted_restarts=0; rejected_restarts=0; invalid_proposals=0; period_two=False; periodic=False; milliseconds=225703.4; allocated_bytes=3980944; peak_rss_bytes=44818432; runtime=10.0.15; logical_cpu=12; failure=
+BLOCK evaluation=12; restart=False; retained=True; n1=3.96055191E-006; n2=7.92496830E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=7.197822E-012
+BLOCK evaluation=24; restart=False; retained=True; n1=3.91602519E-006; n2=7.83545768E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=5.675089E-012
+BLOCK evaluation=36; restart=False; retained=True; n1=3.87271082E-006; n2=7.74880130E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=8.860533E-012
+BLOCK evaluation=48; restart=False; retained=True; n1=3.83082339E-006; n2=7.66495526E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=7.422763E-012
+BLOCK evaluation=60; restart=False; retained=True; n1=3.78982089E-006; n2=7.58309107E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=8.747995E-012
+BLOCK evaluation=72; restart=False; retained=True; n1=3.74949898E-006; n2=7.50229276E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.687844E-011
+BLOCK evaluation=84; restart=False; retained=True; n1=3.70958240E-006; n2=7.42245858E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.286209E-011
+BLOCK evaluation=96; restart=False; retained=True; n1=3.67007251E-006; n2=7.34341589E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=9.253613E-012
+BLOCK evaluation=108; restart=False; retained=True; n1=3.63082635E-006; n2=7.26498686E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=8.013827E-012
+BLOCK evaluation=120; restart=False; retained=True; n1=3.59199876E-006; n2=7.18718589E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.117716E-011
+BLOCK evaluation=132; restart=False; retained=True; n1=3.55369585E-006; n2=7.11054887E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.080670E-011
+BLOCK evaluation=144; restart=False; retained=True; n1=3.51594515E-006; n2=7.03501097E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=7.794853E-012
+BLOCK evaluation=156; restart=False; retained=True; n1=3.47863527E-006; n2=6.96034906E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=9.048754E-012
+BLOCK evaluation=168; restart=False; retained=True; n1=3.44174513E-006; n2=6.88653186E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.224727E-011
+BLOCK evaluation=180; restart=False; retained=True; n1=3.40536790E-006; n2=6.81373925E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=7.634702E-012
+BLOCK evaluation=192; restart=False; retained=True; n1=3.36942863E-006; n2=6.74182462E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=4.893849E-012
+BLOCK evaluation=204; restart=False; retained=True; n1=3.33392699E-006; n2=6.67078616E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=8.952718E-012
+BLOCK evaluation=216; restart=False; retained=True; n1=3.29879447E-006; n2=6.60049137E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=8.892590E-012
+BLOCK evaluation=228; restart=False; retained=True; n1=3.26392982E-006; n2=6.53074798E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=9.139788E-012
+BLOCK evaluation=240; restart=False; retained=True; n1=3.22920068E-006; n2=6.46129139E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=8.959032E-012
+BLOCK evaluation=252; restart=False; retained=True; n1=3.19444552E-006; n2=6.39184909E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.233992E-011
+BLOCK evaluation=264; restart=False; retained=True; n1=3.16005895E-006; n2=6.32280377E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.294130E-011
+BLOCK evaluation=276; restart=False; retained=True; n1=3.12581597E-006; n2=6.25453708E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=6.447170E-012
+BLOCK evaluation=288; restart=False; retained=True; n1=3.09226424E-006; n2=6.18713336E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.156868E-011
+BLOCK evaluation=300; restart=False; retained=True; n1=3.05899658E-006; n2=6.12068100E-006; component=transfer rama 2 · celda 17 · energía; max_balance_j=1.193237E-011
