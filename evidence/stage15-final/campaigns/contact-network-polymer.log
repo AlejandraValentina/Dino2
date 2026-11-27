@@ -1,0 +1,6 @@
+n=2, a=False, e=False, rpm=5000, NonConverged, cycles=120, error=0.011075, dominant=cilindro 2 · transfer rama 2 · celda 20 · energía, W=, Mass=, U=, marker=, eval=, ms=162777, bytes=269085048, 2T conjunto a 5000 RPM: residual 1.107E-002; cilindro 2 · transfer rama 2 · celda 20 · energía.
+Unhandled exception. System.Exception: Periodicidad global
+   at Stage10Checks.Require(Boolean predicate, String message) in E:\dino2-science\tests\Dino2.TwoStroke.Tests\Stage10Checks.cs:line 12
+   at Stage10Checks.Check(MultiTwoStrokeConfiguration c, Boolean trace) in E:\dino2-science\tests\Dino2.TwoStroke.Tests\Stage10Checks.cs:line 29
+   at Stage10Checks.Run(String[] args) in E:\dino2-science\tests\Dino2.TwoStroke.Tests\Stage10Checks.cs:line 69
+   at Program.<Main>$(String[] args) in E:\dino2-science\tests\Dino2.TwoStroke.Tests\Program.cs:line 61

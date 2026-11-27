@@ -22,8 +22,6 @@ public sealed record ScavengingRateClosure(double PressurePaPerS, double JetVolu
 /// <summary>Conservative two-zone exchange and common-pressure thermodynamic closure for 15C.</summary>
 public static class ScavengingZones
 {
-    /// <summary>Inventories below this mass remain an extensive birth deposit, not a pressure volume.</summary>
-    public const double DormantZoneMassThresholdKg = 1e-10;
     /// <summary>
     /// Solves the coupled mechanical work split at common pressure. Input energy rates contain
     /// advection/chemistry/heat but exclude p dV; output rates include the pressure work. All rates
@@ -104,7 +102,7 @@ public static class ScavengingZones
     private static double PressureWorkCoefficient(ScavengingZoneState zone, double temperature)
     {
         double mass = zone.MassKg;
-        if (mass <= DormantZoneMassThresholdKg) return 0;
+        if (mass <= 0) return 0;
         double gasCapacity = 0, cv = 0;
         for (int i = 0; i < zone.SpeciesKg.Length; i++)
         {
@@ -119,7 +117,7 @@ public static class ScavengingZones
     private static double SourcePressureVolumeRate(ScavengingZoneState zone, ScavengingZoneRate rate,
         double temperature, double lambda)
     {
-        if (zone.MassKg <= DormantZoneMassThresholdKg) return 0;
+        if (zone.MassKg <= 0) return 0;
         double source = lambda * rate.InternalEnergyJPerS;
         for (int i = 0; i < zone.SpeciesKg.Length; i++)
         {
@@ -188,7 +186,7 @@ public static class ScavengingZones
 
     private static double ThermalPressureVolume(ScavengingZoneState zone, out double temperature)
     {
-        if (zone.MassKg <= DormantZoneMassThresholdKg) { temperature = 0; return 0; }
+        if (zone.MassKg <= 0) { temperature = 0; return 0; }
         temperature = SpeciesThermodynamics.Temperature(zone.SpeciesKg, zone.InternalEnergyJ);
         return zone.MassKg * SpeciesThermodynamics.GasConstant(zone.SpeciesKg) * temperature;
     }

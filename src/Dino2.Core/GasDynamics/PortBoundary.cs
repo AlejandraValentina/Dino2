@@ -56,7 +56,7 @@ internal static partial class PortBoundary
         double referenceAreaM2, double normalizedOpening, string referenceAreaConvention,
         string compatibleModel, DischargeMap? forwardMap, DischargeMap? reverseMap, bool reservoirToPipeIsForward,
         ReadOnlySpan<double> chamber, GasState reservoir, ReadOnlySpan<double> edge, GasState pipe,
-        Span<double> flux, out PortTrace? trace)
+        Span<double> flux, out PortTrace? trace, bool requireCertificate = false)
     {
         Span<double> mirroredEdge = stackalloc double[gas.Size];
         Span<double> mirroredFlux = stackalloc double[gas.Size];
@@ -64,7 +64,8 @@ internal static partial class PortBoundary
         mirroredEdge[gas.Momentum] = -mirroredEdge[gas.Momentum];
         double pressure = MappedFlux(gas, totalArea, maximumOpenArea, referenceAreaM2, normalizedOpening,
             referenceAreaConvention, compatibleModel, forwardMap, reverseMap, reservoirToPipeIsForward,
-            chamber, reservoir, mirroredEdge, pipe with { Velocity = -pipe.Velocity }, mirroredFlux, out trace);
+            chamber, reservoir, mirroredEdge, pipe with { Velocity = -pipe.Velocity }, mirroredFlux, out trace,
+            requireCertificate);
         for (int i = 0; i < gas.Size; i++) flux[i] = i == gas.Momentum ? mirroredFlux[i] : -mirroredFlux[i];
         return pressure;
     }
@@ -78,7 +79,7 @@ internal static partial class PortBoundary
         double referenceAreaM2, double normalizedOpening, string referenceAreaConvention,
         string compatibleModel, DischargeMap? forwardMap, DischargeMap? reverseMap, bool reservoirToPipeIsForward,
         ReadOnlySpan<double> chamber, GasState reservoir, ReadOnlySpan<double> edge, GasState pipe,
-        Span<double> flux, out PortTrace? trace)
+        Span<double> flux, out PortTrace? trace, bool requireCertificate = false)
     {
         if (!(maximumOpenArea >= 0 && maximumOpenArea <= totalArea && referenceAreaM2 > 0) ||
             !double.IsFinite(maximumOpenArea + referenceAreaM2))
@@ -106,7 +107,7 @@ internal static partial class PortBoundary
             StringComparison.OrdinalIgnoreCase))
             return PrescribedAreaFlux(gas, totalArea, maximumOpenArea, referenceAreaM2, normalizedOpening,
                 forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, flux, out trace);
-        if (InMonotoneReverseDomain(gas, reservoir, pipe))
+        if (InMonotoneReverseDomain(gas, totalArea, chamber, reservoir, edge, pipe))
             return MonotoneReverseMappedFlux(gas, totalArea, maximumOpenArea, referenceAreaM2, normalizedOpening,
                 forwardMap, reverseMap, reservoirToPipeIsForward, chamber, reservoir, edge, pipe, flux, out trace);
 
@@ -160,6 +161,8 @@ internal static partial class PortBoundary
             throw new ModelDomainException($"Mapa Cd ambiguo: ports-v4 detecta {rootCount} intervalos de raíz dentro de la apertura física; falta una observación de descarga/recuperación que seleccione la rama.");
         if (unresolved)
             throw new ModelDomainException("Mapa Cd con contacto tangente o cambio de rama sin una raíz simple certificable.");
+        if (requireCertificate)
+            throw new ModelDomainException($"Mapa Cd sin certificado para esta rama {noFlowTrace?.Regime ?? "desconocida"}; el aislamiento por muestreo finito es exploratorio. Use área prescrita o la rama subsónica monótona demostrada. Apertura={normalizedOpening:R}, presión relativa={residualMin:R}..{residualMax:R}.");
         if (closedStatePressure is double wallPressure)
         {
             if (rootCount != 0)

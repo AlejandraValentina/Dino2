@@ -179,6 +179,7 @@ public sealed partial class TwoStrokeSimulator
             scales.AsSpan(JetOffset, 2 * N).Fill(mass);
             scales[JetEnergyIndex] = mass * specificEnergy;
         }
+        if (HasRadiatingExhaust) scales[RadiationStateIndex] = 1e-4;
         for (int i = 0; i < dimension; i++)
             if (scales[i] > 0) scales[i] = Math.Max(scales[i], Math.Abs(state[i]));
         return scales;
@@ -189,6 +190,14 @@ public sealed partial class TwoStrokeSimulator
         for (int i = 0; i < Wc; i++) state[i] *= factor;
         for (int i = IntakeOffset; i < ReedLiftIndex; i++)
             if (!IsDuctWallState(i)) state[i] *= factor;
+    }
+
+    internal void ScaleInitialGasTemperature(Span<double> state, double factor)
+    {
+        if (!(factor is >= .8 and <= 1.2) || !double.IsFinite(factor))
+            throw new ArgumentOutOfRangeException(nameof(factor));
+        state[Uc] *= factor;
+        state[Uk] *= factor;
     }
 
     private double[]? AdmissibleProposal(double[] endpoint, double[] extrapolated)

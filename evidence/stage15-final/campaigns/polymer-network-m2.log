@@ -1,0 +1,3 @@
+status=Periodic; rpm=4000; steel=False; coupled=True; mesh=2; phase2_deg=180; jet_access=0; thermal=True; density_factor=1; reed_work_length_m=0; cycles=34; tolerance=0.0002; verification=5; shooting=; n1=2.84681510E-005; n2=4.28456201E-005; dominant=cilindro 2 · velocidad de lámina; elapsed_ms=66462.7; allocated_bytes=291820840; peak_rss_bytes=49401856; accepted_steps=104869; rejected_steps=516; cell_evaluations=37004880; power_w=5814.581854801876; balance_j=1.43923762E-012; mass_kg=-1.75068865E-018; failure=
+cylinder=1; lift_m=1.82793425E-003; pressure_pa=4.39774435E+006; fresh_kg=6.08353903E-005; jet_to_exhaust_peak_kg_s=
+cylinder=2; lift_m=1.82793064E-003; pressure_pa=4.39774873E+006; fresh_kg=6.08353197E-005; jet_to_exhaust_peak_kg_s=

@@ -7,7 +7,8 @@ public sealed partial class TwoStrokeSimulator
 {
     private TwoStrokePoint Run(bool trace, CancellationToken token, double[]? seed,
         out double[]? periodicState, out TwoStrokeConvergence? diagnostic, int? cycleLimit = null,
-        int requiredPeriodicCycles = 2)
+        int requiredPeriodicCycles = 2, long initialStepAttempts = 0, int completedCycleOffset = 0,
+        int initialAcceptedSteps = 0, int initialRejectedSteps = 0)
     {
         var state = new double[dimension];
         var previous = new double[dimension];
@@ -26,25 +27,43 @@ public sealed partial class TwoStrokeSimulator
         diagnostic = null;
         if (seed is null) Initialize(state);
         else seed.CopyTo(state, 0);
+        var initialBoundary = (double[])state.Clone();
+        periodicState = (double[])initialBoundary.Clone();
         double periodic = double.PositiveInfinity;
         bool haveTwoCycleState = false;
-        int streak = 0, totalSteps = 0, rejected = 0;
+        int streak = 0, totalSteps = initialAcceptedSteps, rejected = initialRejectedSteps;
+        long attempts = initialStepAttempts;
         var cycleHistory = new List<TwoStrokeCycleDiagnostic>(c.Numerics.MaximumCycles);
         int maximumCycles = cycleLimit ?? c.Numerics.MaximumCycles;
-        for (int cycle = 1; cycle <= maximumCycles; cycle++)
+        int firstCycle = completedCycleOffset + 1;
+        int lastCycle = completedCycleOffset + maximumCycles;
+        for (int cycle = firstCycle; cycle <= lastCycle; cycle++)
         {
             token.ThrowIfCancellationRequested();
             state.AsSpan(Wc, IntakeOffset - Wc).Clear();
+            if (cdFaceNames.Length > 0)
+                for (int face = 0; face < cdFaceNames.Length; face++)
+                    state.AsSpan(CdExposureOffset + face * 2 * CdExposureScopeWidth + CdExposureScopeWidth,
+                        CdExposureScopeWidth).Clear();
+            if (HasRadiatingExhaust)
+            {
+                state[RadiationEnergyIndex] = 0;
+                state[RadiationFluxEnergyIndex] = 0;
+                state[RadiationCorrectionIndex] = 0;
+            }
             if (c.Reed.DynamicLeaf is not null)
             {
                 state[ReedDissipationIndex] = 0;
                 state[ReedImpactDissipationIndex] = 0;
                 state[ReedEnergyCorrectionIndex] = 0;
                 state[ReedEnergySignedCorrectionIndex] = 0;
+                state[ReedSeatImpulseIndex] = 0;
+                state[ReedStopImpulseIndex] = 0;
             }
             state.CopyTo(previous, 0);
             var initial = Inventory(state, inventory, out double initialMarker);
             double angle = open, peakP = 0, peakT = 0, trap = 0, trapMass = 0, removedMarker = 0;
+            double supportReactionImpulse = 0;
             var trappedSpecies = default(SpeciesMasses);
             var residualSpecies = default(SpeciesMasses);
             bool record = trace && streak == requiredPeriodicCycles - 1;
@@ -70,11 +89,17 @@ public sealed partial class TwoStrokeSimulator
                     double h = Math.Min(end - angle, Math.Min(mechanicalStep,
                         Math.Min(c.Numerics.MaximumStepDeg, .98 * limit)));
                     TwoStrokeSample last;
+                    double supportImpulseIncrement = 0;
                     string? cause = null;
                     ModelDomainException? interfaceDomain = null;
                     while (true)
                     {
-                        if (!double.IsFinite(h) || h <= 0 || (h < 1e-7 && h < end - angle))
+                        if (++attempts > c.Numerics.EffectiveMaximumStepAttempts)
+                            throw new WorkBudgetExceededException(
+                                $"Se agotó el presupuesto configurable de {c.Numerics.EffectiveMaximumStepAttempts:N0} intentos de paso 2T en {rpm} RPM, ciclo {cycle}, ángulo {angle:G7}°. Se conserva la última sección EVO completa.",
+                                TwoStrokeRestart.Create(c, rpm, open, cycle - 1, attempts - 1, totalSteps, rejected,
+                                    periodicState ?? initialBoundary));
+                        if (!double.IsFinite(h) || h <= 0 || (h < 1e-10 && h < end - angle))
                         {
                             if (interfaceDomain is not null) throw new ModelDomainException($"{rpm} RPM, ciclo {cycle}, {angle:G7}°: {interfaceDomain.Message}");
                             throw new NumericalStateException($"Paso 2T insuficiente ciclo {cycle} a {angle:G7}°: {cause} [pc={first.CylinderPressurePa:G5},tc={first.CylinderTemperatureK:G5},pk={first.CrankcasePressurePa:G5},tk={first.CrankcaseTemperatureK:G5},e={first.ExhaustOutKgPerS:G6},t={first.TransferKgPerS:G6},work={state[Wc]:G6},q={state[Q]:G6}]");
@@ -91,6 +116,8 @@ public sealed partial class TwoStrokeSimulator
                                     rejected++;
                                     continue;
                                 }
+                                supportImpulseIncrement = h / dps * .5 *
+                                    (first.SupportReactionForceN + last.SupportReactionForceN);
                                 for (int i = 0; i < dimension; i++) candidate[i] = state[i] + h * .5 * (k1[i] + k2[i]);
                                 if (ShortenReedImpact(state, candidate, ref h)) { rejected++; continue; }
                                 if (c.Reed.DynamicLeaf is { } energyLeaf)
@@ -123,6 +150,9 @@ public sealed partial class TwoStrokeSimulator
                                 for (int i = 0; i < dimension; i++)
                                     candidate[i] = state[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
                                 if (ShortenReedImpact(state, candidate, ref h)) { rejected++; continue; }
+                                supportImpulseIncrement = h / (6 * dps) *
+                                    (first.SupportReactionForceN + 2 * stage2.SupportReactionForceN +
+                                     2 * stage3.SupportReactionForceN + last.SupportReactionForceN);
                                 if (c.Reed.DynamicLeaf is { } energyLeaf)
                                 {
                                     double initialEnergy = ReedDynamics.StoredEnergy(energyLeaf,
@@ -143,6 +173,7 @@ public sealed partial class TwoStrokeSimulator
                                     candidate[ReedEnergySignedCorrectionIndex] += correction;
                                 }
                             }
+                            if (HasRadiatingExhaust) CorrectRadiationEnergy(state, candidate);
                             ProjectReedContact(candidate);
                             ValidateAccepted(angle + h, candidate);
                             break;
@@ -152,6 +183,7 @@ public sealed partial class TwoStrokeSimulator
                     }
 
                     (state, candidate) = (candidate, state);
+                    supportReactionImpulse += supportImpulseIncrement;
                     peakP = Math.Max(peakP, Math.Max(first.CylinderPressurePa, last.CylinderPressurePa));
                     peakT = Math.Max(peakT, Math.Max(first.CylinderTemperatureK, last.CylinderTemperatureK));
                     angle += h;
@@ -237,9 +269,10 @@ public sealed partial class TwoStrokeSimulator
                 reedEnergyDelta = ReedDynamics.StoredEnergy(cycleLeaf,
                     new(state[ReedLiftIndex], state[ReedVelocityIndex])) - ReedDynamics.StoredEnergy(cycleLeaf,
                     new(previous[ReedLiftIndex], previous[ReedVelocityIndex]));
+            double radiationClosure = HasRadiatingExhaust ? state[RadiationFluxEnergyIndex] + state[RadiationEnergyIndex] : 0;
             double cycleEnergyResidual = final - initial + state[Wc] + state[Wk] + state[Q] -
                 state[OuterH] - state[DuctHeat] + (c.Reed.DynamicLeaf is null ? 0 :
-                    state[ReedDissipationIndex] + state[ReedImpactDissipationIndex]);
+                    state[ReedDissipationIndex] + state[ReedImpactDissipationIndex]) + radiationClosure;
             cycleHistory.Add(new(cycle, residual, double.IsFinite(periodTwoResidual) ? periodTwoResidual : null,
                 dominant, exhaustEnergyDelta, exhaustEnergyScale > 0 ?
                     Math.Abs(exhaustEnergyDelta) / exhaustEnergyScale : 0, exhaustEnergyWorstCell,
@@ -292,7 +325,7 @@ public sealed partial class TwoStrokeSimulator
                 }
                 var balance = new TwoStrokeBalance(physical.Sum(), SpeciesMasses.From(errors), Element(0), Element(1),
                     Element(2), Element(3), final - initial + state[Wc] + state[Wk] + state[Q] - state[OuterH] - state[DuctHeat] +
-                        (c.Reed.DynamicLeaf is null ? 0 : state[ReedDissipationIndex] + state[ReedImpactDissipationIndex]),
+                        (c.Reed.DynamicLeaf is null ? 0 : state[ReedDissipationIndex] + state[ReedImpactDissipationIndex]) + radiationClosure,
                     finalMarker - initialMarker + removedMarker - state[OuterTag])
                 {
                     ReedDissipatedEnergyJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedDissipationIndex] + state[ReedImpactDissipationIndex],
@@ -300,6 +333,11 @@ public sealed partial class TwoStrokeSimulator
                     ReedImpactDissipationJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedImpactDissipationIndex],
                     ReedEnergyProjectionJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergyCorrectionIndex],
                     ReedEnergyProjectionSignedJ = c.Reed.DynamicLeaf is null ? 0 : state[ReedEnergySignedCorrectionIndex],
+                    ReedSeatImpulseNs = c.Reed.DynamicLeaf is null ? 0 : state[ReedSeatImpulseIndex],
+                    ReedStopImpulseNs = c.Reed.DynamicLeaf is null ? 0 : state[ReedStopImpulseIndex],
+                    SupportReactionImpulseNs = supportReactionImpulse,
+                    RadiatedAcousticEnergyJ = HasRadiatingExhaust ? state[RadiationEnergyIndex] : 0,
+                    AcousticEnergyQuadratureCorrectionJ = HasRadiatingExhaust ? state[RadiationCorrectionIndex] : 0,
                     DuctWallHeatJ = state[DuctHeat]
                 };
                 double work = state[Wc] + state[Wk], volume = c.Geometry.DisplacementM3;
@@ -309,12 +347,13 @@ public sealed partial class TwoStrokeSimulator
                     (SpeciesThermodynamics.GasConstant(freshMixture) * c.Intake.TemperatureK);
                 double supplied = state[Delivered] + state[ExhaustReturn];
                 periodicState = state;
-                return new(rpm, work * rpm / 60, power, shaft / (2 * Math.PI), work / volume, shaft / volume,
+                return new TwoStrokePoint(rpm, work * rpm / 60, power, shaft / (2 * Math.PI), work / volume, shaft / volume,
                     state[Wc], state[Wk], state[Q], state[FuelIn], burnFuel,
                     power > 0 ? state[FuelIn] * rpm / 60 * 3.6e9 / power : null, state[Delivered], state[TransferReturn],
                     trap, state[Short], state[ExhaustReturn], state[Delivered] / reference,
                     supplied > 0 ? trap / supplied : null, trap / trapMass, trap / reference,
-                    trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly());
+                    trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
+                { CdExposure = BuildCdExposure(state) };
             }
         }
         throw new CycleConvergenceException($"2T a {rpm} RPM: cambio {periodic:E3} tras {maximumCycles} ciclos. Componente dominante: {diagnostic?.Dominant}.");
@@ -322,6 +361,13 @@ public sealed partial class TwoStrokeSimulator
 
     private void ValidateAccepted(double angle, ReadOnlySpan<double> state)
     {
+        if (HasRadiatingExhaust && (!double.IsFinite(state[RadiationStateIndex] + state[RadiationEnergyIndex] + state[RadiationFluxEnergyIndex]) ||
+            state[RadiationEnergyIndex] < 0))
+            throw new NumericalStateException("Estado de memoria o energía radiativa no finito/negativo.");
+        if (HasRadiatingExhaust && !double.IsFinite(state[RadiationCorrectionIndex]))
+            throw new NumericalStateException("Corrección de cuadratura acústica no finita.");
+        if (cdFaceNames.Length > 0 && state.Slice(CdExposureOffset).ToArray().Any(value => !double.IsFinite(value) || value < 0))
+            throw new NumericalStateException("La integración de exposición Cd produjo una cuenta negativa o no finita.");
         if (c.Reed.DynamicLeaf is { } leaf)
         {
             double lift = state[ReedLiftIndex], velocity = state[ReedVelocityIndex];
@@ -340,6 +386,20 @@ public sealed partial class TwoStrokeSimulator
         if (transferDucts is not null) transferDucts.Validate(state[transferOffset..]);
     }
 
+    private void CorrectRadiationEnergy(ReadOnlySpan<double> initial, Span<double> final)
+    {
+        if (outlet.Radiation is not { } radiation) return;
+        double acousticWork = -(final[RadiationFluxEnergyIndex] - initial[RadiationFluxEnergyIndex]);
+        double storageChange = radiation.StoredEnergy(final[RadiationStateIndex]) -
+            radiation.StoredEnergy(initial[RadiationStateIndex]);
+        double radiated = initial[RadiationEnergyIndex] + acousticWork - storageChange;
+        if (radiated < 0)
+            throw new NumericalStateException($"La cuadratura acústica pasiva produce radiación negativa ({radiated:E6} J); reduzca el paso.");
+        double quadratureCorrection = radiated - final[RadiationEnergyIndex];
+        final[RadiationEnergyIndex] = radiated;
+        final[RadiationCorrectionIndex] += quadratureCorrection;
+    }
+
     private double Inventory(ReadOnlySpan<double> state, Span<double> species, out double marker)
     {
         for (int i = 0; i < N; i++) species[i] = state[i] + state[Old + i] + state[Case + i];
@@ -349,6 +409,7 @@ public sealed partial class TwoStrokeSimulator
         transferDucts?.AddInventory(state[transferOffset..], species, ref energy, ref fresh);
         if (c.Reed.DynamicLeaf is { } leaf)
             energy += ReedDynamics.StoredEnergy(leaf, new(state[ReedLiftIndex], state[ReedVelocityIndex]));
+        if (outlet.Radiation is { } radiation) energy += radiation.StoredEnergy(state[RadiationStateIndex]);
         marker = fresh;
         return energy;
     }
@@ -380,11 +441,15 @@ public sealed partial class TwoStrokeSimulator
         double referenceMass = c.Geometry.DisplacementM3 * c.Intake.PressurePa / (280 * c.Intake.TemperatureK);
         for (int i = 0; i < dimension; i++)
         {
+            if (i >= CdExposureOffset) { i = dimension - 1; continue; }
             if (i >= Wc && i < IntakeOffset) { i = IntakeOffset - 1; continue; }
             if (c.Reed.DynamicLeaf is not null && (i == ReedDissipationIndex || i == ReedImpactDissipationIndex ||
-                i == ReedEnergyCorrectionIndex || i == ReedEnergySignedCorrectionIndex)) continue;
+                i == ReedEnergyCorrectionIndex || i == ReedEnergySignedCorrectionIndex ||
+                i == ReedSeatImpulseIndex || i == ReedStopImpulseIndex)) continue;
+            if (HasRadiatingExhaust && (i == RadiationEnergyIndex || i == RadiationFluxEnergyIndex || i == RadiationCorrectionIndex)) continue;
             // Keep the stage 6 normalization to compare convergence under the same acceptance criterion.
-            double floor = i >= JetOffset ? (i == JetEnergyIndex ? referenceMass * 1e6 : referenceMass)
+            double floor = HasRadiatingExhaust && i == RadiationStateIndex ? 1e-4
+                : i >= JetOffset ? (i == JetEnergyIndex ? referenceMass * 1e6 : referenceMass)
                 : i < Wc ? (i is Uc or Uk ? referenceMass * 1e6 : referenceMass)
                 : i >= ReedLiftIndex ? ((i - IntakeOffset) % Width) switch { N => 350, N + 1 => 1e6, _ => 1 }
                 : IsDuctWallState(i) ? 300
@@ -411,6 +476,10 @@ public sealed partial class TwoStrokeSimulator
 
     private string DominantComponent(int index)
     {
+        if (HasRadiatingExhaust && index == RadiationStateIndex) return "memoria acústica causal";
+        if (HasRadiatingExhaust && index == RadiationEnergyIndex) return "energía acústica radiada";
+        if (HasRadiatingExhaust && index == RadiationFluxEnergyIndex) return "flujo energético en plano radiativo";
+        if (HasRadiatingExhaust && index == RadiationCorrectionIndex) return "corrección de cuadratura acústica";
         if (c.Reed.DynamicLeaf is not null)
         {
             if (index == ReedLiftIndex) return "alzada de lámina";

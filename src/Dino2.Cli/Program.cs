@@ -90,6 +90,12 @@ try
         if (project.Current.Cylinder.Numerics.BoundaryNotice() is { } notice) Console.Error.WriteLine(notice);
         var sweep = TwoStrokeSimulator.Sweep(project.Current);
         TwoStrokeFiles.ExportMulti(args[2], sweep);
+        foreach (var run in sweep.Runs.Where(r => r.RestartState is not null))
+        {
+            string restartPath = args[2] + $".{run.Rpm}.restart.json";
+            TwoStrokeFiles.SaveMultiRestart(restartPath, run.RestartState!);
+            Console.Error.WriteLine($"Work budget exhausted; compatible EVO restart saved to {restartPath}");
+        }
         if (args.Length == 4 && sweep.Runs.FirstOrDefault(r => r.Point is not null) is { } solved)
             TwoStrokeFiles.ExportMultiCycle(args[3], sweep, solved.Rpm);
         if (project.Original is { } a)
@@ -107,6 +113,20 @@ try
                     $"evaluations={shooting.Evaluations}, restarts={shooting.AcceptedRestarts}, rejected={shooting.RejectedRestarts}, invalid={shooting.InvalidProposals}, period_two={run.Convergence.PeriodTwoResidual:E3}"));
         }
         return sweep.Complete ? 0 : 1;
+    }
+    if (args[0] == "--resume-multi-2t" && args.Length == 4)
+    {
+        var project = TwoStrokeFiles.LoadMulti(args[1]);
+        var restart = TwoStrokeFiles.LoadMultiRestart(args[2]);
+        var run = TwoStrokeSimulator.Resume(project.Current, restart, trace: true);
+        var sweep = new MultiTwoStrokeSweep(project.Current, [run])
+            { Provenance = ResultProvenance.Capture(MultiTwoStrokeConfiguration.ModelId, project.Current.Revision) };
+        TwoStrokeFiles.ExportMulti(args[3], sweep);
+        if (run.RestartState is not null) TwoStrokeFiles.SaveMultiRestart(args[3] + ".restart.json", run.RestartState);
+        Console.WriteLine(run.Point is { } point
+            ? FormattableString.Invariant($"{run.Rpm}: periodic; W={point.ShaftPowerW:F2} W; cycles={run.Convergence?.Cycles}")
+            : $"{run.Rpm}: {run.Status} · {run.Failure}");
+        return run.Status == TwoStrokeRunStatus.Periodic ? 0 : 1;
     }
     if (args[0] == "--example-multi" && args.Length == 3 && int.TryParse(args[2], out int count))
     {
@@ -146,6 +166,12 @@ try
         var timer = System.Diagnostics.Stopwatch.StartNew();
         var current = TwoStrokeSimulator.Sweep(project.Current, args.Length == 4);
         TwoStrokeFiles.Export(args[2], current);
+        foreach (var run in current.Runs.Where(r => r.RestartState is not null))
+        {
+            string restartPath = args[2] + $".{run.Rpm}.restart.json";
+            TwoStrokeFiles.SaveRestart(restartPath, run.RestartState!);
+            Console.Error.WriteLine($"Work budget exhausted; compatible EVO restart saved to {restartPath}");
+        }
         if (args.Length == 4 && current.Runs.FirstOrDefault(r => r.Point is not null)?.Point is { } p)
             TwoStrokeFiles.ExportTrace(args[3], p, current.Provenance);
         if (project.Original is not null)
@@ -159,6 +185,21 @@ try
                 : $"{run.Rpm}: {run.Failure}");
         Console.WriteLine(FormattableString.Invariant($"{current.ModelId}: {timer.Elapsed.TotalSeconds:F3} s."));
         return current.Complete ? 0 : 1;
+    }
+    if (args[0] == "--resume-2t" && args.Length == 4)
+    {
+        var project = TwoStrokeFiles.Load(args[1]);
+        var restart = TwoStrokeFiles.LoadRestart(args[2]);
+        var run = TwoStrokeSimulator.Resume(project.Current, restart, trace: true);
+        var sweep = new TwoStrokeSweep(project.Current, [run], project.Current.Revision)
+            { Provenance = ResultProvenance.Capture(TwoStrokeConfiguration.ModelId, project.Current.Revision) };
+        TwoStrokeFiles.Export(args[3], sweep);
+        if (run.Point is { } point) TwoStrokeFiles.ExportTrace(args[3] + ".trace.csv", point, sweep.Provenance);
+        if (run.RestartState is not null) TwoStrokeFiles.SaveRestart(args[3] + ".restart.json", run.RestartState);
+        Console.WriteLine(run.Point is { } resumedPoint
+            ? FormattableString.Invariant($"{run.Rpm}: periodic; W={resumedPoint.ShaftPowerW:F2} W; cycles={resumedPoint.Cycles}")
+            : $"{run.Rpm}: {run.Status} · {run.Failure}");
+        return run.Status == TwoStrokeRunStatus.Periodic ? 0 : 1;
     }
     if ((args[0] == "--example-4t" || args[0] == "--example-reactive" || args[0] == "--example-equilibrium" || args[0] == "--example-ducts") && args.Length == 2)
     {

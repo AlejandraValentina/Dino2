@@ -10,18 +10,54 @@ public sealed partial class TwoStrokeSimulator
 {
     public static MultiTwoStrokeSweep Sweep(MultiTwoStrokeConfiguration configuration, bool trace = true,
         IProgress<MultiTwoStrokeRun>? progress = null, CancellationToken cancellation = default, IProgress<string>? activity = null)
-        => SweepNetwork(configuration, trace, progress, cancellation, activity, 1);
+        => SweepNetwork(configuration, trace, progress, cancellation, activity, 1, 1);
+
+    public static MultiTwoStrokeRun Resume(MultiTwoStrokeConfiguration configuration,
+        MultiTwoStrokeRestartState restart, bool trace = true, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(restart);
+        configuration.Validate();
+        if (!restart.IsCompatible(configuration, restart.Rpm))
+            throw new ArgumentException("El reinicio conjunto no coincide con configuración, fases o RPM.", nameof(restart));
+        configuration.Cylinder.ValidateOperatingPoint(restart.Rpm);
+        var timer = Stopwatch.StartNew();
+        JointCycle? cycle = null;
+        try
+        {
+            cycle = new JointCycle(configuration, restart.Rpm, 1, 1, restart);
+            var point = cycle.Run(trace, cancellation, null);
+            return new(restart.Rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+        }
+        catch (ArithmeticException ex)
+        {
+            var status = ex switch
+            {
+                CycleConvergenceException => TwoStrokeRunStatus.NonConverged,
+                ModelDomainException => TwoStrokeRunStatus.OutsideDomain,
+                WorkBudgetExceededException => TwoStrokeRunStatus.WorkBudgetExceeded,
+                _ => TwoStrokeRunStatus.NumericalFailure
+            };
+            return new(restart.Rpm, status, null, ex.Message, cycle?.Diagnostic, timer.Elapsed.TotalMilliseconds)
+            { RestartState = (ex as WorkBudgetExceededException)?.MultiRestartState };
+        }
+    }
 
     internal static MultiTwoStrokeSweep SweepFromDensitySeed(MultiTwoStrokeConfiguration configuration, double factor)
     {
         if (!(factor is >= .8 and <= 1.2))
             throw new ArgumentOutOfRangeException(nameof(factor));
-        return SweepNetwork(configuration, true, null, default, null, factor);
+        return SweepNetwork(configuration, true, null, default, null, factor, 1);
+    }
+
+    internal static MultiTwoStrokeSweep SweepFromThermalSeed(MultiTwoStrokeConfiguration configuration, double factor)
+    {
+        if (!(factor is >= .8 and <= 1.2)) throw new ArgumentOutOfRangeException(nameof(factor));
+        return SweepNetwork(configuration, true, null, default, null, 1, factor);
     }
 
     private static MultiTwoStrokeSweep SweepNetwork(MultiTwoStrokeConfiguration configuration, bool trace,
         IProgress<MultiTwoStrokeRun>? progress, CancellationToken cancellation, IProgress<string>? activity,
-        double initialDensityFactor)
+        double initialDensityFactor, double initialThermalFactor)
     {
         configuration.Validate();
         var results = new List<MultiTwoStrokeRun>();
@@ -34,7 +70,7 @@ public sealed partial class TwoStrokeSimulator
             try
             {
                 configuration.Cylinder.ValidateOperatingPoint(rpm);
-                cycle = new JointCycle(configuration, rpm, initialDensityFactor);
+                cycle = new JointCycle(configuration, rpm, initialDensityFactor, initialThermalFactor);
                 var point = configuration.AcceleratePeriodicity
                     ? cycle.RunAccelerated(trace, cancellation, activity)
                     : cycle.Run(trace, cancellation, activity);
@@ -49,7 +85,8 @@ public sealed partial class TwoStrokeSimulator
                     WorkBudgetExceededException => TwoStrokeRunStatus.WorkBudgetExceeded,
                     _ => TwoStrokeRunStatus.NumericalFailure
                 };
-                run = new(rpm, status, null, ex.Message, cycle?.Diagnostic, timer.Elapsed.TotalMilliseconds);
+                run = new(rpm, status, null, ex.Message, cycle?.Diagnostic, timer.Elapsed.TotalMilliseconds)
+                { RestartState = (ex as WorkBudgetExceededException)?.MultiRestartState };
             }
             results.Add(run);
             progress?.Report(run);
@@ -68,7 +105,7 @@ public sealed partial class TwoStrokeSimulator
             internal Span<double> Boundary(double[] vector, bool intake) =>
                 vector.AsSpan(offset + Cylinder.dimension + (intake ? 0 : Width), Width);
             internal double Local(double angle) => Cylinder.open + FiringPhases.Wrap(angle - Phase, 360);
-            internal double SegmentStart, PeakP, PeakT, Trapped, TrappedMass, MarkerRemoved, Burned, Error;
+            internal double SegmentStart, PeakP, PeakT, Trapped, TrappedMass, MarkerRemoved, Burned, Error, SupportReactionImpulse;
             internal double PreviousWork = double.NaN, InitialFuel;
             internal bool InitiallyBurning;
             internal double TwoCyclesAgoFuel, TwoCyclesAgoWork = double.NaN;
@@ -92,9 +129,12 @@ public sealed partial class TwoStrokeSimulator
         private int accepted, rejected, steps, cycle;
         private int periodicStreak, continuousCycles;
         private long cellEvaluations;
+        private MultiTwoStrokeRestartState? restartCheckpoint;
         internal TwoStrokeConvergence? Diagnostic { get; private set; }
 
-        internal JointCycle(MultiTwoStrokeConfiguration configuration, int rpm, double initialDensityFactor)
+        internal JointCycle(MultiTwoStrokeConfiguration configuration, int rpm, double initialDensityFactor,
+            double initialThermalFactor,
+            MultiTwoStrokeRestartState? restart = null)
         {
             this.configuration = configuration;
             c = configuration.Cylinder;
@@ -130,7 +170,8 @@ public sealed partial class TwoStrokeSimulator
             {
                 exhaust = new(TwoStrokeDuct.ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), e.JunctionVolumeM3,
                     gas, c.Tail, TwoStrokeDuct.TailMixture(c), 0,
-                    Area(e.Primary.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior);
+                    Area(e.Primary.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior,
+                    radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged);
                 size += exhaust.Dimension;
             }
             y = new double[size]; candidate = new double[size]; before = new double[size];
@@ -147,13 +188,35 @@ public sealed partial class TwoStrokeSimulator
                 if (intake is not null) intake.ScaleInitialGas(Intake(y), initialDensityFactor);
                 if (exhaust is not null) exhaust.ScaleInitialGas(Exhaust(y), initialDensityFactor);
             }
+            if (initialThermalFactor != 1)
+                foreach (var member in members)
+                    member.Cylinder.ScaleInitialGasTemperature(member.State(y), initialThermalFactor);
+            if (restart is not null)
+            {
+                if (restart.State.Length != y.Length + members.Length)
+                    throw new ArgumentException("La dimensión del reinicio conjunto no coincide con la configuración.", nameof(restart));
+                restart.State.AsSpan(0, y.Length).CopyTo(y);
+                cycle = restart.CompletedCycles;
+                accepted = restart.AcceptedSteps;
+                rejected = restart.RejectedSteps;
+                for (int i = 0; i < members.Length; i++)
+                {
+                    members[i].Cylinder.burnFuel = restart.State[y.Length + i];
+                    members[i].Cylinder.burning = members[i].Cylinder.burnFuel > 0;
+                    members[i].Cylinder.ValidateAccepted(members[i].Local(0), members[i].State(y));
+                }
+                if (intake is not null) intake.Validate(Intake(y));
+                if (exhaust is not null) exhaust.Validate(Exhaust(y));
+                restartCheckpoint = restart;
+            }
+            else restartCheckpoint = MakeRestartCheckpoint(cycle);
         }
 
         private Span<double> Intake(double[] vector) => vector.AsSpan(intakeOffset, intake!.Dimension);
         private Span<double> Exhaust(double[] vector) => vector.AsSpan(exhaustOffset, exhaust!.Dimension);
 
         internal MultiTwoStrokePoint Run(bool capture, CancellationToken cancellation, IProgress<string>? activity)
-            => RunBlock(c.Numerics.MaximumCycles, configuration.RequiredVerificationCycles, capture, cancellation, activity) ??
+            => RunBlock(Math.Max(0, c.Numerics.MaximumCycles - cycle), configuration.RequiredVerificationCycles, capture, cancellation, activity) ??
                 throw NoConvergence();
 
         private CycleConvergenceException NoConvergence() =>
@@ -197,6 +260,11 @@ public sealed partial class TwoStrokeSimulator
             foreach (var member in members)
             {
                 member.State(y).Slice(Wc, IntakeOffset - Wc).Clear();
+                if (member.Cylinder.cdFaceNames.Length > 0)
+                    for (int face = 0; face < member.Cylinder.cdFaceNames.Length; face++)
+                        member.State(y).Slice(member.Cylinder.CdExposureOffset +
+                            face * 2 * TwoStrokeSimulator.CdExposureScopeWidth + TwoStrokeSimulator.CdExposureScopeWidth,
+                            TwoStrokeSimulator.CdExposureScopeWidth).Clear();
                 if (member.Cylinder.c.Reed.DynamicLeaf is not null)
                 {
                     var state = member.State(y);
@@ -204,10 +272,13 @@ public sealed partial class TwoStrokeSimulator
                     state[member.Cylinder.ReedImpactDissipationIndex] = 0;
                     state[member.Cylinder.ReedEnergyCorrectionIndex] = 0;
                     state[member.Cylinder.ReedEnergySignedCorrectionIndex] = 0;
+                    state[member.Cylinder.ReedSeatImpulseIndex] = 0;
+                    state[member.Cylinder.ReedStopImpulseIndex] = 0;
                 }
                 member.Boundary(y, true).Clear();
                 member.Boundary(y, false).Clear();
                 member.PeakP = member.PeakT = member.MarkerRemoved = member.Burned = 0;
+                member.SupportReactionImpulse = 0;
                 member.InitiallyBurning = member.Cylinder.burning;
                 member.InitialFuel = member.Cylinder.burnFuel;
                 Array.Clear(member.Chemistry);
@@ -216,7 +287,12 @@ public sealed partial class TwoStrokeSimulator
             intake?.StartCycle(Intake(y));
             exhaust?.StartCycle(Exhaust(y));
             y.CopyTo(before, 0);
+            restartCheckpoint = MakeRestartCheckpoint(cycle - 1);
         }
+
+        private MultiTwoStrokeRestartState MakeRestartCheckpoint(int completedCycles) =>
+            new(MultiTwoStrokeConfiguration.RestartFingerprint(configuration), rpm, configuration.Phases.Values(),
+                completedCycles, (long)accepted + rejected, accepted, rejected, CaptureShootingState());
 
         private void Integrate(bool capture, CancellationToken token)
         {
@@ -228,7 +304,11 @@ public sealed partial class TwoStrokeSimulator
                 while (angle < end - 1e-10)
                 {
                     if ((steps & 31) == 0) token.ThrowIfCancellationRequested();
-                    if (accepted + rejected > 2_000_000) throw new WorkBudgetExceededException("Se agotó el presupuesto de 2.000.000 de intentos de paso acoplados; se conserva el último estado completo.");
+                    if ((long)accepted + rejected >= c.Numerics.EffectiveMaximumStepAttempts)
+                        throw new WorkBudgetExceededException(
+                            $"Se agotó el presupuesto configurable de {c.Numerics.EffectiveMaximumStepAttempts:N0} intentos de paso acoplados; se conserva la última sección EVO completa.",
+                            multiRestartState: restartCheckpoint is null ? null : restartCheckpoint with
+                            { StepAttempts = (long)accepted + rejected, AcceptedSteps = accepted, RejectedSteps = rejected });
                     double time = Rates(angle - start, y, k1, first);
                     if (capture && angle >= nextSample)
                     {
@@ -244,7 +324,7 @@ public sealed partial class TwoStrokeSimulator
                     ModelDomainException? interfaceDomain = null;
                     while (true)
                     {
-                        if (!double.IsFinite(step) || step <= 0 || (step < 1e-7 && step < end - angle))
+                        if (!double.IsFinite(step) || step <= 0 || (step < 1e-10 && step < end - angle))
                         {
                             if (interfaceDomain is not null) throw new ModelDomainException($"Ciclo {cycle}, {angle:F5}°: {interfaceDomain.Message}");
                             throw new NumericalStateException($"Paso conjunto insuficiente en ciclo {cycle}, {angle:F5}°. {lastError}");
@@ -259,14 +339,36 @@ public sealed partial class TwoStrokeSimulator
                                 // Locate every member's event against the same Heun candidate.
                                 // Sequentially shortening `step` makes simultaneous contacts
                                 // depend on member order (e.g. 0.5 then 0.8 incorrectly gives 0.4).
-                                double eventFraction = 1;
+                                bool contactCrossed = false;
                                 foreach (var member in members)
                                 {
-                                    double candidateStep = step;
-                                    if (member.Cylinder.ShortenReedImpact(member.State(y), member.State(candidate), ref candidateStep))
-                                        eventFraction = Math.Min(eventFraction, candidateStep / step);
+                                    if (member.Cylinder.HasReedContactCrossing(member.State(y), member.State(candidate)))
+                                    { contactCrossed = true; break; }
                                 }
-                                if (eventFraction < 1) { step *= eventFraction; rejected++; continue; }
+                                if (contactCrossed)
+                                {
+                                    // Solve the first contact in the same Heun discretization.
+                                    // A linear secant followed by repeated reintegration can converge
+                                    // asymptotically at grazing contact and collapse the accepted step.
+                                    double low = 0, high = step;
+                                    for (int root = 0; root < 16; root++)
+                                    {
+                                        double trial = .5 * (low + high);
+                                        for (int i = 0; i < y.Length; i++) stage[i] = y[i] + trial * k1[i];
+                                        Rates(angle + trial - start, stage, k2, second);
+                                        for (int i = 0; i < y.Length; i++) candidate[i] = y[i] + trial * .5 * (k1[i] + k2[i]);
+                                        bool crossed = false;
+                                        foreach (var member in members)
+                                            if (member.Cylinder.HasReedContactCrossing(member.State(y), member.State(candidate)))
+                                            { crossed = true; break; }
+                                        if (crossed) high = trial; else low = trial;
+                                    }
+                                    step = high;
+                                    for (int i = 0; i < y.Length; i++) stage[i] = y[i] + step * k1[i];
+                                    Rates(angle + step - start, stage, k2, second);
+                                    for (int i = 0; i < y.Length; i++) candidate[i] = y[i] + step * .5 * (k1[i] + k2[i]);
+                                }
+                                if (exhaust is not null) exhaust.CorrectRadiationEnergy(Exhaust(y), Exhaust(candidate));
                                 if (c.Reed.DynamicLeaf is { } energyLeaf)
                                 {
                                     for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)
@@ -297,6 +399,9 @@ public sealed partial class TwoStrokeSimulator
                                     member.Cylinder.ValidateAccepted(member.SegmentStart + angle + step - start, member.State(candidate));
                                 intake?.Validate(Intake(candidate));
                                 exhaust?.Validate(Exhaust(candidate));
+                                for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)
+                                    members[memberIndex].SupportReactionImpulse += step / (12.0 * rpm) *
+                                        (first[memberIndex].SupportReactionForceN + second[memberIndex].SupportReactionForceN);
                                 break;
                             }
                             step = Math.Min(step / 2, .98 * limit);
@@ -359,7 +464,8 @@ public sealed partial class TwoStrokeSimulator
             }
             var a = intake?.Pressures(Intake(y));
             var b = exhaust?.Pressures(Exhaust(y));
-            trace.Add(new(angle, a?.JunctionPa, b?.JunctionPa, a?.TrunkPa, b?.TrunkPa, torque));
+            trace.Add(new(angle, a?.JunctionPa, b?.JunctionPa, a?.TrunkPa, b?.TrunkPa, torque)
+                { RadiatedAcousticPowerW = exhaust?.RadiatedPowerW ?? 0 });
         }
 
         private void ApplyEvent(Member m, double local)
@@ -478,7 +584,10 @@ public sealed partial class TwoStrokeSimulator
             var global = MakeBalance(total, chemistry) with
             {
                 DuctWallHeatJ = results.Sum(r => r.Point.Balance.DuctWallHeatJ) +
-                    (intake is null ? 0 : Intake(y)[^1]) + (exhaust is null ? 0 : Exhaust(y)[^1])
+                    (intake is null ? 0 : intake.WallHeatIntegral(Intake(y))) + (exhaust is null ? 0 : exhaust.WallHeatIntegral(Exhaust(y))),
+                SupportReactionImpulseNs = results.Sum(r => r.Point.Balance.SupportReactionImpulseNs),
+                RadiatedAcousticEnergyJ = exhaust is null ? results.Sum(r => r.Point.Balance.RadiatedAcousticEnergyJ) : exhaust.RadiatedEnergy(Exhaust(y)),
+                AcousticEnergyQuadratureCorrectionJ = exhaust is null ? results.Sum(r => r.Point.Balance.AcousticEnergyQuadratureCorrectionJ) : exhaust.RadiationQuadratureCorrection(Exhaust(y))
             };
             double wsk = results.Sum(r => r.Point.CylinderWorkJ + r.Point.CrankcaseWorkJ);
             double shaftPower = results.Sum(r => r.Point.ShaftPowerW);
@@ -503,14 +612,20 @@ public sealed partial class TwoStrokeSimulator
             delta[gas.Energy] = ub - ua + b[Wc] + b[Wk] + b[Q] - b[OuterH] - b[DuctHeat] +
                 (member.Cylinder.c.Reed.DynamicLeaf is null ? 0 : b[member.Cylinder.ReedDissipationIndex] + b[member.Cylinder.ReedImpactDissipationIndex]);
             delta[gas.Tag] = tb - ta + member.MarkerRemoved - b[OuterTag];
-            var balance = MakeBalance(delta, member.Chemistry) with { DuctWallHeatJ = b[DuctHeat] };
+            var balance = MakeBalance(delta, member.Chemistry) with
+            {
+                DuctWallHeatJ = b[DuctHeat],
+                SupportReactionImpulseNs = member.SupportReactionImpulse
+            };
             return member.Cylinder.c.Reed.DynamicLeaf is null ? balance : balance with
             {
                 ReedDissipatedEnergyJ = b[member.Cylinder.ReedDissipationIndex] + b[member.Cylinder.ReedImpactDissipationIndex],
                 ReedViscousDissipationJ = b[member.Cylinder.ReedDissipationIndex],
                 ReedImpactDissipationJ = b[member.Cylinder.ReedImpactDissipationIndex],
                 ReedEnergyProjectionJ = b[member.Cylinder.ReedEnergyCorrectionIndex],
-                ReedEnergyProjectionSignedJ = b[member.Cylinder.ReedEnergySignedCorrectionIndex]
+                ReedEnergyProjectionSignedJ = b[member.Cylinder.ReedEnergySignedCorrectionIndex],
+                ReedSeatImpulseNs = b[member.Cylinder.ReedSeatImpulseIndex],
+                ReedStopImpulseNs = b[member.Cylinder.ReedStopImpulseIndex]
             };
         }
 
@@ -564,7 +679,8 @@ public sealed partial class TwoStrokeSimulator
                 s[Delivered], s[TransferReturn], m.Trapped, s[Short], s[ExhaustReturn], s[Delivered] / reference,
                 supplied > 0 ? m.Trapped / supplied : null, m.Trapped / m.TrappedMass, m.Trapped / reference,
                 m.TrappedMass - m.Trapped, m.Composition, m.Residual, m.PeakP, m.PeakT, cycle, steps, accepted, rejected,
-                m.Error, balance, Array.AsReadOnly(m.Trace.ToArray()));
+                m.Error, balance, Array.AsReadOnly(m.Trace.ToArray()))
+            { CdExposure = m.Cylinder.BuildCdExposure(s) };
         }
     }
 }

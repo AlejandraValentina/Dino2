@@ -98,6 +98,8 @@ public static partial class TwoStrokeFiles
         {
             if (!Enum.IsDefined(run.Status) || (run.Point is not null) != (run.Status == TwoStrokeRunStatus.Periodic))
                 throw new InvalidDataException("Estado de periodicidad inválido.");
+            if (run.RestartState is { } restart && !restart.IsCompatible(c, run.Rpm))
+                throw new InvalidDataException("El estado de reinicio de red no corresponde a su configuración y fases.");
             if (run.Point is not { } p) continue;
             if (p.Rpm != run.Rpm || run.Convergence is null || p.Balance is null || p.Cycle is null ||
                 p.Cylinders is null || p.Cylinders.Count != c.Phases.Count ||
@@ -127,11 +129,11 @@ public static partial class TwoStrokeFiles
         using var csv = File.CreateText(path);
         MultiMetadata(csv, curve.Configuration);
         CsvProvenance(csv, curve.Provenance, "provenance");
-        csv.WriteLine("rpm,status,indicated_power_W,shaft_power_W,indicated_torque_Nm,shaft_torque_Nm,imep_Pa,bmep_Pa,bsfc_g_kWh,cycles,periodic_error,mass_error_kg,energy_error_J,maximum_interface_species_error_kg,maximum_interface_energy_error_J,elapsed_ms,cell_evaluations,detail");
+        csv.WriteLine("rpm,status,indicated_power_W,shaft_power_W,indicated_torque_Nm,shaft_torque_Nm,imep_Pa,bmep_Pa,bsfc_g_kWh,cycles,periodic_error,mass_error_kg,energy_error_J,radiated_acoustic_energy_J,acoustic_energy_quadrature_correction_J,maximum_interface_species_error_kg,maximum_interface_energy_error_J,elapsed_ms,cell_evaluations,detail");
         foreach (var r in curve.Runs)
         {
             var p = r.Point;
-            csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{r.Status},{p?.IndicatedPowerW:R},{p?.ShaftPowerW:R},{p?.IndicatedTorqueNm:R},{p?.ShaftTorqueNm:R},{p?.ImepPa:R},{p?.BmepPa:R},{p?.BsfcGPerKwh:R},{r.Convergence?.Cycles},{r.Convergence?.Residual:R},{p?.Balance.MassKg:R},{p?.Balance.EnergyJ:R},{p?.MaximumInterfaceSpeciesKg:R},{p?.MaximumInterfaceEnergyJ:R},{r.Milliseconds:R},{p?.CellEvaluations},{Quote(r.Failure ?? "")}"));
+            csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{r.Status},{p?.IndicatedPowerW:R},{p?.ShaftPowerW:R},{p?.IndicatedTorqueNm:R},{p?.ShaftTorqueNm:R},{p?.ImepPa:R},{p?.BmepPa:R},{p?.BsfcGPerKwh:R},{r.Convergence?.Cycles},{r.Convergence?.Residual:R},{p?.Balance.MassKg:R},{p?.Balance.EnergyJ:R},{p?.Balance.RadiatedAcousticEnergyJ:R},{p?.Balance.AcousticEnergyQuadratureCorrectionJ:R},{p?.MaximumInterfaceSpeciesKg:R},{p?.MaximumInterfaceEnergyJ:R},{r.Milliseconds:R},{p?.CellEvaluations},{Quote(r.Failure ?? "")}"));
         }
     }
 
@@ -145,7 +147,7 @@ public static partial class TwoStrokeFiles
         csv.Write("rpm,cylinder,phase_deg,angle_from_cylinder1_EVO_deg,p_cylinder_Pa,t_cylinder_K,p_crankcase_Pa,t_crankcase_K,p_intake_port_Pa,p_exhaust_port_Pa,p_intake_junction_Pa,p_exhaust_junction_Pa,p_intake_trunk_Pa,p_exhaust_trunk_Pa,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,fresh_cylinder_kg,mass_cylinder_kg,indicated_gas_torque_Nm");
         bool access = curve.Configuration.Cylinder.Scavenging?.ExhaustJetAccess > 0;
         if (zoned) csv.Write(",jet_mass_kg,jet_temperature_k");
-        csv.WriteLine(access ? ",jet_fresh_exhaust_kg_s" : "");
+        csv.WriteLine(access ? ",jet_fresh_exhaust_kg_s,radiated_acoustic_power_W,cd_face_diagnostics_json" : ",radiated_acoustic_power_W,cd_face_diagnostics_json");
         foreach (var member in p.Cylinders)
             for (int i = 0; i < p.Cycle.Count; i++)
             {
@@ -153,7 +155,8 @@ public static partial class TwoStrokeFiles
                 var m = p.Cycle[i];
                 csv.Write(FormattableString.Invariant($"{rpm},{member.Number},{member.PhaseDeg:R},{m.AngleDeg:R},{z.CylinderPressurePa:R},{z.CylinderTemperatureK:R},{z.CrankcasePressurePa:R},{z.CrankcaseTemperatureK:R},{z.IntakeValvePressurePa:R},{z.ExhaustPortPressurePa:R},{m.IntakeJunctionPa:R},{m.ExhaustJunctionPa:R},{m.IntakeTrunkPa:R},{m.ExhaustTrunkPa:R},{z.ReedKgPerS:R},{z.TransferKgPerS:R},{z.ExhaustOutKgPerS:R},{z.FreshCylinderKg:R},{z.CylinderMassKg:R},{m.GasTorqueNm:R}"));
                 if (zoned) csv.Write(FormattableString.Invariant($",{z.JetMassKg:R},{z.JetTemperatureK:R}"));
-                csv.WriteLine(access ? FormattableString.Invariant($",{z.JetFreshExhaustKgPerS:R}") : "");
+                csv.WriteLine(access ? FormattableString.Invariant($",{z.JetFreshExhaustKgPerS:R},{m.RadiatedAcousticPowerW:R},{Quote(z.CdFacesJson ?? "[]")}") :
+                    FormattableString.Invariant($",{m.RadiatedAcousticPowerW:R},{Quote(z.CdFacesJson ?? "[]")}"));
             }
     }
 
@@ -162,12 +165,12 @@ public static partial class TwoStrokeFiles
         using var csv = File.CreateText(path);
         MultiMetadata(csv, curve.Configuration);
         CsvProvenance(csv, curve.Provenance, "provenance");
-        csv.WriteLine("rpm,cylinder,phase_deg,indicated_power_W,shaft_power_W,cylinder_work_J,crankcase_work_J,wall_heat_J,delivery_ratio,trapping_efficiency,scavenging_efficiency,charging_efficiency,fresh_delivered_kg,fresh_trapped_kg,fresh_exhaust_out_kg,fresh_exhaust_return_kg,residual_kg,p_peak_Pa,periodic_error");
+        csv.WriteLine("rpm,cylinder,phase_deg,indicated_power_W,shaft_power_W,cylinder_work_J,crankcase_work_J,wall_heat_J,delivery_ratio,trapping_efficiency,scavenging_efficiency,charging_efficiency,fresh_delivered_kg,fresh_trapped_kg,fresh_exhaust_out_kg,fresh_exhaust_return_kg,residual_kg,p_peak_Pa,periodic_error,cd_exposure_json");
         foreach (var r in curve.Runs)
             foreach (var member in r.Point?.Cylinders ?? [])
             {
                 var p = member.Point;
-                csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{member.Number},{member.PhaseDeg:R},{p.IndicatedPowerW:R},{p.ShaftPowerW:R},{p.CylinderWorkJ:R},{p.CrankcaseWorkJ:R},{p.WallHeatJ:R},{p.DeliveryRatio:R},{p.TrappingEfficiency:R},{p.ScavengingEfficiency:R},{p.ChargingEfficiency:R},{p.FreshDeliveredKg:R},{p.FreshTrappedKg:R},{p.FreshExhaustOutKg:R},{p.FreshExhaustReturnKg:R},{p.ResidualMassKg:R},{p.PeakPressurePa:R},{p.PeriodicError:R}"));
+                csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{member.Number},{member.PhaseDeg:R},{p.IndicatedPowerW:R},{p.ShaftPowerW:R},{p.CylinderWorkJ:R},{p.CrankcaseWorkJ:R},{p.WallHeatJ:R},{p.DeliveryRatio:R},{p.TrappingEfficiency:R},{p.ScavengingEfficiency:R},{p.ChargingEfficiency:R},{p.FreshDeliveredKg:R},{p.FreshTrappedKg:R},{p.FreshExhaustOutKg:R},{p.FreshExhaustReturnKg:R},{p.ResidualMassKg:R},{p.PeakPressurePa:R},{p.PeriodicError:R},{Quote(JsonSerializer.Serialize(p.CdExposure, new JsonSerializerOptions(Json) { WriteIndented = false }))}"));
             }
     }
 

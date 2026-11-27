@@ -1,0 +1,8 @@
+n=1, rpm=5000, P=2067.52102, cycles=51, ms=3597
+n=2, a=False, e=False, rpm=5000, Periodic, cycles=51, error=2.9585E-05, dominant=cilindro 2 · escape · celda 13 · energía, W=4134.8372, Mass=1.3184E-018, U=9.0949E-013, marker=1.0368E-018, eval=7795128, ms=6633, bytes=21489576,
+n=2, a=True, e=True, rpm=5000, Periodic, cycles=53, error=0.00012606, dominant=colector y expansión común, W=3794.68744, Mass=1.6271E-018, U=-1.4255E-012, marker=-1.1045E-018, eval=8589064, ms=7190, bytes=21999640,
+n=3, a=False, e=False, rpm=5000, Periodic, cycles=52, error=3.0597E-05, dominant=cilindro 3 · escape · celda 13 · energía, W=6202.31618, Mass=1.3563E-018, U=1.1937E-012, marker=-2.7105E-020, eval=12183996, ms=10224, bytes=31137440,
+n=3, a=True, e=True, rpm=5000, Periodic, cycles=47, error=0.00010961, dominant=colector y expansión común, W=4998.32701, Mass=7.2422E-019, U=6.6347E-013, marker=2.7444E-019, eval=9814896, ms=8467, bytes=29524664,
+n=4, a=False, e=False, rpm=5000, Periodic, cycles=52, error=2.9867E-05, dominant=cilindro 4 · escape · celda 12 · energía, W=8269.6976, Mass=3.4647E-018, U=1.3074E-012, marker=-3.9302E-019, eval=16367120, ms=13765, bytes=41708432,
+n=4, a=True, e=True, rpm=5000, Periodic, cycles=46, error=0.00010117, dominant=colector y expansión común, W=5142.71013, Mass=-1.0563E-018, U=-3.2685E-013, marker=9.4868E-020, eval=11622152, ms=10015, bytes=38264336,
+PASS límites aislados, redes compartidas, balances, fases, periodicidad y cancelación 2T.

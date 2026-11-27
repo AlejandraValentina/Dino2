@@ -2,6 +2,8 @@ using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Thermochemistry;
 using System.Text.Json.Serialization;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -176,6 +178,7 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
     internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
 }
 public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
+public enum CdMapPolicy { Exploratory, Certified }
 public sealed record TwoStrokeScavenging(double JetMixingTimeS)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -185,6 +188,17 @@ public sealed record TwoStrokeScavenging(double JetMixingTimeS)
 public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, double PeriodicTolerance,
     int MaximumCycles, DuctScheme Scheme) : IJsonOnDeserializing
 {
+    /// <summary>Maximum attempted angular steps per simulation, counting accepted and rejected attempts.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long MaximumStepAttempts { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public CdMapPolicy CdPolicy { get; init; } = CdMapPolicy.Exploratory;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RadiatingExhaust { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RadiationFlanged { get; init; }
+    [JsonIgnore]
+    public long EffectiveMaximumStepAttempts => MaximumStepAttempts == 0 ? 2_000_000 : MaximumStepAttempts;
     private ExteriorBoundary exterior = ExteriorBoundary.PressureReservoir;
     public ExteriorBoundary Exterior { get => exterior; init => exterior = value; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -204,6 +218,15 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     TwoStrokeCombustion Combustion, ThermalBoundary Thermal, MechanicalLosses Friction,
     RpmRange Speeds, TwoStrokeNumerics Numerics)
 {
+    public static string RestartFingerprint(TwoStrokeConfiguration configuration)
+    {
+        var physical = configuration with
+        {
+            Numerics = configuration.Numerics with { MaximumCycles = 2000, MaximumStepAttempts = 0 }
+        };
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(physical)));
+    }
+
     public const string ModelId = "two-stroke-reed-expansion-isooctane-v1";
     public const string NumericalRevision = "two-stroke-ssprk2-passive-limiter-v2";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -214,6 +237,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public double ReedWorkLengthM { get; init; }
     [JsonIgnore]
     public string Stage15BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
+        (Numerics.CdPolicy == CdMapPolicy.Certified ? "-cd-certified-v1" : "") +
+        (Numerics.RadiatingExhaust ? "-radiating-exhaust-lowka-v1" : "") +
         (IndependentTransfers is null ? "" : "-transfer-1d-faces-v2") +
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
@@ -366,7 +391,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Numerics.MaximumStepDeg, .02, 3, "Paso angular");
         Check(Numerics.Courant, .05, .5, "CFL");
         Check(Numerics.PeriodicTolerance, 1e-8, .001, "Tolerancia periódica");
-        if (Numerics.MaximumCycles is < 3 or > 2000 || !Enum.IsDefined(Numerics.Scheme) ||
+        if (Numerics.MaximumCycles is < 3 or > 2000 ||
+            (Numerics.MaximumStepAttempts != 0 && Numerics.MaximumStepAttempts is < 1 or > 100_000_000) ||
+            !Enum.IsDefined(Numerics.CdPolicy) || !Enum.IsDefined(Numerics.Scheme) ||
             !Enum.IsDefined(Numerics.Exterior) || !Enum.IsDefined(Numerics.Integrator))
             throw new ArgumentException("Se requieren de 3 a 2000 ciclos y un esquema 1D válido.");
         if (Speeds.Start < 500 || Speeds.End > 10000 || Speeds.End < Speeds.Start || Speeds.Step is < 1 or > 10000 ||

@@ -2,6 +2,8 @@ using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
 using System.Text.Json.Serialization;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -10,6 +12,20 @@ public sealed record TwoStrokeSharedExhaust(DuctGeometry Primary, double Junctio
 public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder, FiringPhases Phases,
     ManifoldSide? SharedIntake = null, TwoStrokeSharedExhaust? SharedExhaust = null)
 {
+    public static string RestartFingerprint(MultiTwoStrokeConfiguration configuration)
+    {
+        var normalized = configuration with
+        {
+            Cylinder = configuration.Cylinder with
+            {
+                Numerics = configuration.Cylinder.Numerics with { MaximumCycles = 2000, MaximumStepAttempts = 0 }
+            },
+            AcceleratePeriodicity = false,
+            PeriodicVerificationCycles = 2
+        };
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(normalized)));
+    }
+
     public const string ModelId = "two-stroke-inline-reed-expansion-isooctane-v1";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AcceleratePeriodicity { get; init; }
@@ -61,7 +77,10 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
 }
 
 public readonly record struct MultiTwoStrokeSample(double AngleDeg, double? IntakeJunctionPa, double? ExhaustJunctionPa,
-    double? IntakeTrunkPa, double? ExhaustTrunkPa, double GasTorqueNm);
+    double? IntakeTrunkPa, double? ExhaustTrunkPa, double GasTorqueNm)
+{
+    public double RadiatedAcousticPowerW { get; init; }
+}
 
 public sealed record MultiTwoStrokeCylinder(int Number, double PhaseDeg, TwoStrokePoint Point);
 
@@ -71,7 +90,10 @@ public sealed record MultiTwoStrokePoint(int Rpm, double IndicatedPowerW, double
     TwoStrokeBalance Balance, double MaximumInterfaceSpeciesKg, double MaximumInterfaceEnergyJ, long CellEvaluations);
 
 public sealed record MultiTwoStrokeRun(int Rpm, TwoStrokeRunStatus Status, MultiTwoStrokePoint? Point, string? Failure,
-    TwoStrokeConvergence? Convergence, double Milliseconds);
+    TwoStrokeConvergence? Convergence, double Milliseconds)
+{
+    public MultiTwoStrokeRestartState? RestartState { get; init; }
+}
 
 public sealed record MultiTwoStrokeSweep(MultiTwoStrokeConfiguration Configuration, IReadOnlyList<MultiTwoStrokeRun> Runs)
 {

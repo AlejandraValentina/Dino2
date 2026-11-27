@@ -29,7 +29,7 @@ public sealed partial class TwoStrokeSimulator
 
         var jet = new ScavengingZoneState(jetSpecies, y[JetEnergyIndex], jetMarker);
         var bulk = new ScavengingZoneState(bulkSpecies, y[Uc] - y[JetEnergyIndex], bulkMarker);
-        if (bulk.MassKg <= ScavengingZones.DormantZoneMassThresholdKg)
+        if (bulk.MassKg <= 0)
             throw new ModelDomainException("El cierre jet–masa requiere inventario activo en el donante de retorno y escape.");
         var closure = ScavengingZones.ClosePressure(jet, bulk, volume);
         return new(jet, bulk, closure);

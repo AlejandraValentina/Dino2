@@ -3,6 +3,7 @@ using Dino2.Core.Multicylinder;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.TwoStroke;
 using Dino2.Core.Studies;
+using Dino2.Storage;
 
 internal static class Stage10Checks
 {
@@ -72,10 +73,19 @@ internal static class Stage10Checks
                 Require(leafTrace.Length > 100 && leafTrace.All(lift => lift >= -1e-12 && lift <= .002 + 1e-12),
                     "dynamic reed contact bounds hold in every accepted multi-cylinder trace sample");
                 Require(member.Point.Balance.ReedDissipatedEnergyJ >= 0 &&
-                    double.IsFinite(member.Point.Balance.ReedEnergyProjectionJ), "dynamic reed losses are reported per cylinder");
+                    double.IsFinite(member.Point.Balance.ReedEnergyProjectionJ) &&
+                    member.Point.Balance.ReedSeatImpulseNs >= 0 && member.Point.Balance.ReedStopImpulseNs >= 0 &&
+                    member.Point.Trace.All(sample => sample.ReedSeatImpulseNs >= 0 && sample.ReedStopImpulseNs >= 0),
+                    "dynamic reed losses and unilateral event impulses are reported per cylinder");
+                Require(double.IsFinite(member.Point.Balance.SupportReactionImpulseNs) &&
+                    member.Point.Trace.All(sample => double.IsFinite(sample.SupportReactionForceN)),
+                    "duct and transfer support reactions are finite and cycle-integrated per cylinder");
                 Console.WriteLine($"DYNAMIC_REED cylinder={member.Number}; phase={member.PhaseDeg:F1} deg; " +
                     $"lift_max={leafTrace.Max():E6} m; viscous={member.Point.Balance.ReedViscousDissipationJ:E6} J; " +
                     $"impact={member.Point.Balance.ReedImpactDissipationJ:E6} J; " +
+                    $"seat_impulse={member.Point.Balance.ReedSeatImpulseNs:E6} N·s; " +
+                    $"stop_impulse={member.Point.Balance.ReedStopImpulseNs:E6} N·s; " +
+                    $"support_reaction_impulse={member.Point.Balance.SupportReactionImpulseNs:E6} N·s; " +
                     $"energy_projection={member.Point.Balance.ReedEnergyProjectionJ:E6} J; " +
                     $"energy_residual={member.Point.Balance.EnergyJ:E3} J");
             }
@@ -193,6 +203,53 @@ internal static class Stage10Checks
         shortRun = shortRun with { Cylinder = shortRun.Cylinder with { Numerics = shortRun.Cylinder.Numerics with { MaximumCycles = 3 } } };
         Require(TwoStrokeSimulator.Sweep(shortRun).Runs.Single() is { Status: TwoStrokeRunStatus.NonConverged, Point: null },
             "Ausencia de periodicidad sin curva aparente");
+        var budgetRun = At() with
+        {
+            Cylinder = At().Cylinder with { Numerics = At().Cylinder.Numerics with { MaximumStepAttempts = 1 } }
+        };
+        var exhausted = TwoStrokeSimulator.Sweep(budgetRun).Runs.Single();
+        Require(exhausted.Status == TwoStrokeRunStatus.WorkBudgetExceeded &&
+            exhausted.RestartState is { CompletedCycles: 0, StepAttempts: 1 },
+            "el agotamiento guarda un punto EVO reiniciable y su costo");
+        string restartFile = Path.Combine(Path.GetTempPath(), $"dino2-multi-restart-{Guid.NewGuid():N}.json");
+        TwoStrokeFiles.SaveMultiRestart(restartFile, exhausted.RestartState!);
+        var persistedNetworkRestart = TwoStrokeFiles.LoadMultiRestart(restartFile);
+        File.Delete(restartFile);
+        var resumed = TwoStrokeSimulator.Resume(At(), persistedNetworkRestart, false);
+        Require(resumed.Status == TwoStrokeRunStatus.Periodic && resumed.Point is not null,
+            "el reinicio conjunto compatible termina la misma campaña física");
+        var radiatingBudget = At() with
+        {
+            Cylinder = At().Cylinder with
+            {
+                Numerics = At().Cylinder.Numerics with { MaximumStepAttempts = 1, RadiatingExhaust = true, RadiationFlanged = true }
+            }
+        };
+        var radiatingExhausted = TwoStrokeSimulator.Sweep(radiatingBudget, trace: false).Runs.Single();
+        var acousticRestart = radiatingExhausted.RestartState ?? throw new Exception("Restart acústico no publicado.");
+        Require(radiatingExhausted.Status == TwoStrokeRunStatus.WorkBudgetExceeded &&
+            acousticRestart is { CompletedCycles: 0, StepAttempts: 1 },
+            "frontera acústica habilitada conserva una sección EVO al consumir el presupuesto");
+        string acousticRestartFile = Path.Combine(Path.GetTempPath(), $"dino2-acoustic-restart-{Guid.NewGuid():N}.json");
+        TwoStrokeFiles.SaveMultiRestart(acousticRestartFile, acousticRestart);
+        var acousticReloaded = TwoStrokeFiles.LoadMultiRestart(acousticRestartFile);
+        File.Delete(acousticRestartFile);
+        Require(acousticReloaded.IsCompatible(radiatingBudget, 5000) &&
+            acousticReloaded.State.SequenceEqual(acousticRestart.State),
+            "estado completo de memoria acústica y carga se persiste sin alterar sus componentes");
+        var acousticResumed = TwoStrokeSimulator.Resume(radiatingBudget with
+        {
+            Cylinder = radiatingBudget.Cylinder with { Numerics = radiatingBudget.Cylinder.Numerics with { MaximumStepAttempts = 0 } }
+        }, acousticReloaded, false);
+        Require(acousticResumed.Status == TwoStrokeRunStatus.OutsideDomain && acousticResumed.Failure?.Contains("Onda incidente", StringComparison.Ordinal) == true,
+            "reinicio acústico retoma la misma física y devuelve el diagnóstico de dominio sin desactivar la carga");
+        try
+        {
+            var incompatible = At() with { SharedExhaust = At().SharedExhaust! with { JunctionVolumeM3 = .0008 } };
+            _ = TwoStrokeSimulator.Resume(incompatible, exhausted.RestartState!, false);
+            throw new Exception("Reinicio con red incompatible aceptado.");
+        }
+        catch (ArgumentException) { }
         try { TwoStrokeSimulator.Sweep(shortRun, cancellation: new CancellationToken(true)); throw new Exception("Cancelación ignorada."); }
         catch (OperationCanceledException) { }
         Console.WriteLine("PASS límites aislados, redes compartidas, balances, fases, periodicidad y cancelación 2T.");

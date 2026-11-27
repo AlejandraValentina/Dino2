@@ -100,6 +100,41 @@ public static class SpeciesThermodynamics
         for (int i = 0; i < masses.Length; i++) enthalpy += masses[i] * H(i, temperature);
         return enthalpy / TotalMass(masses);
     }
+    /// <summary>Frozen-composition ideal-mixture entropy, up to the common pressure reference.</summary>
+    public static double FrozenEntropy(ReadOnlySpan<double> massFractions, double temperatureK, double pressurePa)
+    {
+        if (massFractions.Length != ExtendedCount || !(temperatureK > 0 && pressurePa > 0) ||
+            !double.IsFinite(temperatureK + pressurePa)) throw new ArgumentException("Estado de entropía congelada inválido.");
+        double fractionSum = 0, gasConstant = 0, standardEntropy = 0;
+        for (int i = 0; i < massFractions.Length; i++)
+        {
+            double fraction = massFractions[i];
+            if (!double.IsFinite(fraction) || fraction < 0) throw new ArgumentException("Composición congelada inválida.");
+            fractionSum += fraction;
+            var species = SpeciesData.All[i];
+            gasConstant += fraction * species.R;
+            standardEntropy += fraction * species.R *
+                (species.H(temperatureK) / (species.R * temperatureK) - species.GibbsOverRT(temperatureK, Math.Log(temperatureK)));
+        }
+        if (Math.Abs(fractionSum - 1) > 1e-8 || !(gasConstant > 0))
+            throw new ArgumentException("Las fracciones congeladas deben sumar uno.");
+        return standardEntropy - gasConstant * Math.Log(pressurePa);
+    }
+
+    internal static double IsentropicTemperatureAtPressure(ReadOnlySpan<double> fractions, double referenceTemperatureK,
+        double referencePressurePa, double pressurePa)
+    {
+        double target = FrozenEntropy(fractions, referenceTemperatureK, referencePressurePa);
+        double lo = PortThermodynamics.MinimumTemperature, hi = PortThermodynamics.MaximumTemperature;
+        double slo = FrozenEntropy(fractions, lo, pressurePa), shi = FrozenEntropy(fractions, hi, pressurePa);
+        if (target < slo || target > shi) throw new ModelDomainException("La isentrope congelada sale de 200–6000 K.");
+        for (int i = 0; i < 64; i++)
+        {
+            double mid = .5 * (lo + hi);
+            if (FrozenEntropy(fractions, mid, pressurePa) < target) lo = mid; else hi = mid;
+        }
+        return .5 * (lo + hi);
+    }
     public static double Gamma(ReadOnlySpan<double> masses, double temperature)
     {
         double cp = 0, cv = 0;
@@ -113,7 +148,7 @@ public static class SpeciesThermodynamics
     public static double Temperature(ReadOnlySpan<double> masses, double energy, double initialTemperature = 1000)
     {
         double mass = TotalMass(masses);
-        if (!double.IsFinite(mass) || mass <= 1e-10) throw new NumericalStateException("Masa reactiva no positiva.");
+        if (!double.IsFinite(mass) || mass <= 0) throw new NumericalStateException("Masa reactiva no positiva.");
         for (int i = 0; i < masses.Length; i++)
             if (!double.IsFinite(masses[i]) || masses[i] < -1e-13)
                 throw new NumericalStateException("Masa de especie negativa fuera de tolerancia de redondeo.");

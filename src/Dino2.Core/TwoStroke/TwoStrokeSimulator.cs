@@ -1,6 +1,7 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Thermochemistry;
+using System.Text.Json;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -18,6 +19,10 @@ public sealed partial class TwoStrokeSimulator
     private readonly GasEquation gas = new(N);
     private readonly TwoStrokeDuct inlet, outlet;
     private readonly double[] freshMixture;
+    private readonly string[] cdFaceNames;
+    internal bool HasRadiatingExhaust { get; }
+    private const int CdExposureScopeWidth = 5;
+    private int CdExposureOffset => RadiationStateIndex + (HasRadiatingExhaust ? 4 : 0);
     private readonly int rpm, outletOffset, dimension;
     private readonly int transferOffset;
     private readonly TransferDuctMeshSet? transferDucts;
@@ -27,8 +32,14 @@ public sealed partial class TwoStrokeSimulator
     private int ReedImpactDissipationIndex => ReedDissipationIndex + 1;
     private int ReedEnergyCorrectionIndex => ReedImpactDissipationIndex + 1;
     private int ReedEnergySignedCorrectionIndex => ReedEnergyCorrectionIndex + 1;
-    private int JetOffset => ReedLiftIndex + (c.Reed.DynamicLeaf is null ? 0 : 6);
+    private int ReedSeatImpulseIndex => ReedEnergySignedCorrectionIndex + 1;
+    private int ReedStopImpulseIndex => ReedSeatImpulseIndex + 1;
+    private int JetOffset => ReedLiftIndex + (c.Reed.DynamicLeaf is null ? 0 : 8);
     private int JetEnergyIndex => JetOffset + 2 * N;
+    private int RadiationStateIndex => JetOffset + (c.Scavenging is null ? 0 : 2 * N + 1);
+    private int RadiationEnergyIndex => RadiationStateIndex + 1;
+    private int RadiationFluxEnergyIndex => RadiationStateIndex + 2;
+    private int RadiationCorrectionIndex => RadiationStateIndex + 3;
     private readonly double dps, clearance, pistonArea, meanSpeed, open, close, soc, duration;
     private readonly double[] events;
     private double burnFuel;
@@ -40,6 +51,8 @@ public sealed partial class TwoStrokeSimulator
         c = configuration;
         this.profile = profile;
         this.rpm = rpm;
+        HasRadiatingExhaust = c.Numerics.RadiatingExhaust && exhaustPrimary is null;
+        cdFaceNames = MapFaceNames(c);
         dps = 6 * rpm;
         meanSpeed = 2 * c.Geometry.StrokeM * rpm / 60;
         clearance = TwoStrokeGeometry.Clearance(c.Geometry);
@@ -54,8 +67,9 @@ public sealed partial class TwoStrokeSimulator
         outletOffset = IntakeOffset + inlet.Size;
         transferOffset = outletOffset + outlet.Size;
         transferDucts = c.IndependentTransfers is null ? null :
-            new TransferDuctMeshSet(c.IndependentTransfers, gas, c.Numerics.Scheme, transferOffset, c.Geometry, c.Transfer);
-        dimension = JetOffset + (c.Scavenging is null ? 0 : 2 * N + 1);
+            new TransferDuctMeshSet(c.IndependentTransfers, gas, c.Numerics.Scheme, transferOffset, c.Geometry, c.Transfer,
+                c.Numerics.CdPolicy == CdMapPolicy.Certified);
+        dimension = CdExposureOffset + cdFaceNames.Length * 2 * CdExposureScopeWidth;
         var breaks = new List<double> { open, close, soc, soc + duration, open + 360 };
         foreach (var port in new[] { c.Exhaust, c.Transfer })
         {
@@ -91,6 +105,45 @@ public sealed partial class TwoStrokeSimulator
     }
 
     private static double[] Extended(double[] fractions) => [.. fractions, 0, 0];
+
+    private static string[] MapFaceNames(TwoStrokeConfiguration configuration)
+    {
+        var names = new List<string>();
+        if (configuration.Reed.DischargeMap is not null || configuration.Reed.ReverseDischargeMap is not null) names.Add("reed");
+        if (configuration.Exhaust.DischargeMap is not null || configuration.Exhaust.ReverseDischargeMap is not null) names.Add("exhaust");
+        if (configuration.IndependentTransfers is { } transfers)
+            for (int i = 0; i < transfers.Paths.Count; i++)
+            {
+                var path = transfers.Paths[i];
+                if (path.CrankcaseFace?.PortsV4DischargeMap is not null || path.CrankcaseFace?.PortsV4ReverseDischargeMap is not null)
+                    names.Add($"transfer[{i + 1}].crankcase");
+                if (path.CylinderFace?.PortsV4DischargeMap is not null || path.CylinderFace?.PortsV4ReverseDischargeMap is not null)
+                    names.Add($"transfer[{i + 1}].cylinder");
+            }
+        return names.ToArray();
+    }
+
+    private IReadOnlyList<TwoStrokeCdExposure>? BuildCdExposure(ReadOnlySpan<double> state)
+    {
+        if (cdFaceNames.Length == 0) return null;
+        var values = new TwoStrokeCdExposure[cdFaceNames.Length];
+        for (int face = 0; face < cdFaceNames.Length; face++)
+        {
+            int lifetime = CdExposureOffset + face * 2 * CdExposureScopeWidth;
+            int cycle = lifetime + CdExposureScopeWidth;
+            double cycleDeficit = state[cycle], cycleFlow = state[cycle + 1], cycleSeconds = state[cycle + 2];
+            double lifeDeficit = state[lifetime], lifeFlow = state[lifetime + 1], lifeSeconds = state[lifetime + 2];
+            double cycleUnverified = state[cycle + 3], lifeUnverified = state[lifetime + 3];
+            double preperiodSeconds = Math.Max(0, lifeSeconds - cycleSeconds);
+            double preperiodPhaseMoment = state[lifetime + 4] - state[cycle + 4];
+            values[face] = new(cdFaceNames[face], Math.Max(0, lifeDeficit - cycleDeficit), cycleDeficit,
+                Math.Max(0, lifeFlow - cycleFlow), cycleFlow, preperiodSeconds, cycleSeconds,
+                Math.Max(0, lifeUnverified - cycleUnverified), cycleUnverified,
+                preperiodSeconds > 0 ? preperiodPhaseMoment / preperiodSeconds : 0,
+                cycleSeconds > 0 ? state[cycle + 4] / cycleSeconds : 0);
+        }
+        return Array.AsReadOnly(values);
+    }
 
     private void Initialize(Span<double> y) => Initialize(y, open);
 
@@ -195,7 +248,8 @@ public sealed partial class TwoStrokeSimulator
         if (mappedReed && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
             throw new InvalidOperationException("El mapa Cd de láminas requiere la interfaz de presión ports-v4.");
         double dtI = inlet.Rates(y.Slice(IntakeOffset, inlet.Size), rate.Slice(IntakeOffset, inlet.Size), k,
-            caseDonor, 0, c.Reed, outerIntake, reedFlux, out double pReed, out double intakeHeat, out var reedMapTrace, intakeBoundary,
+            caseDonor, 0, c.Reed, outerIntake, reedFlux, out double pReed, out double intakeHeat, out double intakeSupportReaction,
+            0, out _, out _, out _, out var reedMapTrace, intakeBoundary,
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex],
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedVelocityIndex], mappedReed: mappedReed ? c.Reed : null);
         bool mappedExhaust = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null;
@@ -203,14 +257,18 @@ public sealed partial class TwoStrokeSimulator
             throw new InvalidOperationException("El mapa Cd del escape 2T requiere la interfaz de presión ports-v4.");
         double exhaustOpeningArea = mappedExhaust ? c.Exhaust.GeometricArea(travel) : c.Exhaust.Area(travel);
         double dtE = outlet.Rates(y[outletOffset..], rate[outletOffset..], e, cylinderDonor,
-            exhaustOpeningArea, null, outerExhaust, exhaustFlux, out double pExhaust, out double exhaustHeat, out var exhaustMapTrace, exhaustBoundary,
+            exhaustOpeningArea, null, outerExhaust, exhaustFlux, out double pExhaust, out double exhaustHeat, out double exhaustSupportReaction,
+            HasRadiatingExhaust ? y[RadiationStateIndex] : 0,
+            out double radiationStateRate, out double radiatedPower,
+            out double acousticPowerOut,
+            out var exhaustMapTrace, exhaustBoundary,
             mappedPort: mappedExhaust ? c.Exhaust : null, pistonTravelM: travel);
         for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
         for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
         Span<double> transferCaseSource = stackalloc double[Width], transferCylinderSource = stackalloc double[Width];
         Span<double> deliveredFreshSpecies = stackalloc double[N];
         Span<double> incomingCylinderSource = stackalloc double[zoned ? Width : 0];
-        double transferWallHeat = 0;
+        double transferWallHeat = 0, transferSupportReaction = 0;
         double dtT = double.PositiveInfinity;
         double transfer;
         double transferTag;
@@ -233,7 +291,7 @@ public sealed partial class TwoStrokeSimulator
             dtT = transferDucts.Rates(y[transferOffset..], rate[transferOffset..],
                 angle, caseDonor, k, transferDonor, transferCylinder,
                 transferCaseSource, transferCylinderSource, deliveredFreshSpecies, incomingCylinderSource, out deliveredFresh,
-                out returnedFresh, out transferWallHeat);
+                out returnedFresh, out transferWallHeat, out transferSupportReaction);
             transfer = SpeciesThermodynamics.TotalMass(transferCylinderSource[..N]);
             transferTag = transferCylinderSource[gas.Tag];
             transferH = transferCylinderSource[gas.Energy];
@@ -308,11 +366,40 @@ public sealed partial class TwoStrokeSimulator
         rate[OuterH] = (outerIntake[gas.Energy] + outerExhaust[gas.Energy]) / dps;
         rate[OuterTag] = (outerIntake[gas.Tag] + outerExhaust[gas.Tag]) / dps;
         rate[DuctHeat] = (intakeHeat + exhaustHeat + transferWallHeat) / dps;
+        if (HasRadiatingExhaust)
+        {
+            rate[RadiationStateIndex] = radiationStateRate;
+            rate[RadiationEnergyIndex] = radiatedPower;
+            rate[RadiationFluxEnergyIndex] = -acousticPowerOut;
+        }
+        var cdDiagnostics = BuildCdFaceDiagnostics(travel, pk, pc, pReed, pExhaust,
+            c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex], reedMapTrace, exhaustMapTrace);
+        for (int face = 0; face < cdFaceNames.Length; face++)
+        {
+            var diagnostic = cdDiagnostics.FirstOrDefault(d => d.Face == cdFaceNames[face]);
+            int lifetime = CdExposureOffset + face * 2 * CdExposureScopeWidth;
+            int cycleExposure = lifetime + CdExposureScopeWidth;
+            bool queried = diagnostic?.Queried ?? false;
+            double deficit = Math.Abs(diagnostic?.CapacityDeficitKgPerS ?? 0);
+            double flow = Math.Abs(diagnostic?.FlowKgPerS ?? 0);
+            double unverified = queried && !(diagnostic?.UniquenessCertified ?? false) ? 1 : 0;
+            foreach (int offset in new[] { lifetime, cycleExposure })
+            {
+                rate[offset] = deficit;
+                rate[offset + 1] = flow;
+                rate[offset + 2] = queried ? 1 : 0;
+                rate[offset + 3] = unverified;
+                rate[offset + 4] = queried ? angle : 0;
+            }
+        }
         for (int i = IntakeOffset; i < rate.Length; i++) rate[i] /= dps;
         sample = new(angle, pc, tc, pk, tk, inletMass, transfer, -exhaustMass, vc, vk, fresh, mc,
             pReed, pExhaust)
         {
             ReedLiftM = c.Reed.DynamicLeaf is null ? 0 : y[ReedLiftIndex],
+            SupportReactionForceN = intakeSupportReaction + exhaustSupportReaction + transferSupportReaction,
+            RadiatedAcousticPowerW = radiatedPower,
+            AcousticPowerOutW = acousticPowerOut,
             ReedMapCd = reedMapTrace?.MapCd,
             ReedMapMassResidualKgPerS = reedMapTrace?.MapMassResidualKgPerS,
             ReedMapCapacityLimited = reedMapTrace?.MapCapacityLimited ?? false,
@@ -321,6 +408,9 @@ public sealed partial class TwoStrokeSimulator
             ExhaustMapCapacityLimited = exhaustMapTrace?.MapCapacityLimited ?? false,
             ReedMapOutOfDomainSamples = reedMapTrace?.MapOutOfDomainSamples ?? 0,
             ExhaustMapOutOfDomainSamples = exhaustMapTrace?.MapOutOfDomainSamples ?? 0,
+            ReedSeatImpulseNs = c.Reed.DynamicLeaf is null ? 0 : y[ReedSeatImpulseIndex],
+            ReedStopImpulseNs = c.Reed.DynamicLeaf is null ? 0 : y[ReedStopImpulseIndex],
+            CdFacesJson = JsonSerializer.Serialize(cdDiagnostics),
             JetMassKg = zoned ? zones.Jet.MassKg : null,
             JetTemperatureK = zoned && zones.Closure.JetVolumeM3 > 0 ? zones.Closure.JetTemperatureK : null,
             JetFreshExhaustKgPerS = zoned && c.Scavenging!.ExhaustJetAccess > 0
@@ -329,31 +419,76 @@ public sealed partial class TwoStrokeSimulator
         return Math.Min(Math.Min(dtI, dtE), Math.Min(dtT, dtZone)) * c.Numerics.Courant * dps;
     }
 
+    private IReadOnlyList<TwoStrokePortMapDiagnostic> BuildCdFaceDiagnostics(double travel,
+        double crankcasePressure, double cylinderPressure, double reedPressure, double exhaustPressure,
+        double reedLift, PortTrace? reedTrace, PortTrace? exhaustTrace)
+    {
+        var diagnostics = new List<TwoStrokePortMapDiagnostic>();
+        bool reedMapped = c.Reed.DischargeMap is not null || c.Reed.ReverseDischargeMap is not null;
+        bool exhaustMapped = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null;
+        if (reedMapped)
+            diagnostics.Add(MapDiagnostic("reed", reedTrace, c.Reed.DynamicLeaf is { } leaf
+                ? Math.Clamp(reedLift / leaf.LimitM, 0, 1)
+                : Math.Clamp(c.Reed.EffectiveArea(reedPressure - crankcasePressure) / c.Reed.ThroatM2, 0, 1),
+                Math.Min(reedPressure, crankcasePressure) / Math.Max(reedPressure, crankcasePressure)));
+        if (exhaustMapped)
+            diagnostics.Add(MapDiagnostic("exhaust", exhaustTrace, c.Exhaust.OpeningFraction(travel),
+                Math.Min(exhaustPressure, cylinderPressure) / Math.Max(exhaustPressure, cylinderPressure)));
+        if (transferDucts is not null)
+            diagnostics.AddRange(transferDucts.LastMapDiagnostics);
+        return diagnostics;
+    }
+
+    internal static TwoStrokePortMapDiagnostic MapDiagnostic(string face, PortTrace? trace,
+        double opening, double pressureRatio) => trace is { } value
+        ? new(face, value.MapCd is not null || value.MapEffectiveAreaM2 is not null,
+            value.MapUniquenessCertified, value.Regime, value.FlowFromReservoir,
+            Math.Clamp(opening, 0, 1), pressureRatio, value.ThroatMassKgPerS, value.MapEffectiveAreaM2,
+            value.MapCd, value.MapCapacityLimited ? Math.Max(0, -(value.MapMassResidualKgPerS ?? 0)) : 0,
+            value.MapOutOfDomainSamples)
+        : new(face, false, false, "no-flow", false, Math.Clamp(opening, 0, 1), pressureRatio,
+            0, null, null, 0, 0);
+
     private void ProjectReedContact(Span<double> state)
     {
         if (c.Reed.DynamicLeaf is not { } leaf) return;
         double x = state[ReedLiftIndex], v = state[ReedVelocityIndex];
-        double energyBefore = ReedDynamics.StoredEnergy(leaf, new(x, v));
-        if (x <= 0) { state[ReedLiftIndex] = 0; if (v < 0) state[ReedVelocityIndex] = 0; }
-        else if (x >= leaf.LimitM) { state[ReedLiftIndex] = leaf.LimitM; if (v > 0) state[ReedVelocityIndex] = 0; }
-        if (state[ReedLiftIndex] != x || state[ReedVelocityIndex] != v)
+        if ((x <= 0 && v < 0) || (x >= leaf.LimitM && v > 0))
         {
-            double energyAfter = ReedDynamics.StoredEnergy(leaf,
-                new(state[ReedLiftIndex], state[ReedVelocityIndex]));
-            state[ReedImpactDissipationIndex] += Math.Max(0, energyBefore - energyAfter);
+            bool stop = x >= leaf.LimitM;
+            double energyBefore = ReedDynamics.StoredEnergy(leaf, new(x, v));
+            var impact = ReedDynamics.ResolveImpact(leaf, new(x, v), stop);
+            double projectionCorrection = energyBefore - ReedDynamics.StoredEnergy(leaf, impact.State) - impact.EnergyLossJ;
+            state[ReedLiftIndex] = impact.State.LiftM;
+            state[ReedVelocityIndex] = impact.State.VelocityMps;
+            if (projectionCorrection != 0)
+            {
+                state[Uk] += projectionCorrection;
+                state[ReedEnergyCorrectionIndex] += Math.Abs(projectionCorrection);
+                state[ReedEnergySignedCorrectionIndex] += projectionCorrection;
+            }
+            if (stop) state[ReedStopImpulseIndex] += impact.ImpulseNs;
+            else state[ReedSeatImpulseIndex] += impact.ImpulseNs;
+            state[ReedImpactDissipationIndex] += impact.EnergyLossJ;
         }
+        else if (x < 0) state[ReedLiftIndex] = 0;
+        else if (x > leaf.LimitM) state[ReedLiftIndex] = leaf.LimitM;
     }
 
     private bool ShortenReedImpact(ReadOnlySpan<double> initial, ReadOnlySpan<double> candidate, ref double step)
     {
         if (c.Reed.DynamicLeaf is not { } leaf) return false;
         double x0 = initial[ReedLiftIndex], x1 = candidate[ReedLiftIndex];
-        double fraction = x1 < 0 && x1 < x0 ? (0 - x0) / (x1 - x0) :
-            x1 > leaf.LimitM && x1 > x0 ? (leaf.LimitM - x0) / (x1 - x0) : 1;
-        if (fraction >= 1 || fraction <= 0 || fraction < 1e-4) return false;
-        if (fraction < 1) { step *= Math.Max(fraction, 1e-8); return true; }
-        return false;
+        double fraction = ReedDynamics.FirstContactFraction(leaf, x0, x1);
+        if (fraction >= 1 || fraction <= 0) return false;
+        step *= Math.Max(fraction, 1e-10);
+        if (step <= 0 || !double.IsFinite(step)) return false;
+        return true;
     }
+
+    internal bool HasReedContactCrossing(ReadOnlySpan<double> initial, ReadOnlySpan<double> candidate) =>
+        c.Reed.DynamicLeaf is { } leaf &&
+        ReedDynamics.FirstContactFraction(leaf, initial[ReedLiftIndex], candidate[ReedLiftIndex]) < 1;
 
 
     internal static double ExhaustFreshFraction(double freshFraction, double extractionRatio) =>

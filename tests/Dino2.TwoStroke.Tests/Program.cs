@@ -2,12 +2,25 @@ using System.Diagnostics;
 using System.Globalization;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Multicylinder;
 using Dino2.Core.Studies;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args.Contains("--stage15-final-factorial"))
+{
+    Stage15BPhysicalCampaign.RunFinalFactorial(Option("--output") ?? "evidence/stage15-final/campaigns/factorial-access-mix-wall.csv",
+        int.Parse(Option("--spatial-scale") ?? "1"), double.Parse(Option("--time-scale") ?? "1"));
+    return;
+}
+if (args.Contains("--stage15-complementary"))
+{
+    Stage15BPhysicalCampaign.RunComplementaryPerturbations(Option("--output") ?? "evidence/stage15-final/campaigns/complementary.csv",
+        int.Parse(Option("--spatial-scale") ?? "1"), double.Parse(Option("--time-scale") ?? "1"));
+    return;
+}
 if (args.Contains("--stage15-network-shooting"))
 {
     Stage15BPhysicalCampaign.RunNetworkShooting(args.Contains("--conventional"),
@@ -16,7 +29,10 @@ if (args.Contains("--stage15-network-shooting"))
         int.Parse(Option("--cycles") ?? "96"), args.Contains("--steel"), args.Contains("--coupled"),
         Option("--save-project"), double.Parse(Option("--jet-access") ?? "0"),
         !args.Contains("--adiabatic"), double.Parse(Option("--initial-density") ?? "1"),
-        double.Parse(Option("--tolerance") ?? ".0002"), args.Contains("--distributed-work"));
+        double.Parse(Option("--tolerance") ?? ".0002"), args.Contains("--distributed-work"),
+        Option("--time-scale") is { } timeScale ? double.Parse(timeScale) : null, args.Contains("--radiating"),
+        double.Parse(Option("--radiation-base-temperature") ?? "400"),
+        double.Parse(Option("--initial-temperature") ?? "1"));
     return;
 }
 if (args.Contains("--stage15-periodic"))
@@ -72,6 +88,22 @@ var example = TwoStrokeConfiguration.Example;
     Check(impact.LiftM <= leaf.LimitM && impact.LiftM >= 0, "reed stop non-penetration");
     Check(ReedDynamics.StoredEnergy(leaf, impact) <= ReedDynamics.StoredEnergy(leaf, new(leaf.LimitM * .99, 2)),
         "perfectly inelastic stop created mechanical energy");
+    foreach (bool atStop in new[] { false, true })
+    {
+        double incomingVelocity = atStop ? 3 : -3;
+        var resolved = ReedDynamics.ResolveImpact(leaf,
+            new(atStop ? leaf.LimitM + 1e-8 : -1e-8, incomingVelocity), atStop);
+        Near(resolved.ImpulseNs, leaf.ModalMassKg * 3, 1e-15, "unilateral impact impulse J=m Δv");
+        Near(resolved.EnergyLossJ, .5 * leaf.ModalMassKg * 9, 1e-15, "inelastic impact energy loss");
+        Check(resolved.State.LiftM == (atStop ? leaf.LimitM : 0) && resolved.State.VelocityMps == 0,
+            "seat and stop impacts resolve to nonpenetrating rest");
+    }
+    Near(ReedDynamics.FirstContactFraction(leaf, 3e-6, -1e-6), .75, 1e-15,
+        "seat event fraction from a common trial candidate");
+    Near(ReedDynamics.FirstContactFraction(leaf, leaf.LimitM - 3e-6, leaf.LimitM + 1e-6), .75, 1e-15,
+        "stop event fraction from the same trial candidate");
+    Check(ReedDynamics.FirstContactFraction(leaf, 1e-12, -1e-2) is > 0 and < 1e-9,
+        "near-grazing event retains its small positive root fraction");
     Console.WriteLine($"PASS synthetic cantilever leaf: k={leaf.TipStiffnessNPerM:R} N/m f1={leaf.NaturalFrequencyHz:R} Hz");
 }
 TwoStrokeMapPortsChecks();
@@ -252,7 +284,9 @@ Check(pointA.Trace.Count > 250 && pointA.Trace.Zip(pointA.Trace.Skip(1)).All(x =
         {
             ExhaustMapCd = .17,
             ExhaustMapMassResidualKgPerS = 2e-12,
-            ExhaustMapCapacityLimited = true
+            ExhaustMapCapacityLimited = true,
+            ReedSeatImpulseNs = 1.25e-5,
+            ReedStopImpulseNs = 2.5e-5
         }]
     };
     string csvPath = Path.GetTempFileName();
@@ -260,10 +294,13 @@ Check(pointA.Trace.Count > 250 && pointA.Trace.Zip(pointA.Trace.Skip(1)).All(x =
     {
         TwoStrokeFiles.ExportTrace(csvPath, tracePoint);
         var csvRows = File.ReadAllLines(csvPath);
-        Check(csvRows[0].EndsWith(",reed_map_cd,reed_map_mass_residual_kg_s,reed_map_capacity_limited,reed_map_out_of_domain_samples,exhaust_map_cd,exhaust_map_mass_residual_kg_s,exhaust_map_capacity_limited,exhaust_map_out_of_domain_samples", StringComparison.Ordinal) &&
-            csvRows[1].Split(',')[^4] == "0.17" && csvRows[1].Split(',')[^3] == "2E-12" &&
-            csvRows[1].Split(',')[^2] == "True" && csvRows[1].Split(',')[^1] == "0",
-            "2T mapped Cd, residual and capacity limit are traceable in CSV export");
+        var headings = csvRows[0].Split(',');
+        var values = csvRows[1].Split(',');
+        string Value(string name) => values[Array.IndexOf(headings, name)];
+        Check(headings.Contains("exhaust_map_capacity_limited") && Value("exhaust_map_cd") == "0.17" &&
+            Value("exhaust_map_mass_residual_kg_s") == "2E-12" && Value("exhaust_map_capacity_limited") == "True" &&
+            Value("reed_seat_impulse_ns") == "1.25E-05" && Value("reed_stop_impulse_ns") == "2.5E-05",
+            "2T mapped Cd and structural event diagnostics are traceable in CSV export");
     }
     finally { File.Delete(csvPath); }
 }
@@ -303,7 +340,7 @@ Near(pointA.ShaftPowerW, pointA.ShaftTorqueNm * 2 * Math.PI * pointA.Rpm / 60, 1
 Balance(pointA);
 Near(pointA.FreshAccountingResidualKg, 0, 1e-13, "net fresh accounting");
 Near(pointA.DeliveryRatio * pointA.TrappingPerTransferDelivery!.Value, pointA.ChargingEfficiency, 1e-13, "charge and delivery identity");
-var pointRepeat = TwoStrokeSimulator.Simulate(config, 5000, false);
+var pointRepeat = TwoStrokeSimulator.Simulate(config with { Numerics = config.Numerics with { MaximumStepAttempts = 2_000_001 } }, 5000, false);
 Check(pointA with { Trace = pointRepeat.Trace } == pointRepeat, "deterministic point including all diagnostics");
 var variant = config with { Expansion = config.Expansion with { DiffuserM = .29, Cells = 33 }, FreshExtractionRatio = .75 };
 var pointB = TwoStrokeSimulator.Simulate(variant, 5000, false);
@@ -318,6 +355,16 @@ var failure = TwoStrokeSimulator.Sweep(config with { Numerics = config.Numerics 
 Check(!failure.Complete && failure.Runs[0].Status == TwoStrokeRunStatus.NonConverged &&
     failure.Runs[0].Point is null && failure.Runs[0].Convergence is { Cycles: 3, Residual: > 0, PreviousResidual: > 0 },
     "nonconvergence diagnostic and unpublished power");
+var workLimitedConfiguration = config with { Numerics = config.Numerics with { MaximumStepAttempts = 1 } };
+var workLimited = TwoStrokeSimulator.Sweep(workLimitedConfiguration, false);
+Check(workLimited.Runs[0].Status == TwoStrokeRunStatus.WorkBudgetExceeded &&
+    workLimited.Runs[0].RestartState is { CompletedCycles: 0, StepAttempts: 1 },
+    "configurable work budget returns a complete EVO restart and distinct status");
+var resumed = TwoStrokeSimulator.Resume(config, workLimited.Runs[0].RestartState!, false);
+Near(resumed.Point!.ShaftPowerW, pointA.ShaftPowerW, 1e-8, "resume from EVO preserves P(x) when only the work budget changes");
+var incompatibleRestart = config with { Thermal = config.Thermal with { WallTemperatureK = config.Thermal.WallTemperatureK + 1 } };
+try { _ = TwoStrokeSimulator.Resume(incompatibleRestart, workLimited.Runs[0].RestartState!, false); throw new Exception("incompatible restart accepted"); }
+catch (ArgumentException) { Console.WriteLine("PASS incompatible physical restart rejected"); }
 var invalidOperatingPoint = config with { Speeds = new(5000, 10000, 5000),
     Combustion = config.Combustion with { DurationS = .002 } };
 var partialDomain = TwoStrokeSimulator.Sweep(invalidOperatingPoint, false);
@@ -350,6 +397,15 @@ try
     var reloaded = TwoStrokeFiles.Load(path);
     Check(reloaded.Current == variant && reloaded.Original == config &&
         reloaded.OriginalResult!.Runs[0].Point!.Trace.SequenceEqual(pointA.Trace), "project round trip");
+    string restartPath = Path.Combine(temporary, "restart.json");
+    TwoStrokeFiles.Save(restartPath, new(workLimitedConfiguration, null, workLimited));
+    var persistedRestart = TwoStrokeFiles.Load(restartPath).CurrentResult!.Runs.Single().RestartState!;
+    Check(persistedRestart.IsCompatible(config, 5000) && persistedRestart.CompletedCycles == 0 &&
+        persistedRestart.StepAttempts == 1, "work-budget EVO restart persists with physical configuration signature");
+    string restartStatePath = Path.Combine(temporary, "restart-state.json");
+    TwoStrokeFiles.SaveRestart(restartStatePath, persistedRestart);
+    Check(TwoStrokeFiles.LoadRestart(restartStatePath).IsCompatible(config, 5000),
+        "CLI restart sidecar round trip");
     var profiled = config with { Transfer = config.Transfer with
     {
         WidthProfile = [new(0, 0), new(config.Transfer.HeightM, config.Transfer.WidthM)],
@@ -468,6 +524,118 @@ static void TwoStrokeMapPortsChecks()
     Check(Math.Abs(trace.Value.MapMassResidualKgPerS ?? double.PositiveInfinity) < 1e-8 &&
         double.IsFinite(inner[gas.Energy]) && double.IsFinite(inner[gas.Momentum]),
         "2T map residual and conservative energy/momentum flux are finite");
+    var certifiedConfiguration = c with { Numerics = c.Numerics with { CdPolicy = CdMapPolicy.Certified } };
+    var certifiedDuct = TwoStrokeDuct.Exhaust(certifiedConfiguration, gas, null);
+    bool exploratoryRejected = false;
+    try
+    {
+        certifiedDuct.Rates(tube, rate, chamber, donor, port.GeometricArea(travel), null, outer, inner,
+            out _, out _, out _, mappedPort: port, pistonTravelM: travel);
+    }
+    catch (ModelDomainException ex) { exploratoryRejected = ex.Message.Contains("sin certificado", StringComparison.Ordinal); }
+    Check(exploratoryRejected, "certified Cd policy rejects a finite-scan branch with face and domain cause");
+
+    var prescribed = PrescribedAreaMap();
+    var prescribedPort = c.Exhaust with { DischargeMap = prescribed };
+    Array.Clear(rate); Array.Clear(outer); Array.Clear(inner);
+    certifiedDuct.Rates(tube, rate, chamber, donor, prescribedPort.GeometricArea(travel), null, outer, inner,
+        out _, out _, out var prescribedTrace, mappedPort: prescribedPort, pistonTravelM: travel);
+    Check(prescribedTrace is { MapUniquenessCertified: true },
+        "certified Cd policy accepts the prescribed-area certificate with a public uniqueness flag");
+
+    var mappedRunConfiguration = c with
+    {
+        Exhaust = prescribedPort,
+        IndependentTransfers = new TransferDuctSet([
+            new(new DuctGeometry(.12, .030, .026, 12), 1)
+            {
+                CrankcaseFace = c.Transfer with { PortsV4DischargeMap = prescribed },
+                CylinderFace = c.Transfer with { PortsV4DischargeMap = prescribed }
+            }]),
+        Speeds = new(4000, 4000, 1),
+        Numerics = c.Numerics with { CdPolicy = CdMapPolicy.Certified, MaximumCycles = 120, PeriodicTolerance = 2e-5 }
+    };
+    var mappedSweep = TwoStrokeSimulator.Sweep(mappedRunConfiguration, trace: true);
+    var mappedRun = mappedSweep.Runs.Single();
+    Check(mappedRun.Status == TwoStrokeRunStatus.Periodic && mappedRun.Point?.CdExposure is { Count: 3 },
+        $"certified mapped exhaust and both transfer faces reach periodicity with public exposure trace: {mappedRun.Failure}");
+    foreach (var exposure in mappedRun.Point!.CdExposure!)
+        Check(exposure.PreperiodQueriedSeconds > 0 && exposure.PreperiodUncertifiedSeconds == 0 &&
+            exposure.CycleQueriedSeconds > 0 && exposure.CycleUncertifiedSeconds == 0 &&
+            exposure.CycleDeficitKg == 0 && exposure.CycleFlowExposureKg > 0 &&
+            double.IsFinite(exposure.CycleMeanPhaseDeg),
+            $"accepted-stage quadrature publishes certified {exposure.Face} flow exposure, deficit, time and cycle phase: " +
+            $"pretime={exposure.PreperiodQueriedSeconds:R}, preflow={exposure.PreperiodFlowExposureKg:R}, " +
+            $"time={exposure.CycleQueriedSeconds:R}, flow={exposure.CycleFlowExposureKg:R}, " +
+            $"uncertified={exposure.PreperiodUncertifiedSeconds:R}/{exposure.CycleUncertifiedSeconds:R}, deficit={exposure.CycleDeficitKg:R}");
+    string exposureDirectory = Path.Combine(Path.GetTempPath(), $"dino2-cd-exposure-{Guid.NewGuid():N}");
+    Directory.CreateDirectory(exposureDirectory);
+    try
+    {
+        string projectPath = Path.Combine(exposureDirectory, "mapped.json");
+        TwoStrokeFiles.Save(projectPath, new(mappedRunConfiguration, null, mappedSweep));
+        var restored = TwoStrokeFiles.Load(projectPath);
+        Check(restored.Current == mappedRunConfiguration &&
+            restored.CurrentResult!.Runs.Single().Point!.CdExposure!.SequenceEqual(mappedRun.Point!.CdExposure!),
+            "certified per-face preperiod/cycle exposure persists with the result integrity signature");
+        string exportPath = Path.Combine(exposureDirectory, "mapped.csv");
+        TwoStrokeFiles.Export(exportPath, mappedSweep);
+        using var fields = new Microsoft.VisualBasic.FileIO.TextFieldParser(exportPath);
+        fields.SetDelimiters(",");
+        var header = fields.ReadFields()!;
+        var row = fields.ReadFields()!;
+        var exportedExposure = System.Text.Json.JsonSerializer.Deserialize<TwoStrokeCdExposure[]>(
+            row[Array.IndexOf(header, "cd_exposure_json")], new System.Text.Json.JsonSerializerOptions
+            { PropertyNameCaseInsensitive = true });
+        Check(exportedExposure?.Select(e => e.Face).Order().SequenceEqual(
+            new[] { "exhaust", "transfer[1].crankcase", "transfer[1].cylinder" }.Order()) == true,
+            "summary CSV retains every certified mapped face's exposure JSON");
+        string tracePath = Path.Combine(exposureDirectory, "trace.csv");
+        TwoStrokeFiles.ExportTrace(tracePath, mappedRun.Point!);
+        using var traceFields = new Microsoft.VisualBasic.FileIO.TextFieldParser(tracePath);
+        traceFields.SetDelimiters(",");
+        var traceHeader = traceFields.ReadFields()!;
+        var traceRow = traceFields.ReadFields()!;
+        var faceTrace = System.Text.Json.JsonDocument.Parse(traceRow[
+            Array.IndexOf(traceHeader, "cd_face_diagnostics_json")]);
+        Check(faceTrace.RootElement.GetArrayLength() == 3,
+            "angular CSV traces certificate, branch, direction, deficit and validity for each mapped face");
+    }
+    finally { Directory.Delete(exposureDirectory, true); }
+    var mappedNetworkConfiguration = new MultiTwoStrokeConfiguration(mappedRunConfiguration, FiringPhases.Even(2, 360));
+    var mappedNetwork = TwoStrokeSimulator.Sweep(mappedNetworkConfiguration, trace: true).Runs.Single();
+    Check(mappedNetwork.Status == TwoStrokeRunStatus.Periodic && mappedNetwork.Point is { Cylinders.Count: 2 },
+        $"two-cylinder certified mapped network reaches a conventional one-turn return: {mappedNetwork.Failure}");
+    foreach (var member in mappedNetwork.Point!.Cylinders)
+        Check(member.Point.CdExposure is { Count: 3 } exposures && exposures.All(e =>
+                e.PreperiodQueriedSeconds > 0 && e.PreperiodUncertifiedSeconds == 0 &&
+                e.CycleQueriedSeconds > 0 && e.CycleUncertifiedSeconds == 0 &&
+                e.CycleDeficitKg == 0 && e.CycleFlowExposureKg > 0),
+            $"multi-cylinder face exposures distinguish preperiod from the last accepted cycle, cylinder {member.Number}: " +
+            string.Join(";", member.Point.CdExposure!.Select(e => $"{e.Face} pre={e.PreperiodQueriedSeconds:R} cycle={e.CycleQueriedSeconds:R} flow={e.CycleFlowExposureKg:R}")));
+
+    var thermalGas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    foreach (double temperature in new[] { 350d, 900d, 1600d })
+    {
+        double[] hotFractions = [.. SpeciesThermodynamics.FreshMixture(14.7), 0, 0];
+        double entropy = SpeciesThermodynamics.FrozenEntropy(hotFractions, temperature, 200000);
+        double backTemperature = SpeciesThermodynamics.IsentropicTemperatureAtPressure(hotFractions,
+            temperature, 200000, 196000);
+        Near(SpeciesThermodynamics.FrozenEntropy(hotFractions, backTemperature, 196000), entropy, 2e-7,
+            $"Thermally perfect frozen entropy inversion at {temperature:F0} K");
+        var hotValues = new double[thermalGas.Size];
+        var backValues = new double[thermalGas.Size];
+        var hotPipe = thermalGas.Encode(hotValues, hotFractions, 200000, temperature, 0, 0);
+        var backReservoir = thermalGas.Encode(backValues, hotFractions, 196000, temperature, 0, 0);
+        var hotFlux = new double[thermalGas.Size];
+        double hotPressure = PortBoundary.MappedFlux(thermalGas, .001, .001, .001, .5, "port_open_area",
+            "ports-v4-equivalent-capacity-v1", null, PortMap("reverse", .18), true,
+            backValues, backReservoir, hotValues, hotPipe, hotFlux, out var thermalTrace, requireCertificate: true);
+        Check(hotPressure > 0 && thermalTrace is { MapUniquenessCertified: true } &&
+            (Math.Abs(thermalTrace.Value.MapMassResidualKgPerS ?? double.PositiveInfinity) < 1e-8 ||
+             thermalTrace.Value.MapCapacityLimited && thermalTrace.Value.MapMassResidualKgPerS < 0),
+            $"Thermally perfect frozen return certificate closes or certifies saturation at {temperature:F0} K");
+    }
 
     for (int i = 0; i < duct.Cells; i++)
         gas.Encode(tube.AsSpan(i * gas.Size, gas.Size), fractions, 185000, 410, 0, 0);
@@ -659,6 +827,12 @@ static void TwoStrokeMapPortsChecks()
             new(0,.2,cd), new(0,1,cd), new(1,.2,cd), new(1,1,cd)
         });
     }
+
+    static DischargeMap PrescribedAreaMap() => new(
+        new("port_open_area", DischargeMap.WallPressureConvention, "both",
+            "opening_fraction,pressure_ratio,dimensionless", "synthetic prescribed-area certificate",
+            DischargeMap.PrescribedAreaModel, "synthetic"),
+        [new(0, .1, .4), new(0, 1, .4), new(1, .1, .6), new(1, 1, .6)]);
 }
 
 static void TransferDuctConservationChecks()
@@ -819,6 +993,7 @@ static void RadiationLoadChecks()
 
 static void RadiatingDuctChecks()
 {
+    ReactiveRadiationFaceCheck();
     const double speed = 343, length = .24, radius = .02, density = 1.2;
     const double ka = .15;
     double omega = ka * speed / radius;
@@ -848,6 +1023,92 @@ static void RadiatingDuctChecks()
         Console.WriteLine($"RADIATING_DUCT cells={cells}; transit_s={length / speed:R}; return_s={arrival:R}; " +
             $"radiated_fraction={radiated / incident:E8}; relative_residual={balance / incident:E3}");
     }
+}
+
+static void ReactiveRadiationFaceCheck()
+{
+    var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    double[] mixture = [0, .75, .23, .01, .01, 0, 0];
+    double[] baseState = new double[gas.Size], interiorVector = new double[gas.Size], flux = new double[gas.Size];
+    var basis = gas.Encode(baseState, mixture, 100_000, 900, 0, 0);
+    gas.EncodeFace(interiorVector, mixture, 100_010, 900, 0, 0);
+    var interior = gas.Decode(interiorVector);
+    var boundary = new ReactiveRadiationBoundary(gas, .04, mixture, 100_000, 900,
+        basis.Density, basis.SoundSpeed, flanged: false);
+    var face = boundary.Flux(interiorVector, interior, flux, 0);
+    var load = new LowFrequencyRadiationLoad(Math.Sqrt(.04 / Math.PI), basis.Density, basis.SoundSpeed, false);
+    double reflected = face.BoundaryPressurePa - 100_000 - face.IncidentPressurePa;
+    double faceVolumeFlow = (face.IncidentPressurePa - reflected) / load.CharacteristicImpedance;
+    double pressure = face.BoundaryPressurePa - 100_000;
+    Check(double.IsFinite(flux.Sum()) && face.StateRateM3PerS2 > 0 && face.RadiatedPowerW > 0,
+        "reactive duct face uses one causal conservative flux and radiates an outgoing pulse");
+    Check(Math.Abs(face.AcousticPowerOutW - pressure * faceVolumeFlow) < 1e-10,
+        "reactive face power equals pressure times volume flow");
+    Check(Math.Abs(face.AcousticPowerOutW - face.RadiatedPowerW) < 1e-10,
+        "reactive face closes its instantaneous radiation balance at zero memory");
+    bool rejected = false;
+    gas.EncodeFace(interiorVector, mixture, 101_500, 900, 0, 0);
+    try { boundary.Flux(interiorVector, gas.Decode(interiorVector), flux, 0); }
+    catch (ModelDomainException) { rejected = true; }
+    Check(rejected, "reactive face rejects a pulse outside its one-percent declared base");
+
+    var configuration = TwoStrokeConfiguration.Example with
+    {
+        Tail = new(100_000, 550),
+        Expansion = TwoStrokeConfiguration.Example.Expansion with
+        { Wall = new DuctWall(2e-5, 400) { ThermalCapacity = new(.5, 100) } },
+        Numerics = TwoStrokeConfiguration.Example.Numerics with { RadiatingExhaust = true }
+    };
+    configuration.Validate();
+    var duct = TwoStrokeDuct.Exhaust(configuration, new GasEquation(SpeciesThermodynamics.ExtendedCount), null);
+    var ductGas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    double[] tube = new double[duct.Size], rates = new double[duct.Size], edgeFlux = new double[ductGas.Size];
+    double[] innerFlux = new double[ductGas.Size], gasState = new double[ductGas.Size];
+    var baseGas = ductGas.Encode(gasState, TwoStrokeDuct.TailMixture(configuration), 100_000, 550, 0, 0);
+    duct.Initialize(tube);
+    for (int i = 0; i < duct.Cells; i++) gasState.CopyTo(tube.AsSpan(i * ductGas.Size, ductGas.Size));
+    ductGas.EncodeFace(tube, TwoStrokeDuct.TailMixture(configuration), 100_010, 550, 0, 0);
+    double stable = duct.Rates(tube, rates, baseGas, gasState, 0, null, edgeFlux, innerFlux,
+        out _, out double hotWallHeat, out _, 0, out double memoryRate, out double radiatedPower, out double acousticPower, out _);
+    double wallRateMagnitude = rates.Skip(duct.GasSize).Sum(Math.Abs);
+    Check(double.IsFinite(stable) && memoryRate > 0 && radiatedPower > 0 && edgeFlux.All(double.IsFinite) &&
+        double.IsFinite(hotWallHeat) && wallRateMagnitude > 0,
+        "hot-wall production exhaust couples the acoustic state, wall exchange and conservative face flux");
+    Check(Math.Abs(acousticPower - radiatedPower) < 1e-10,
+        "production acoustic flux separates stored load power from the positive radiative loss");
+
+    var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+    var mesh = TwoStrokeDuct.ExpansionMesh(network.Cylinder.Expansion, ductGas, network.Cylinder.Numerics.Scheme, dynamicWall: true);
+    var manifold = new ManifoldVolume(mesh, network.SharedExhaust!.JunctionVolumeM3, ductGas,
+        network.Cylinder.Tail, TwoStrokeDuct.TailMixture(network.Cylinder), 0,
+        Math.PI * Math.Pow(network.SharedExhaust.Primary.ReservoirDiameterM, 2) / 4, 2, 24_000,
+        ExteriorBoundary.PressureReservoir, radiating: true);
+    double[] manifoldState = new double[manifold.Dimension], manifoldRates = new double[manifold.Dimension];
+    manifold.Initialize(manifoldState);
+    ductGas.EncodeFace(manifoldState.AsSpan(ductGas.Size, ductGas.Size), TwoStrokeDuct.TailMixture(network.Cylinder),
+        network.Cylinder.Tail.PressurePa + 400, network.Cylinder.Tail.TemperatureK, 0, 0);
+    double maxTime = manifold.Evaluate(manifoldState, manifoldRates);
+    double hdeg = Math.Min(.02, 24_000 * maxTime * .2);
+    double[] stage = new double[manifold.Dimension], secondRate = new double[manifold.Dimension];
+    for (int i = 0; i < stage.Length; i++) stage[i] = manifoldState[i] + hdeg * manifoldRates[i];
+    manifold.Evaluate(stage, secondRate);
+    double[] final = new double[manifold.Dimension];
+    for (int i = 0; i < final.Length; i++) final[i] = manifoldState[i] + .5 * hdeg * (manifoldRates[i] + secondRate[i]);
+    manifold.CorrectRadiationEnergy(manifoldState, final);
+    double[] residual = new double[ductGas.Size];
+    manifold.AccumulateResidual(manifoldState, final, residual);
+    double acousticBudget = Math.Max(1e-30, Math.Abs(final[manifold.RadiationFluxEnergyOffset]) +
+        final[manifold.RadiationEnergyOffset]);
+    Check(Math.Abs(residual[ductGas.Energy]) <= 1e-8 * acousticBudget,
+        $"shared gas, acoustic storage, radiation and port close energy to 1e-8 (relative={Math.Abs(residual[ductGas.Energy] / acousticBudget):E3}, residual={residual[ductGas.Energy]:E8}, port={final[manifold.RadiationFluxEnergyOffset]:E8}, radiated={final[manifold.RadiationEnergyOffset]:E8})");
+    Check(manifold.RadiationStateOffset >= 0 && manifoldRates[manifold.RadiationStateOffset] > 0 &&
+        manifoldRates[manifold.RadiationEnergyOffset] > 0,
+        "shared exhaust network has one radiative state at the exterior geometric plane");
+    manifoldState[manifold.RadiationStateOffset] = 1e-8;
+    manifoldState[manifold.RadiationEnergyOffset] = 2;
+    manifold.StartCycle(manifoldState);
+    Check(manifoldState[manifold.RadiationStateOffset] == 1e-8 && manifoldState[manifold.RadiationEnergyOffset] == 0,
+        "shared acoustic memory persists across cycles while the radiation ledger resets");
 }
 
 static void CellWallEnergyChecks()
@@ -975,8 +1236,34 @@ static void ScavengingZonesChecks()
     Near(SpeciesThermodynamics.Temperature(born.SpeciesKg.Select(x => x / born.MassKg).ToArray(),
         born.InternalEnergyJ / born.MassKg), packetTemperature, 1e-7,
         "15C empty-zone birth recovers inflow temperature through H−pΔV down to 1e−15 kg");
-    Near(ScavengingZones.ClosePressure(born, mixed.Bulk, .0001).JetVolumeM3, 0, 0,
-        "15C sub-threshold zone birth remains an extensive deposit until event activation");
+    Check(ScavengingZones.ClosePressure(born, mixed.Bulk, .0001).JetVolumeM3 > 0,
+        "15C every positive jet inventory has its thermodynamic pressure volume");
+    foreach (double scale in new[] { 1e-15, 1e-13, 1e-11, 1e-9, 1e-7 })
+    {
+        var scaledSpecies = packetMasses.Select(m => m * scale / 1e-15).ToArray();
+        var scaledBirth = ScavengingZones.FromInflow(scaledSpecies,
+            Enumerable.Range(0, scaledSpecies.Length).Sum(i => scaledSpecies[i] * SpeciesThermodynamics.H(i, packetTemperature)),
+            .8 * scale, packetPressure);
+        double birthPressure = ScavengingZones.ClosePressure(scaledBirth, mixed.Bulk, .0001).PressurePa;
+        double expectedPressure = (mixed.Bulk.MassKg * SpeciesThermodynamics.GasConstant(mixed.Bulk.SpeciesKg) *
+            SpeciesThermodynamics.Temperature(mixed.Bulk.SpeciesKg, mixed.Bulk.InternalEnergyJ) +
+            scaledBirth.MassKg * SpeciesThermodynamics.GasConstant(scaledBirth.SpeciesKg) * packetTemperature) / .0001;
+        Near(birthPressure, expectedPressure, Math.Abs(expectedPressure) * 1e-12,
+            $"15C pressure-volume closure across mass decade {scale:E1}");
+        Near(SpeciesThermodynamics.Temperature(scaledBirth.SpeciesKg.Select(x => x / scaledBirth.MassKg).ToArray(),
+            scaledBirth.InternalEnergyJ / scaledBirth.MassKg), packetTemperature, 1e-7,
+            $"15C temperature recovery across mass decade {scale:E1}");
+    }
+    var belowActivation = new ScavengingZoneState(packetMasses.Select(m => m * .9e5).ToArray(),
+        SpeciesThermodynamics.Energy(packetMasses.Select(m => m * .9e5).ToArray(), packetTemperature), 0);
+    var aboveActivation = new ScavengingZoneState(packetMasses.Select(m => m * 1.1e5).ToArray(),
+        SpeciesThermodynamics.Energy(packetMasses.Select(m => m * 1.1e5).ToArray(), packetTemperature), 0);
+    double pBelowActivation = ScavengingZones.ClosePressure(belowActivation, mixed.Bulk, .0001).PressurePa;
+    double pAboveActivation = ScavengingZones.ClosePressure(aboveActivation, mixed.Bulk, .0001).PressurePa;
+    double expectedActivationDelta = (aboveActivation.MassKg - belowActivation.MassKg) *
+        SpeciesThermodynamics.GasConstant(packetMasses) * packetTemperature / .0001;
+    Near(pAboveActivation - pBelowActivation, expectedActivationDelta, 1e-8,
+        "15C pressure follows the smooth ideal-gas slope through the former 1e-10 kg activation threshold");
     var jetSourceSpecies = new double[SpeciesThermodynamics.ExtendedCount];
     var bulkSourceSpecies = new double[SpeciesThermodynamics.ExtendedCount];
     double transferRate = 1e-5;

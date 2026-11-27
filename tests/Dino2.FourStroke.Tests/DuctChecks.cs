@@ -40,6 +40,7 @@ internal static class DuctChecks
         var (rest, restBalance) = Evolve(resting, .005, .45, (_, q) => Gas.Encode(q, Pure, 1e5, 300, 0, .4));
         Check(Enumerable.Range(0, 64).All(i => Math.Abs(rest[i * Gas.Size + Gas.Momentum]) < 1e-10)
             && restBalance < 1e-12, "Area source created motion at rest.");
+        StaticAreaSupportReaction();
 
         double sound = Math.Sqrt(1.4 * 287 * 300);
         const double amplitude = 30;
@@ -104,6 +105,31 @@ internal static class DuctChecks
         Directory.CreateDirectory("artifacts/stage4");
         File.WriteAllText("artifacts/stage4/standalone.json", JsonSerializer.Serialize(new { sod = errors, reflection, nozzle, temporal = new { coarse, fine } },
             new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    private static void StaticAreaSupportReaction()
+    {
+        var mesh = new DuctMesh(new DuctGeometry(.6, .03, .06, 24), Gas, DuctScheme.FirstOrder);
+        var state = new double[mesh.Size];
+        var rates = new double[mesh.Size];
+        for (int cell = 0; cell < mesh.Cells; cell++)
+            Gas.Encode(state.AsSpan(cell * Gas.Size, Gas.Size), Pure, 100000, 300, 0, 0);
+        Span<double> left = stackalloc double[Gas.Size], right = stackalloc double[Gas.Size];
+        Gas.Encode(left, Pure, 100000, 300, 0, 0);
+        Gas.Encode(right, Pure, 100000, 300, 0, 0);
+        Gas.PhysicalFlux(left, Gas.Decode(left), left);
+        Gas.PhysicalFlux(right, Gas.Decode(right), right);
+        for (int field = 0; field < Gas.Size; field++)
+        {
+            left[field] *= mesh.ReservoirArea;
+            right[field] *= mesh.ValveArea;
+        }
+        mesh.Rates(state, rates, left, right, out double fluidWallForce);
+        double expectedReaction = 100000 * (mesh.ReservoirArea - mesh.ValveArea);
+        double maximumMomentumRate = Enumerable.Range(0, mesh.Cells)
+            .Max(cell => Math.Abs(rates[cell * Gas.Size + Gas.Momentum]));
+        Check(maximumMomentumRate < 1e-8 && Math.Abs(-fluidWallForce - expectedReaction) < 1e-9,
+            "Static uniform pressure closes duct momentum and exports the equal/opposite tapered-wall support reaction.");
     }
 
     internal static void VerifyMuscl()

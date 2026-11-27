@@ -1,0 +1,5 @@
+PASS synthetic cantilever leaf: k=20.249999999999993 N/m f1=126.88484680980521 Hz
+Unhandled exception. System.Exception: multi-cylinder face exposures distinguish preperiod from the last accepted cycle, cylinder 1
+   at Program.<<Main>$>g__Check|0_24(Boolean condition, String check) in E:\dino2-science\tests\Dino2.TwoStroke.Tests\Program.cs:line 1629
+   at Program.<<Main>$>g__TwoStrokeMapPortsChecks|0_9() in E:\dino2-science\tests\Dino2.TwoStroke.Tests\Program.cs:line 610
+   at Program.<Main>$(String[] args) in E:\dino2-science\tests\Dino2.TwoStroke.Tests\Program.cs:line 109

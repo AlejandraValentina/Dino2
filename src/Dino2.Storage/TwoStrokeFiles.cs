@@ -17,6 +17,24 @@ public static partial class TwoStrokeFiles
     private static readonly JsonSerializerOptions IntegrityJson = new(Json) { WriteIndented = false, IgnoreReadOnlyProperties = true };
     private sealed record Document(string Format, string Model, TwoStrokeProject Project, string? Integrity = null);
 
+    public static TwoStrokeRestartState LoadRestart(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return JsonSerializer.Deserialize<TwoStrokeRestartState>(stream, Json)
+            ?? throw new InvalidDataException("Instantánea de reinicio 2T vacía.");
+    }
+
+    public static void SaveRestart(string path, TwoStrokeRestartState restart) => WriteJson(path, restart);
+
+    public static MultiTwoStrokeRestartState LoadMultiRestart(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return JsonSerializer.Deserialize<MultiTwoStrokeRestartState>(stream, Json)
+            ?? throw new InvalidDataException("Instantánea de reinicio de red vacía.");
+    }
+
+    public static void SaveMultiRestart(string path, MultiTwoStrokeRestartState restart) => WriteJson(path, restart);
+
     public static TwoStrokeProject Load(string path)
     {
         using var stream = File.OpenRead(path);
@@ -54,6 +72,7 @@ public static partial class TwoStrokeFiles
         if (configuration is null || sweep.Configuration != configuration || sweep.Runs is null ||
             sweep.Runs.Any(run => run is null) ||
             !sweep.Runs.Select(r => r.Rpm).SequenceEqual(configuration!.Speeds.Values().Take(sweep.Runs.Count)) ||
+            sweep.Runs.Any(run => run.RestartState is { } restart && !restart.IsCompatible(configuration!, run.Rpm)) ||
             sweep.Runs.Any(run => !Enum.IsDefined(run.Status) || (run.Point is { } point
                 ? point.Rpm != run.Rpm || point.Trace is null || point.Balance is null || run.Status != TwoStrokeRunStatus.Periodic ||
                   run.Failure is not null || !Consistent(point, configuration)
@@ -117,7 +136,7 @@ public static partial class TwoStrokeFiles
     public static void Export(string path, TwoStrokeSweep sweep)
     {
         using var csv = File.CreateText(path);
-        const string header = "model,rpm,status,diagnostic,pi_w,p_shaft_w,t_shaft_nm,imep_pa,bmep_pa,bsfc_g_kwh,delivery_ratio,trapping_efficiency,scavenging_efficiency,charging_efficiency,fresh_delivered_kg,fresh_transfer_return_kg,fresh_trapped_kg,fresh_exhaust_out_kg,fresh_exhaust_return_kg,residual_kg,peak_p_pa,peak_t_k,cycles,steps,periodic_error,mass_error_kg,energy_error_j,fresh_marker_error_kg,cycle_steps_total,rejected_steps,fuel_supplied_kg,fuel_burned_kg,work_cylinder_j,work_crankcase_j,wall_heat_j,residual_fuel_kg,residual_o2_kg,residual_n2_kg,residual_co2_kg,residual_h2o_kg,residual_co_kg,residual_h2_kg,numerical_revision,net_fresh_exhaust_kg,trapping_per_transfer_delivery,fresh_accounting_residual_kg,completed_cycles,final_periodic_residual,previous_periodic_residual,dominant_component,accepted_steps_diagnostic,rejected_steps_diagnostic";
+        const string header = "model,rpm,status,diagnostic,pi_w,p_shaft_w,t_shaft_nm,imep_pa,bmep_pa,bsfc_g_kwh,delivery_ratio,trapping_efficiency,scavenging_efficiency,charging_efficiency,fresh_delivered_kg,fresh_transfer_return_kg,fresh_trapped_kg,fresh_exhaust_out_kg,fresh_exhaust_return_kg,residual_kg,peak_p_pa,peak_t_k,cycles,steps,periodic_error,mass_error_kg,energy_error_j,fresh_marker_error_kg,cycle_steps_total,rejected_steps,fuel_supplied_kg,fuel_burned_kg,work_cylinder_j,work_crankcase_j,wall_heat_j,residual_fuel_kg,residual_o2_kg,residual_n2_kg,residual_co2_kg,residual_h2o_kg,residual_co_kg,residual_h2_kg,numerical_revision,net_fresh_exhaust_kg,trapping_per_transfer_delivery,fresh_accounting_residual_kg,reed_viscous_loss_j,reed_impact_loss_j,reed_projection_correction_j,reed_projection_signed_j,reed_seat_impulse_ns,reed_stop_impulse_ns,support_reaction_impulse_ns,completed_cycles,final_periodic_residual,previous_periodic_residual,dominant_component,accepted_steps_diagnostic,rejected_steps_diagnostic,radiated_acoustic_energy_j,acoustic_energy_quadrature_correction_j,cd_exposure_json";
         csv.WriteLine(header);
         foreach (var run in sweep.Runs)
         {
@@ -125,11 +144,26 @@ public static partial class TwoStrokeFiles
             string snapshot = FormattableString.Invariant($"{d?.Cycles},{d?.Residual:R},{d?.PreviousResidual:R},{Quote(d?.Dominant ?? "")},{d?.AcceptedSteps},{d?.RejectedSteps}");
             if (run.Point is not { } p)
             {
-                csv.WriteLine($"{sweep.ModelId},{run.Rpm},{run.Status},{Quote(run.Failure ?? "")}" + new string(',', header.Count(c => c == ',') - 12) + string.Join(',', Quote(sweep.NumericalRevision ?? "stage6"), "", "", "", snapshot));
+                var columns = header.Split(',');
+                var values = Enumerable.Repeat("", columns.Length).ToArray();
+                void Set(string name, string value) => values[Array.IndexOf(columns, name)] = value;
+                Set("model", sweep.ModelId); Set("rpm", run.Rpm.ToString(CultureInfo.InvariantCulture));
+                Set("status", run.Status.ToString()); Set("diagnostic", Quote(run.Failure ?? ""));
+                Set("numerical_revision", Quote(sweep.NumericalRevision ?? "stage6"));
+                if (d is not null)
+                {
+                    Set("completed_cycles", d.Cycles.ToString(CultureInfo.InvariantCulture));
+                    Set("final_periodic_residual", d.Residual.ToString("R", CultureInfo.InvariantCulture));
+                    Set("previous_periodic_residual", d.PreviousResidual?.ToString("R", CultureInfo.InvariantCulture) ?? "");
+                    Set("dominant_component", Quote(d.Dominant ?? ""));
+                    Set("accepted_steps_diagnostic", d.AcceptedSteps.ToString(CultureInfo.InvariantCulture));
+                    Set("rejected_steps_diagnostic", d.RejectedSteps.ToString(CultureInfo.InvariantCulture));
+                }
+                csv.WriteLine(string.Join(',', values));
                 continue;
             }
             var residual = p.ResidualCompositionKg;
-            csv.WriteLine(FormattableString.Invariant($"{sweep.ModelId},{p.Rpm},periodic,,{p.IndicatedPowerW:R},{p.ShaftPowerW:R},{p.ShaftTorqueNm:R},{p.ImepPa:R},{p.BmepPa:R},{p.BsfcGPerKwh:R},{p.DeliveryRatio:R},{p.TrappingEfficiency:R},{p.ScavengingEfficiency:R},{p.ChargingEfficiency:R},{p.FreshDeliveredKg:R},{p.FreshTransferReturnKg:R},{p.FreshTrappedKg:R},{p.FreshExhaustOutKg:R},{p.FreshExhaustReturnKg:R},{p.ResidualMassKg:R},{p.PeakPressurePa:R},{p.PeakTemperatureK:R},{p.Cycles},{p.Steps},{p.PeriodicError:R},{p.Balance.MassKg:R},{p.Balance.EnergyJ:R},{p.Balance.FreshMarkerKg:R},{p.TotalAcceptedSteps},{p.TotalRejectedSteps},{p.FuelMassKg:R},{p.FuelBurnedKg:R},{p.CylinderWorkJ:R},{p.CrankcaseWorkJ:R},{p.WallHeatJ:R},{residual.FuelKg:R},{residual.OxygenKg:R},{residual.NitrogenKg:R},{residual.CarbonDioxideKg:R},{residual.WaterKg:R},{residual.CarbonMonoxideKg:R},{residual.HydrogenKg:R},{Quote(sweep.NumericalRevision ?? "stage6")},{p.NetFreshExhaustKg:R},{p.TrappingPerTransferDelivery:R},{p.FreshAccountingResidualKg:R},{snapshot}"));
+            csv.WriteLine(FormattableString.Invariant($"{sweep.ModelId},{p.Rpm},periodic,,{p.IndicatedPowerW:R},{p.ShaftPowerW:R},{p.ShaftTorqueNm:R},{p.ImepPa:R},{p.BmepPa:R},{p.BsfcGPerKwh:R},{p.DeliveryRatio:R},{p.TrappingEfficiency:R},{p.ScavengingEfficiency:R},{p.ChargingEfficiency:R},{p.FreshDeliveredKg:R},{p.FreshTransferReturnKg:R},{p.FreshTrappedKg:R},{p.FreshExhaustOutKg:R},{p.FreshExhaustReturnKg:R},{p.ResidualMassKg:R},{p.PeakPressurePa:R},{p.PeakTemperatureK:R},{p.Cycles},{p.Steps},{p.PeriodicError:R},{p.Balance.MassKg:R},{p.Balance.EnergyJ:R},{p.Balance.FreshMarkerKg:R},{p.TotalAcceptedSteps},{p.TotalRejectedSteps},{p.FuelMassKg:R},{p.FuelBurnedKg:R},{p.CylinderWorkJ:R},{p.CrankcaseWorkJ:R},{p.WallHeatJ:R},{residual.FuelKg:R},{residual.OxygenKg:R},{residual.NitrogenKg:R},{residual.CarbonDioxideKg:R},{residual.WaterKg:R},{residual.CarbonMonoxideKg:R},{residual.HydrogenKg:R},{Quote(sweep.NumericalRevision ?? "stage6")},{p.NetFreshExhaustKg:R},{p.TrappingPerTransferDelivery:R},{p.FreshAccountingResidualKg:R},{p.Balance.ReedViscousDissipationJ:R},{p.Balance.ReedImpactDissipationJ:R},{p.Balance.ReedEnergyProjectionJ:R},{p.Balance.ReedEnergyProjectionSignedJ:R},{p.Balance.ReedSeatImpulseNs:R},{p.Balance.ReedStopImpulseNs:R},{p.Balance.SupportReactionImpulseNs:R},{snapshot},{p.Balance.RadiatedAcousticEnergyJ:R},{p.Balance.AcousticEnergyQuadratureCorrectionJ:R},{Quote(JsonSerializer.Serialize(p.CdExposure, Json))}"));
         }
         CsvProvenance(csv, sweep.Provenance, "provenance");
     }
@@ -138,7 +172,7 @@ public static partial class TwoStrokeFiles
     {
         using var csv = File.CreateText(path);
         bool zoned = point.Trace.Any(s => s.JetMassKg is not null);
-        csv.Write("rpm,angle_from_tdc_deg,p_cylinder_pa,t_cylinder_k,p_crankcase_pa,t_crankcase_k,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,v_cylinder_m3,v_crankcase_m3,fresh_cylinder_kg,total_cylinder_kg,reed_face_pressure_pa,exhaust_face_pressure_pa,reed_lift_m,reed_map_cd,reed_map_mass_residual_kg_s,reed_map_capacity_limited,reed_map_out_of_domain_samples,exhaust_map_cd,exhaust_map_mass_residual_kg_s,exhaust_map_capacity_limited,exhaust_map_out_of_domain_samples");
+        csv.Write("rpm,angle_from_tdc_deg,p_cylinder_pa,t_cylinder_k,p_crankcase_pa,t_crankcase_k,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,v_cylinder_m3,v_crankcase_m3,fresh_cylinder_kg,total_cylinder_kg,reed_face_pressure_pa,exhaust_face_pressure_pa,reed_lift_m,reed_map_cd,reed_map_mass_residual_kg_s,reed_map_capacity_limited,reed_map_out_of_domain_samples,exhaust_map_cd,exhaust_map_mass_residual_kg_s,exhaust_map_capacity_limited,exhaust_map_out_of_domain_samples,reed_seat_impulse_ns,reed_stop_impulse_ns,support_reaction_force_n,radiated_acoustic_power_w,acoustic_power_out_w,cd_face_diagnostics_json");
         bool access = point.Trace.Any(s => s.JetFreshExhaustKgPerS is not null);
         if (zoned) csv.Write(",jet_mass_kg,jet_temperature_k");
         csv.WriteLine(access ? ",jet_fresh_exhaust_kg_s" : "");
@@ -148,7 +182,7 @@ public static partial class TwoStrokeFiles
             string residual = s.ExhaustMapMassResidualKgPerS?.ToString("R", CultureInfo.InvariantCulture) ?? "";
             string reedMapCd = s.ReedMapCd?.ToString("R", CultureInfo.InvariantCulture) ?? "";
             string reedResidual = s.ReedMapMassResidualKgPerS?.ToString("R", CultureInfo.InvariantCulture) ?? "";
-            csv.Write(FormattableString.Invariant($"{point.Rpm},{s.AngleDeg:R},{s.CylinderPressurePa:R},{s.CylinderTemperatureK:R},{s.CrankcasePressurePa:R},{s.CrankcaseTemperatureK:R},{s.ReedKgPerS:R},{s.TransferKgPerS:R},{s.ExhaustOutKgPerS:R},{s.CylinderVolumeM3:R},{s.CrankcaseVolumeM3:R},{s.FreshCylinderKg:R},{s.CylinderMassKg:R},{s.IntakeValvePressurePa:R},{s.ExhaustPortPressurePa:R},{s.ReedLiftM:R},{reedMapCd},{reedResidual},{s.ReedMapCapacityLimited},{s.ReedMapOutOfDomainSamples},{mapCd},{residual},{s.ExhaustMapCapacityLimited},{s.ExhaustMapOutOfDomainSamples}"));
+            csv.Write(FormattableString.Invariant($"{point.Rpm},{s.AngleDeg:R},{s.CylinderPressurePa:R},{s.CylinderTemperatureK:R},{s.CrankcasePressurePa:R},{s.CrankcaseTemperatureK:R},{s.ReedKgPerS:R},{s.TransferKgPerS:R},{s.ExhaustOutKgPerS:R},{s.CylinderVolumeM3:R},{s.CrankcaseVolumeM3:R},{s.FreshCylinderKg:R},{s.CylinderMassKg:R},{s.IntakeValvePressurePa:R},{s.ExhaustPortPressurePa:R},{s.ReedLiftM:R},{reedMapCd},{reedResidual},{s.ReedMapCapacityLimited},{s.ReedMapOutOfDomainSamples},{mapCd},{residual},{s.ExhaustMapCapacityLimited},{s.ExhaustMapOutOfDomainSamples},{s.ReedSeatImpulseNs:R},{s.ReedStopImpulseNs:R},{s.SupportReactionForceN:R},{s.RadiatedAcousticPowerW:R},{s.AcousticPowerOutW:R},{Quote(s.CdFacesJson ?? "[]")}"));
             if (zoned) csv.Write(FormattableString.Invariant($",{s.JetMassKg:R},{s.JetTemperatureK:R}"));
             csv.WriteLine(access ? FormattableString.Invariant($",{s.JetFreshExhaustKgPerS:R}") : "");
         }

@@ -12,7 +12,9 @@ internal sealed class TransferDuctMeshSet
     private readonly Path[] paths;
     private readonly CylinderGeometry engineGeometry;
     private readonly PistonPort legacyWindow;
+    private readonly bool requireMapCertificate;
     internal int Size { get; }
+    internal IReadOnlyList<TwoStrokePortMapDiagnostic> LastMapDiagnostics { get; private set; } = [];
     internal int Cells => paths.Sum(p => p.Mesh.Cells);
     internal bool IsWallState(int index)
     {
@@ -44,11 +46,12 @@ internal sealed class TransferDuctMeshSet
     }
 
     internal TransferDuctMeshSet(TransferDuctSet definition, GasEquation gas, DuctScheme scheme, int offset,
-        CylinderGeometry cylinder, PistonPort legacyWindow)
+        CylinderGeometry cylinder, PistonPort legacyWindow, bool requireMapCertificate = false)
     {
         this.gas = gas;
         engineGeometry = cylinder;
         this.legacyWindow = legacyWindow;
+        this.requireMapCertificate = requireMapCertificate;
         paths = new Path[definition.Paths.Count];
         int at = offset;
         for (int i = 0; i < paths.Length; i++)
@@ -87,7 +90,7 @@ internal sealed class TransferDuctMeshSet
     {
         Span<double> deliveredSpecies = stackalloc double[gas.SpeciesCount];
         return Rates(state, rates, angleDeg, caseDonor, crankcase, cylinderDonor, cylinder,
-            caseSource, cylinderSource, deliveredSpecies, default, out _, out _, out wallHeat);
+            caseSource, cylinderSource, deliveredSpecies, default, out _, out _, out wallHeat, out _);
     }
 
     /// <summary>Accumulates each oriented face before forming net flux; delivery and return are positive magnitudes.</summary>
@@ -95,7 +98,7 @@ internal sealed class TransferDuctMeshSet
         ReadOnlySpan<double> caseDonor, GasState crankcase, ReadOnlySpan<double> cylinderDonor,
         GasState cylinder, Span<double> caseSource, Span<double> cylinderSource,
         Span<double> deliveredFreshSpecies, Span<double> incomingCylinderSource,
-        out double deliveredFresh, out double returnedFresh, out double wallHeat)
+        out double deliveredFresh, out double returnedFresh, out double wallHeat, out double supportReactionForce)
     {
         caseSource.Clear();
         cylinderSource.Clear();
@@ -103,6 +106,8 @@ internal sealed class TransferDuctMeshSet
         incomingCylinderSource.Clear();
         deliveredFresh = returnedFresh = 0;
         wallHeat = 0;
+        supportReactionForce = 0;
+        var mapDiagnostics = new List<TwoStrokePortMapDiagnostic>();
         double stableTime = double.PositiveInfinity;
         Span<double> leftEdge = stackalloc double[gas.Size];
         Span<double> rightEdge = stackalloc double[gas.Size];
@@ -129,7 +134,10 @@ internal sealed class TransferDuctMeshSet
                 PortBoundary.MappedFluxAtLeft(gas, path.Mesh.ReservoirArea, Math.Min(path.Mesh.ReservoirArea, leftGeometric),
                     referenceArea, leftFace!.OpeningFraction(leftTravel), "port_open_area", "ports-v4-equivalent-capacity-v1",
                     leftFace.PortsV4DischargeMap, leftFace.PortsV4ReverseDischargeMap, true,
-                    caseDonor, crankcase, leftEdge, leftPipe, path.LeftFlux, out _);
+                    caseDonor, crankcase, leftEdge, leftPipe, path.LeftFlux, out var leftTrace, requireMapCertificate);
+                mapDiagnostics.Add(TwoStrokeSimulator.MapDiagnostic($"transfer[{Array.IndexOf(paths, path) + 1}].crankcase",
+                    leftTrace, leftFace.OpeningFraction(leftTravel),
+                    Math.Min(crankcase.Pressure, leftPipe.Pressure) / Math.Max(crankcase.Pressure, leftPipe.Pressure)));
             }
             else PortBoundary.FluxAtLeft(gas, path.Mesh.ReservoirArea, leftOpen, caseDonor, crankcase,
                 leftEdge, leftPipe, path.LeftFlux, out _);
@@ -139,12 +147,16 @@ internal sealed class TransferDuctMeshSet
                 PortBoundary.MappedFlux(gas, path.Mesh.ValveArea, Math.Min(path.Mesh.ValveArea, rightGeometric),
                     referenceArea, rightFace!.OpeningFraction(rightTravel), "port_open_area", "ports-v4-equivalent-capacity-v1",
                     rightFace.PortsV4DischargeMap, rightFace.PortsV4ReverseDischargeMap, false,
-                    cylinderDonor, cylinder, rightEdge, rightPipe, path.RightFlux, out _);
+                    cylinderDonor, cylinder, rightEdge, rightPipe, path.RightFlux, out var rightTrace, requireMapCertificate);
+                mapDiagnostics.Add(TwoStrokeSimulator.MapDiagnostic($"transfer[{Array.IndexOf(paths, path) + 1}].cylinder",
+                    rightTrace, rightFace.OpeningFraction(rightTravel),
+                    Math.Min(cylinder.Pressure, rightPipe.Pressure) / Math.Max(cylinder.Pressure, rightPipe.Pressure)));
             }
             else PortBoundary.Flux(gas, path.Mesh.ValveArea, rightOpen, cylinderDonor, cylinder,
                 rightEdge, rightPipe, path.RightFlux);
             stableTime = Math.Min(stableTime,
-                path.Mesh.Rates(tube, rate, path.LeftFlux, path.RightFlux, out _, out double pathWallHeat));
+                path.Mesh.Rates(tube, rate, path.LeftFlux, path.RightFlux, out double pathWallForce, out double pathWallHeat));
+            supportReactionForce -= pathWallForce;
             wallHeat += pathWallHeat;
             double mass = 0;
             for (int i = 0; i < gas.SpeciesCount; i++) mass += path.RightFlux[i];
@@ -166,6 +178,7 @@ internal sealed class TransferDuctMeshSet
                 cylinderSource[i] += path.RightFlux[i];
             }
         }
+        LastMapDiagnostics = mapDiagnostics;
         return stableTime;
     }
 

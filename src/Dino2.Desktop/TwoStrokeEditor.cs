@@ -177,6 +177,14 @@ public partial class TwoStrokeWindow
             (c,v) => c.Scavenging is { } zones ? c with { Scavenging = zones with { ExhaustJetAccess = v } } :
                 v == 0 ? c : throw new ArgumentException("El acceso del jet requiere el barrido jet–masa."));
         Add(numerics, "Ciclos máximos", c => c.Numerics.MaximumCycles, (c,v) => c with { Numerics = c.Numerics with { MaximumCycles = Integer(v) } });
+        Add(numerics, "Presupuesto máximo de intentos de paso", c => c.Numerics.EffectiveMaximumStepAttempts,
+            (c,v) => c with { Numerics = c.Numerics with { MaximumStepAttempts = checked((long)Integer(v)) } });
+        Add(numerics, "Política de mapas Cd (0 exploratoria, 1 certificada)", c => (int)c.Numerics.CdPolicy,
+            (c,v) => c with { Numerics = c.Numerics with { CdPolicy = (CdMapPolicy)Integer(v) } });
+        Add(numerics, "Carga radiativa de escape (0 no, 1 sí)", c => c.Numerics.RadiatingExhaust ? 1 : 0,
+            (c,v) => c with { Numerics = c.Numerics with { RadiatingExhaust = Integer(v) != 0 } });
+        Add(numerics, "Boca embridada (0 libre, 1 embridada)", c => c.Numerics.RadiationFlanged ? 1 : 0,
+            (c,v) => c with { Numerics = c.Numerics with { RadiationFlanged = Integer(v) != 0 } });
         return fields;
     }
 }

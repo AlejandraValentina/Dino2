@@ -4,6 +4,15 @@ using System.Text.Json.Serialization;
 
 namespace Dino2.Core.TwoStroke;
 
+public sealed record TwoStrokePortMapDiagnostic(string Face, bool Queried, bool UniquenessCertified,
+    string Regime, bool FlowFromReservoir, double OpeningFraction, double PressureRatio, double FlowKgPerS,
+    double? EffectiveAreaM2, double? Cd, double? CapacityDeficitKgPerS, int OutOfDomainSamples);
+
+public sealed record TwoStrokeCdExposure(string Face, double PreperiodDeficitKg, double CycleDeficitKg,
+    double PreperiodFlowExposureKg, double CycleFlowExposureKg, double PreperiodQueriedSeconds,
+    double CycleQueriedSeconds, double PreperiodUncertifiedSeconds, double CycleUncertifiedSeconds,
+    double PreperiodMeanPhaseDeg, double CycleMeanPhaseDeg);
+
 public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPressurePa, double CylinderTemperatureK,
     double CrankcasePressurePa, double CrankcaseTemperatureK, double ReedKgPerS, double TransferKgPerS,
     double ExhaustOutKgPerS, double CylinderVolumeM3, double CrankcaseVolumeM3, double FreshCylinderKg,
@@ -31,6 +40,18 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     public double? JetTemperatureK { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? JetFreshExhaustKgPerS { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReedSeatImpulseNs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReedStopImpulseNs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double SupportReactionForceN { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double RadiatedAcousticPowerW { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double AcousticPowerOutW { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CdFacesJson { get; init; }
 }
 
 public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, double CarbonKg, double HydrogenKg,
@@ -39,6 +60,16 @@ public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, do
     public double ReedDissipatedEnergyJ { get; init; }
     public double ReedViscousDissipationJ { get; init; }
     public double ReedImpactDissipationJ { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReedSeatImpulseNs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReedStopImpulseNs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double SupportReactionImpulseNs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double RadiatedAcousticEnergyJ { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double AcousticEnergyQuadratureCorrectionJ { get; init; }
     public double ReedEnergyProjectionJ { get; init; }
     public double ReedEnergyProjectionSignedJ { get; init; }
     public double DuctWallHeatJ { get; init; }
@@ -53,6 +84,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     double PeakPressurePa, double PeakTemperatureK, int Cycles, int Steps, int TotalAcceptedSteps, int TotalRejectedSteps, double PeriodicError,
     TwoStrokeBalance Balance, IReadOnlyList<TwoStrokeSample> Trace)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TwoStrokeCdExposure>? CdExposure { get; init; }
     public double IndicatedTorqueNm => IndicatedPowerW / (Rpm * Math.PI / 30);
     public double NetFreshExhaustKg => FreshExhaustOutKg - FreshExhaustReturnKg;
     public double NetFreshTransferKg => FreshDeliveredKg - FreshTransferReturnKg;
@@ -61,7 +94,12 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
 }
 
 public enum TwoStrokeRunStatus { Periodic, NonConverged, OutsideDomain, NumericalFailure, WorkBudgetExceeded }
-public sealed class WorkBudgetExceededException(string message) : ArithmeticException(message);
+public sealed class WorkBudgetExceededException(string message, TwoStrokeRestartState? restartState = null,
+    MultiTwoStrokeRestartState? multiRestartState = null) : ArithmeticException(message)
+{
+    public TwoStrokeRestartState? RestartState { get; } = restartState;
+    public MultiTwoStrokeRestartState? MultiRestartState { get; } = multiRestartState;
+}
 public sealed record TwoStrokeConvergence(int Cycles, double Residual, double? PreviousResidual, string Dominant,
     int AcceptedSteps, int RejectedSteps)
 {
@@ -84,7 +122,10 @@ public sealed record TwoStrokeCycleDiagnostic(int Cycle, double Residual, double
     double WholeSystemEnergyResidualUncorrectedJ, double WholeSystemEnergyResidualJ);
 
 public sealed record TwoStrokeRun(int Rpm, TwoStrokePoint? Point, string? Failure, TwoStrokeRunStatus Status,
-    TwoStrokeConvergence? Convergence = null);
+    TwoStrokeConvergence? Convergence = null)
+{
+    public TwoStrokeRestartState? RestartState { get; init; }
+}
 public sealed record TwoStrokeSweep(TwoStrokeConfiguration Configuration, IReadOnlyList<TwoStrokeRun> Runs,
     string? NumericalRevision = null)
 {
@@ -95,6 +136,21 @@ public sealed record TwoStrokeSweep(TwoStrokeConfiguration Configuration, IReadO
 
 public sealed partial class TwoStrokeSimulator
 {
+    public static TwoStrokeRun Resume(TwoStrokeConfiguration configuration, TwoStrokeRestartState restart,
+        bool trace = true, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(restart);
+        configuration.Validate();
+        if (!restart.IsCompatible(configuration, restart.Rpm))
+            throw new ArgumentException("El reinicio 2T no coincide con la configuración física, RPM o sección EVO.", nameof(restart));
+        var simulator = new TwoStrokeSimulator(configuration, restart.Rpm);
+        if (restart.State.Length != simulator.dimension)
+            throw new ArgumentException("La dimensión del estado 2T no coincide con la configuración.", nameof(restart));
+        simulator.ValidateAccepted(simulator.open, restart.State);
+        return Solve(configuration, restart.Rpm, trace, cancellation, restart.State, out _, restart.StepAttempts,
+            restart.CompletedCycles, restart.AcceptedSteps, restart.RejectedSteps);
+    }
+
     public static TwoStrokeSweep Sweep(TwoStrokeConfiguration configuration, bool trace = true,
         IProgress<TwoStrokeRun>? progress = null, CancellationToken cancellation = default)
     {
@@ -139,7 +195,8 @@ public sealed partial class TwoStrokeSimulator
     }
 
     internal static TwoStrokeRun Solve(TwoStrokeConfiguration configuration, int rpm, bool trace,
-        CancellationToken cancellation, double[]? seed, out double[]? periodicState)
+        CancellationToken cancellation, double[]? seed, out double[]? periodicState, long priorAttempts = 0,
+        int completedCycleOffset = 0, int priorAccepted = 0, int priorRejected = 0)
     {
         TwoStrokeConvergence? diagnostic = null;
         periodicState = null;
@@ -147,7 +204,9 @@ public sealed partial class TwoStrokeSimulator
         {
             configuration.ValidateOperatingPoint(rpm);
             var point = new TwoStrokeSimulator(configuration, rpm).Run(trace, cancellation, seed,
-                out periodicState, out diagnostic);
+                out periodicState, out diagnostic, initialStepAttempts: priorAttempts,
+                completedCycleOffset: completedCycleOffset, initialAcceptedSteps: priorAccepted,
+                initialRejectedSteps: priorRejected);
             return new(rpm, point, null, TwoStrokeRunStatus.Periodic, diagnostic);
         }
         catch (ArithmeticException exception)
@@ -156,9 +215,11 @@ public sealed partial class TwoStrokeSimulator
             {
                 CycleConvergenceException => TwoStrokeRunStatus.NonConverged,
                 ModelDomainException => TwoStrokeRunStatus.OutsideDomain,
+                WorkBudgetExceededException => TwoStrokeRunStatus.WorkBudgetExceeded,
                 _ => TwoStrokeRunStatus.NumericalFailure
             };
-            return new(rpm, null, exception.Message, status, diagnostic);
+            return new(rpm, null, exception.Message, status, diagnostic)
+            { RestartState = (exception as WorkBudgetExceededException)?.RestartState };
         }
     }
 }

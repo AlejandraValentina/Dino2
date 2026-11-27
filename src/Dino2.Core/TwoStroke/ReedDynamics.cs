@@ -22,10 +22,32 @@ public sealed record ReedLeaf(double LengthM, double WidthM, double ThicknessM, 
 }
 
 public readonly record struct ReedState(double LiftM, double VelocityMps);
+public readonly record struct ReedImpact(ReedState State, double ImpulseNs, double EnergyLossJ);
 
 /// <summary>Reduced, pressure-driven first-mode beam. Contact is perfectly inelastic at seat and stop.</summary>
 public static class ReedDynamics
 {
+    /// <summary>Linear event bracket used to shorten one integrator trial; the shortened trial is reintegrated.</summary>
+    public static double FirstContactFraction(ReedLeaf leaf, double initialLiftM, double trialLiftM)
+    {
+        double fraction = trialLiftM < 0 && trialLiftM < initialLiftM ?
+            (0 - initialLiftM) / (trialLiftM - initialLiftM) :
+            trialLiftM > leaf.LimitM && trialLiftM > initialLiftM ?
+                (leaf.LimitM - initialLiftM) / (trialLiftM - initialLiftM) : 1;
+        return fraction is >= 0 and < 1 ? fraction : 1;
+    }
+
+    /// <summary>Perfectly inelastic unilateral impact resolved at the seat or mechanical stop.</summary>
+    public static ReedImpact ResolveImpact(ReedLeaf leaf, ReedState incoming, bool atStop)
+    {
+        double position = atStop ? leaf.LimitM : 0;
+        bool closing = atStop ? incoming.VelocityMps > 0 : incoming.VelocityMps < 0;
+        if (!closing) return new(incoming with { LiftM = position }, 0, 0);
+        double impulse = leaf.ModalMassKg * Math.Abs(incoming.VelocityMps);
+        double loss = .5 * leaf.ModalMassKg * incoming.VelocityMps * incoming.VelocityMps;
+        return new(new(position, 0), impulse, loss);
+    }
+
     public static double Acceleration(ReedLeaf leaf, ReedState state, double pressureDifferencePa) =>
         (pressureDifferencePa * leaf.EffectivePressureAreaM2 - leaf.TipStiffnessNPerM * state.LiftM -
          leaf.ModalDampingNsPerM * state.VelocityMps) / leaf.ModalMassKg;
