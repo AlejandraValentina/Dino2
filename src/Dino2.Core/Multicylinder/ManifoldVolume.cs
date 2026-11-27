@@ -30,6 +30,7 @@ internal sealed class ManifoldVolume
     internal double RadiatedEnergy(ReadOnlySpan<double> state) => radiation is null ? 0 : state[RadiationEnergyIndex];
     internal double RadiationQuadratureCorrection(ReadOnlySpan<double> state) => radiation is null ? 0 : state[RadiationCorrectionIndex];
     internal double RadiatedPowerW { get; private set; }
+    internal ReactiveRadiationFace? RadiationFace { get; private set; }
 
     internal ManifoldVolume(ManifoldSide side, GasEquation gas, DuctScheme scheme, Reservoir reservoir,
         double[] mixture, double tag, double runnerArea, int cylinders, double degreesPerSecond,
@@ -90,6 +91,7 @@ internal sealed class ManifoldVolume
         else
         {
             var acoustic = radiation.Flux(edge, outside, outer, state[RadiationStateIndex]);
+            RadiationFace = acoustic;
             rate[RadiationStateIndex] = acoustic.StateRateM3PerS2 / degreesPerSecond;
             rate[RadiationEnergyIndex] = acoustic.RadiatedPowerW / degreesPerSecond;
             rate[RadiationFluxEnergyIndex] = -acoustic.AcousticPowerOutW / degreesPerSecond;

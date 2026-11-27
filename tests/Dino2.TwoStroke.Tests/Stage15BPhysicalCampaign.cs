@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Dino2.Core.Thermochemistry;
 using System.Text.Json;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
@@ -121,9 +122,10 @@ internal static class Stage15BPhysicalCampaign
         bool acousticControl = false, bool flanged = false, bool compactExhaust = false, bool dryMotoring = false,
         bool temperatureControlled = false, bool benchExhaust = false, bool compareRadiation = false,
         long stepBudget = 0, bool archivedTopology = false, bool insulatedCylinder = false,
-        bool thermalConditioner = false, bool conditionedIntake = false, double? exhaustBathTemperatureK = null)
+        bool thermalConditioner = false, bool conditionedIntake = false, double? exhaustBathTemperatureK = null,
+        int cylinders = 2)
     {
-        var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+        var network = MultiTwoStrokeConfiguration.Example(cylinders, ExteriorBoundary.PressureReservoir);
         var basis = network.Cylinder;
         // The polymer dimensions and modulus are the archived 15B dynamic case.
         var leaf = steel ? new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4)
@@ -225,6 +227,18 @@ internal static class Stage15BPhysicalCampaign
                         actual.Point!.Balance != expected.Point!.Balance || actual.Point.ShaftPowerW != expected.Point.ShaftPowerW)
                         throw new InvalidOperationException("El reinicio radiativo periódico no se reprodujo.");
                     Console.WriteLine($"restart=Periodic; from_cycle={checkpoint.CompletedCycles}; residual={actual.Convergence!.Residual:E8}; power_w={actual.Point.ShaftPowerW:R}");
+                    PrintRadiationSpectrum(loaded.Cylinder, run.Point!);
+                    if (saveProject is not null)
+                    {
+                        string resultPath = Path.ChangeExtension(saveProject, ".radiating.json");
+                        var curve = new MultiTwoStrokeSweep(loaded, [run]) { Provenance =
+                            Dino2.Core.ResultProvenance.Capture(MultiTwoStrokeConfiguration.ModelId, loaded.Revision) };
+                        var baseline = new MultiTwoStrokeSweep(network, [paired.Control]) { Provenance =
+                            Dino2.Core.ResultProvenance.Capture(MultiTwoStrokeConfiguration.ModelId, network.Revision) };
+                        TwoStrokeFiles.SaveMulti(resultPath, new(loaded, network, curve, baseline));
+                        TwoStrokeFiles.SaveMultiRestart(Path.ChangeExtension(saveProject, ".radiating-restart.json"), checkpoint);
+                        TwoStrokeFiles.ExportMultiCycle(Path.ChangeExtension(saveProject, ".radiating-cycle.csv"), curve, run.Rpm);
+                    }
                 }
                 finally { File.Delete(path); }
             }
@@ -242,7 +256,7 @@ internal static class Stage15BPhysicalCampaign
         using var process = Process.GetCurrentProcess();
         var diagnostic = run.Convergence;
         var effectiveCylinder = network.Cylinder;
-        Console.WriteLine($"status={run.Status}; rpm={rpm}; steel={steel}; coupled={coupled}; " +
+        Console.WriteLine($"status={run.Status}; rpm={rpm}; cylinders={cylinders}; steel={steel}; coupled={coupled}; " +
             $"mesh={scale}; time_scale={temporalScale ?? 1.0 / scale:R}; phase2_deg={network.Phases.Cylinder2Deg}; jet_access={jetAccess:R}; thermal={thermal}; " +
             $"density_factor={densityFactor:R}; reed_work_length_m={cylinder.ReedWorkLengthM:R}; " +
             $"initial_temperature_factor={initialTemperatureFactor:R}; " +
@@ -272,6 +286,42 @@ internal static class Stage15BPhysicalCampaign
     private sealed class PrintProgress : IProgress<string>
     {
         public void Report(string value) => Console.WriteLine(value);
+    }
+
+    private static void PrintRadiationSpectrum(TwoStrokeConfiguration configuration, MultiTwoStrokePoint point)
+    {
+        var samples = point.Cycle.Where(p => p.IncidentAcousticPressurePa.HasValue).ToArray();
+        if (samples.Length < 2) return;
+        double[] mixture = TwoStrokeDuct.TailMixture(configuration);
+        double temperature = configuration.Tail.TemperatureK;
+        double sound = Math.Sqrt(SpeciesThermodynamics.Gamma(mixture, temperature) *
+            SpeciesThermodynamics.GasConstant(mixture) * temperature);
+        double kaPerOrder = Math.PI * configuration.Expansion.StingerDiameterM * point.Rpm / (60 * sound);
+        int maximumOrder = (int)Math.Floor(.25 / kaPerOrder);
+        double Integral(Func<MultiTwoStrokeSample, double> signal)
+        {
+            double total = 0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                var previous = samples[i];
+                var next = samples[(i + 1) % samples.Length];
+                double angle = next.AngleDeg - previous.AngleDeg + (i == samples.Length - 1 ? 360 : 0);
+                total += angle * .5 * (signal(previous) + signal(next));
+            }
+            return total / 360;
+        }
+        double MeanSignal(MultiTwoStrokeSample sample) => sample.IncidentAcousticPressurePa!.Value;
+        double mean = Integral(MeanSignal);
+        double unsteadyVariance = Integral(sample => Math.Pow(MeanSignal(sample) - mean, 2));
+        double resolvedVariance = 0;
+        for (int order = 1; order <= maximumOrder; order++)
+        {
+            double phasePerDegree = Math.PI / 180 * order;
+            double cosine = Integral(sample => (MeanSignal(sample) - mean) * Math.Cos(sample.AngleDeg * phasePerDegree));
+            double sine = Integral(sample => (MeanSignal(sample) - mean) * Math.Sin(sample.AngleDeg * phasePerDegree));
+            resolvedVariance += 2 * (cosine * cosine + sine * sine);
+        }
+        Console.WriteLine($"acoustic_spectrum_samples={samples.Length}; ka_per_order={kaPerOrder:E8}; last_in_band_order={maximumOrder}; incident_rms_pa={Math.Sqrt(unsteadyVariance):E8}; in_band_variance_fraction={resolvedVariance / unsteadyVariance:R}; max_mouth_dp_fraction={samples.Max(sample => Math.Abs(sample.ExhaustMouthPressurePa!.Value / configuration.Tail.PressurePa - 1)):E8}; max_mouth_mach={samples.Max(sample => Math.Abs(sample.ExhaustMouthOutwardVelocityMps!.Value) / sound):E8}");
     }
 
     public static void RunCellWall(bool zoned, bool refine, string? configurationOutput, int spatialScale, double mixingTimeMs)

@@ -147,7 +147,10 @@ public static partial class TwoStrokeFiles
         csv.Write("rpm,cylinder,phase_deg,angle_from_cylinder1_EVO_deg,p_cylinder_Pa,t_cylinder_K,p_crankcase_Pa,t_crankcase_K,p_intake_port_Pa,p_exhaust_port_Pa,p_intake_junction_Pa,p_exhaust_junction_Pa,p_intake_trunk_Pa,p_exhaust_trunk_Pa,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,fresh_cylinder_kg,mass_cylinder_kg,indicated_gas_torque_Nm");
         bool access = curve.Configuration.Cylinder.Scavenging?.ExhaustJetAccess > 0;
         if (zoned) csv.Write(",jet_mass_kg,jet_temperature_k");
-        csv.WriteLine(access ? ",jet_fresh_exhaust_kg_s,radiated_acoustic_power_W,cd_face_diagnostics_json" : ",radiated_acoustic_power_W,cd_face_diagnostics_json");
+        if (access) csv.Write(",jet_fresh_exhaust_kg_s");
+        csv.Write(",radiated_acoustic_power_W,cd_face_diagnostics_json");
+        bool radiating = curve.Configuration.Cylinder.Numerics.RadiatingExhaust;
+        csv.WriteLine(radiating ? ",incident_acoustic_pressure_Pa,exhaust_mouth_pressure_Pa,exhaust_mouth_outward_velocity_m_s" : "");
         foreach (var member in p.Cylinders)
             for (int i = 0; i < p.Cycle.Count; i++)
             {
@@ -155,8 +158,10 @@ public static partial class TwoStrokeFiles
                 var m = p.Cycle[i];
                 csv.Write(FormattableString.Invariant($"{rpm},{member.Number},{member.PhaseDeg:R},{m.AngleDeg:R},{z.CylinderPressurePa:R},{z.CylinderTemperatureK:R},{z.CrankcasePressurePa:R},{z.CrankcaseTemperatureK:R},{z.IntakeValvePressurePa:R},{z.ExhaustPortPressurePa:R},{m.IntakeJunctionPa:R},{m.ExhaustJunctionPa:R},{m.IntakeTrunkPa:R},{m.ExhaustTrunkPa:R},{z.ReedKgPerS:R},{z.TransferKgPerS:R},{z.ExhaustOutKgPerS:R},{z.FreshCylinderKg:R},{z.CylinderMassKg:R},{m.GasTorqueNm:R}"));
                 if (zoned) csv.Write(FormattableString.Invariant($",{z.JetMassKg:R},{z.JetTemperatureK:R}"));
-                csv.WriteLine(access ? FormattableString.Invariant($",{z.JetFreshExhaustKgPerS:R},{m.RadiatedAcousticPowerW:R},{Quote(z.CdFacesJson ?? "[]")}") :
-                    FormattableString.Invariant($",{m.RadiatedAcousticPowerW:R},{Quote(z.CdFacesJson ?? "[]")}"));
+                if (access) csv.Write(FormattableString.Invariant($",{z.JetFreshExhaustKgPerS:R}"));
+                csv.Write(FormattableString.Invariant($",{m.RadiatedAcousticPowerW:R},{Quote(z.CdFacesJson ?? "[]")}"));
+                csv.WriteLine(radiating ? FormattableString.Invariant(
+                    $",{m.IncidentAcousticPressurePa:R},{m.ExhaustMouthPressurePa:R},{m.ExhaustMouthOutwardVelocityMps:R}") : "");
             }
     }
 

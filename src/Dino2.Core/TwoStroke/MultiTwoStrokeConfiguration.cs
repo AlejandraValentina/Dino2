@@ -82,6 +82,12 @@ public readonly record struct MultiTwoStrokeSample(double AngleDeg, double? Inta
     double? IntakeTrunkPa, double? ExhaustTrunkPa, double GasTorqueNm)
 {
     public double RadiatedAcousticPowerW { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? IncidentAcousticPressurePa { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExhaustMouthPressurePa { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExhaustMouthOutwardVelocityMps { get; init; }
 }
 
 public sealed record MultiTwoStrokeCylinder(int Number, double PhaseDeg, TwoStrokePoint Point);

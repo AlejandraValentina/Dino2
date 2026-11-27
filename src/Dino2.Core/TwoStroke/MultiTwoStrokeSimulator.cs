@@ -527,8 +527,14 @@ public sealed partial class TwoStrokeSimulator
             }
             var a = intake?.Pressures(Intake(y));
             var b = exhaust?.Pressures(Exhaust(y));
+            var mouth = exhaust?.RadiationFace;
             trace.Add(new(angle, a?.JunctionPa, b?.JunctionPa, a?.TrunkPa, b?.TrunkPa, torque)
-                { RadiatedAcousticPowerW = exhaust?.RadiatedPowerW ?? 0 });
+            {
+                RadiatedAcousticPowerW = mouth?.RadiatedPowerW ?? 0,
+                IncidentAcousticPressurePa = mouth?.IncidentPressurePa,
+                ExhaustMouthPressurePa = mouth?.BoundaryPressurePa,
+                ExhaustMouthOutwardVelocityMps = mouth?.OutwardVelocityMPerS
+            });
         }
 
         private void ApplyEvent(Member m, double local)
