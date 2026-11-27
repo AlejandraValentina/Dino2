@@ -30,13 +30,13 @@ This is concrete failure of the dossier's required comparison, but it does not p
 
 ## Regression and reproduction
 
-Machine: Windows x64; .NET SDK `10.0.404`, runtime `10.0.15`, 12 logical processors. The full pre-commit command was `./scripts/verify.ps1` with `E:\dino2\.tools\dotnet` prepended to `PATH`; its captured log is `evidence/stage15-final/campaigns/verify-precommit.log`. It built Release with zero warnings/errors and completed Core, 4T, reactive, studies, 2T, shared/isolated 2–4-cylinder, Desktop and CLI reference runs. The directly targeted 15B suite command was:
+Machine: Windows x64; .NET SDK `10.0.404`, runtime `10.0.15`, 12 logical processors. The full command `./scripts/verify.ps1` was run again after source commit `a0522a26e1004c2eb003c4d4ac006982eea945a9`, with `E:\dino2\.tools\dotnet` prepended to `PATH`. Its captured output is `evidence/stage15-final/campaigns/verify-final.log`, ending in `VERIFY_EXIT=0`. It built Release with zero warnings/errors and completed Core (13/13), 4T (25/25), reactive (15/15), studies (7/7), 2T, shared/isolated 2–4-cylinder, Desktop including 2T multi-network save/reopen/studies/CSV and CLI reference runs. The source was unchanged in the subsequent evidence-only closeout commit. The directly targeted 15B suite command was:
 
 ```powershell
 & E:\dino2\.tools\dotnet\dotnet.exe run --project tests/Dino2.TwoStroke.Tests -c Release --no-restore -- --stage15-local
 ```
 
-This suite completed successfully, including `CdExposure` preperiod/cycle checks after save/reopen and CSV exports. The complete integral regression must be rerun after the final source commit; the reproducible command and a fresh exit-code-stamped log belong in the final audit record.
+This suite completed successfully, including `CdExposure` preperiod/cycle checks after save/reopen and CSV exports. The pre-commit log is also preserved as `verify-precommit.log` for comparison.
 
 ## Validity and calibration still outstanding
 
