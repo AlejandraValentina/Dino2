@@ -24,7 +24,11 @@ internal static class Stage15BPhysicalCampaign
                 MaximumStepDeg = refine ? basis.Numerics.MaximumStepDeg / 2 : basis.Numerics.MaximumStepDeg,
                 Courant = refine ? basis.Numerics.Courant / 2 : basis.Numerics.Courant }
         };
-        if (configurationOutput is not null) TwoStrokeFiles.Save(configurationOutput, new(configuration, null));
+        if (configurationOutput is not null)
+        {
+            var original = zoned ? configuration with { Scavenging = null } : null;
+            TwoStrokeFiles.Save(configurationOutput, new(configuration, original));
+        }
         var path = Path.Combine(Path.GetTempPath(), $"dino2-wall-{Guid.NewGuid():N}.json");
         try
         {
@@ -253,7 +257,7 @@ internal static class Stage15BPhysicalCampaign
         }
         if (dynamicRun.Convergence is { } dynamicDiagnostic)
         {
-            string historyPath = Path.GetFullPath(Path.Combine("evidence", "stage15b",
+            string historyPath = Path.GetFullPath(Path.Combine("artifacts", "verification", "stage15b",
                 $"dynamic-history-{integrator}-{baseConfiguration.Numerics.MaximumCycles}-" +
                 $"{(refined ? "refined" : "base")}-{(seedSnapshot is not null ? $"from-{cycleOffset}" : warmStart ? "warm" : "cold")}.csv"));
             Directory.CreateDirectory(Path.GetDirectoryName(historyPath)!);
