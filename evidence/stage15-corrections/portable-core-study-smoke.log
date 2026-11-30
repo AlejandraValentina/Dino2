@@ -1,0 +1,12 @@
+PASS published 4T app opens and calculates: 402.12 cmü ú 11 RPM ú 2122 ms ú Tm x 2852 K. Extrapolaci¢n de combusti¢n: 7/11 RPM. Ver diagn¢sticos.
+PASS independent Otto reference: 402.12 cmü  ú  ? ideal 60.19 %  ú  Trabajo 249.875 J/ciclo  ú  IMEP 6.214 bar
+PASS bundled runtime: E:\dino2-science\artifacts\stage15-corrections-extracted\coreclr.dll
+PASS published 1D calculation: 11/11 RPM ú 114177 ms ú four-stroke-isooctane-ducts-v4-muscl-pressure-boundary-wall-ports-v4. Ver diagn¢sticos. CFL 0,2 ú paso m ximo 0,15ø ú tolerancia peri¢dica 1E-06.
+PASS portable 4T advanced project save, reopen and CSV curve/trace: E:\dino2-science\artifacts\stage15-corrections-smoke\four-stroke
+PASS portable study executes sampled curves: Estudio completo ú 4/4 casos ú 2,88 s
+PASS portable numerical comparison: Contraste finalizado ú 5,86 s
+PASS portable study save, reopen and CSV export
+PASS portable applies selected B and solves it; runtime: E:\dino2-science\artifacts\stage15-corrections-extracted\coreclr.dll
+Evidence: E:\dino2-science-clean\artifacts\stage5-native\f4d18df0dd4b4ac2832c9f08a6e5eadf
+PASS portable 4T/2T selection, simulated curve and immutable baseline
+PASS portable protects unsaved study before opening another one

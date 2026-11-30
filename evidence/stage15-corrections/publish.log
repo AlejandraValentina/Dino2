@@ -1,0 +1,9 @@
+  Determinando los proyectos que se van a restaurar...
+  Se ha restaurado E:\dino2-science-clean\src\Dino2.Desktop\Dino2.Desktop.csproj (en 1,38 s).
+  Se ha restaurado E:\dino2-science-clean\src\Dino2.Storage\Dino2.Storage.csproj (en 1,38 s).
+  Se ha restaurado E:\dino2-science-clean\src\Dino2.Core\Dino2.Core.csproj (en 1,38 s).
+  Dino2.Core -> E:\dino2-science-clean\src\Dino2.Core\bin\Release\net10.0\Dino2.Core.dll
+  Dino2.Storage -> E:\dino2-science-clean\src\Dino2.Storage\bin\Release\net10.0\Dino2.Storage.dll
+  Dino2.Desktop -> E:\dino2-science-clean\src\Dino2.Desktop\bin\Release\net10.0-windows\win-x64\Dino2.Desktop.dll
+  Dino2.Desktop -> E:\dino2-science\artifacts\stage15-corrections-win-x64\
+Distribucion: E:\dino2-science\artifacts\Dino2-stage15-corrections-win-x64.zip. Ejecutar Dino2.Desktop.exe tras extraer todo el ZIP.

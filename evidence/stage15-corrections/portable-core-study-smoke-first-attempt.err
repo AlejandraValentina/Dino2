@@ -1,0 +1,5 @@
+Exception: E:\dino2-science-clean\scripts\smoke-two-stroke.ps1:24
+Line |
+  24 |      throw "Timed out: $context"
+     |      ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Timed out: study CSV
