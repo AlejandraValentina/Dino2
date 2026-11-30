@@ -260,6 +260,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     public string Revision => Stage15BRevision +
+        (Transfer.DischargeMap is null && Transfer.ReverseDischargeMap is null ? "" : "-transfer-map-aggregate-v2") +
         (IndependentTransfers is null ? "" : "-branch-marker-v1") +
         (IntakeDuct.Wall?.ThermalCapacity is not null || Expansion.Wall?.ThermalCapacity is not null ||
             IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true

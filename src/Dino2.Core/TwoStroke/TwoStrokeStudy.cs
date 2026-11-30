@@ -201,8 +201,17 @@ public sealed class TwoStrokeStudy
             p.ShaftTorqueNm, p.ChargingEfficiency, p.FuelMassKg, p.CylinderWorkJ + p.CrankcaseWorkJ,
             p.PeakPressurePa, p.PeakTemperatureK, p.Cycles, p.PeriodicError, p.Balance.MassKg, p.Balance.EnergyJ)).ToArray() : null;
 
-    public ObjectiveValue Score(TwoStrokeEvaluation row, TwoStrokeSweep? baseline) =>
-        Definition.Objective.Evaluate(Points(row.Sweep) ?? [], Points(baseline), revolutionsPerCycle: 1);
+    public ObjectiveValue Score(TwoStrokeEvaluation row, TwoStrokeSweep? baseline)
+    {
+        static bool Current(TwoStrokeSweep? sweep) => sweep is null ||
+            (ScientificCompatibility.Evaluate(sweep.Provenance, TwoStrokeConfiguration.ModelId,
+                sweep.Configuration.Revision, sweep.Configuration.Revision, sweep.Provenance?.ResultSchema ?? 0).IsCompatible &&
+             sweep.NumericalRevision == sweep.Configuration.Revision);
+        if (!Current(row.Sweep) || !Current(baseline) ||
+            (row.Sweep is not null && baseline is not null && row.Sweep.NumericalRevision != baseline.NumericalRevision))
+            return new(null, null, "Resultado histórico/incompatible; recalculá con el operador vigente");
+        return Definition.Objective.Evaluate(Points(row.Sweep) ?? [], Points(baseline), revolutionsPerCycle: 1);
+    }
 
     public StudyCheck Verify(TwoStrokeStudyRun run, int candidateId, int referenceId = 0, CancellationToken token = default,
         IProgress<string>? progress = null)

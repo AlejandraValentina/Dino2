@@ -10,6 +10,8 @@ public static class TwoStrokeComparison
     public static StudyCheck Verify(TwoStrokeConfiguration a, TwoStrokeConfiguration b, TwoStrokePoint pa,
         TwoStrokePoint pb, CancellationToken cancellation = default, IProgress<string>? progress = null, bool refreshBaseline = false)
     {
+        if (a.Revision != b.Revision)
+            throw new ArgumentException("La verificación A/B requiere el mismo operador científico en ambas configuraciones.");
         if (pa.Rpm != pb.Rpm || !a.Speeds.Values().Contains(pa.Rpm) || !b.Speeds.Values().Contains(pb.Rpm))
             throw new ArgumentException("El contraste requiere el mismo régimen en A y B.");
         if (a.Numerics.Scheme != b.Numerics.Scheme || a.Numerics.Exterior != b.Numerics.Exterior ||

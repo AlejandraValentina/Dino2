@@ -94,7 +94,11 @@ try
         {
             string restartPath = args[2] + $".{run.Rpm}.restart.json";
             TwoStrokeFiles.SaveMultiRestart(restartPath, run.RestartState!);
-            Console.Error.WriteLine($"Work budget exhausted; compatible EVO restart saved to {restartPath}");
+            long? diagnosticAttempts = run.Convergence is { } diagnostic
+                ? (long)diagnostic.AcceptedSteps + diagnostic.RejectedSteps : null;
+            Console.Error.WriteLine($"Work budget exhausted; EVO restart saved to {restartPath}; " +
+                $"diagnostic through last complete cycle accepted={run.Convergence?.AcceptedSteps}, rejected={run.Convergence?.RejectedSteps}, attempts={diagnosticAttempts}; " +
+                $"checkpoint accumulated accepted={run.RestartState!.AcceptedSteps}, rejected={run.RestartState.RejectedSteps}, attempts={run.RestartState.StepAttempts}");
         }
         if (args.Length == 4 && sweep.Runs.FirstOrDefault(r => r.Point is not null) is { } solved)
             TwoStrokeFiles.ExportMultiCycle(args[3], sweep, solved.Rpm);

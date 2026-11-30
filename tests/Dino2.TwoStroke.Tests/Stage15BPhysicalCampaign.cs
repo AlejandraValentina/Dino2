@@ -461,6 +461,63 @@ internal static class Stage15BPhysicalCampaign
             }, options));
     }
 
+    public static void RunAndersonPositiveRegression(string output)
+    {
+        const int rpm = 5000, budget = 160, verificationCycles = 8;
+        var basis = TwoStrokeConfiguration.RecoveryExample;
+        var wallBase = new DuctWall(0, 320)
+            { ThermalCapacity = new DuctWallThermalCapacity(25, .05) };
+        var configuration = basis with
+        {
+            Speeds = new( rpm, rpm, 1),
+            IntakeDuct = basis.IntakeDuct with { Wall = wallBase },
+            Expansion = basis.Expansion with { Wall = wallBase with { TemperatureK = 520 } },
+            Numerics = basis.Numerics with { MaximumCycles = budget, PeriodicTolerance = 1e-6 }
+        };
+        configuration.Validate();
+        var accelerated = TwoStrokeSimulator.ExplorePeriodicAcceleration(configuration, rpm, null, true,
+            verificationCycles: verificationCycles);
+        var conventional = TwoStrokeSimulator.ExplorePeriodicAcceleration(configuration, rpm, null, false,
+            verificationCycles: verificationCycles);
+        double acceleratedResidual = accelerated.Blocks.Last().Cycles.Last().Residual;
+        double conventionalResidual = conventional.Blocks.Last().Cycles.Last().Residual;
+        if (accelerated.Evaluations != budget || conventional.Evaluations != budget ||
+            accelerated.AcceptedRestarts < 1 || !(acceleratedResidual < conventionalResidual) ||
+            accelerated.Failure is not null || conventional.Failure is not null)
+            throw new InvalidOperationException("Anderson no produjo una mejora admisible frente a igual presupuesto convencional.");
+
+        // Continue the accepted Anderson endpoint with ordinary revolutions. Each complete
+        // cycle is revalidated by the production integrator before it can become the endpoint.
+        var verificationConfiguration = configuration with
+            { Numerics = configuration.Numerics with { MaximumCycles = 24 } };
+        var verified = TwoStrokeSimulator.ExplorePeriodicAcceleration(verificationConfiguration, rpm,
+            accelerated.State, false, verificationCycles: verificationCycles);
+        double verifiedResidual = verified.Blocks.Last().Cycles.Last().Residual;
+        if (verified.Failure is not null || verified.Evaluations != 24 ||
+            !double.IsFinite(verifiedResidual) || !(verifiedResidual < acceleratedResidual))
+            throw new InvalidOperationException("La continuación convencional no verificó el endpoint de Anderson.");
+
+        var evidence = new
+        {
+            Operator = configuration.Revision,
+            Rpm = rpm,
+            Budget = budget,
+            VerificationCycles = verificationCycles,
+            PhysicalAdmissibility = "accepted by the production inventory/state validator during integration",
+            Anderson = new { accelerated.Evaluations, accelerated.AcceptedRestarts, Residual = acceleratedResidual },
+            Conventional = new { conventional.Evaluations, Residual = conventionalResidual },
+            ConventionalVerification = new { verified.Evaluations, Residual = verifiedResidual },
+            Periodic = accelerated.Point is not null,
+            Configuration = configuration
+        };
+        string full = Path.GetFullPath(output);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, JsonSerializer.Serialize(evidence,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+        Console.WriteLine(FormattableString.Invariant(
+            $"ANDERSON_POSITIVE rpm={rpm}; budget={budget}; accepted={accelerated.AcceptedRestarts}; residual_anderson={acceleratedResidual:E8}; residual_conventional={conventionalResidual:E8}; verification_cycles={verified.Evaluations}; residual_after_conventional={verifiedResidual:E8}; periodic={accelerated.Point is not null}; evidence={full}"));
+    }
+
     public static void RunTransferFaceEngine()
     {
         var basis = TwoStrokeConfiguration.RecoveryExample;

@@ -158,18 +158,22 @@ public partial class MultiTwoStrokeWindow
 
         int? id = (StudyRows.SelectedItem as StudyRow)?.Caso;
         var grid = new MultiTwoStrokeStudy(data.Definition);
-        var rank = grid.Rank(data).Select((p, i) => (p.Id, Position: i + 1, p.Objective.Score)).ToDictionary(v => v.Id);
+        bool historical = HistoricalStudy(data);
+        var rank = new Dictionary<int, (int Position, double? Score)>();
+        if (!historical)
+            rank = grid.Rank(data).Select((p, i) => (p.Id, Value: (Position: i + 1, Score: p.Objective.Score)))
+                .ToDictionary(v => v.Id, v => v.Value);
         var rows = data.Rows.Select(r => new StudyRow(r.Id, rank.TryGetValue(r.Id, out var v) ? v.Position : null,
             r.Id == 0 ? "Base" : string.Join(" · ", grid.Grid.Variants[r.Id].Values.Select((value, i) =>
                 $"{TwoStrokeParameters.Get(data.Definition.Axes[i].Parameter)} = {value:G6}")),
-            v.Score, r.Error ?? (r.Status == StudyStatus.Completed ? "Periódico" : r.Status.ToString())))
+            v.Score, historical ? "Histórico / obsoleto" : r.Error ?? (r.Status == StudyStatus.Completed ? "Periódico" : r.Status.ToString())))
             .OrderBy(v => v.Caso == 0 ? 0 : v.Puesto ?? int.MaxValue).ToArray();
         StudyRows.ItemsSource = rows;
         StudyRows.SelectedItem = rows.FirstOrDefault(p => p.Caso == id) ?? rows.FirstOrDefault(p => p.Puesto == 1) ?? rows.FirstOrDefault();
         StudyNote.Text = $"Clasificación de la grilla · objetivo [{data.Definition.Objective.Unit}]." +
             (data.Check is { } check ? $" Caso {check.CandidateId} · {TwoStrokeWindow.StudyLabel(check.Verdict)} · banda {TwoStrokeWindow.F(check.ObservedBand)}. " +
                 (check.Levels.LastOrDefault()?.Error ?? "") : "");
-        if (HistoricalStudy(data)) StudyNote.Text += " Estudio histórico. Ejecutalo de nuevo antes de contrastar.";
+        if (historical) StudyNote.Text += " Estudio histórico. Ejecutalo de nuevo antes de contrastar.";
         RenderSelection();
     }
 
@@ -205,7 +209,8 @@ public partial class MultiTwoStrokeWindow
         int id = (StudyRows.SelectedItem as StudyRow)?.Caso ?? 0;
         M2StudyRun.IsEnabled = ready && plan is not null;
         M2StudyExport.IsEnabled = ready && study is not null;
-        M2Apply.IsEnabled = ready && id > 0 && study?.Rows.Any(r => r.Id == id && r.Status == StudyStatus.Completed) == true;
+        M2Apply.IsEnabled = ready && id > 0 && study is { } saved && !HistoricalStudy(saved) &&
+            saved.Rows.Any(r => r.Id == id && r.Status == StudyStatus.Completed);
         M2StudyCheck.IsEnabled = M2Apply.IsEnabled && study is { } data && !HistoricalStudy(data) &&
             data.Rows.Any(r => r.Id == 0 && r.Status == StudyStatus.Completed);
     }

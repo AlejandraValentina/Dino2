@@ -52,6 +52,8 @@ public static partial class TwoStrokeFiles
     public static void ExportStudy(string path, TwoStrokeStudyRun run)
     {
         var plan = TwoStrokeStudy.Create(run.Definition);
+        if (run.Evaluations.Any(row => row.Sweep is not null && !TwoStrokeFiles.IsScientificallyCurrent(row.Sweep)))
+            throw new InvalidDataException("El estudio contiene resultados históricos/incompatibles; no se exporta como estudio vigente. Recalculá las variantes con el operador actual.");
         var baseline = run.Evaluations.FirstOrDefault(r => r.Id == 0)?.Sweep;
         using var csv = File.CreateText(path);
         var axes = plan.Definition.Axes.Select(a => TwoStrokeParameters.Get(a.Parameter).ToString());

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Dino2.Core;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
@@ -51,6 +52,12 @@ if (args.Contains("--stage15-periodic"))
         args.Contains("--cold"), args.Contains("--refine"), Option("--experiment-output"),
         int.Parse(Option("--verification-cycles") ?? "8"), args.Contains("--perturb-crankcase"),
         args.Contains("--double-mesh"));
+    return;
+}
+if (args.Contains("--stage15-anderson-positive"))
+{
+    Stage15BPhysicalCampaign.RunAndersonPositiveRegression(
+        Option("--output") ?? "evidence/stage15-periodic/anderson-positive-current.json");
     return;
 }
 if (args.Contains("--stage15b-physical"))
@@ -126,6 +133,8 @@ RadiationLoadChecks();
 RadiatingDuctChecks();
 CellWallEnergyChecks();
 CycleAndersonChecks();
+ScientificCompatibilityChecks();
+BudgetCounterExportChecks();
 DistributedReedWorkChecks();
 if (args is ["--stage15-local"]) return;
 var config = example with { Speeds = new(5000, 5000, 1) };
@@ -399,8 +408,10 @@ string temporary = Path.Combine(Path.GetTempPath(), $"dino2-two-stroke-{Guid.New
 Directory.CreateDirectory(temporary);
 try
 {
-    var first = new TwoStrokeSweep(config, [new(5000, pointA, null, TwoStrokeRunStatus.Periodic)]);
-    var second = new TwoStrokeSweep(variant, [new(5000, pointB, null, TwoStrokeRunStatus.Periodic)]);
+    var first = new TwoStrokeSweep(config, [new(5000, pointA, null, TwoStrokeRunStatus.Periodic)], config.Revision)
+        { Provenance = ResultProvenance.Capture(TwoStrokeConfiguration.ModelId, config.Revision) };
+    var second = new TwoStrokeSweep(variant, [new(5000, pointB, null, TwoStrokeRunStatus.Periodic)], variant.Revision)
+        { Provenance = ResultProvenance.Capture(TwoStrokeConfiguration.ModelId, variant.Revision) };
     string path = Path.Combine(temporary, "test.json");
     TwoStrokeFiles.Save(path, new(variant, config, second, first));
     var reloaded = TwoStrokeFiles.Load(path);
@@ -441,7 +452,7 @@ try
     TwoStrokeFiles.ExportComparison(Path.Combine(temporary, "compare.csv"), first, second);
     TwoStrokeFiles.Export(Path.Combine(temporary, "curve.csv"), first);
     TwoStrokeFiles.ExportTrace(Path.Combine(temporary, "trace.csv"), pointA);
-    Check(File.ReadLines(Path.Combine(temporary, "compare.csv")).Count() == 2, "comparison export");
+    Check(File.ReadLines(Path.Combine(temporary, "compare.csv")).Count() == 4, "comparison export retains both provenance stamps");
     Check(File.ReadLines(Path.Combine(temporary, "trace.csv")).Count() == pointA.Trace.Count + 1, "trace export");
     string partial = Path.Combine(temporary, "partial.json");
     TwoStrokeFiles.Save(partial, new(invalidOperatingPoint, null, partialDomain));
@@ -1742,6 +1753,89 @@ static void Balance(TwoStrokePoint point)
     var s = b.SpeciesKg;
     Check(new[] { s.FuelKg, s.OxygenKg, s.NitrogenKg, s.CarbonDioxideKg, s.WaterKg,
         s.CarbonMonoxideKg, s.HydrogenKg }.All(x => Math.Abs(x) < 2e-14), "species stoichiometry");
+}
+
+static void ScientificCompatibilityChecks()
+{
+    var basis = TwoStrokeConfiguration.RecoveryExample;
+    var map = new DischargeMap(new("port_open_area", "upstream_stagnation_to_downstream_static", "both",
+        "opening_fraction,pressure_ratio,dimensionless", "compatibility regression", "two-stroke-0d-isentropic-nozzle", "test"),
+        [new(0, .005, .1), new(0, 1, .1), new(1, .005, .1), new(1, 1, .1)]);
+    var config = basis with { Transfer = basis.Transfer with { DischargeMap = map } };
+    var current = ResultProvenance.Capture(TwoStrokeConfiguration.ModelId, config.Revision);
+    var rebuilt = current with { Build = "different-build+commit", SourceTree = "clean" };
+    Check(ScientificCompatibility.Evaluate(rebuilt, TwoStrokeConfiguration.ModelId, config.Revision,
+        config.Revision, 1).IsCompatible, "a build-only change preserves compatible scientific results");
+    var historical = current with { NumericalRevision = config.Revision.Replace("-transfer-map-aggregate-v2", "") };
+    Check(!ScientificCompatibility.Evaluate(historical, TwoStrokeConfiguration.ModelId, config.Revision,
+        config.Revision, 1).IsCompatible, "old aggregate transfer-map revision is excluded after the Cd operator correction");
+    Check(!ScientificCompatibility.Evaluate(null, TwoStrokeConfiguration.ModelId, config.Revision,
+        config.Revision, 0).IsCompatible, "results without provenance are conservatively historical");
+    Check(!ScientificCompatibility.Evaluate(current, TwoStrokeConfiguration.ModelId, config.Revision,
+        config.Revision, 2).IsCompatible, "incompatible result persistence format is excluded");
+    Check(!ScientificCompatibility.Evaluate(current, TwoStrokeConfiguration.ModelId, config.Revision,
+        config.Revision, 1, stateCompatible: false).IsCompatible, "incompatible restart state is excluded");
+    Check(config.Revision.Contains("-transfer-map-aggregate-v2", StringComparison.Ordinal) &&
+        config.Stage15BRevision.Contains("ports-v4", StringComparison.Ordinal),
+        "only aggregate transfer-map results advance revision for the Cd operator correction");
+
+    string fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", "ports-v4-transfer-historical-project.json");
+    var archived = TwoStrokeFiles.Load(fixture);
+    var oldCurve = archived.CurrentResult ?? throw new Exception("Historical compatibility fixture has no result.");
+    Check(archived.Current.Transfer.DischargeMap?.Points.Count == 4 &&
+        Math.Abs(oldCurve.Runs.Single().Point!.ShaftPowerW - 5064.68711367464) < 1e-8,
+        "historical aggregate transfer-map project opens with inputs and original cached power intact");
+    Check(!TwoStrokeFiles.IsScientificallyCurrent(oldCurve),
+        "historical aggregate transfer-map curve remains inspectable but cannot serve as a current result");
+    var gridAConfiguration = archived.Current with { Speeds = new(5000, 5000, 1) };
+    var gridBConfiguration = archived.Current with { Speeds = new(5000, 5000, 1000) };
+    var gridA = TwoStrokeSimulator.Sweep(gridAConfiguration, false);
+    var gridB = TwoStrokeSimulator.Sweep(gridBConfiguration, false);
+    Check(TwoStrokeFiles.CanCompare(gridA, gridB) &&
+        gridA.Runs.Single().Point!.ShaftPowerW == gridB.Runs.Single().Point!.ShaftPowerW,
+        "recalculation with a one-point grid step change preserves the exact physical result");
+    string roundTrip = Path.Combine(Path.GetTempPath(), "dino2-historical-" + Guid.NewGuid().ToString("N") + ".json");
+    try
+    {
+        TwoStrokeFiles.Save(roundTrip, archived);
+        var reopened = TwoStrokeFiles.Load(roundTrip);
+        Check(reopened.CurrentResult?.Provenance?.NumericalRevision == oldCurve.Provenance?.NumericalRevision &&
+            reopened.CurrentResult?.Runs.Single().Point?.ShaftPowerW == oldCurve.Runs.Single().Point?.ShaftPowerW,
+            "historical result provenance and values survive save/reopen unchanged");
+        string comparison = roundTrip + ".current.ab.csv";
+        TwoStrokeFiles.ExportComparison(comparison, gridA, gridB);
+        string data = File.ReadLines(comparison).Single(line => line.StartsWith("5000,", StringComparison.Ordinal));
+        Check(double.Parse(data.Split(',')[3], CultureInfo.InvariantCulture) == 0,
+            "current recalculated A/B export reports zero delta after changing only a one-point RPM step");
+        bool rejected = false;
+        try { TwoStrokeFiles.ExportComparison(roundTrip + ".ab.csv", oldCurve, oldCurve); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected, "historical curve is rejected from A/B export");
+    }
+    finally { if (File.Exists(roundTrip)) File.Delete(roundTrip); }
+}
+
+static void BudgetCounterExportChecks()
+{
+    var configuration = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+    var diagnostic = new TwoStrokeConvergence(216, .0002, null, "shared exhaust", 246499, 30816);
+    var checkpoint = new MultiTwoStrokeRestartState(MultiTwoStrokeConfiguration.RestartFingerprint(configuration),
+        4000, configuration.Phases.Values(), 216, 280000, 246499, 33501, new double[2]);
+    var run = new MultiTwoStrokeRun(4000, TwoStrokeRunStatus.WorkBudgetExceeded, null, "budget", diagnostic, 0)
+        { RestartState = checkpoint };
+    var sweep = new MultiTwoStrokeSweep(configuration, [run])
+        { Provenance = ResultProvenance.Capture(MultiTwoStrokeConfiguration.ModelId, configuration.Revision) };
+    string path = Path.Combine(Path.GetTempPath(), "dino2-budget-" + Guid.NewGuid().ToString("N") + ".csv");
+    try
+    {
+        TwoStrokeFiles.ExportMulti(path, sweep);
+        string[] lines = File.ReadAllLines(path);
+        Check(lines.Single(line => line.StartsWith("rpm,status", StringComparison.Ordinal))
+                .Contains("diagnostic_rejected_steps_through_last_cycle", StringComparison.Ordinal) &&
+            lines[^1].EndsWith(",246499,30816,277315,280000,246499,33501", StringComparison.Ordinal),
+            "CSV distinguishes completed-cycle diagnostic counters from accumulated restart checkpoint work");
+    }
+    finally { if (File.Exists(path)) File.Delete(path); }
 }
 
 static void Check(bool condition, string check)

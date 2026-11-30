@@ -4,5 +4,9 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../src/Dino2.Desktop/Dino2.Desktop.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Dino2.Desktop/Dino2.Desktop.csproj" />
+    <None Include="../Dino2.TwoStroke.Tests/Fixtures/ports-v4-transfer-historical-project.json"
+          Link="Fixtures/ports-v4-transfer-historical-project.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

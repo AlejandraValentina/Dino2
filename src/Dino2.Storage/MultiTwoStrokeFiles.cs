@@ -12,6 +12,12 @@ public sealed record MultiTwoStrokeProject(MultiTwoStrokeConfiguration Current, 
 
 public static partial class TwoStrokeFiles
 {
+    public static bool IsScientificallyCurrent(MultiTwoStrokeSweep? sweep) => sweep is not null &&
+        ScientificCompatibility.Evaluate(sweep.Provenance, MultiTwoStrokeConfiguration.ModelId,
+            sweep.Configuration.Revision, sweep.Configuration.Revision, sweep.Provenance?.ResultSchema ?? 0).IsCompatible;
+    public static bool CanCompare(MultiTwoStrokeSweep? a, MultiTwoStrokeSweep? b) =>
+        IsScientificallyCurrent(a) && IsScientificallyCurrent(b) &&
+        StringComparer.Ordinal.Equals(a!.Provenance!.NumericalRevision, b!.Provenance!.NumericalRevision);
     private const string LegacyMultiFormat = "dino2-multicylinder-two-stroke-project-v1";
     private const string MultiFormat = "dino2-multicylinder-two-stroke-project-v2";
     private sealed record MultiDocument(string Format, string Model, MultiTwoStrokeProject Project, string? Integrity = null);
@@ -87,19 +93,15 @@ public static partial class TwoStrokeFiles
             !c.Cylinder.Speeds.Values().SequenceEqual(sweep.Runs.Select(r => r.Rpm)))
             throw new InvalidDataException("Curva multicilíndrica incompatible con su configuración.");
         if (sweep.Provenance is { } provenance &&
-            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Revision) &&
-            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage15BRevision + "-network-recovery-v1") &&
-            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage11Revision + "-network-recovery-v1") &&
-            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage14BRevision + "-network-recovery-v1") &&
-            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage13Revision + "-network-recovery-v1") &&
-            !ValidProvenance(provenance, MultiTwoStrokeConfiguration.ModelId, c.Cylinder.Stage12Revision + "-network-recovery-v1"))
-            throw new InvalidDataException("La revisión declarada de la curva multicilíndrica no corresponde a su configuración.");
+            (provenance.PhysicsModel != MultiTwoStrokeConfiguration.ModelId || provenance.ResultSchema != 1 ||
+             string.IsNullOrWhiteSpace(provenance.NumericalRevision) || string.IsNullOrWhiteSpace(provenance.Build)))
+            throw new InvalidDataException("La procedencia declarada de la curva multicilíndrica está mal formada.");
         foreach (var run in sweep.Runs)
         {
             if (!Enum.IsDefined(run.Status) || (run.Point is not null) != (run.Status == TwoStrokeRunStatus.Periodic))
                 throw new InvalidDataException("Estado de periodicidad inválido.");
-            if (run.RestartState is { } restart && !restart.IsCompatible(c, run.Rpm))
-                throw new InvalidDataException("El estado de reinicio de red no corresponde a su configuración y fases.");
+            // Historical restart snapshots stay inspectable in the archive; Resume performs
+            // the strict fingerprint and state-layout check before any continuation.
             if (run.Point is not { } p) continue;
             if (p.Rpm != run.Rpm || run.Convergence is null || p.Balance is null || p.Cycle is null ||
                 p.Cylinders is null || p.Cylinders.Count != c.Phases.Count ||
@@ -131,11 +133,12 @@ public static partial class TwoStrokeFiles
         using var csv = File.CreateText(path);
         MultiMetadata(csv, curve.Configuration);
         CsvProvenance(csv, curve.Provenance, "provenance");
-        csv.WriteLine("rpm,status,indicated_power_W,shaft_power_W,indicated_torque_Nm,shaft_torque_Nm,imep_Pa,bmep_Pa,bsfc_g_kWh,cycles,periodic_error,mass_error_kg,energy_error_J,radiated_acoustic_energy_J,acoustic_energy_quadrature_correction_J,maximum_interface_species_error_kg,maximum_interface_energy_error_J,elapsed_ms,cell_evaluations,detail,shared_exhaust_momentum_error_Ns");
+        csv.WriteLine("rpm,status,indicated_power_W,shaft_power_W,indicated_torque_Nm,shaft_torque_Nm,imep_Pa,bmep_Pa,bsfc_g_kWh,cycles,periodic_error,mass_error_kg,energy_error_J,radiated_acoustic_energy_J,acoustic_energy_quadrature_correction_J,maximum_interface_species_error_kg,maximum_interface_energy_error_J,elapsed_ms,cell_evaluations,detail,shared_exhaust_momentum_error_Ns,diagnostic_accepted_steps_through_last_cycle,diagnostic_rejected_steps_through_last_cycle,diagnostic_attempts_through_last_cycle,checkpoint_step_attempts_accumulated,checkpoint_accepted_steps_accumulated,checkpoint_rejected_steps_accumulated");
         foreach (var r in curve.Runs)
         {
             var p = r.Point;
-            csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{r.Status},{p?.IndicatedPowerW:R},{p?.ShaftPowerW:R},{p?.IndicatedTorqueNm:R},{p?.ShaftTorqueNm:R},{p?.ImepPa:R},{p?.BmepPa:R},{p?.BsfcGPerKwh:R},{r.Convergence?.Cycles},{r.Convergence?.Residual:R},{p?.Balance.MassKg:R},{p?.Balance.EnergyJ:R},{p?.Balance.RadiatedAcousticEnergyJ:R},{p?.Balance.AcousticEnergyQuadratureCorrectionJ:R},{p?.MaximumInterfaceSpeciesKg:R},{p?.MaximumInterfaceEnergyJ:R},{r.Milliseconds:R},{p?.CellEvaluations},{Quote(r.Failure ?? "")},{p?.Balance.SharedExhaustMomentumResidualNs:R}"));
+            long? diagnosticAttempts = r.Convergence is { } d ? (long)d.AcceptedSteps + d.RejectedSteps : null;
+            csv.WriteLine(FormattableString.Invariant($"{r.Rpm},{r.Status},{p?.IndicatedPowerW:R},{p?.ShaftPowerW:R},{p?.IndicatedTorqueNm:R},{p?.ShaftTorqueNm:R},{p?.ImepPa:R},{p?.BmepPa:R},{p?.BsfcGPerKwh:R},{r.Convergence?.Cycles},{r.Convergence?.Residual:R},{p?.Balance.MassKg:R},{p?.Balance.EnergyJ:R},{p?.Balance.RadiatedAcousticEnergyJ:R},{p?.Balance.AcousticEnergyQuadratureCorrectionJ:R},{p?.MaximumInterfaceSpeciesKg:R},{p?.MaximumInterfaceEnergyJ:R},{r.Milliseconds:R},{p?.CellEvaluations},{Quote(r.Failure ?? "")},{p?.Balance.SharedExhaustMomentumResidualNs:R},{r.Convergence?.AcceptedSteps},{r.Convergence?.RejectedSteps},{diagnosticAttempts},{r.RestartState?.StepAttempts},{r.RestartState?.AcceptedSteps},{r.RestartState?.RejectedSteps}"));
         }
     }
 
@@ -184,6 +187,8 @@ public static partial class TwoStrokeFiles
     public static void ExportMultiComparison(string path, MultiTwoStrokeSweep a, MultiTwoStrokeSweep b,
         TwoStrokeComparisonEvidence? check)
     {
+        if (!CanCompare(a, b))
+            throw new InvalidDataException("La comparación multicilíndrica contiene resultados históricos/incompatibles; recalculá A y B.");
         using var csv = File.CreateText(path);
         MultiMetadata(csv, a.Configuration, "A_configuration_SI");
         MultiMetadata(csv, b.Configuration, "B_configuration_SI");
@@ -200,6 +205,8 @@ public static partial class TwoStrokeFiles
 
     public static void ExportMultiStudy(string path, MultiTwoStrokeStudyRun study)
     {
+        if (study.Rows.Any(row => row.Curve is { } curve && !IsScientificallyCurrent(curve)))
+            throw new InvalidDataException("El estudio multicilíndrico contiene resultados históricos/incompatibles; recalculá las variantes.");
         var plan = new MultiTwoStrokeStudy(study.Definition);
         var rank = plan.Rank(study).ToDictionary(r => r.Id);
         using var csv = File.CreateText(path);

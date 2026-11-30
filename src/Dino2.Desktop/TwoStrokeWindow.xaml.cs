@@ -19,6 +19,7 @@ public partial class TwoStrokeWindow : Window
     private TwoStrokeConfiguration template = TwoStrokeConfiguration.RecoveryExample;
     private TwoStrokeConfiguration? original;
     private TwoStrokeSweep? curve, baseline;
+    private readonly List<TwoStrokeSweep> historicalResults = [];
     private TwoStrokeComparisonEvidence? comparisonEvidence;
     private CancellationTokenSource? operation;
     private bool populating, dirty;
@@ -390,6 +391,18 @@ public partial class TwoStrokeWindow : Window
         Render();
         ShowStatus("Se quitó la referencia A del proyecto 2T.");
     }
+    private async void RecalculateOriginal_Click(object sender, RoutedEventArgs e) => await Guard(async () =>
+    {
+        if (original is null) return;
+        await Execute("Recalculando explícitamente A…", async token =>
+        {
+            if (baseline is not null && !historicalResults.Contains(baseline)) historicalResults.Add(baseline);
+            var result = await Task.Run(() => TwoStrokeSimulator.Sweep(original, cancellation: token));
+            baseline = result; dirty = true; Render();
+            ShowStatus("Curva A recalculada con la revisión vigente. El resultado anterior queda en el historial.");
+        });
+    });
+
     private void Cancel_Click(object sender, RoutedEventArgs e) => operation?.Cancel();
 
     private async void Calculate_Click(object sender, RoutedEventArgs e) => await Guard(async () =>
@@ -412,13 +425,8 @@ public partial class TwoStrokeWindow : Window
             {
                 ClearResolution();
                 var saved = original;
-                if (saved is not null && saved != config && !CurrentRevision(baseline))
-                {
-                    ShowStatus("Calculando la curva original A…");
-                    baseline = await Task.Run(() => TwoStrokeSimulator.Sweep(saved, cancellation: token));
-                    dirty = true;
-                    Render();
-                }
+                if (curve is not null && !TwoStrokeFiles.IsScientificallyCurrent(curve) && !historicalResults.Contains(curve))
+                    historicalResults.Add(curve);
                 var result = await Task.Run(() => TwoStrokeSimulator.Sweep(config, progress: progress, cancellation: token));
                 if (saved == config) baseline = result;
                 curve = result;
@@ -440,7 +448,7 @@ public partial class TwoStrokeWindow : Window
     private async void VerifyAB_Click(object sender, RoutedEventArgs e) => await Guard(async () =>
     {
         if (ComparisonRpm.SelectedItem is not int rpm || original is null || curve is null ||
-            !CurrentRevision(baseline) || !CurrentRevision(curve)) return;
+            !TwoStrokeFiles.CanCompare(baseline, curve)) return;
         var a = original;
         var b = curve.Configuration;
         var pa = baseline!.Runs.Single(r => r.Rpm == rpm).Point!;
@@ -528,6 +536,8 @@ public partial class TwoStrokeWindow : Window
 
     internal void RestoreProject(TwoStrokeProject project)
     {
+        historicalResults.Clear();
+        historicalResults.AddRange(project.HistoricalResults ?? Array.Empty<TwoStrokeSweep>());
         original = project.Original;
         baseline = project.OriginalResult;
         curve = project.CurrentResult;
@@ -546,7 +556,7 @@ public partial class TwoStrokeWindow : Window
         var current = CurrentConfiguration();
         string? path = Choose(true, "Proyecto Dino2 2T (*.json)|*.json", "motor-2t.dino2.json");
         if (path is null) return;
-        TwoStrokeFiles.Save(path, new(current, original, curve?.Configuration == current ? curve : null, baseline, comparisonEvidence));
+        TwoStrokeFiles.Save(path, new(current, original, curve?.Configuration == current ? curve : null, baseline, comparisonEvidence, historicalResults.ToArray()));
         dirty = false;
         ShowStatus("Proyecto 2T guardado.");
     });
@@ -557,7 +567,7 @@ public partial class TwoStrokeWindow : Window
         string? path = Choose(true, "CSV (*.csv)|*.csv", "curva-2t.csv");
         if (path is null) return;
         TwoStrokeFiles.Export(path, curve);
-        if (baseline is not null && CurrentRevision(baseline) && CurrentRevision(curve))
+        if (baseline is not null && TwoStrokeFiles.CanCompare(baseline, curve))
         {
             TwoStrokeFiles.ExportComparison(Path.ChangeExtension(path, ".ab.csv"), baseline, curve);
             if (comparisonEvidence is not null) TwoStrokeFiles.ExportComparisonResolution(Path.ChangeExtension(path, ".ab-resolution.csv"), comparisonEvidence);
@@ -584,11 +594,13 @@ public partial class TwoStrokeWindow : Window
 
     private void Render()
     {
-        KeepButton.IsEnabled = ExportButton.IsEnabled = curve is not null;
+        KeepButton.IsEnabled = curve is not null && TwoStrokeFiles.IsScientificallyCurrent(curve);
+        ExportButton.IsEnabled = curve is not null;
+        RecalculateOriginalButton.IsEnabled = original is not null && baseline is not null && !TwoStrokeFiles.IsScientificallyCurrent(baseline) && operation is null;
         RemoveOriginalButton.IsEnabled = original is not null;
         RenderCurves(PowerPlot, TorquePlot, baseline, curve);
         ResultGrid.ItemsSource = curve?.Runs.Select(r => Describe(r)).ToArray();
-        bool historical = baseline is not null && curve is not null && (!CurrentRevision(baseline) || !CurrentRevision(curve));
+        bool historical = baseline is not null && curve is not null && !TwoStrokeFiles.CanCompare(baseline, curve);
         var pairs = Points(historical ? null : baseline).Join(Points(curve), a => a.Rpm, b => b.Rpm, (a, b) => new
         {
             RPM = a.Rpm, A_W = a.ShaftPowerW, B_W = b.ShaftPowerW, Delta_W = b.ShaftPowerW - a.ShaftPowerW,
@@ -618,8 +630,7 @@ public partial class TwoStrokeWindow : Window
         RenderTrace();
     }
 
-    internal static bool CurrentRevision(TwoStrokeSweep? result) => result is not null &&
-        result.NumericalRevision == result.Configuration.Revision && result.Provenance?.NumericalRevision == result.Configuration.Revision;
+    internal static bool CurrentRevision(TwoStrokeSweep? result) => TwoStrokeFiles.IsScientificallyCurrent(result);
 
     internal static object Describe(TwoStrokeRun run)
     {

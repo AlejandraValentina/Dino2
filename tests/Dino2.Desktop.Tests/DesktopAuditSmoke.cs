@@ -125,6 +125,13 @@ internal static class DesktopAuditSmoke
         try
         {
             two.Show();
+            string historicalFixture = Path.Combine(AppContext.BaseDirectory, "Fixtures",
+                "ports-v4-transfer-historical-project.json");
+            var historical = TwoStrokeFiles.Load(historicalFixture);
+            await two.LoadProjectAsync(historicalFixture);
+            Check(TwoStrokeWindow.CurrentRevision(historical.CurrentResult) == false &&
+                ((TextBlock)two.FindName("Status")).Text.Contains("Resultado de otra revisión"),
+                "historical aggregate transfer result opens visibly as obsolete in Desktop");
             bool dispatcherRan = false;
             using var process = Process.GetCurrentProcess();
             var elapsed = Stopwatch.StartNew();

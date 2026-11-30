@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Dino2.Core.Studies;
 using Dino2.Core.TwoStroke;
+using Dino2.Storage;
 
 namespace Dino2.Desktop;
 
@@ -64,7 +65,7 @@ public partial class MultiTwoStrokeWindow
             Energía_J = r.Point?.Balance.EnergyJ, Dominante = r.Convergence?.Dominant, Diagnóstico = r.Failure
         }).ToArray();
         int? previous = (DiffRows.SelectedItem as DiffRow)?.RPM;
-        var differences = baseline is not null && curve is not null && CurrentRevision(baseline) && CurrentRevision(curve)
+        var differences = baseline is not null && curve is not null && TwoStrokeFiles.CanCompare(baseline, curve)
             ? MultiTwoStrokeComparison.Compare(baseline, curve) : [];
         var rows = differences.Select(r => new DiffRow(r.Rpm, r.DeltaPowerW, r.DeltaTorqueNm, r.DeltaFreshTrappedKg * 1e6,
             r.Rpm == contrast?.Rpm ? TwoStrokeWindow.StudyLabel(contrast.Check.Verdict) : "Sin contraste",
@@ -137,7 +138,7 @@ public partial class MultiTwoStrokeWindow
     private async void Compare_Click(object sender, RoutedEventArgs e)
     {
         if (baseline is not { } a || curve is not { } b || DiffRows.SelectedItem is not DiffRow row ||
-            !CurrentRevision(a) || !CurrentRevision(b)) return;
+            !TwoStrokeFiles.CanCompare(a, b)) return;
         await Execute((token, progress) => MultiTwoStrokeComparison.Verify(a.Configuration, b.Configuration, row.RPM, token, progress), check =>
         {
             contrast = new(row.RPM, check);
@@ -147,7 +148,7 @@ public partial class MultiTwoStrokeWindow
     }
 
     private static bool CurrentRevision(MultiTwoStrokeSweep? result) => result is not null &&
-        result.Provenance?.NumericalRevision == result.Configuration.Revision;
+        TwoStrokeFiles.IsScientificallyCurrent(result);
 
     private void Buttons()
     {
@@ -157,8 +158,9 @@ public partial class MultiTwoStrokeWindow
         M2Export.IsEnabled = ready && (curve ?? baseline) is not null;
         M2Trace.IsEnabled = ready && CyclePoint is not null;
         M2Cylinders.IsEnabled = ready && CycleCurve?.Runs.Any(r => r.Point is not null) == true;
-        M2Compare.IsEnabled = ready && DiffRows.SelectedItem is DiffRow { Delta_par_Nm: not null };
-        M2ExportAB.IsEnabled = ready && baseline is not null && curve is not null;
+        M2Compare.IsEnabled = ready && baseline is not null && curve is not null &&
+            TwoStrokeFiles.CanCompare(baseline, curve) && DiffRows.SelectedItem is DiffRow { Delta_par_Nm: not null };
+        M2ExportAB.IsEnabled = ready && TwoStrokeFiles.CanCompare(baseline, curve);
         StudyButtons();
     }
 }

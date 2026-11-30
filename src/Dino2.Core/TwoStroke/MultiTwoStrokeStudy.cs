@@ -106,6 +106,12 @@ public sealed class MultiTwoStrokeStudy
 
     internal static ObjectiveValue Score(StudyObjective objective, MultiTwoStrokeSweep? curve, MultiTwoStrokeSweep? baseline)
     {
+        static bool Current(MultiTwoStrokeSweep? sweep) => sweep is null ||
+            ScientificCompatibility.Evaluate(sweep.Provenance, MultiTwoStrokeConfiguration.ModelId,
+                sweep.Configuration.Revision, sweep.Configuration.Revision, sweep.Provenance?.ResultSchema ?? 0).IsCompatible;
+        if (!Current(curve) || !Current(baseline) ||
+            (curve is not null && baseline is not null && curve.Provenance?.NumericalRevision != baseline.Provenance?.NumericalRevision))
+            return new(null, null, "Resultado histórico/incompatible; recalculá con el operador vigente");
         StudyPoint[] Points(MultiTwoStrokeSweep? sweep) => sweep?.Complete == true
             ? sweep.Runs.Select(r =>
             {
@@ -134,6 +140,9 @@ public static class MultiTwoStrokeComparison
 {
     public static IReadOnlyList<MultiTwoStrokeDifference> Compare(MultiTwoStrokeSweep a, MultiTwoStrokeSweep b)
     {
+        if (!Current(a) || !Current(b) ||
+            a.Provenance?.NumericalRevision != b.Provenance?.NumericalRevision)
+            throw new ArgumentException("A/B requiere curvas compatibles con el mismo operador multicilíndrico vigente.");
         var other = a.Runs.ToDictionary(p => p.Rpm);
         return b.Runs.Where(p => other.ContainsKey(p.Rpm)).Select(r =>
         {
@@ -144,6 +153,10 @@ public static class MultiTwoStrokeComparison
         }).ToArray();
     }
 
+    private static bool Current(MultiTwoStrokeSweep result) =>
+        ScientificCompatibility.Evaluate(result.Provenance, MultiTwoStrokeConfiguration.ModelId,
+            result.Configuration.Revision, result.Configuration.Revision, result.Provenance?.ResultSchema ?? 0).IsCompatible;
+
     public static StudyCheck Verify(MultiTwoStrokeConfiguration a, MultiTwoStrokeConfiguration b, int rpm,
         CancellationToken token = default, IProgress<string>? progress = null) =>
         Verify(a, b, new(rpm, rpm, 1), new(ObjectiveKind.PeakTorque), token, progress);
@@ -151,6 +164,8 @@ public static class MultiTwoStrokeComparison
     internal static StudyCheck Verify(MultiTwoStrokeConfiguration a, MultiTwoStrokeConfiguration b, RpmRange speeds,
         StudyObjective objective, CancellationToken token, IProgress<string>? progress)
     {
+        if (a.Revision != b.Revision)
+            throw new ArgumentException("La verificación A/B requiere el mismo operador científico en ambas configuraciones.");
         if (a.Phases.Count != b.Phases.Count || (a.SharedIntake is null) != (b.SharedIntake is null) ||
             (a.SharedExhaust is null) != (b.SharedExhaust is null) || a.Cylinder.Numerics.Scheme != b.Cylinder.Numerics.Scheme ||
             a.Cylinder.Numerics.Exterior != b.Cylinder.Numerics.Exterior ||

@@ -286,14 +286,16 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         var table = run.Evaluations.Select(row =>
         {
             var score = plan.Score(row, baseline);
+            bool compatible = row.Sweep is null || TwoStrokeWindow.CurrentRevision(row.Sweep);
             var check = run.Checks?.LastOrDefault(v => v.CandidateId == row.Id);
             var values = plan.Variants[row.Id].Values;
             return (Candidate: new Candidate(row.Id, row.Id == 0 ? "Base del estudio" : string.Join(" / ", values.Select(x => TwoStrokeWindow.F(x))),
-                row.Status.ToString(), score.Score, score.LowMarginNm,
+                compatible ? row.Status.ToString() : "Histórico / obsoleto",
+                compatible ? score.Score : null, compatible ? score.LowMarginNm : null,
                 check is null ? "Pendiente de refinamiento" : TwoStrokeWindow.StudyLabel(check.Verdict) +
                     (check.NumericalRevision == plan.Definition.Base.Revision && !HistoricalRun(run) ? "" : " · evidencia histórica"),
                 row.Error ?? score.Exclusion ?? ""),
-                Eligible: score.Eligible);
+                Eligible: compatible && score.Eligible);
         }).OrderByDescending(x => x.Eligible)
             .ThenByDescending(x => x.Candidate.Objetivo is double value ? plan.Definition.Objective.Preference(value) : double.NegativeInfinity)
             .Select(x => x.Candidate).ToArray();
