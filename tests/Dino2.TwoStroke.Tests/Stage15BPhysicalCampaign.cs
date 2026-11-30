@@ -115,7 +115,7 @@ internal static class Stage15BPhysicalCampaign
         File.WriteAllLines(full, ["spatial_scale,time_scale,case,status,shaft_power_w,fresh_retained_kg,peak_pressure_pa,peak_temperature_k,mass_balance_kg,energy_balance_j,marker_balance_kg,reed_seat_impulse_ns,reed_stop_impulse_ns,support_reaction_impulse_ns,accepted_steps,rejected_steps,elapsed_ms,allocated_bytes,periodic_residual,failure", .. rows]);
     }
 
-    public static void RunNetworkShooting(bool conventional, int scale, bool offsetPhase, int rpm, int cycles,
+    public static MultiTwoStrokeRun RunNetworkShooting(bool conventional, int scale, bool offsetPhase, int rpm, int cycles,
         bool steel, bool coupled, string? saveProject, double jetAccess, bool thermal, double densityFactor,
         double tolerance, bool distributedWork, double? temporalScale = null, bool radiating = false,
         double radiationBaseTemperature = 400, double initialTemperatureFactor = 1,
@@ -123,7 +123,7 @@ internal static class Stage15BPhysicalCampaign
         bool temperatureControlled = false, bool benchExhaust = false, bool compareRadiation = false,
         long stepBudget = 0, bool archivedTopology = false, bool insulatedCylinder = false,
         bool thermalConditioner = false, bool conditionedIntake = false, double? exhaustBathTemperatureK = null,
-        int cylinders = 2)
+        int cylinders = 2, double? traceSampleStepDeg = null)
     {
         var network = MultiTwoStrokeConfiguration.Example(cylinders, ExteriorBoundary.PressureReservoir);
         var basis = network.Cylinder;
@@ -146,6 +146,7 @@ internal static class Stage15BPhysicalCampaign
                 MaximumStepAttempts = stepBudget,
                 MaximumStepDeg = basis.Numerics.MaximumStepDeg * (temporalScale ?? 1.0 / scale),
                 Courant = Math.Min(.5, basis.Numerics.Courant * (temporalScale ?? 1.0 / scale)),
+                TraceSampleStepDeg = traceSampleStepDeg,
                 RadiatingExhaust = radiating, RadiationFlanged = flanged }
         };
         network = network with
@@ -281,6 +282,9 @@ internal static class Stage15BPhysicalCampaign
                     $"viscous_loss_j={member.Point.Balance.ReedViscousDissipationJ:E8}; " +
                     $"projection_correction_j={member.Point.Balance.ReedEnergyProjectionSignedJ:E8}; " +
                     $"support_impulse_ns={member.Point.Balance.SupportReactionImpulseNs:E8}");
+        if (saveProject is not null && run.RestartState is { } workCheckpoint)
+            TwoStrokeFiles.SaveMultiRestart(Path.ChangeExtension(saveProject, ".work-restart.json"), workCheckpoint);
+        return run;
     }
 
     private sealed class PrintProgress : IProgress<string>

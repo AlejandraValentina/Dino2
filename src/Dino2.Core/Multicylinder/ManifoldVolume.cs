@@ -20,11 +20,11 @@ internal sealed class ManifoldVolume
     private int RadiationEnergyIndex => RadiationStateIndex + 1;
     private int RadiationFluxEnergyIndex => RadiationEnergyIndex + 1;
     private int RadiationCorrectionIndex => RadiationFluxEnergyIndex + 1;
-    private int SupportImpulseIndex => RadiationCorrectionIndex + 1;
+    private int SupportImpulseIndex => radiation is null ? HeatIndex + 1 : RadiationCorrectionIndex + 1;
     internal int RadiationStateOffset => radiation is null ? -1 : RadiationStateIndex;
     internal int RadiationEnergyOffset => radiation is null ? -1 : RadiationEnergyIndex;
     internal int RadiationFluxEnergyOffset => radiation is null ? -1 : RadiationFluxEnergyIndex;
-    internal int Dimension => HeatIndex + (radiation is null ? 1 : 6);
+    internal int Dimension => HeatIndex + (radiation is null ? 2 : 6);
     internal int Cells => trunk.Cells;
     internal double WallHeatIntegral(ReadOnlySpan<double> state) => state[HeatIndex];
     internal double RadiatedEnergy(ReadOnlySpan<double> state) => radiation is null ? 0 : state[RadiationEnergyIndex];
@@ -108,8 +108,7 @@ internal sealed class ManifoldVolume
             inner[i] *= trunk.ValveArea;
         }
         double time = trunk.Rates(tube, rate[gas.Size..Integral], outer, inner, out double wallForce, out double heat);
-        if (radiation is not null)
-            rate[SupportImpulseIndex] = (inner[gas.Momentum] - wallForce) / degreesPerSecond;
+        rate[SupportImpulseIndex] = (inner[gas.Momentum] - wallForce) / degreesPerSecond;
         rate[HeatIndex] = heat / degreesPerSecond;
         for (int i = gas.Size; i < Integral; i++) rate[i] /= degreesPerSecond;
         for (int i = 0; i < gas.Size; i++)
@@ -124,8 +123,7 @@ internal sealed class ManifoldVolume
 
     internal void ExchangeWithRunner(ReadOnlySpan<double> fluxPerDegree, Span<double> rate)
     {
-        if (radiation is not null)
-            rate[SupportImpulseIndex] -= fluxPerDegree[gas.Momentum];
+        rate[SupportImpulseIndex] -= fluxPerDegree[gas.Momentum];
         for (int i = 0; i < gas.Size; i++)
             if (i != gas.Momentum) rate[i] -= fluxPerDegree[i] / volume;
     }
@@ -144,14 +142,13 @@ internal sealed class ManifoldVolume
             state[RadiationEnergyIndex] = 0;
             state[RadiationFluxEnergyIndex] = 0;
             state[RadiationCorrectionIndex] = 0;
-            state[SupportImpulseIndex] = 0;
         }
+        state[SupportImpulseIndex] = 0;
     }
 
     internal (double SupportImpulse, double Residual) MomentumBalance(ReadOnlySpan<double> initial,
         ReadOnlySpan<double> final, double runnerImpulse)
     {
-        if (radiation is null) return default;
         double change = 0;
         for (int cell = 0; cell < trunk.Cells; cell++)
         {

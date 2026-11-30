@@ -106,7 +106,9 @@ public static partial class TwoStrokeFiles
                 p.Cylinders.Where((v, index) => v is null || v.Number != index + 1 || v.PhaseDeg != c.Phases.Values()[index] ||
                     v.Point is null || v.Point.Rpm != p.Rpm || v.Point.Trace is null || v.Point.Trace.Count != p.Cycle.Count ||
                     !Consistent(v.Point, c.Cylinder)).Any() ||
-                (!(allowSummary && p.Cycle.Count == 0) && (p.Cycle.Count is < 2 or > 362 || p.Cycle[0].AngleDeg != 0 || p.Cycle[^1].AngleDeg != 360)))
+                (!(allowSummary && p.Cycle.Count == 0) && (p.Cycle.Count < 2 ||
+                    p.Cycle.Count > Math.Ceiling(360 / c.Cylinder.Numerics.EffectiveTraceSampleStepDeg) + 2 ||
+                    p.Cycle[0].AngleDeg != 0 || p.Cycle[^1].AngleDeg != 360)))
                 throw new InvalidDataException("Diagnósticos de cilindros o ciclo incompatibles.");
             double omega = p.Rpm * Math.PI / 30, volume = c.DisplacementM3;
             if (!Agree(p.Cylinders.Sum(e => e.Point.IndicatedPowerW), p.IndicatedPowerW) ||

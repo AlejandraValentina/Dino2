@@ -111,6 +111,7 @@ public sealed partial class TwoStrokeSimulator
     {
         var names = new List<string>();
         if (configuration.Reed.DischargeMap is not null || configuration.Reed.ReverseDischargeMap is not null) names.Add("reed");
+        if (configuration.Transfer.DischargeMap is not null || configuration.Transfer.ReverseDischargeMap is not null) names.Add("transfer");
         if (configuration.Exhaust.DischargeMap is not null || configuration.Exhaust.ReverseDischargeMap is not null) names.Add("exhaust");
         if (configuration.IndependentTransfers is { } transfers)
             for (int i = 0; i < transfers.Paths.Count; i++)
@@ -276,10 +277,19 @@ public sealed partial class TwoStrokeSimulator
         double transfer;
         double transferTag;
         double transferH;
+        bool aggregateTransferMapQueried = false;
+        double? aggregateTransferMapCd = null;
+        double aggregateTransferArea = 0;
         double deliveredFresh, returnedFresh;
         if (transferDucts is null)
         {
-            transfer = ReactiveCylinder.Nozzle(c.Transfer.Area(travel), pk, tk, rk, k.Gamma, pc, tc, rc,
+            bool transferForward = pk >= pc;
+            double transferArea = c.Transfer.Area(travel, pk, pc, transferForward);
+            aggregateTransferArea = transferArea;
+            aggregateTransferMapQueried = (c.Transfer.DischargeMap is not null || c.Transfer.ReverseDischargeMap is not null) &&
+                pk != pc && c.Transfer.GeometricArea(travel) > 0;
+            if (aggregateTransferMapQueried) aggregateTransferMapCd = transferArea / c.Transfer.GeometricArea(travel);
+            transfer = ReactiveCylinder.Nozzle(transferArea, pk, tk, rk, k.Gamma, pc, tc, rc,
                 SpeciesThermodynamics.Gamma(masses, tc));
             transferTag = transfer * (transfer >= 0 ? fk : fc);
             deliveredFresh = Math.Max(0, transferTag);
@@ -353,7 +363,7 @@ public sealed partial class TwoStrokeSimulator
             dtZone = ApplyScavengingRates(y, rate, zones, incomingCylinderSource, deliveredFreshSpecies,
                 vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut);
         else if (c.Scavenging is not null)
-            rate[JetOffset..].Clear();
+            ClearJetState(rate, JetOffset, N);
         rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - workK +
             (c.Reed.DynamicLeaf is { } activeLeaf
                 ? pk * activeLeaf.EffectivePressureAreaM2 * y[ReedVelocityIndex] / dps : 0);
@@ -377,6 +387,11 @@ public sealed partial class TwoStrokeSimulator
         }
         var cdDiagnostics = BuildCdFaceDiagnostics(travel, pk, pc, pReed, pExhaust,
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex], reedMapTrace, exhaustMapTrace);
+        if (c.Transfer.DischargeMap is not null || c.Transfer.ReverseDischargeMap is not null)
+            cdDiagnostics = [.. cdDiagnostics, new TwoStrokePortMapDiagnostic("transfer", aggregateTransferMapQueried,
+                aggregateTransferMapQueried, aggregateTransferMapQueried ? "isentropic-nozzle" : "no-flow",
+                pk >= pc, c.Transfer.OpeningFraction(travel), Math.Min(pk, pc) / Math.Max(pk, pc), transfer,
+                aggregateTransferMapQueried ? aggregateTransferArea : null, aggregateTransferMapCd, null, 0)];
         for (int face = 0; face < cdFaceNames.Length; face++)
         {
             var diagnostic = cdDiagnostics.FirstOrDefault(d => d.Face == cdFaceNames[face]);

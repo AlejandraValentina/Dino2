@@ -58,6 +58,8 @@ public partial class TwoStrokeWindow : Window
         MessageBox.Show(this, "¿Descartar los cambios del proyecto 2T?", "Dino2", MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
+    internal bool IsEditorFieldEnabled(string label) => inputs.Single(item => item.Key.Label == label).Value.IsEnabled;
+
     internal TwoStrokeConfiguration CurrentConfiguration()
     {
         var configuration = template;
@@ -113,7 +115,17 @@ public partial class TwoStrokeWindow : Window
     {
         populating = true;
         template = configuration;
-        foreach (var (field, input) in inputs) input.Text = field.Read(configuration).ToString("R", CultureInfo.CurrentCulture);
+        foreach (var (field, input) in inputs)
+        {
+            input.Text = field.Read(configuration).ToString("R", CultureInfo.CurrentCulture);
+            input.IsEnabled = field.Label switch
+            {
+                "Cd de transfers" => configuration.Transfer.DischargeMap is null && configuration.Transfer.ReverseDischargeMap is null,
+                "Cd de escape" => configuration.Exhaust.DischargeMap is null && configuration.Exhaust.ReverseDischargeMap is null,
+                "Cd de láminas" => configuration.Reed.DischargeMap is null && configuration.Reed.ReverseDischargeMap is null,
+                _ => true
+            };
+        }
         equilibrium.IsChecked = configuration.Combustion.ProductEquilibrium;
         dynamicReed.IsChecked = configuration.Reed.DynamicLeaf is not null;
         var leaf = configuration.Reed.DynamicLeaf ?? new ReedLeaf(.020, .020, .002, 7800, 2e11, .9, .002, 2e-4);

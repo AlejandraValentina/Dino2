@@ -1,0 +1,259 @@
+4000 RPM · ciclo 10 · periodicidad 2.14E-002 · cilindro 1 · escape · celda 11 · marcador fresco
+norm=3.894515E-004, field=colector / energía, index=8, q0=0.000000E+000, q1=0.000000E+000, junctionP=129965.9255/129895.7802, junctionT=499.9644/499.8894, mouthP=129990.7715, mouthT=500.3201, mouthU=-4.18806E-001, gasDeltaJ=-1.705752E-001, boundaryJ=-1.681320E+000, boundaryKg=-8.137991E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 20 · periodicidad 1.76E-002 · cilindro 1 · escape · celda 9 · marcador fresco
+norm=2.296619E-004, field=celda 17 / energía, index=178, q0=0.000000E+000, q1=0.000000E+000, junctionP=129917.9636/129944.5851, junctionT=499.9145/499.9432, mouthP=129991.2308, mouthT=500.6335, mouthU=-5.22793E-001, gasDeltaJ=1.035615E-001, boundaryJ=-1.354986E+000, boundaryKg=-6.544741E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 30 · periodicidad 1.61E-002 · cilindro 1 · escape · celda 7 · marcador fresco
+norm=9.270596E-005, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=129947.1725/129939.3839, junctionT=499.9456/499.9365, mouthP=129990.6778, mouthT=500.9403, mouthU=-4.59777E-001, gasDeltaJ=3.419418E-003, boundaryJ=-1.472895E+000, boundaryKg=-7.104092E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 40 · periodicidad 1.48E-002 · cilindro 1 · escape · celda 5 · marcador fresco
+norm=1.080259E-004, field=celda 14 / energía, index=148, q0=0.000000E+000, q1=0.000000E+000, junctionP=129952.5923/129957.0640, junctionT=499.9306/499.9263, mouthP=129989.8766, mouthT=501.2247, mouthU=-4.87079E-001, gasDeltaJ=2.818208E-002, boundaryJ=-1.436666E+000, boundaryKg=-6.917305E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 50 · periodicidad 1.41E-002 · cilindro 2 · escape · celda 3 · marcador fresco
+norm=9.202598E-005, field=celda 14 / energía, index=148, q0=0.000000E+000, q1=0.000000E+000, junctionP=129971.1403/129971.1689, junctionT=499.9603/499.9811, mouthP=129989.2163, mouthT=501.4806, mouthU=-4.79903E-001, gasDeltaJ=4.034555E-002, boundaryJ=-1.451770E+000, boundaryKg=-6.979973E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 60 · periodicidad 8.92E-003 · cilindro 1 · escape · celda 2 · marcador fresco
+norm=9.323460E-004, field=colector / marcador, index=9, q0=0.000000E+000, q1=0.000000E+000, junctionP=129960.2667/129957.1677, junctionT=500.3443/500.4004, mouthP=129989.6156, mouthT=501.7099, mouthU=-4.89322E-001, gasDeltaJ=7.037628E-002, boundaryJ=-1.448812E+000, boundaryKg=-6.956611E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 70 · periodicidad 1.86E-003 · cilindro 1 · escape · celda 2 · marcador fresco
+norm=1.557716E-003, field=colector / marcador, index=9, q0=0.000000E+000, q1=0.000000E+000, junctionP=129931.2332/129929.6494, junctionT=500.9525/501.0144, mouthP=129991.3905, mouthT=501.9264, mouthU=-4.66995E-001, gasDeltaJ=7.745918E-002, boundaryJ=-1.446328E+000, boundaryKg=-6.937146E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 80 · periodicidad 1.62E-003 · colector y expansión común
+norm=1.621862E-003, field=colector / marcador, index=9, q0=0.000000E+000, q1=0.000000E+000, junctionP=129917.1861/129915.6290, junctionT=501.3906/501.4053, mouthP=129992.9158, mouthT=502.1290, mouthU=-4.53053E-001, gasDeltaJ=3.757188E-002, boundaryJ=-1.449770E+000, boundaryKg=-6.946271E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 90 · periodicidad 1.68E-003 · colector y expansión común
+norm=1.680601E-003, field=celda 20 / marcador, index=209, q0=0.000000E+000, q1=0.000000E+000, junctionP=129901.5164/129900.2686, junctionT=501.4407/501.4220, mouthP=129994.4734, mouthT=502.3095, mouthU=-4.38186E-001, gasDeltaJ=8.779948E-003, boundaryJ=-1.455512E+000, boundaryKg=-6.966937E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 100 · periodicidad 1.60E-003 · colector y expansión común
+norm=1.597333E-003, field=celda 20 / marcador, index=209, q0=0.000000E+000, q1=0.000000E+000, junctionP=129893.2513/129892.8836, junctionT=501.1035/501.0552, mouthP=129995.5594, mouthT=502.4765, mouthU=-4.23584E-001, gasDeltaJ=-1.863485E-002, boundaryJ=-1.460223E+000, boundaryKg=-6.983308E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 110 · periodicidad 1.53E-003 · colector y expansión común
+norm=1.526162E-003, field=celda 19 / marcador, index=199, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.5090/129891.4673, junctionT=500.5685/500.5132, mouthP=129995.8545, mouthT=502.6332, mouthU=-4.18401E-001, gasDeltaJ=-2.789850E-002, boundaryJ=-1.461925E+000, boundaryKg=-6.985524E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 120 · periodicidad 1.52E-003 · colector y expansión común
+norm=1.516303E-003, field=celda 18 / marcador, index=189, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.2547/129891.2245, junctionT=500.0287/499.9766, mouthP=129995.9159, mouthT=502.7810, mouthU=-4.17076E-001, gasDeltaJ=-2.868081E-002, boundaryJ=-1.462600E+000, boundaryKg=-6.983066E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 130 · periodicidad 1.51E-003 · colector y expansión común
+norm=1.513704E-003, field=celda 17 / marcador, index=179, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.9848/129890.9625, junctionT=499.5221/499.4731, mouthP=129995.9771, mouthT=502.9231, mouthU=-4.15669E-001, gasDeltaJ=-2.916566E-002, boundaryJ=-1.463234E+000, boundaryKg=-6.980652E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 140 · periodicidad 1.51E-003 · colector y expansión común
+norm=1.514997E-003, field=celda 16 / marcador, index=169, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.6961/129890.6673, junctionT=499.0428/498.9960, mouthP=129996.0450, mouthT=503.0616, mouthU=-4.14129E-001, gasDeltaJ=-3.024200E-002, boundaryJ=-1.464052E+000, boundaryKg=-6.979272E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 150 · periodicidad 1.51E-003 · colector y expansión común
+norm=1.505429E-003, field=celda 15 / marcador, index=159, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.4749/129890.4566, junctionT=498.5840/498.5392, mouthP=129996.0995, mouthT=503.1981, mouthU=-4.12848E-001, gasDeltaJ=-3.135689E-002, boundaryJ=-1.464797E+000, boundaryKg=-6.977633E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 160 · periodicidad 1.48E-003 · colector y expansión común
+norm=1.483634E-003, field=celda 15 / marcador, index=159, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.3351/129890.3269, junctionT=498.1453/498.1026, mouthP=129996.1354, mouthT=503.3341, mouthU=-4.11929E-001, gasDeltaJ=-3.218621E-002, boundaryJ=-1.465522E+000, boundaryKg=-6.975911E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 170 · periodicidad 1.49E-003 · colector y expansión común
+norm=1.493901E-003, field=celda 14 / marcador, index=149, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.2445/129890.2351, junctionT=497.7287/497.6882, mouthP=129996.1635, mouthT=503.4717, mouthU=-4.11171E-001, gasDeltaJ=-3.277444E-002, boundaryJ=-1.466283E+000, boundaryKg=-6.974314E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 180 · periodicidad 1.45E-003 · colector y expansión común
+norm=1.447255E-003, field=celda 13 / marcador, index=139, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.1607/129890.1520, junctionT=497.3346/497.2963, mouthP=129996.1926, mouthT=503.6138, mouthU=-4.10374E-001, gasDeltaJ=-3.327876E-002, boundaryJ=-1.467066E+000, boundaryKg=-6.972654E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 190 · periodicidad 1.47E-003 · colector y expansión común
+norm=1.466410E-003, field=celda 13 / marcador, index=139, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.0751/129890.0670, junctionT=496.9618/496.9256, mouthP=129996.2242, mouthT=503.7635, mouthU=-4.09507E-001, gasDeltaJ=-3.384005E-002, boundaryJ=-1.467915E+000, boundaryKg=-6.971032E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 200 · periodicidad 1.43E-003 · colector y expansión común
+norm=1.425464E-003, field=celda 12 / marcador, index=129, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.9916/129889.9833, junctionT=496.6085/496.5742, mouthP=129996.2557, mouthT=503.9227, mouthU=-4.08648E-001, gasDeltaJ=-3.447930E-002, boundaryJ=-1.468837E+000, boundaryKg=-6.969410E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 210 · periodicidad 1.44E-003 · colector y expansión común
+norm=1.440093E-003, field=celda 12 / marcador, index=129, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.9137/129889.9062, junctionT=496.2732/496.2407, mouthP=129996.2840, mouthT=504.0922, mouthU=-4.07887E-001, gasDeltaJ=-3.516482E-002, boundaryJ=-1.469818E+000, boundaryKg=-6.967679E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 220 · periodicidad 1.41E-003 · colector y expansión común
+norm=1.411644E-003, field=celda 11 / marcador, index=119, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.8429/129889.8363, junctionT=495.9548/495.9239, mouthP=129996.3059, mouthT=504.2697, mouthU=-4.07307E-001, gasDeltaJ=-3.587111E-002, boundaryJ=-1.470852E+000, boundaryKg=-6.965896E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 230 · periodicidad 1.42E-003 · colector y expansión común
+norm=1.422728E-003, field=celda 11 / marcador, index=119, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.7786/129889.7725, junctionT=495.6524/495.6229, mouthP=129996.3210, mouthT=504.4501, mouthU=-4.06935E-001, gasDeltaJ=-3.656770E-002, boundaryJ=-1.471916E+000, boundaryKg=-6.964139E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 240 · periodicidad 1.40E-003 · colector y expansión común
+norm=1.401633E-003, field=celda 10 / marcador, index=109, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.7214/129889.7161, junctionT=495.3650/495.3370, mouthP=129996.3284, mouthT=504.6269, mouthU=-4.06816E-001, gasDeltaJ=-3.722088E-002, boundaryJ=-1.472975E+000, boundaryKg=-6.962486E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 250 · periodicidad 1.41E-003 · colector y expansión común
+norm=1.409415E-003, field=celda 10 / marcador, index=109, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.6717/129889.6670, junctionT=495.0919/495.0654, mouthP=129996.3290, mouthT=504.7925, mouthU=-4.06966E-001, gasDeltaJ=-3.779825E-002, boundaryJ=-1.473994E+000, boundaryKg=-6.961060E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 260 · periodicidad 1.39E-003 · colector y expansión común
+norm=1.388272E-003, field=celda 9 / marcador, index=99, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.6289/129889.6249, junctionT=494.8324/494.8072, mouthP=129996.3237, mouthT=504.9415, mouthU=-4.07407E-001, gasDeltaJ=-3.827353E-002, boundaryJ=-1.474945E+000, boundaryKg=-6.959940E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 270 · periodicidad 1.39E-003 · colector y expansión común
+norm=1.393512E-003, field=celda 9 / marcador, index=99, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5919/129889.5886, junctionT=494.5858/494.5619, mouthP=129996.3144, mouthT=505.0725, mouthU=-4.08144E-001, gasDeltaJ=-3.864172E-002, boundaryJ=-1.475817E+000, boundaryKg=-6.959130E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 280 · periodicidad 1.38E-003 · colector y expansión común
+norm=1.378795E-003, field=celda 8 / marcador, index=89, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5615/129889.5587, junctionT=494.3515/494.3287, mouthP=129996.3039, mouthT=505.1880, mouthU=-4.09088E-001, gasDeltaJ=-3.891809E-002, boundaryJ=-1.476621E+000, boundaryKg=-6.958600E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 290 · periodicidad 1.38E-003 · colector y expansión común
+norm=1.376840E-003, field=celda 8 / marcador, index=89, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5380/129889.5362, junctionT=494.1288/494.1071, mouthP=129996.2953, mouthT=505.2927, mouthU=-4.10076E-001, gasDeltaJ=-3.912474E-002, boundaryJ=-1.477379E+000, boundaryKg=-6.958266E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 300 · periodicidad 1.38E-003 · colector y expansión común
+norm=1.377080E-003, field=celda 7 / marcador, index=79, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5253/129889.5247, junctionT=493.9171/493.8965, mouthP=129996.2902, mouthT=505.3925, mouthU=-4.11015E-001, gasDeltaJ=-3.928928E-002, boundaryJ=-1.478118E+000, boundaryKg=-6.958046E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 310 · periodicidad 1.37E-003 · colector y expansión común
+norm=1.367740E-003, field=celda 6 / marcador, index=69, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5225/129889.5227, junctionT=493.7159/493.6963, mouthP=129996.2843, mouthT=505.4937, mouthU=-4.11957E-001, gasDeltaJ=-3.944170E-002, boundaryJ=-1.478870E+000, boundaryKg=-6.957854E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 320 · periodicidad 1.37E-003 · colector y expansión común
+norm=1.368618E-003, field=celda 6 / marcador, index=69, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5275/129889.5285, junctionT=493.5246/493.5060, mouthP=129996.2811, mouthT=505.6032, mouthU=-4.12844E-001, gasDeltaJ=-3.960904E-002, boundaryJ=-1.479669E+000, boundaryKg=-6.957588E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 330 · periodicidad 1.37E-003 · colector y expansión común
+norm=1.371920E-003, field=celda 5 / marcador, index=59, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5435/129889.5458, junctionT=493.3429/493.3252, mouthP=129996.2840, mouthT=505.7222, mouthU=-4.13670E-001, gasDeltaJ=-3.979492E-002, boundaryJ=-1.480527E+000, boundaryKg=-6.957243E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 340 · periodicidad 1.38E-003 · colector y expansión común
+norm=1.375123E-003, field=celda 4 / marcador, index=49, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.5739/129889.5777, junctionT=493.1701/493.1533, mouthP=129996.2928, mouthT=505.8412, mouthU=-4.14405E-001, gasDeltaJ=-3.995321E-002, boundaryJ=-1.481401E+000, boundaryKg=-6.956969E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 350 · periodicidad 1.38E-003 · colector y expansión común
+norm=1.377859E-003, field=celda 3 / marcador, index=39, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.6161/129889.6210, junctionT=493.0059/492.9899, mouthP=129996.3027, mouthT=505.9401, mouthU=-4.15086E-001, gasDeltaJ=-3.999227E-002, boundaryJ=-1.482202E+000, boundaryKg=-6.957068E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 360 · periodicidad 1.39E-003 · colector y expansión común
+norm=1.389814E-003, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.6720/129889.6785, junctionT=492.8497/492.8346, mouthP=129996.3197, mouthT=505.9962, mouthU=-4.15780E-001, gasDeltaJ=-3.980469E-002, boundaryJ=-1.482816E+000, boundaryKg=-6.957869E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 370 · periodicidad 1.37E-003 · colector y expansión común
+norm=1.371712E-003, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.7438/129889.7517, junctionT=492.7014/492.6869, mouthP=129996.3436, mouthT=505.9921, mouthU=-4.16458E-001, gasDeltaJ=-3.931482E-002, boundaryJ=-1.483156E+000, boundaryKg=-6.959626E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 380 · periodicidad 1.32E-003 · colector y expansión común
+norm=1.323367E-003, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.8284/129889.8376, junctionT=492.5603/492.5466, mouthP=129996.3793, mouthT=505.9209, mouthU=-4.17073E-001, gasDeltaJ=-3.849651E-002, boundaryJ=-1.483182E+000, boundaryKg=-6.962422E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 390 · periodicidad 1.26E-003 · colector y expansión común
+norm=1.256388E-003, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129889.9227/129889.9323, junctionT=492.4262/492.4132, mouthP=129996.4232, mouthT=505.7869, mouthU=-4.17583E-001, gasDeltaJ=-3.737799E-002, boundaryJ=-1.482907E+000, boundaryKg=-6.966177E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 400 · periodicidad 1.18E-003 · colector y expansión común
+norm=1.180488E-003, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.0206/129890.0305, junctionT=492.2988/492.2864, mouthP=129996.4707, mouthT=505.6021, mouthU=-4.17987E-001, gasDeltaJ=-3.602347E-002, boundaryJ=-1.482381E+000, boundaryKg=-6.970681E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 410 · periodicidad 1.10E-003 · colector y expansión común
+norm=1.103074E-003, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.1193/129890.1292, junctionT=492.1777/492.1659, mouthP=129996.5209, mouthT=505.3822, mouthU=-4.18296E-001, gasDeltaJ=-3.451390E-002, boundaryJ=-1.481675E+000, boundaryKg=-6.975674E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 420 · periodicidad 1.03E-003 · colector y expansión común
+norm=1.029155E-003, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.2171/129890.2267, junctionT=492.0625/492.0513, mouthP=129996.5736, mouthT=505.1430, mouthU=-4.18549E-001, gasDeltaJ=-3.296170E-002, boundaryJ=-1.480893E+000, boundaryKg=-6.980797E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 430 · periodicidad 9.62E-004 · colector y expansión común
+norm=9.616921E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.3124/129890.3218, junctionT=491.9530/491.9424, mouthP=129996.6268, mouthT=504.8923, mouthU=-4.18748E-001, gasDeltaJ=-3.154382E-002, boundaryJ=-1.480214E+000, boundaryKg=-6.985481E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 440 · periodicidad 9.01E-004 · colector y expansión común
+norm=9.006089E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.4051/129890.4142, junctionT=491.8490/491.8388, mouthP=129996.6795, mouthT=504.6297, mouthU=-4.18901E-001, gasDeltaJ=-3.010075E-002, boundaryJ=-1.479480E+000, boundaryKg=-6.990240E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 450 · periodicidad 8.45E-004 · colector y expansión común
+norm=8.453392E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.4956/129890.5046, junctionT=491.7500/491.7404, mouthP=129996.7327, mouthT=504.3653, mouthU=-4.19024E-001, gasDeltaJ=-2.859135E-002, boundaryJ=-1.478645E+000, boundaryKg=-6.995204E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 460 · periodicidad 7.95E-004 · colector y expansión común
+norm=7.951550E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.5834/129890.5918, junctionT=491.6560/491.6468, mouthP=129996.7852, mouthT=504.1131, mouthU=-4.19133E-001, gasDeltaJ=-2.708773E-002, boundaryJ=-1.477779E+000, boundaryKg=-7.000146E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 470 · periodicidad 7.38E-004 · colector y expansión común
+norm=7.376077E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.6657/129890.6736, junctionT=491.5666/491.5579, mouthP=129996.8362, mouthT=503.8811, mouthU=-4.19213E-001, gasDeltaJ=-2.566548E-002, boundaryJ=-1.476958E+000, boundaryKg=-7.004823E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 480 · periodicidad 6.88E-004 · colector y expansión común
+norm=6.880863E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.7428/129890.7504, junctionT=491.4816/491.4733, mouthP=129996.8852, mouthT=503.6691, mouthU=-4.19262E-001, gasDeltaJ=-2.435836E-002, boundaryJ=-1.476218E+000, boundaryKg=-7.009122E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 490 · periodicidad 6.49E-004 · colector y expansión común
+norm=6.487178E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.8161/129890.8232, junctionT=491.4007/491.3929, mouthP=129996.9334, mouthT=503.4730, mouthU=-4.19280E-001, gasDeltaJ=-2.316026E-002, boundaryJ=-1.475558E+000, boundaryKg=-7.013069E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 500 · periodicidad 6.14E-004 · colector y expansión común
+norm=6.137124E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.8862/129890.8931, junctionT=491.3239/491.3164, mouthP=129996.9813, mouthT=503.2880, mouthU=-4.19271E-001, gasDeltaJ=-2.204166E-002, boundaryJ=-1.474951E+000, boundaryKg=-7.016755E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 510 · periodicidad 5.80E-004 · colector y expansión común
+norm=5.802285E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129890.9538/129890.9604, junctionT=491.2508/491.2437, mouthP=129997.0280, mouthT=503.1119, mouthU=-4.19243E-001, gasDeltaJ=-2.093945E-002, boundaryJ=-1.474335E+000, boundaryKg=-7.020384E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 520 · periodicidad 5.49E-004 · colector y expansión común
+norm=5.485312E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.0189/129891.0253, junctionT=491.1814/491.1746, mouthP=129997.0753, mouthT=502.9470, mouthU=-4.19193E-001, gasDeltaJ=-1.987901E-002, boundaryJ=-1.473734E+000, boundaryKg=-7.023876E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 530 · periodicidad 5.19E-004 · colector y expansión común
+norm=5.187596E-004, field=celda 2 / marcador, index=29, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.0813/129891.0874, junctionT=491.1153/491.1089, mouthP=129997.1209, mouthT=502.7937, mouthU=-4.19126E-001, gasDeltaJ=-1.889180E-002, boundaryJ=-1.473182E+000, boundaryKg=-7.027129E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 540 · periodicidad 4.91E-004 · colector y expansión común
+norm=4.909372E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.1408/129891.1467, junctionT=491.0525/491.0464, mouthP=129997.1663, mouthT=502.6499, mouthU=-4.19043E-001, gasDeltaJ=-1.796587E-002, boundaryJ=-1.472669E+000, boundaryKg=-7.030180E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 550 · periodicidad 4.65E-004 · colector y expansión común
+norm=4.650357E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.1984/129891.2039, junctionT=490.9928/490.9870, mouthP=129997.2115, mouthT=502.5138, mouthU=-4.18924E-001, gasDeltaJ=-1.708972E-002, boundaryJ=-1.472186E+000, boundaryKg=-7.033070E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 560 · periodicidad 4.40E-004 · colector y expansión común
+norm=4.403911E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.2515/129891.2567, junctionT=490.9360/490.9304, mouthP=129997.2533, mouthT=502.3843, mouthU=-4.18805E-001, gasDeltaJ=-1.625671E-002, boundaryJ=-1.471726E+000, boundaryKg=-7.035817E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 570 · periodicidad 4.17E-004 · colector y expansión común
+norm=4.171443E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.3016/129891.3064, junctionT=490.8819/490.8767, mouthP=129997.2924, mouthT=502.2610, mouthU=-4.18681E-001, gasDeltaJ=-1.546388E-002, boundaryJ=-1.471288E+000, boundaryKg=-7.038431E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 580 · periodicidad 3.95E-004 · colector y expansión común
+norm=3.952428E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.3492/129891.3538, junctionT=490.8306/490.8256, mouthP=129997.3305, mouthT=502.1437, mouthU=-4.18557E-001, gasDeltaJ=-1.470894E-002, boundaryJ=-1.470870E+000, boundaryKg=-7.040918E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 590 · periodicidad 3.75E-004 · colector y expansión común
+norm=3.745771E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.3945/129891.3989, junctionT=490.7817/490.7770, mouthP=129997.3666, mouthT=502.0320, mouthU=-4.18432E-001, gasDeltaJ=-1.399076E-002, boundaryJ=-1.470472E+000, boundaryKg=-7.043285E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 600 · periodicidad 3.55E-004 · colector y expansión común
+norm=3.550384E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.4375/129891.4416, junctionT=490.7353/490.7308, mouthP=129997.4007, mouthT=501.9258, mouthU=-4.18307E-001, gasDeltaJ=-1.330745E-002, boundaryJ=-1.470094E+000, boundaryKg=-7.045536E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 610 · periodicidad 3.37E-004 · colector y expansión común
+norm=3.366087E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.4784/129891.4823, junctionT=490.6911/490.6868, mouthP=129997.4335, mouthT=501.8247, mouthU=-4.18182E-001, gasDeltaJ=-1.265737E-002, boundaryJ=-1.469733E+000, boundaryKg=-7.047676E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 620 · periodicidad 3.19E-004 · colector y expansión común
+norm=3.191807E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.5172/129891.5210, junctionT=490.6491/490.6450, mouthP=129997.4645, mouthT=501.7286, mouthU=-4.18059E-001, gasDeltaJ=-1.203892E-002, boundaryJ=-1.469390E+000, boundaryKg=-7.049713E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 630 · periodicidad 3.03E-004 · colector y expansión común
+norm=3.026929E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.5539/129891.5574, junctionT=490.6092/490.6053, mouthP=129997.4935, mouthT=501.6371, mouthU=-4.17938E-001, gasDeltaJ=-1.145055E-002, boundaryJ=-1.469064E+000, boundaryKg=-7.051649E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 640 · periodicidad 2.87E-004 · colector y expansión común
+norm=2.871204E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.5887/129891.5921, junctionT=490.5712/490.5675, mouthP=129997.5215, mouthT=501.5501, mouthU=-4.17819E-001, gasDeltaJ=-1.089079E-002, boundaryJ=-1.468753E+000, boundaryKg=-7.053491E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 650 · periodicidad 2.72E-004 · colector y expansión común
+norm=2.723804E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.6218/129891.6251, junctionT=490.5351/490.5315, mouthP=129997.5481, mouthT=501.4673, mouthU=-4.17702E-001, gasDeltaJ=-1.035850E-002, boundaryJ=-1.468457E+000, boundaryKg=-7.055244E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 660 · periodicidad 2.58E-004 · colector y expansión común
+norm=2.584232E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.6533/129891.6563, junctionT=490.5007/490.4974, mouthP=129997.5732, mouthT=501.3886, mouthU=-4.17589E-001, gasDeltaJ=-9.852291E-003, boundaryJ=-1.468176E+000, boundaryKg=-7.056910E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 670 · periodicidad 2.45E-004 · colector y expansión común
+norm=2.452149E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.6831/129891.6860, junctionT=490.4680/490.4649, mouthP=129997.5970, mouthT=501.3136, mouthU=-4.17480E-001, gasDeltaJ=-9.370796E-003, boundaryJ=-1.467908E+000, boundaryKg=-7.058495E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 680 · periodicidad 2.33E-004 · colector y expansión común
+norm=2.327048E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.7112/129891.7140, junctionT=490.4370/490.4340, mouthP=129997.6194, mouthT=501.2424, mouthU=-4.17373E-001, gasDeltaJ=-8.912922E-003, boundaryJ=-1.467653E+000, boundaryKg=-7.060003E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 690 · periodicidad 2.21E-004 · colector y expansión común
+norm=2.208682E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.7381/129891.7407, junctionT=490.4074/490.4046, mouthP=129997.6409, mouthT=501.1746, mouthU=-4.17269E-001, gasDeltaJ=-8.477016E-003, boundaryJ=-1.467410E+000, boundaryKg=-7.061437E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 700 · periodicidad 2.10E-004 · colector y expansión común
+norm=2.096502E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.7636/129891.7660, junctionT=490.3793/490.3766, mouthP=129997.6612, mouthT=501.1102, mouthU=-4.17169E-001, gasDeltaJ=-8.062025E-003, boundaryJ=-1.467179E+000, boundaryKg=-7.062800E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 710 · periodicidad 1.99E-004 · colector y expansión común
+norm=1.990295E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.7878/129891.7902, junctionT=490.3526/490.3500, mouthP=129997.6806, mouthT=501.0488, mouthU=-4.17072E-001, gasDeltaJ=-7.667005E-003, boundaryJ=-1.466960E+000, boundaryKg=-7.064097E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 720 · periodicidad 1.89E-004 · colector y expansión común
+norm=1.889691E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.8109/129891.8131, junctionT=490.3273/490.3248, mouthP=129997.6991, mouthT=500.9905, mouthU=-4.16977E-001, gasDeltaJ=-7.291169E-003, boundaryJ=-1.466751E+000, boundaryKg=-7.065331E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 730 · periodicidad 1.79E-004 · colector y expansión común
+norm=1.794281E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.8328/129891.8349, junctionT=490.3031/490.3008, mouthP=129997.7166, mouthT=500.9351, mouthU=-4.16887E-001, gasDeltaJ=-6.934160E-003, boundaryJ=-1.466552E+000, boundaryKg=-7.066505E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 740 · periodicidad 1.70E-004 · colector y expansión común
+norm=1.703844E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.8536/129891.8556, junctionT=490.2802/490.2779, mouthP=129997.7332, mouthT=500.8823, mouthU=-4.16801E-001, gasDeltaJ=-6.595121E-003, boundaryJ=-1.466363E+000, boundaryKg=-7.067621E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 750 · periodicidad 1.62E-004 · colector y expansión común
+norm=1.618016E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.8732/129891.8751, junctionT=490.2583/490.2562, mouthP=129997.7489, mouthT=500.8321, mouthU=-4.16718E-001, gasDeltaJ=-6.272970E-003, boundaryJ=-1.466183E+000, boundaryKg=-7.068683E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 760 · periodicidad 1.54E-004 · colector y expansión común
+norm=1.536637E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.8919/129891.8937, junctionT=490.2376/490.2356, mouthP=129997.7636, mouthT=500.7844, mouthU=-4.16639E-001, gasDeltaJ=-5.967091E-003, boundaryJ=-1.466012E+000, boundaryKg=-7.069692E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 770 · periodicidad 1.46E-004 · colector y expansión común
+norm=1.459508E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.9097/129891.9114, junctionT=490.2178/490.2159, mouthP=129997.7776, mouthT=500.7390, mouthU=-4.16564E-001, gasDeltaJ=-5.675782E-003, boundaryJ=-1.465849E+000, boundaryKg=-7.070651E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 780 · periodicidad 1.39E-004 · colector y expansión común
+norm=1.386381E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.9266/129891.9283, junctionT=490.1990/490.1972, mouthP=129997.7911, mouthT=500.6958, mouthU=-4.16492E-001, gasDeltaJ=-5.398435E-003, boundaryJ=-1.465694E+000, boundaryKg=-7.071563E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 790 · periodicidad 1.32E-004 · colector y expansión común
+norm=1.317040E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.9429/129891.9445, junctionT=490.1812/490.1794, mouthP=129997.8040, mouthT=500.6548, mouthU=-4.16424E-001, gasDeltaJ=-5.134564E-003, boundaryJ=-1.465547E+000, boundaryKg=-7.072431E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 800 · periodicidad 1.25E-004 · colector y expansión común
+norm=1.251193E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.9583/129891.9598, junctionT=490.1642/490.1625, mouthP=129997.8161, mouthT=500.6157, mouthU=-4.16359E-001, gasDeltaJ=-4.883256E-003, boundaryJ=-1.465406E+000, boundaryKg=-7.073256E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 810 · periodicidad 1.19E-004 · colector y expansión común
+norm=1.188687E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.9729/129891.9743, junctionT=490.1480/490.1464, mouthP=129997.8276, mouthT=500.5786, mouthU=-4.16297E-001, gasDeltaJ=-4.644319E-003, boundaryJ=-1.465273E+000, boundaryKg=-7.074040E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 820 · periodicidad 1.13E-004 · colector y expansión común
+norm=1.129384E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129891.9868/129891.9882, junctionT=490.1326/490.1311, mouthP=129997.8385, mouthT=500.5432, mouthU=-4.16239E-001, gasDeltaJ=-4.417233E-003, boundaryJ=-1.465146E+000, boundaryKg=-7.074786E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 830 · periodicidad 1.07E-004 · colector y expansión común
+norm=1.073071E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0001/129892.0013, junctionT=490.1180/490.1166, mouthP=129997.8486, mouthT=500.5096, mouthU=-4.16184E-001, gasDeltaJ=-4.201249E-003, boundaryJ=-1.465025E+000, boundaryKg=-7.075495E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 840 · periodicidad 1.02E-004 · colector y expansión común
+norm=1.019660E-004, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0126/129892.0139, junctionT=490.1041/490.1028, mouthP=129997.8583, mouthT=500.4776, mouthU=-4.16131E-001, gasDeltaJ=-3.995712E-003, boundaryJ=-1.464910E+000, boundaryKg=-7.076170E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 850 · periodicidad 9.69E-005 · colector y expansión común
+norm=9.689549E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0246/129892.0258, junctionT=490.0909/490.0896, mouthP=129997.8676, mouthT=500.4472, mouthU=-4.16081E-001, gasDeltaJ=-3.800034E-003, boundaryJ=-1.464800E+000, boundaryKg=-7.076811E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 860 · periodicidad 9.21E-005 · colector y expansión común
+norm=9.208164E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0360/129892.0371, junctionT=490.0783/490.0771, mouthP=129997.8764, mouthT=500.4183, mouthU=-4.16033E-001, gasDeltaJ=-3.613727E-003, boundaryJ=-1.464696E+000, boundaryKg=-7.077421E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 870 · periodicidad 8.75E-005 · colector y expansión común
+norm=8.751445E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0468/129892.0478, junctionT=490.0664/490.0652, mouthP=129997.8849, mouthT=500.3908, mouthU=-4.15987E-001, gasDeltaJ=-3.436519E-003, boundaryJ=-1.464597E+000, boundaryKg=-7.078002E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 880 · periodicidad 8.32E-005 · colector y expansión común
+norm=8.317661E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0571/129892.0581, junctionT=490.0550/490.0539, mouthP=129997.8929, mouthT=500.3646, mouthU=-4.15942E-001, gasDeltaJ=-3.267991E-003, boundaryJ=-1.464502E+000, boundaryKg=-7.078554E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 890 · periodicidad 7.91E-005 · colector y expansión común
+norm=7.905593E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0668/129892.0678, junctionT=490.0442/490.0432, mouthP=129997.9006, mouthT=500.3397, mouthU=-4.15899E-001, gasDeltaJ=-3.107710E-003, boundaryJ=-1.464413E+000, boundaryKg=-7.079078E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 900 · periodicidad 7.51E-005 · colector y expansión común
+norm=7.514000E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0761/129892.0770, junctionT=490.0340/490.0330, mouthP=129997.9079, mouthT=500.3161, mouthU=-4.15859E-001, gasDeltaJ=-2.955581E-003, boundaryJ=-1.464327E+000, boundaryKg=-7.079578E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 910 · periodicidad 7.14E-005 · colector y expansión común
+norm=7.141950E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0849/129892.0857, junctionT=490.0242/490.0233, mouthP=129997.9147, mouthT=500.2935, mouthU=-4.15821E-001, gasDeltaJ=-2.810909E-003, boundaryJ=-1.464246E+000, boundaryKg=-7.080053E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 920 · periodicidad 6.79E-005 · colector y expansión común
+norm=6.788708E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.0933/129892.0941, junctionT=490.0149/490.0140, mouthP=129997.9212, mouthT=500.2721, mouthU=-4.15784E-001, gasDeltaJ=-2.673222E-003, boundaryJ=-1.464169E+000, boundaryKg=-7.080504E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 930 · periodicidad 6.45E-005 · colector y expansión común
+norm=6.453429E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1013/129892.1020, junctionT=490.0061/490.0052, mouthP=129997.9275, mouthT=500.2518, mouthU=-4.15749E-001, gasDeltaJ=-2.542224E-003, boundaryJ=-1.464095E+000, boundaryKg=-7.080933E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 940 · periodicidad 6.13E-005 · colector y expansión común
+norm=6.134861E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1089/129892.1097, junctionT=489.9977/489.9969, mouthP=129997.9333, mouthT=500.2324, mouthU=-4.15716E-001, gasDeltaJ=-2.417511E-003, boundaryJ=-1.464026E+000, boundaryKg=-7.081341E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 950 · periodicidad 5.83E-005 · colector y expansión común
+norm=5.832032E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1162/129892.1169, junctionT=489.9897/489.9889, mouthP=129997.9389, mouthT=500.2140, mouthU=-4.15684E-001, gasDeltaJ=-2.298801E-003, boundaryJ=-1.463959E+000, boundaryKg=-7.081730E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 960 · periodicidad 5.55E-005 · colector y expansión común
+norm=5.549968E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1231/129892.1238, junctionT=489.9821/489.9814, mouthP=129997.9443, mouthT=500.1964, mouthU=-4.15653E-001, gasDeltaJ=-2.185934E-003, boundaryJ=-1.463896E+000, boundaryKg=-7.082099E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 970 · periodicidad 5.27E-005 · colector y expansión común
+norm=5.274007E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1296/129892.1303, junctionT=489.9749/489.9742, mouthP=129997.9493, mouthT=500.1798, mouthU=-4.15624E-001, gasDeltaJ=-2.078628E-003, boundaryJ=-1.463836E+000, boundaryKg=-7.082450E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 980 · periodicidad 4.99E-005 · colector y expansión común
+norm=4.992871E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1359/129892.1365, junctionT=489.9680/489.9674, mouthP=129997.9541, mouthT=500.1639, mouthU=-4.15596E-001, gasDeltaJ=-1.976597E-003, boundaryJ=-1.463778E+000, boundaryKg=-7.082784E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 990 · periodicidad 4.73E-005 · colector y expansión común
+norm=4.733147E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1418/129892.1424, junctionT=489.9615/489.9609, mouthP=129997.9586, mouthT=500.1489, mouthU=-4.15570E-001, gasDeltaJ=-1.879563E-003, boundaryJ=-1.463724E+000, boundaryKg=-7.083101E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1000 · periodicidad 4.50E-005 · colector y expansión común
+norm=4.495347E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1475/129892.1480, junctionT=489.9553/489.9547, mouthP=129997.9631, mouthT=500.1345, mouthU=-4.15544E-001, gasDeltaJ=-1.787295E-003, boundaryJ=-1.463672E+000, boundaryKg=-7.083403E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1010 · periodicidad 4.27E-005 · colector y expansión común
+norm=4.273064E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1529/129892.1534, junctionT=489.9494/489.9489, mouthP=129997.9673, mouthT=500.1209, mouthU=-4.15519E-001, gasDeltaJ=-1.699552E-003, boundaryJ=-1.463623E+000, boundaryKg=-7.083691E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1020 · periodicidad 4.06E-005 · colector y expansión común
+norm=4.062677E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1580/129892.1585, junctionT=489.9438/489.9433, mouthP=129997.9712, mouthT=500.1079, mouthU=-4.15496E-001, gasDeltaJ=-1.616102E-003, boundaryJ=-1.463576E+000, boundaryKg=-7.083964E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1030 · periodicidad 3.86E-005 · colector y expansión común
+norm=3.862797E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1628/129892.1633, junctionT=489.9385/489.9380, mouthP=129997.9750, mouthT=500.0956, mouthU=-4.15473E-001, gasDeltaJ=-1.536747E-003, boundaryJ=-1.463532E+000, boundaryKg=-7.084224E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1040 · periodicidad 3.67E-005 · colector y expansión común
+norm=3.672760E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1675/129892.1679, junctionT=489.9334/489.9329, mouthP=129997.9786, mouthT=500.0839, mouthU=-4.15452E-001, gasDeltaJ=-1.461274E-003, boundaryJ=-1.463489E+000, boundaryKg=-7.084471E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1050 · periodicidad 3.49E-005 · colector y expansión común
+norm=3.492211E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1719/129892.1723, junctionT=489.9286/489.9282, mouthP=129997.9820, mouthT=500.0727, mouthU=-4.15431E-001, gasDeltaJ=-1.389479E-003, boundaryJ=-1.463449E+000, boundaryKg=-7.084706E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1060 · periodicidad 3.32E-005 · colector y expansión común
+norm=3.320662E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1760/129892.1764, junctionT=489.9240/489.9236, mouthP=129997.9852, mouthT=500.0621, mouthU=-4.15412E-001, gasDeltaJ=-1.321206E-003, boundaryJ=-1.463411E+000, boundaryKg=-7.084929E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1070 · periodicidad 3.16E-005 · colector y expansión común
+norm=3.157570E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1800/129892.1804, junctionT=489.9197/489.9193, mouthP=129997.9883, mouthT=500.0520, mouthU=-4.15393E-001, gasDeltaJ=-1.256256E-003, boundaryJ=-1.463374E+000, boundaryKg=-7.085142E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1080 · periodicidad 3.00E-005 · colector y expansión común
+norm=3.002562E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1838/129892.1841, junctionT=489.9156/489.9152, mouthP=129997.9912, mouthT=500.0424, mouthU=-4.15376E-001, gasDeltaJ=-1.194489E-003, boundaryJ=-1.463340E+000, boundaryKg=-7.085344E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1090 · periodicidad 2.86E-005 · colector y expansión común
+norm=2.855183E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1873/129892.1877, junctionT=489.9116/489.9112, mouthP=129997.9940, mouthT=500.0333, mouthU=-4.15359E-001, gasDeltaJ=-1.135739E-003, boundaryJ=-1.463307E+000, boundaryKg=-7.085536E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1100 · periodicidad 2.72E-005 · colector y expansión común
+norm=2.715088E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1908/129892.1911, junctionT=489.9079/489.9075, mouthP=129997.9966, mouthT=500.0246, mouthU=-4.15343E-001, gasDeltaJ=-1.079887E-003, boundaryJ=-1.463275E+000, boundaryKg=-7.085719E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1110 · periodicidad 2.58E-005 · colector y expansión común
+norm=2.581889E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1940/129892.1943, junctionT=489.9043/489.9040, mouthP=129997.9991, mouthT=500.0164, mouthU=-4.15327E-001, gasDeltaJ=-1.026752E-003, boundaryJ=-1.463245E+000, boundaryKg=-7.085893E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1120 · periodicidad 2.46E-005 · colector y expansión común
+norm=2.455290E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.1971/129892.1974, junctionT=489.9009/489.9006, mouthP=129998.0015, mouthT=500.0085, mouthU=-4.15313E-001, gasDeltaJ=-9.762354E-004, boundaryJ=-1.463217E+000, boundaryKg=-7.086058E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1130 · periodicidad 2.33E-005 · colector y expansión común
+norm=2.334883E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.2000/129892.2003, junctionT=489.8977/489.8974, mouthP=129998.0038, mouthT=500.0011, mouthU=-4.15299E-001, gasDeltaJ=-9.281934E-004, boundaryJ=-1.463190E+000, boundaryKg=-7.086215E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1140 · periodicidad 2.22E-005 · colector y expansión común
+norm=2.220404E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.2028/129892.2031, junctionT=489.8947/489.8944, mouthP=129998.0059, mouthT=499.9940, mouthU=-4.15285E-001, gasDeltaJ=-8.825128E-004, boundaryJ=-1.463164E+000, boundaryKg=-7.086365E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1150 · periodicidad 2.11E-005 · colector y expansión común
+norm=2.111523E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.2055/129892.2057, junctionT=489.8918/489.8915, mouthP=129998.0080, mouthT=499.9872, mouthU=-4.15273E-001, gasDeltaJ=-8.390827E-004, boundaryJ=-1.463140E+000, boundaryKg=-7.086507E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 1160 · periodicidad 2.01E-005 · colector y expansión común
+norm=2.007993E-005, field=celda 1 / marcador, index=19, q0=0.000000E+000, q1=0.000000E+000, junctionP=129892.2080/129892.2082, junctionT=489.8890/489.8887, mouthP=129998.0099, mouthT=499.9808, mouthU=-4.15261E-001, gasDeltaJ=-7.977784E-004, boundaryJ=-1.463117E+000, boundaryKg=-7.086642E-006, radiatedJ=0.000000E+000
+4000 RPM · ciclo 10 · periodicidad 5.97E-002 · colector y expansión común
+norm=5.974877E-002, field=memoria acústica, index=221, q0=9.905973E-004, q1=1.059900E-003, junctionP=129906.1205/129902.0421, junctionT=489.8997/489.8952, mouthP=130002.0164, mouthT=499.9802, mouthU=-3.75124E-001, gasDeltaJ=-1.235912E-002, boundaryJ=-1.476375E+000, boundaryKg=-7.151256E-006, radiatedJ=2.414183E-006
+4000 RPM · ciclo 20 · periodicidad 2.61E-002 · colector y expansión común
+norm=2.610576E-002, field=memoria acústica, index=221, q0=1.014890E-003, q1=1.044776E-003, junctionP=129904.3944/129903.1725, junctionT=489.8954/489.8939, mouthP=130002.2122, mouthT=499.9762, mouthU=-3.70046E-001, gasDeltaJ=-4.163106E-003, boundaryJ=-1.466961E+000, boundaryKg=-7.105817E-006, radiatedJ=2.417900E-006
+4000 RPM · ciclo 30 · periodicidad 1.14E-002 · colector y expansión común
+norm=1.135673E-002, field=memoria acústica, index=221, q0=1.022976E-003, q1=1.035876E-003, junctionP=129903.8918/129903.5749, junctionT=489.8926/489.8920, mouthP=130002.2597, mouthT=499.9711, mouthU=-3.66958E-001, gasDeltaJ=-1.582189E-003, boundaryJ=-1.463908E+000, boundaryKg=-7.091224E-006, radiatedJ=2.416065E-006
+4000 RPM · ciclo 40 · periodicidad 4.82E-003 · colector y expansión común
+norm=4.817662E-003, field=memoria acústica, index=221, q0=1.026826E-003, q1=1.032281E-003, junctionP=129903.7580/129903.7054, junctionT=489.8902/489.8899, mouthP=130002.2617, mouthT=499.9658, mouthU=-3.65688E-001, gasDeltaJ=-7.834344E-004, boundaryJ=-1.462984E+000, boundaryKg=-7.086952E-006, radiatedJ=2.414581E-006
+4000 RPM · ciclo 50 · periodicidad 1.98E-003 · colector y expansión común
+norm=1.982611E-003, field=memoria acústica, index=221, q0=1.028507E-003, q1=1.030749E-003, junctionP=129903.7242/129903.7354, junctionT=489.8881/489.8879, mouthP=130002.2626, mouthT=499.9608, mouthU=-3.65147E-001, gasDeltaJ=-5.618450E-004, boundaryJ=-1.462747E+000, boundaryKg=-7.085991E-006, radiatedJ=2.413694E-006
+4000 RPM · ciclo 60 · periodicidad 7.91E-004 · colector y expansión común
+norm=7.906074E-004, field=memoria acústica, index=221, q0=1.029181E-003, q1=1.030075E-003, junctionP=129903.7199/129903.7382, junctionT=489.8862/489.8860, mouthP=130002.2618, mouthT=499.9561, mouthU=-3.64907E-001, gasDeltaJ=-5.088622E-004, boundaryJ=-1.462706E+000, boundaryKg=-7.085973E-006, radiatedJ=2.413051E-006
+4000 RPM · ciclo 70 · periodicidad 3.06E-004 · colector y expansión común
+norm=3.062186E-004, field=memoria acústica, index=221, q0=1.029426E-003, q1=1.029772E-003, junctionP=129903.7222/129903.7349, junctionT=489.8844/489.8842, mouthP=130002.2607, mouthT=499.9516, mouthU=-3.64799E-001, gasDeltaJ=-5.001293E-004, boundaryJ=-1.462711E+000, boundaryKg=-7.086164E-006, radiatedJ=2.412523E-006
+4000 RPM · ciclo 80 · periodicidad 1.14E-004 · colector y expansión común
+norm=1.142638E-004, field=memoria acústica, index=221, q0=1.029498E-003, q1=1.029627E-003, junctionP=129903.7246/129903.7320, junctionT=489.8826/489.8824, mouthP=130002.2599, mouthT=499.9473, mouthU=-3.64748E-001, gasDeltaJ=-4.967838E-004, boundaryJ=-1.462716E+000, boundaryKg=-7.086347E-006, radiatedJ=2.412105E-006
+4000 RPM · ciclo 90 · periodicidad 3.98E-005 · colector y expansión común
+norm=3.983332E-005, field=memoria acústica, index=221, q0=1.029511E-003, q1=1.029556E-003, junctionP=129903.7264/129903.7303, junctionT=489.8808/489.8806, mouthP=130002.2593, mouthT=499.9432, mouthU=-3.64722E-001, gasDeltaJ=-4.892493E-004, boundaryJ=-1.462714E+000, boundaryKg=-7.086493E-006, radiatedJ=2.411809E-006
+4000 RPM · ciclo 100 · periodicidad 1.33E-005 · colector y expansión común
+norm=1.330373E-005, field=memoria acústica, index=221, q0=1.029506E-003, q1=1.029521E-003, junctionP=129903.7277/129903.7296, junctionT=489.8790/489.8789, mouthP=130002.2590, mouthT=499.9393, mouthU=-3.64710E-001, gasDeltaJ=-4.759610E-004, boundaryJ=-1.462708E+000, boundaryKg=-7.086609E-006, radiatedJ=2.411617E-006
+control=Periodic; residual=1.95816226E-005; cycles=1165; failure=
+restart=Periodic; from_cycle=101; residual=1.18059515E-005; power_w=-61.41715444588766
+acoustic_spectrum_samples=1335; ka_per_order=2.81292758E-002; last_in_band_order=8; incident_rms_pa=3.33773026E+001; in_band_variance_fraction=0.9981330934743903; max_mouth_dp_fraction=9.16036521E-005; max_mouth_mach=1.04595569E-003
+status=Periodic; rpm=4000; cylinders=2; steel=False; coupled=True; mesh=1; time_scale=0.25; phase2_deg=180; jet_access=0; thermal=True; density_factor=1; reed_work_length_m=0; initial_temperature_factor=1; radiating=True; radiation_flanged=True; base_pressure_pa=130000; base_temperature_k=500; exhaust_cd=0.1; compression_ratio=4; cycles=102; tolerance=2E-05; verification=5; shooting=; n1=1.20411564E-005; n2=2.42802120E-005; dominant=colector y expansión común; elapsed_ms=85006.4; allocated_bytes=2892268336; peak_rss_bytes=59801600; accepted_steps=545496; rejected_steps=0; cell_evaluations=82915468; power_w=-61.41715574629174; balance_j=-2.61957123E-013; mass_kg=-2.40787561E-018; failure=
+species_max_kg=2.21710874E-018; momentum_ns=1.73194792E-014; radiated_j=2.41158850E-006; radiation_quadrature_j=-1.54955191E-012
+cylinder=1; lift_m=0.00000000E+000; pressure_pa=4.88317415E+005; fresh_kg=2.28645005E-006; jet_to_exhaust_peak_kg_s=; seat_impulse_ns=0.00000000E+000; stop_impulse_ns=0.00000000E+000; impact_loss_j=0.00000000E+000; viscous_loss_j=0.00000000E+000; projection_correction_j=0.00000000E+000; support_impulse_ns=1.08740612E-001
+cylinder=2; lift_m=0.00000000E+000; pressure_pa=4.88317410E+005; fresh_kg=2.28644995E-006; jet_to_exhaust_peak_kg_s=; seat_impulse_ns=0.00000000E+000; stop_impulse_ns=0.00000000E+000; impact_loss_j=0.00000000E+000; viscous_loss_j=0.00000000E+000; projection_correction_j=0.00000000E+000; support_impulse_ns=1.08740612E-001

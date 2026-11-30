@@ -25,12 +25,33 @@ public sealed partial class TwoStrokeSimulator
                 var start = proposal ?? state;
                 var last = Diagnostic;
                 var previousWork = restart ? members.Select(m => m.PreviousWork).ToArray() : [];
+                int startCycle = cycle, startAccepted = accepted;
                 if (restart) RestoreShootingState(start);
                 proposal = null;
                 int budget = Math.Min(blockSize, c.Numerics.MaximumCycles - cycle);
                 MultiTwoStrokePoint? point = null;
                 bool rejectedTrial = false;
                 try { point = RunBlock(budget, verification, capture, token, activity, shooting: true); }
+                catch (WorkBudgetExceededException ex) when (restart)
+                {
+                    // An Anderson seed is only a proposal. If its physical integration
+                    // exhausts work, return the last conventional section and charge all
+                    // work spent on the discarded proposal as rejected work.
+                    rejected += accepted - startAccepted;
+                    accepted = startAccepted;
+                    rejectedRestarts++;
+                    RestoreShootingState(state);
+                    for (int i = 0; i < members.Length; i++) members[i].PreviousWork = previousWork[i];
+                    Diagnostic = last is null ? null : last with
+                    { Shooting = new(cycle, acceptedRestarts, rejectedRestarts, invalid, alternating) };
+                    memory.Clear();
+                    alternatingStreak = 0;
+                    var checkpoint = new MultiTwoStrokeRestartState(
+                        MultiTwoStrokeConfiguration.RestartFingerprint(configuration), rpm,
+                        configuration.Phases.Values(), startCycle, (long)accepted + rejected,
+                        accepted, rejected, state);
+                    throw new WorkBudgetExceededException(ex.Message, multiRestartState: checkpoint);
+                }
                 catch (Exception ex) when (restart && (ex is NumericalStateException or ModelDomainException))
                 {
                     rejectedTrial = true;
@@ -38,6 +59,8 @@ public sealed partial class TwoStrokeSimulator
                 if (restart && (rejectedTrial || (point is null && Diagnostic!.Residual >= trialThreshold)))
                 {
                     rejectedRestarts++;
+                    rejected += accepted - startAccepted;
+                    accepted = startAccepted;
                     RestoreShootingState(state);
                     for (int i = 0; i < members.Length; i++) members[i].PreviousWork = previousWork[i];
                     Diagnostic = last;

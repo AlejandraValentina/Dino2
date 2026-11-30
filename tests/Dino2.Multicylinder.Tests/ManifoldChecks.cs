@@ -21,6 +21,36 @@ internal static class ManifoldChecks
             Math.Abs(fine.Amplitude - coarse.Amplitude) > 3 ||
             new[] { coarse, fine, time }.Any(p => p.Species > 5e-13 || p.Energy > 5e-8))
             throw new Exception("Verificación independiente de transmisión, retorno y conservación de la unión.");
+        VerifySupportMomentum();
+    }
+
+    private static void VerifySupportMomentum()
+    {
+        foreach (bool radiating in new[] { false, true })
+        {
+            var gas = new GasEquation(1);
+            var geometry = new DuctGeometry(.5, .06, .04, 12);
+            var mesh = new DuctMesh(geometry, gas, DuctScheme.Muscl);
+            var manifold = new ManifoldVolume(mesh, .002, gas, new(100000, 500), [1], 0,
+                .001, 2, 1, ExteriorBoundary.PressureReservoir, radiating: radiating);
+            var initial = new double[manifold.Dimension];
+            var rate = new double[initial.Length];
+            manifold.Initialize(initial);
+            gas.Encode(initial.AsSpan(0, gas.Size), [1], 100300, 500, 0, 0);
+            gas.Encode(initial.AsSpan(12 * gas.Size, gas.Size), [1], 100500, 500, 1, 0);
+            manifold.Evaluate(initial, rate);
+            const double dt = 1e-6;
+            var final = initial.Zip(rate, (value, derivative) => value + dt * derivative).ToArray();
+            var balance = manifold.MomentumBalance(initial, final, 0);
+            double trunkChange = Enumerable.Range(0, 12).Sum(i =>
+                mesh.Volume(i) * dt * rate[(i + 1) * gas.Size + gas.Momentum]);
+            double externalImpulse = 100000 * mesh.ReservoirArea * dt;
+            double expected = externalImpulse - trunkChange;
+            if (Math.Abs(balance.SupportImpulse - expected) > 1e-15 || Math.Abs(balance.Residual) > 1e-15 ||
+                Math.Abs(expected - 2.83176137648398e-4) > 1e-15)
+                throw new Exception($"Balance de momento del colector incorrecto (radiating={radiating}).");
+            Console.WriteLine($"PASS manifold momentum support radiation={radiating}; impulse={balance.SupportImpulse:E8} N·s; residual={balance.Residual:E3} N·s");
+        }
     }
 
     private sealed record Wave(double Amplitude, double Reflection, double Arrival, double Inverse,

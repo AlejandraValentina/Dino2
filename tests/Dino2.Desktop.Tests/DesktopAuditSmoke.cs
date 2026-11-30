@@ -184,6 +184,9 @@ internal static class DesktopAuditSmoke
             var reedMap = DischargeMapFile.Load(MapCsv(Path.Combine(output, "audit-2t-reed-map.csv"),
                 "ports-v4-equivalent-capacity-v1", "both", "reed_open_area"));
             two.ApplyReedMap(reedMap);
+            Check(!two.IsEditorFieldEnabled("Cd de transfers") && !two.IsEditorFieldEnabled("Cd de escape") &&
+                !two.IsEditorFieldEnabled("Cd de láminas"),
+                "2T Desktop disables constant Cd controls when an active map supplies capacity");
             string mappedProject = Path.Combine(output, "audit-2t-mapped-project.json");
             TwoStrokeFiles.Save(mappedProject, new(two.CurrentConfiguration(), null));
             var reopened = TwoStrokeFiles.Load(mappedProject).Current;
@@ -203,6 +206,9 @@ internal static class DesktopAuditSmoke
                 "2T Cd viewer displays transfer, exhaust and reed samples with conventions");
             twoViewer.Close();
             two.ClearPortMaps();
+            Check(two.IsEditorFieldEnabled("Cd de transfers") && two.IsEditorFieldEnabled("Cd de escape") &&
+                two.IsEditorFieldEnabled("Cd de láminas"),
+                "2T Desktop re-enables scalar Cd controls after maps are cleared");
             Check(two.CurrentConfiguration().Transfer.DischargeMap is null && two.CurrentConfiguration().Exhaust.DischargeMap is null &&
                 two.CurrentConfiguration().Reed.DischargeMap is null, "2T Desktop returns ports and reed to constant Cd");
             await two.LoadProjectAsync(pressureProject);

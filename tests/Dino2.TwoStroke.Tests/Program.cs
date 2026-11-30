@@ -39,7 +39,8 @@ if (args.Contains("--stage15-network-shooting"))
         args.Contains("--archived-acoustic-topology"), args.Contains("--insulated-cylinder"),
         args.Contains("--thermal-conditioner"), args.Contains("--conditioned-intake"),
         Option("--exhaust-bath-k") is { } bath ? double.Parse(bath) : null,
-        int.Parse(Option("--cylinders") ?? "2"));
+        int.Parse(Option("--cylinders") ?? "2"),
+        Option("--trace-step-deg") is { } traceStep ? double.Parse(traceStep) : null);
     return;
 }
 if (args.Contains("--stage15-periodic"))
@@ -118,6 +119,7 @@ TransferDuctConservationChecks();
 TransferOpposingBranchChecks();
 TransferFaceContractChecks();
 ScavengingZonesChecks();
+ScavengingMergeIsolationChecks();
 TwoStrokeStateLabelChecks();
 AcousticModelsChecks();
 RadiationLoadChecks();
@@ -506,6 +508,19 @@ static void SegmentedMesh(ExpansionChamber expansion)
 static void TwoStrokeMapPortsChecks()
 {
     var c = TwoStrokeConfiguration.RecoveryExample;
+    var aggregateLow = c.Transfer with { DischargeMap = AggregateMap(.1) };
+    var aggregateHigh = c.Transfer with { DischargeMap = AggregateMap(.9) };
+    double aggregateTravel = c.Transfer.RoofM + .65 * c.Transfer.HeightM;
+    Near(aggregateLow.Area(aggregateTravel, 200000, 100000, true),
+        .1 * c.Transfer.GeometricArea(aggregateTravel), 1e-15, "aggregate transfer applies low Cd map");
+    Near(aggregateHigh.Area(aggregateTravel, 200000, 100000, true),
+        .9 * c.Transfer.GeometricArea(aggregateTravel), 1e-15, "aggregate transfer applies high Cd map");
+    Near((c.Transfer with { DischargeMap = AggregateMap(0) }).Area(aggregateTravel, 200000, 100000, true),
+        0, 0, "aggregate transfer reports covered Cd zero as zero area");
+    bool aggregateCoverageRejected = false;
+    try { _ = aggregateLow.Area(aggregateTravel, 1000000, 10000, true); }
+    catch (ModelDomainException ex) { aggregateCoverageRejected = ex.Message.Contains("fuera de cobertura", StringComparison.Ordinal); }
+    Check(aggregateCoverageRejected, "aggregate transfer rejects an uncovered map query as a model-domain result");
     var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
     var forward = PortMap("forward", .16);
     var reverse = PortMap("reverse", .22);
@@ -553,6 +568,8 @@ static void TwoStrokeMapPortsChecks()
     var mappedRunConfiguration = c with
     {
         Exhaust = prescribedPort,
+        FreshExtractionRatio = 1,
+        Scavenging = new TwoStrokeScavenging(.00035) { ExhaustJetAccess = .6 },
         IndependentTransfers = new TransferDuctSet([
             new(new DuctGeometry(.12, .030, .026, 12), 1)
             {
@@ -566,6 +583,8 @@ static void TwoStrokeMapPortsChecks()
     var mappedRun = mappedSweep.Runs.Single();
     Check(mappedRun.Status == TwoStrokeRunStatus.Periodic && mappedRun.Point?.CdExposure is { Count: 3 },
         $"certified mapped exhaust and both transfer faces reach periodicity with public exposure trace: {mappedRun.Failure}");
+    Console.WriteLine($"PASS integrated jet SOC + mapped exhaust/transfer faces: {mappedRun.Status}; cycles={mappedRun.Point!.Cycles}; " +
+        $"jet_access={mappedRunConfiguration.Scavenging?.ExhaustJetAccess ?? 0:R}; mapped_exposure_faces={mappedRun.Point.CdExposure!.Count}");
     foreach (var exposure in mappedRun.Point!.CdExposure!)
         Check(exposure.PreperiodQueriedSeconds > 0 && exposure.PreperiodUncertifiedSeconds == 0 &&
             exposure.CycleQueriedSeconds > 0 && exposure.CycleUncertifiedSeconds == 0 &&
@@ -840,6 +859,12 @@ static void TwoStrokeMapPortsChecks()
             "opening_fraction,pressure_ratio,dimensionless", "synthetic prescribed-area certificate",
             DischargeMap.PrescribedAreaModel, "synthetic"),
         [new(0, .1, .4), new(0, 1, .4), new(1, .1, .6), new(1, 1, .6)]);
+
+    static DischargeMap AggregateMap(double cd) => new(
+        new("port_open_area", "upstream_stagnation_to_downstream_static", "both",
+            "opening_fraction,pressure_ratio,dimensionless", "aggregate transfer map contract test",
+            "two-stroke-0d-isentropic-nozzle", "synthetic"),
+        [new(0, .05, cd), new(0, 1, cd), new(1, .05, cd), new(1, 1, cd)]);
 }
 
 static void TransferDuctConservationChecks()
@@ -939,6 +964,23 @@ static void TransferDuctConservationChecks()
     Check(midpointPressure > 100100,
         $"a transfer pressure disturbance propagates to the duct midpoint ({midpointPressure:F1} Pa)");
     Console.WriteLine("PASS transfer ducts: independent waves and two-path ports-v4 species/energy/tag balance");
+}
+
+static void ScavengingMergeIsolationChecks()
+{
+    const int species = SpeciesThermodynamics.ExtendedCount, offset = 17;
+    var state = Enumerable.Range(0, offset + 2 * species + 1 + 24).Select(i => 1000.0 + i).ToArray();
+    var sentinels = state.ToArray();
+    TwoStrokeSimulator.ClearJetState(state, offset, species);
+    for (int i = 0; i < state.Length; i++)
+        Near(state[i], i >= offset && i <= offset + 2 * species ? 0 : sentinels[i], 0,
+            $"jet merge clears only its {2 * species + 1} owned states (index {i})");
+    var rate = (double[])sentinels.Clone();
+    TwoStrokeSimulator.ClearJetState(rate, offset, species);
+    for (int i = 0; i < rate.Length; i++)
+        Near(rate[i], i >= offset && i <= offset + 2 * species ? 0 : sentinels[i], 0,
+            $"jet rate reset preserves all non-jet derivatives (index {i})");
+    Console.WriteLine("PASS jet SOC merge preserves acoustic memory, Cd exposure, and all non-jet state");
 }
 
 static void CycleAndersonChecks()

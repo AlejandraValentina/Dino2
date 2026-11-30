@@ -77,6 +77,7 @@ public sealed record PistonPort(double RoofM, double HeightM, double WidthM, dou
     public double Area(double pistonTravelM, double pressure1Pa, double pressure2Pa, bool forward)
     {
         double geometric = GeometricArea(pistonTravelM);
+        if (geometric == 0) return 0;
         if (pressure1Pa == pressure2Pa) return Cd * geometric;
         var map = forward ? DischargeMap : ReverseDischargeMap;
         if (map is null && !forward && DischargeMap is { } bidirectional &&
@@ -84,17 +85,25 @@ public sealed record PistonPort(double RoofM, double HeightM, double WidthM, dou
         if (map is null)
         {
             if (DischargeMap is not null || ReverseDischargeMap is not null)
-                throw new InvalidOperationException("El mapa Cd de lumbrera no cubre la dirección del flujo actual.");
+                throw new ModelDomainException("El mapa Cd de lumbrera no cubre la dirección del flujo actual.");
             return Cd * geometric;
         }
         if (!string.Equals(map.Metadata.CompatibleModel, "two-stroke-0d-isentropic-nozzle", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(map.Metadata.PressureConvention, "upstream_stagnation_to_downstream_static", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Convención Cd incompatible con el modelo de descarga 2T 0D.");
+            throw new ModelDomainException("Convención Cd incompatible con el modelo de descarga 2T 0D.");
         if (!string.Equals(map.Metadata.Direction, "both", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(map.Metadata.Direction, forward ? "forward" : "reverse", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("El mapa Cd de lumbrera declara un sentido distinto al flujo actual.");
-        return map.Evaluate(OpeningFraction(pistonTravelM), Math.Min(pressure1Pa, pressure2Pa) / Math.Max(pressure1Pa, pressure2Pa)) * geometric;
+            throw new ModelDomainException("El mapa Cd de lumbrera declara un sentido distinto al flujo actual.");
+        try
+        {
+            return map.Evaluate(OpeningFraction(pistonTravelM), Math.Min(pressure1Pa, pressure2Pa) /
+                Math.Max(pressure1Pa, pressure2Pa)) * geometric;
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw new ModelDomainException($"Consulta Cd transfer fuera de cobertura; no se extrapola: {ex.Message}");
+        }
     }
 
     public double Opening(CylinderGeometry geometry)
@@ -197,6 +206,10 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     public bool RadiatingExhaust { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RadiationFlanged { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? TraceSampleStepDeg { get; init; }
+    [JsonIgnore]
+    public double EffectiveTraceSampleStepDeg => TraceSampleStepDeg ?? 1;
     [JsonIgnore]
     public long EffectiveMaximumStepAttempts => MaximumStepAttempts == 0 ? 2_000_000 : MaximumStepAttempts;
     private ExteriorBoundary exterior = ExteriorBoundary.PressureReservoir;
@@ -336,6 +349,11 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 FreshExtractionRatio != 1)
                 throw new ArgumentException("El barrido jet–masa requiere transfers 1D, ports-v4 y extracción homogénea en cada zona.");
         }
+        if (Numerics.TraceSampleStepDeg is { } traceStep &&
+            (!double.IsFinite(traceStep) || traceStep is < .05 or > 1))
+            throw new ArgumentOutOfRangeException(nameof(Numerics.TraceSampleStepDeg), "El paso de muestreo de traza debe estar entre 0,05° y 1°.");
+        ValidateAggregateTransferMap(Transfer.DischargeMap, reverse: false);
+        ValidateAggregateTransferMap(Transfer.ReverseDischargeMap, reverse: true);
         if (IndependentTransfers is { } independentTransfers)
         {
             if (independentTransfers.Paths.Count is < 1 or > 16)
@@ -430,6 +448,19 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     {
         if (!map.SupportsPortContract("port_open_area"))
             throw new ArgumentException("El mapa de cara transfer requiere un contrato de puerto compatible con port_open_area.");
+    }
+
+    private static void ValidateAggregateTransferMap(DischargeMap? map, bool reverse)
+    {
+        if (map is null) return;
+        if (!string.Equals(map.Metadata.CompatibleModel, "two-stroke-0d-isentropic-nozzle", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(map.Metadata.ReferenceArea, "port_open_area", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(map.Metadata.PressureConvention, DischargeMap.NozzlePressureConvention, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("El mapa Cd del transfer agregado requiere el contrato two-stroke-0d-isentropic-nozzle, port_open_area y presión de estancamiento aguas arriba a estática aguas abajo.");
+        string expected = reverse ? "reverse" : "forward";
+        if (!string.Equals(map.Metadata.Direction, expected, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(map.Metadata.Direction, "both", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"El mapa Cd del transfer agregado no declara el sentido {expected}.");
     }
 
     internal void ValidateOperatingPoint(int rpm)

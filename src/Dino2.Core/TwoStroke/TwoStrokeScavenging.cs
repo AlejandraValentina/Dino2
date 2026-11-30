@@ -106,6 +106,9 @@ public sealed partial class TwoStrokeSimulator
 
     private void MergeScavengingZones(Span<double> y)
     {
-        if (c.Scavenging is not null) y[JetOffset..].Clear();
+        if (c.Scavenging is not null) ClearJetState(y, JetOffset, N);
     }
+
+    internal static void ClearJetState(Span<double> state, int offset, int speciesCount) =>
+        state.Slice(offset, 2 * speciesCount + 1).Clear();
 }

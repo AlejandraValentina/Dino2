@@ -376,7 +376,7 @@ public sealed partial class TwoStrokeSimulator
                     if (capture && angle >= nextSample)
                     {
                         Record(angle, first);
-                        nextSample = angle + 1;
+                        nextSample = angle + c.Numerics.EffectiveTraceSampleStepDeg;
                     }
 
                     double mechanicalStep = c.Reed.DynamicLeaf is { } leaf
@@ -387,11 +387,16 @@ public sealed partial class TwoStrokeSimulator
                     ModelDomainException? interfaceDomain = null;
                     while (true)
                     {
+                        if ((long)accepted + rejected >= c.Numerics.EffectiveMaximumStepAttempts)
+                            throw BudgetExceeded();
                         if (!double.IsFinite(step) || step <= 0 || (step < 1e-10 && step < end - angle))
                         {
                             if (interfaceDomain is not null) throw new ModelDomainException($"Ciclo {cycle}, {angle:F5}°: {interfaceDomain.Message}");
                             throw new NumericalStateException($"Paso conjunto insuficiente en ciclo {cycle}, {angle:F5}°. {lastError}");
                         }
+                        // Charge every attempted integration before evaluating it. A successful
+                        // external step moves this provisional charge from rejected to accepted.
+                        rejected++;
                         for (int i = 0; i < y.Length; i++) stage[i] = y[i] + step * k1[i];
                         try
                         {
@@ -416,6 +421,9 @@ public sealed partial class TwoStrokeSimulator
                                     double low = 0, high = step;
                                     for (int root = 0; root < 16; root++)
                                     {
+                                        if ((long)accepted + rejected >= c.Numerics.EffectiveMaximumStepAttempts)
+                                            throw BudgetExceeded();
+                                        rejected++;
                                         double trial = .5 * (low + high);
                                         for (int i = 0; i < y.Length; i++) stage[i] = y[i] + trial * k1[i];
                                         Rates(angle + trial - start, stage, k2, second);
@@ -427,6 +435,9 @@ public sealed partial class TwoStrokeSimulator
                                         if (crossed) high = trial; else low = trial;
                                     }
                                     step = high;
+                                    if ((long)accepted + rejected >= c.Numerics.EffectiveMaximumStepAttempts)
+                                        throw BudgetExceeded();
+                                    rejected++;
                                     for (int i = 0; i < y.Length; i++) stage[i] = y[i] + step * k1[i];
                                     Rates(angle + step - start, stage, k2, second);
                                     for (int i = 0; i < y.Length; i++) candidate[i] = y[i] + step * .5 * (k1[i] + k2[i]);
@@ -471,8 +482,8 @@ public sealed partial class TwoStrokeSimulator
                         }
                         catch (NumericalStateException ex) { lastError = ex.Message; step *= .5; }
                         catch (ModelDomainException ex) { interfaceDomain = ex; step *= .5; }
-                        rejected++;
                     }
+                    rejected--;
                     (y, candidate) = (candidate, y);
                     for (int i = 0; i < members.Length; i++)
                     {
@@ -493,6 +504,11 @@ public sealed partial class TwoStrokeSimulator
                 start = end;
             }
         }
+
+        private WorkBudgetExceededException BudgetExceeded() => new(
+            $"Se agotó el presupuesto configurable de {c.Numerics.EffectiveMaximumStepAttempts:N0} intentos de integración acoplados (incluye reintegraciones de localización de contacto); se conserva la última sección EVO completa.",
+            multiRestartState: restartCheckpoint is null ? null : restartCheckpoint with
+            { StepAttempts = (long)accepted + rejected, AcceptedSteps = accepted, RejectedSteps = rejected });
 
         private double Rates(double elapsed, double[] values, double[] rate, TwoStrokeSample[] samples)
         {
@@ -650,14 +666,18 @@ public sealed partial class TwoStrokeSimulator
 
             var intakeError = JunctionResidual(intake, true, total);
             var exhaustError = JunctionResidual(exhaust, false, total);
+            var intakeMomentum = intake is null ? default : intake.MomentumBalance(Intake(before), Intake(y),
+                members.Sum(member => member.Boundary(y, true)[gas.Momentum]));
             var momentum = exhaust is null ? default : exhaust.MomentumBalance(Exhaust(before), Exhaust(y),
                 members.Sum(member => member.Boundary(y, false)[gas.Momentum]));
             var global = MakeBalance(total, chemistry) with
             {
                 DuctWallHeatJ = results.Sum(r => r.Point.Balance.DuctWallHeatJ) +
                     (intake is null ? 0 : intake.WallHeatIntegral(Intake(y))) + (exhaust is null ? 0 : exhaust.WallHeatIntegral(Exhaust(y))),
-                SupportReactionImpulseNs = results.Sum(r => r.Point.Balance.SupportReactionImpulseNs) + momentum.SupportImpulse,
-                SharedExhaustMomentumResidualNs = momentum.Residual,
+                SupportReactionImpulseNs = results.Sum(r => r.Point.Balance.SupportReactionImpulseNs) +
+                    intakeMomentum.SupportImpulse + momentum.SupportImpulse,
+                SharedIntakeMomentumResidualNs = intake is null ? null : intakeMomentum.Residual,
+                SharedExhaustMomentumResidualNs = exhaust is null ? null : momentum.Residual,
                 RadiatedAcousticEnergyJ = exhaust is null ? results.Sum(r => r.Point.Balance.RadiatedAcousticEnergyJ) : exhaust.RadiatedEnergy(Exhaust(y)),
                 AcousticEnergyQuadratureCorrectionJ = exhaust is null ? results.Sum(r => r.Point.Balance.AcousticEnergyQuadratureCorrectionJ) : exhaust.RadiationQuadratureCorrection(Exhaust(y))
             };
@@ -715,7 +735,6 @@ public sealed partial class TwoStrokeSimulator
             double max = 0;
             for (int i = 0; i < Width; i++)
             {
-                if (i == gas.Momentum) continue;
                 total[i] += residual[i];
                 if (i < N) max = Math.Max(max, Math.Abs(residual[i]));
             }
