@@ -1,0 +1,410 @@
+{
+  "Fit": {
+    "Name": "thermal-step-analytical-reference",
+    "DataClass": "analytical",
+    "Evaluations": 1094,
+    "Starts": 4,
+    "Seed": 16016,
+    "WeightedObjective": 0.00018240981119050924,
+    "BudgetExhausted": false,
+    "Parameters": [
+      {
+        "Name": "gasConductanceWPerK",
+        "Value": 30.000002026557922,
+        "StandardUncertainty95": 0.00044697016720870986,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "ambientConductanceWPerK": 0.2516951765338465,
+          "wallCapacityJPerK": -0.6107665443689353
+        }
+      },
+      {
+        "Name": "ambientConductanceWPerK",
+        "Value": 17.999997973442078,
+        "StandardUncertainty95": 0.0006427831047193186,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "gasConductanceWPerK": 0.2516951765338465,
+          "wallCapacityJPerK": -0.1784060301347651
+        }
+      },
+      {
+        "Name": "wallCapacityJPerK",
+        "Value": 279.9999952316284,
+        "StandardUncertainty95": 0.009055668520837107,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "gasConductanceWPerK": -0.6107665443689353,
+          "ambientConductanceWPerK": -0.1784060301347651
+        }
+      }
+    ],
+    "SingularValuesRelative": [
+      1,
+      0.5302097422904609,
+      0.34183253642571404
+    ],
+    "JointCovariance": [
+      [
+        5.200497979346681E-08,
+        1.882373240981859E-08,
+        -6.435201520109332E-07
+      ],
+      [
+        1.882373240981859E-08,
+        1.075515721867468E-07,
+        -2.7032260050869396E-07
+      ],
+      [
+        -6.435201520109332E-07,
+        -2.7032260050869396E-07,
+        2.1346608798229933E-05
+      ]
+    ],
+    "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "AlternativeSolutions": [],
+    "Residuals": [
+      {
+        "Condition": "interval:0000",
+        "Observable": "wall_temperature_k",
+        "Measured": 336.2825505388593,
+        "Predicted": 336.28255350782115,
+        "Residual": 2.96896183726858E-06,
+        "WhitenedResidual": 5.93792367453716E-05,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0000",
+        "Observable": "gas_heat_j",
+        "Measured": 10849.446344300379,
+        "Predicted": 10849.446981999821,
+        "Residual": 0.0006376994424499571,
+        "WhitenedResidual": 0.006376994424499571,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0001",
+        "Observable": "wall_temperature_k",
+        "Measured": 362.0337132888796,
+        "Predicted": 362.0337182146747,
+        "Residual": 4.925795110466424E-06,
+        "WhitenedResidual": 9.851590220932849E-05,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0001",
+        "Observable": "gas_heat_j",
+        "Measured": 9006.453481253546,
+        "Predicted": 9006.453848718742,
+        "Residual": 0.0003674651961773634,
+        "WhitenedResidual": 0.003674651961773634,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0002",
+        "Observable": "wall_temperature_k",
+        "Measured": 380.3103331276038,
+        "Predicted": 380.3103393355271,
+        "Residual": 6.207923263445991E-06,
+        "WhitenedResidual": 0.00012415846526891983,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0002",
+        "Observable": "gas_heat_j",
+        "Measured": 7698.408471776744,
+        "Predicted": 7698.40865508344,
+        "Residual": 0.00018330669627175666,
+        "WhitenedResidual": 0.0018330669627175666,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0003",
+        "Observable": "wall_temperature_k",
+        "Measured": 393.28197390250386,
+        "Predicted": 393.28198094466507,
+        "Residual": 7.042161200843111E-06,
+        "WhitenedResidual": 0.00014084322401686222,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0003",
+        "Observable": "gas_heat_j",
+        "Measured": 6770.037135607502,
+        "Predicted": 6770.037193630211,
+        "Residual": 5.802270879939897E-05,
+        "WhitenedResidual": 0.0005802270879939897,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0004",
+        "Observable": "wall_temperature_k",
+        "Measured": 402.48846098150597,
+        "Predicted": 402.48846856200385,
+        "Residual": 7.580497879189352E-06,
+        "WhitenedResidual": 0.00015160995758378704,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0004",
+        "Observable": "gas_heat_j",
+        "Measured": 6111.135238825367,
+        "Predicted": 6111.135211776287,
+        "Residual": -2.7049080017604865E-05,
+        "WhitenedResidual": -0.00027049080017604865,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0005",
+        "Observable": "wall_temperature_k",
+        "Measured": 409.02266939867405,
+        "Predicted": 409.0226773230987,
+        "Residual": 7.924424664906837E-06,
+        "WhitenedResidual": 0.00015848849329813675,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0005",
+        "Observable": "gas_heat_j",
+        "Measured": 5643.486473004418,
+        "Predicted": 5643.4863883070375,
+        "Residual": -8.469738077110378E-05,
+        "WhitenedResidual": -0.0008469738077110378,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0006",
+        "Observable": "wall_temperature_k",
+        "Measured": 413.66025583882345,
+        "Predicted": 413.6602639802685,
+        "Residual": 8.141445050569018E-06,
+        "WhitenedResidual": 0.00016282890101138037,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0006",
+        "Observable": "gas_heat_j",
+        "Measured": 5311.577627026141,
+        "Predicted": 5311.577503351434,
+        "Residual": -0.00012367470753815724,
+        "WhitenedResidual": -0.0012367470753815724,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0007",
+        "Observable": "wall_temperature_k",
+        "Measured": 416.95173456382844,
+        "Predicted": 416.9517428400831,
+        "Residual": 8.276254675365635E-06,
+        "WhitenedResidual": 0.0001655250935073127,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0007",
+        "Observable": "gas_heat_j",
+        "Measured": 5076.008776875872,
+        "Predicted": 5076.008626912861,
+        "Residual": -0.00014996301160863368,
+        "WhitenedResidual": -0.0014996301160863368,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0008",
+        "Observable": "wall_temperature_k",
+        "Measured": 383.0052768044735,
+        "Predicted": 383.00528219380607,
+        "Residual": 5.389332557115267E-06,
+        "WhitenedResidual": 0.00010778665114230535,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0008",
+        "Observable": "gas_heat_j",
+        "Measured": -5940.630107887111,
+        "Predicted": -5940.630913231208,
+        "Residual": -0.000805344096988847,
+        "WhitenedResidual": -0.00805344096988847,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0009",
+        "Observable": "wall_temperature_k",
+        "Measured": 358.912131599271,
+        "Predicted": 358.9121350803162,
+        "Residual": 3.4810452120837E-06,
+        "WhitenedResidual": 6.9620904241674E-05,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0009",
+        "Observable": "gas_heat_j",
+        "Measured": -4216.300410910444,
+        "Predicted": -4216.300957876805,
+        "Residual": -0.0005469663610710995,
+        "WhitenedResidual": -0.005469663610710995,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0010",
+        "Observable": "wall_temperature_k",
+        "Measured": 341.8122724624511,
+        "Predicted": 341.8122746889523,
+        "Residual": 2.226501180757623E-06,
+        "WhitenedResidual": 4.453002361515246E-05,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0010",
+        "Observable": "gas_heat_j",
+        "Measured": -2992.475348943473,
+        "Predicted": -2992.4757196746236,
+        "Residual": -0.0003707311507241684,
+        "WhitenedResidual": -0.003707311507241684,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0011",
+        "Observable": "wall_temperature_k",
+        "Measured": 329.6758253523436,
+        "Predicted": 329.67582675930777,
+        "Residual": 1.4069641451897041E-06,
+        "WhitenedResidual": 2.8139282903794083E-05,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0011",
+        "Observable": "gas_heat_j",
+        "Measured": -2123.8782442688134,
+        "Predicted": -2123.878494990441,
+        "Residual": -0.000250721627708117,
+        "WhitenedResidual": -0.00250721627708117,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0012",
+        "Observable": "wall_temperature_k",
+        "Measured": 321.06210828731344,
+        "Predicted": 321.0621091629137,
+        "Residual": 8.756002785048622E-07,
+        "WhitenedResidual": 1.7512005570097244E-05,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0012",
+        "Observable": "gas_heat_j",
+        "Measured": -1507.400486380278,
+        "Predicted": -1507.4006555258989,
+        "Residual": -0.0001691456209300668,
+        "WhitenedResidual": -0.001691456209300668,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0013",
+        "Observable": "wall_temperature_k",
+        "Measured": 314.9486122201984,
+        "Predicted": 314.9486127543643,
+        "Residual": 5.341659061741666E-07,
+        "WhitenedResidual": 1.0683318123483332E-05,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0013",
+        "Observable": "gas_heat_j",
+        "Measured": -1069.8618117451283,
+        "Predicted": -1069.8619255477408,
+        "Residual": -0.00011380261253179924,
+        "WhitenedResidual": -0.0011380261253179924,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0014",
+        "Observable": "wall_temperature_k",
+        "Measured": 310.60962199327713,
+        "Predicted": 310.6096223104481,
+        "Residual": 3.1717098636363517E-07,
+        "WhitenedResidual": 6.343419727272703E-06,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0014",
+        "Observable": "gas_heat_j",
+        "Measured": -759.3232897112225,
+        "Predicted": -759.323366047889,
+        "Residual": -7.633666643869219E-05,
+        "WhitenedResidual": -0.0007633666643869219,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0015",
+        "Observable": "wall_temperature_k",
+        "Measured": 307.530068823923,
+        "Predicted": 307.53006900506506,
+        "Residual": 1.81142070232454E-07,
+        "WhitenedResidual": 3.6228414046490798E-06,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "interval:0015",
+        "Observable": "gas_heat_j",
+        "Measured": -538.9218046369791,
+        "Predicted": -538.9218556694645,
+        "Residual": -5.103248543036898E-05,
+        "WhitenedResidual": -0.0005103248543036898,
+        "State": "Evaluated"
+      }
+    ],
+    "InvalidEvaluationsByState": {},
+    "FailedEvaluations": [],
+    "InputSha256": null,
+    "CovarianceLogDeterminant": 0
+  },
+  "AtFit": {
+    "WallTemperaturesK": [
+      336.28255350782115,
+      362.0337182146747,
+      380.3103393355271,
+      393.28198094466507,
+      402.48846856200385,
+      409.0226773230987,
+      413.6602639802685,
+      416.9517428400831,
+      383.00528219380607,
+      358.9121350803162,
+      341.8122746889523,
+      329.67582675930777,
+      321.0621091629137,
+      314.9486127543643,
+      310.6096223104481,
+      307.53006900506506
+    ],
+    "GasHeatJ": [
+      10849.446981999821,
+      9006.453848718742,
+      7698.40865508344,
+      6770.037193630211,
+      6111.135211776287,
+      5643.4863883070375,
+      5311.577503351434,
+      5076.008626912861,
+      -5940.630913231208,
+      -4216.300957876805,
+      -2992.4757196746236,
+      -2123.878494990441,
+      -1507.4006555258989,
+      -1069.8619255477408,
+      -759.323366047889,
+      -538.9218556694645
+    ],
+    "EnergyResidualJ": -4.445155354915187E-11
+  },
+  "TemperatureObservations": 16,
+  "HeatObservations": 16,
+  "Interpretation": "Stationary temperature identifies only Gi*Ga/(Gi\u002BGa). Independent heat plus transient wall thermometry can identify conductances and capacity, conditional on measured initial state and the lumped model.",
+  "SourceSha256": "1B2C0EDB239641335C7F1EC37E9DA0B56CD37C01DCD23FAD0D3C3A5BBA2F185D"
+}

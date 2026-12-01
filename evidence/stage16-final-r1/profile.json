@@ -1,0 +1,77 @@
+{
+  "Parameter": "friction_constant",
+  "BestValue": 62000,
+  "BestObjective": 0,
+  "Threshold": 3.841459,
+  "Points": [
+    {
+      "FixedValue": 50000,
+      "Objective": 5.821329546268196,
+      "DeltaObjective": 5.821329546268196,
+      "ReoptimizedParameters": {
+        "friction_constant": 50000
+      },
+      "BudgetExhausted": false,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false
+    },
+    {
+      "FixedValue": 56000,
+      "Objective": 1.4553323865670929,
+      "DeltaObjective": 1.4553323865670929,
+      "ReoptimizedParameters": {
+        "friction_constant": 56000
+      },
+      "BudgetExhausted": false,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false
+    },
+    {
+      "FixedValue": 62000,
+      "Objective": 0,
+      "DeltaObjective": 0,
+      "ReoptimizedParameters": {
+        "friction_constant": 62000
+      },
+      "BudgetExhausted": false,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false
+    },
+    {
+      "FixedValue": 68000,
+      "Objective": 1.4553323865669172,
+      "DeltaObjective": 1.4553323865669172,
+      "ReoptimizedParameters": {
+        "friction_constant": 68000
+      },
+      "BudgetExhausted": false,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false
+    },
+    {
+      "FixedValue": 74000,
+      "Objective": 5.821329546268021,
+      "DeltaObjective": 5.821329546268021,
+      "ReoptimizedParameters": {
+        "friction_constant": 74000
+      },
+      "BudgetExhausted": false,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false
+    }
+  ],
+  "ProfileOpenAtLowerBound": false,
+  "ProfileOpenAtUpperBound": false,
+  "CompetingModes": [
+    {
+      "friction_constant": 56000
+    },
+    {
+      "friction_constant": 62000
+    },
+    {
+      "friction_constant": 68000
+    }
+  ],
+  "Method": "physical conditional profile; every grid point reruns the active solver and reoptimizes nuisance parameters"
+}
