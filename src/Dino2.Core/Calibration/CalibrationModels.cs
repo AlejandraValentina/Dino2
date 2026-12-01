@@ -25,7 +25,8 @@ public sealed record CalibrationProblem(
     string Name, string ModelKind, IReadOnlyList<CalibrationParameter> Parameters,
     IReadOnlyList<CalibrationObservation> Observations, string DataClass,
     string Source, string? SourceSha256 = null,
-    IReadOnlyList<CalibrationCovarianceBlock>? CovarianceBlocks = null)
+    IReadOnlyList<CalibrationCovarianceBlock>? CovarianceBlocks = null,
+    IReadOnlyList<CalibrationCovarianceModel>? CovarianceModels = null)
 {
     public void Validate()
     {
@@ -49,6 +50,21 @@ public sealed record CalibrationProblem(
         var usedCovarianceIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var block in CovarianceBlocks ?? [])
         {
+            ValidateCovarianceShape(block, observationIds, observationById, usedCovarianceIds);
+            _ = Cholesky(block);
+        }
+        var parameterValues = Parameters.ToDictionary(p => p.Name, p => p.Initial, StringComparer.Ordinal);
+        foreach (var model in CovarianceModels ?? [])
+        {
+            var block = model.Materialize(parameterValues);
+            ValidateCovarianceShape(block, observationIds, observationById, usedCovarianceIds);
+            _ = Cholesky(block);
+        }
+    }
+
+    private static void ValidateCovarianceShape(CalibrationCovarianceBlock block, HashSet<string> observationIds,
+        IReadOnlyDictionary<string, CalibrationObservation> observationById, HashSet<string> usedCovarianceIds)
+    {
             if (string.IsNullOrWhiteSpace(block.Name) || block.ObservationIds.Count == 0 ||
                 block.ObservationIds.Count != block.Covariance.Count ||
                 block.Covariance.Any(row => row.Count != block.ObservationIds.Count))
@@ -73,8 +89,6 @@ public sealed record CalibrationProblem(
                 if (Math.Abs(block.Covariance[i][i] - sigmaSquared) > 1e-8 * Math.Max(1, sigmaSquared))
                     throw new ArgumentException($"Covariance block {block.Name} diagonal must match the declared standard uncertainties.");
             }
-            _ = Cholesky(block);
-        }
     }
 
     private static double[,] Cholesky(CalibrationCovarianceBlock block)
@@ -101,6 +115,34 @@ public sealed record CalibrationCovarianceKey(string Condition, string Observabl
 public sealed record CalibrationCovarianceBlock(string Name, IReadOnlyList<CalibrationCovarianceKey> ObservationIds,
     IReadOnlyList<IReadOnlyList<double>> Covariance);
 
+public sealed record CalibrationCovarianceModel(string Name, IReadOnlyList<CalibrationCovarianceKey> ObservationIds,
+    IReadOnlyList<IReadOnlyList<double>> BaseCovariance,
+    IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyList<double>>> ParameterDerivatives,
+    IReadOnlyDictionary<string, double> Centers)
+{
+    public CalibrationCovarianceBlock Materialize(IReadOnlyDictionary<string, double> parameters)
+    {
+        int n = ObservationIds.Count;
+        if (n == 0 || BaseCovariance.Count != n || BaseCovariance.Any(r => r.Count != n)) throw new ArgumentException($"Covariance model {Name} has invalid dimensions.");
+        if (ParameterDerivatives.Keys.Any(p => !Centers.ContainsKey(p)) || Centers.Keys.Any(p => !parameters.ContainsKey(p)))
+            throw new ArgumentException($"Covariance model {Name} has a missing linearization center or an unknown parameter.");
+        var covariance = BaseCovariance.Select(row => row.ToArray()).ToArray();
+        foreach (var (parameter, derivative) in ParameterDerivatives)
+        {
+            if (!parameters.TryGetValue(parameter, out double value) || derivative.Count != n || derivative.Any(r => r.Count != n))
+                throw new ArgumentException($"Covariance model {Name} references an unknown parameter or invalid derivative.");
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
+                if (!double.IsFinite(derivative[i][j]) || Math.Abs(derivative[i][j] - derivative[j][i]) > 1e-10 * Math.Max(1, Math.Abs(derivative[i][j])))
+                    throw new ArgumentException($"Covariance model {Name} derivative for {parameter} must be finite and symmetric.");
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) covariance[i][j] += (value - ParameterDerivativesCenter(parameter)) * derivative[i][j];
+        }
+        return new(Name, ObservationIds, covariance);
+
+        double ParameterDerivativesCenter(string parameter) => Centers.TryGetValue(parameter, out double center)
+            ? center : throw new ArgumentException($"Covariance model {Name} has no linearization center for {parameter}.");
+    }
+}
+
 public sealed record CalibrationCampaignDefinition(string Name, string DataClass, string Source,
     IReadOnlyList<CalibrationParameter> Parameters, int Seed = 1601, int Starts = 8,
     int MaximumEvaluations = 20000);
@@ -116,7 +158,8 @@ public sealed record CalibrationResult(
     IReadOnlyList<double> SingularValuesRelative, IReadOnlyList<IReadOnlyList<double>>? JointCovariance,
     string UncertaintyMethod, IReadOnlyList<CalibrationMode> AlternativeSolutions,
     IReadOnlyList<ResidualDiagnostic> Residuals, IReadOnlyDictionary<string, int> InvalidEvaluationsByState,
-    IReadOnlyList<CalibrationFailureRecord> FailedEvaluations, string? InputSha256);
+    IReadOnlyList<CalibrationFailureRecord> FailedEvaluations, string? InputSha256,
+    double CovarianceLogDeterminant = 0);
 
 public sealed record ResidualDiagnostic(string Condition, string Observable, double Measured,
     double Predicted, double Residual, double WhitenedResidual, string State = "Evaluated");
@@ -143,7 +186,9 @@ public sealed record PhysicalObservation(string Id, int Rpm, string Observable, 
     string? Channel = null, string? Plane = null, string? SpecimenId = null, string? InstallationId = null,
     string? SessionId = null, string? ConditionId = null, string? ClockReference = null,
     string? PmsReference = null, string? Cycle = null, string? Reduction = null,
-    string? Branch = null, string? Face = null, string? Direction = null);
+    string? Branch = null, string? Face = null, string? Direction = null,
+    string? OperatorId = null, string? Route = null, string? Component = null, double? PositionM = null,
+    InstrumentResponse? SensorResponse = null);
 
 public sealed record PhysicalParameterBinding(string Parameter, string Block, string Unit, string JsonPath);
 
@@ -152,7 +197,9 @@ public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind,
     IReadOnlyList<PhysicalObservation> Observations, string DataClass, int Seed = 1601,
     int Starts = 8, int MaximumEvaluations = 2000, int MaximumParallelConditions = 1,
     int CacheCapacity = 64, string? ResumeFrom = null,
-    IReadOnlyList<CalibrationCovarianceBlock>? CovarianceBlocks = null);
+    IReadOnlyList<CalibrationCovarianceBlock>? CovarianceBlocks = null,
+    string ResumeMode = "approximate-restart",
+    IReadOnlyList<CalibrationCovarianceModel>? CovarianceModels = null);
 
 public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string State, string ModelId,
     string Revision, double? PeriodicError, long? WorkAttempts, double ElapsedMilliseconds,

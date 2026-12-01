@@ -97,7 +97,8 @@ try {
     "startup_ms=$($timer.ElapsedMilliseconds); working_set_bytes=$($process.WorkingSet64)"
     $timer.Restart()
     Click $main 'CalculateButton'
-    $null = Until {if ((Lookup $main 'Status').Current.Name -match '^\d+ RPM') {1}} 'Curva 4T'
+    # The published default 11-RPM production sweep is substantially slower than startup; wait for completion rather than timing out at 45 s.
+    $null = Until {if ((Lookup $main 'Status').Current.Name -match '^\d+(?:/\d+)? RPM') {1}} 'Curva 4T' 240
     "4t_ui_elapsed_ms=$($timer.ElapsedMilliseconds)"
     Capture $main '4t-curvas'
     $windowHandle = [IntPtr]$main.Current.NativeWindowHandle

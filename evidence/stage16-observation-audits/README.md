@@ -11,3 +11,9 @@ These checks use the archived independent audit fixtures and synthetic solver ru
 `tests/Dino2.Tests` now runs these cases: an absent transfer tap must not produce a value, a parallel valid 6,000 RPM run remains in the failure record when the 5,000 RPM transfer channel is unavailable, the completed 5,000 RPM solver run is retained, arbitrary planes are rejected, and network wall heat is nonzero. The generated heat fixture and all its inputs are identified in the truth file.
 
 The observation JSON requires specimen, installation, session, condition, channel, plane, clock, PMS, cycle, reduction, SI unit and standard uncertainty. Transfer pressure additionally requires branch, face and direction. The current physical operator only accepts `solver-derived` planes. An experiment cannot be admitted by declaring that label; its sensor plane and reduction still need to map to an implemented operator.
+
+## Auditoría final-r1 · portable extraído
+
+La auditoría anterior apuntaba a `^\d+ RPM`, pero el estado accesible es `11/11 RPM · …`. Con la expresión compatible se auditó el Desktop del portable en una extracción nueva: inicio 964 ms, 4T 2447 ms, 2T 9441 ms, capturas de 4T/2T/Otto generadas y proceso finalizado. La discrepancia fue el matcher del script, no una diferencia funcional del ejecutable ni un agotamiento del tiempo de simulación.
+
+La aceptación científica del portable queda delimitada: fue verificado por hashes y se ejecutaron CLI acústica Eindhoven (estimación reproducida), térmica analítica, mapa Cd sintético y recuperación física F sintética. Estas ejecuciones comprueban capacidades software; no identifican un motor experimental.

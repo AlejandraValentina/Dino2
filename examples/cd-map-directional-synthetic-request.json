@@ -1,0 +1,152 @@
+{
+  "observations": [
+    {
+      "id": "intake-forward-0.001-0.6",
+      "apertureM": 0.001,
+      "pressureRatio": 0.6,
+      "direction": "forward",
+      "face": "intake",
+      "measuredCd": 0.6060000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "intake-forward-0.001-0.9",
+      "apertureM": 0.001,
+      "pressureRatio": 0.9,
+      "direction": "forward",
+      "face": "intake",
+      "measuredCd": 0.5940000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "intake-forward-0.003-0.6",
+      "apertureM": 0.003,
+      "pressureRatio": 0.6,
+      "direction": "forward",
+      "face": "intake",
+      "measuredCd": 0.686,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "intake-forward-0.003-0.9",
+      "apertureM": 0.003,
+      "pressureRatio": 0.9,
+      "direction": "forward",
+      "face": "intake",
+      "measuredCd": 0.674,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "intake-reverse-0.001-0.6",
+      "apertureM": 0.001,
+      "pressureRatio": 0.6,
+      "direction": "reverse",
+      "face": "intake",
+      "measuredCd": 0.6660000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "intake-reverse-0.001-0.9",
+      "apertureM": 0.001,
+      "pressureRatio": 0.9,
+      "direction": "reverse",
+      "face": "intake",
+      "measuredCd": 0.6540000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "intake-reverse-0.003-0.6",
+      "apertureM": 0.003,
+      "pressureRatio": 0.6,
+      "direction": "reverse",
+      "face": "intake",
+      "measuredCd": 0.746,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "intake-reverse-0.003-0.9",
+      "apertureM": 0.003,
+      "pressureRatio": 0.9,
+      "direction": "reverse",
+      "face": "intake",
+      "measuredCd": 0.734,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-forward-0.001-0.6",
+      "apertureM": 0.001,
+      "pressureRatio": 0.6,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.6560000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-forward-0.001-0.9",
+      "apertureM": 0.001,
+      "pressureRatio": 0.9,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.6440000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-forward-0.003-0.6",
+      "apertureM": 0.003,
+      "pressureRatio": 0.6,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.7360000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-forward-0.003-0.9",
+      "apertureM": 0.003,
+      "pressureRatio": 0.9,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.7240000000000001,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-reverse-0.001-0.6",
+      "apertureM": 0.001,
+      "pressureRatio": 0.6,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.7160000000000002,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-reverse-0.001-0.9",
+      "apertureM": 0.001,
+      "pressureRatio": 0.9,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.7040000000000002,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-reverse-0.003-0.6",
+      "apertureM": 0.003,
+      "pressureRatio": 0.6,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.796,
+      "standardUncertainty": 0.005
+    },
+    {
+      "id": "transfer-reverse-0.003-0.9",
+      "apertureM": 0.003,
+      "pressureRatio": 0.9,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.784,
+      "standardUncertainty": 0.005
+    }
+  ],
+  "sourceSha256": "",
+  "dataClass": "synthetic",
+  "seed": 16016,
+  "maximumEvaluations": 5000
+}

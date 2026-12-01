@@ -16,13 +16,18 @@ internal static class CalibrationSmoke
         window.LoadPhysicalCampaign(campaignPath);
         var run = (Button)window.FindName("RunButton");
         var export = (Button)window.FindName("ExportButton");
+        var profile = (Button)window.FindName("ProfileButton");
+        var acoustic = (Button)window.FindName("AcousticAuxButton");
+        var thermal = (Button)window.FindName("ThermalAuxButton");
+        var cdMap = (Button)window.FindName("CdMapAuxButton");
         var info = (TextBlock)window.FindName("CampaignInfo");
-        if (!run.IsEnabled || export.IsEnabled || !info.Text.Contains("synthetic", StringComparison.Ordinal))
+        if (!run.IsEnabled || export.IsEnabled || profile.IsEnabled || !acoustic.IsEnabled || !thermal.IsEnabled || !cdMap.IsEnabled ||
+            !info.Text.Contains("synthetic", StringComparison.Ordinal))
             throw new Exception("Campaign metadata or initial command states are not visible.");
         string resultPath = Path.Combine(output, "calibration-physical-ui.json");
         var result = window.RunPhysicalCampaign(resultPath);
         if (result.Classification != "synthetic-solver-verification-only" ||
-            !File.Exists(resultPath) || !File.Exists(result.CalibratedConfigurationPath) || !export.IsEnabled)
+            !File.Exists(resultPath) || !File.Exists(result.CalibratedConfigurationPath) || !export.IsEnabled || !profile.IsEnabled)
             throw new Exception("Physical calibration UI did not retain its classification and outputs.");
         var diagnostics = (DataGrid)window.FindName("Parameters");
         if (diagnostics.Items.Count == 0) throw new Exception("Physical parameter diagnostics are not shown.");

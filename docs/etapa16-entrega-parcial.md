@@ -1,44 +1,51 @@
-# Etapa 16 · Estado de entrega técnica
+# Etapa 16 · cierre técnico de esta intervención
 
 **Fecha:** 2026-12-01  
 **Rama:** `stage16/calibration`  
-**Base de identidad:** `bf677ef0efa7911aa4eaf4755d24c4a7cff0f130`, coincidente con la copia congelada declarada en el expediente de investigación.
+**Base efectiva:** `80706c5fc88e613cd989f8a421f99168d9e9e835` (`bf677ef` lineage); expediente de investigación preservado.
 
 ## Dictamen
 
-La infraestructura implementada permite campañas de recuperación sintética con cuatro solvers, contratos físicos explícitos, registros de fallo y condición, caché de evaluaciones, presupuesto dividido entre inicializaciones, covarianza experimental fija, residuos blanqueados, Jacobiano escalado y diagnóstico SVD. Desktop y CLI pueden abrir/ejecutar campañas físicas; Desktop permite cancelación y conserva checkpoints. Los resultados sintéticos no son calibración experimental.
+La intervención amplía y verifica la infraestructura de calibración, pero **no completa íntegramente la misión técnica**. Se conserva como entrega parcial y se dejan identificados los pendientes de software que no dependen de datos de motor. No se afirma calibración experimental. La verificación sintética, la identificación de componentes en bancos analíticos y la calibración experimental de un motor permanecen como resultados distintos.
 
-**La misión científica integral no está cerrada ni se declara el calibrador listo para aceptación experimental definitiva.** El expediente no contiene series experimentales crudas admisibles de un motor seleccionado, banco identificado, incertidumbre metrológica completa ni reserva independiente. A0, A1, A4 y A5 siguen abiertas; A2 y A3 son parciales, según la matriz de [calibración](etapa16-calibracion.md#puertas-a0a5). No es posible reproducir estimaciones experimentales sin esos datos y sin operadores compatibles.
+No se alteraron parámetros físicos de solver para compensar observación; no se ampliaron guardias certificadas de etapa 15; el expediente científico y la referencia Stage 15 no se modificaron; no hubo push/merge ni inicio de etapa 17.
 
-## Verificación ejecutada
+## Matriz de requisitos y pruebas
 
-- `dotnet build Dino2.slnx -c Release -m:1`: éxito, cero advertencias y cero errores.
-- `scripts/verify-stage16.ps1`: `STAGE16_REGRESSION=PASS`; incluye regresión matemática, suites de 2T/4T/reactiva/multicilíndrico y Desktop, campañas sintéticas y la regresión certificada Stage 15.
-- Banco de calibración: 17/17 grupos; incluye covarianza correlacionada, rechazo de plano, presión de transfer no disponible, conservación de ejecuciones paralelas exitosas, calor de pared de red y rechazo de checkpoint con incertidumbre cambiada.
-- Recuperación 4T sintética independiente: fricción estimada 61 999,998 Pa, objetivo 1,47069e-13 y 69 evaluaciones. Evidencia de software sintética, no medición de motor.
-- Auditorías archivadas reproducidas antes/después para presión de transfer, calor de pared y plano físico: [registros](../evidence/stage16-observation-audits/README.md).
-- Desktop compilado: suite de ventana/calibración, cancelación/checkpoint, estudios y auditoría completa pasaron.
-- Portable extraído en carpeta nueva: 692 entradas SHA-256 verificadas; CLI autocontenido completó el banco sintético de 10 casos y generó/ajustó una campaña 4T sintética con objetivo coincidente.
-- La auditoría de UI sobre el Desktop extraído abrió la app (inicio medido 1 165 ms), pero el script `audit-desktop.ps1` agotó su espera de “Curva 4T”. La suite Desktop en el árbol de build sí pasó; esta discrepancia de auditoría portable queda registrada como límite de verificación del paquete.
+| Requisito | Capacidad y evidencia de aceptación | Estado / límite técnico restante |
+|---|---|---|
+| Contrato físico de observaciones y trazabilidad | Operador tipado por ruta/componente/plano/posición/fase/unidad/respuesta; las cuatro rutas registran presión con transductor de cámara. Pruebas de plano incompatible y respuesta temporal; contraejemplos archivados. | **Parcial.** Solo existe operador experimental de presión de cámara. Transfer sigue correctamente `ObservableUnavailable`; no hay toma física instrumentada de transfer. No existe todavía un registro completo para cualquier sensor/canal, ni contratos experimentales para pared, lámina, acústica, transporte y barrido. |
+| Estados, errores, recursos y presupuestos | Estados inadmisibles excluidos del residuo; registros de intentos, hash/revisión/costo, caché, división de presupuesto y retención de condiciones válidas. Regresión de las cuatro rutas y ejecución paralela. | Parcial: requiere completar una contabilidad unificada para todas las fases del solver y todos los tipos de ejecución, según la misión. |
+| Mapas Cd y cobertura | Ajuste positivo por nodos en log(Cd), cara/sentido/apertura/relación de presión, cobertura observada, incertidumbre nodal y prior de suavidad explícito; fuera de cobertura se rechaza; área cerrada cero. CLI y prueba sintética 2×2 por cara/sentido. | **Parcial.** El mapa calibrado no se importa como resultado optimizado al modelo de descarga 0D/ports-v4 ni su matriz de covarianza nodal/correlación se preserva en el formato nativo de campaña. Las series UPV/NACA del expediente no se convierten a Cd de ventana sin contrato de área y planos equivalente. |
+| Covarianza geométrica | Propagación lineal y Monte Carlo determinista con validación SPD; prueba de concordancia entre ambas. | Parcial: es un servicio matemático independiente, todavía no está encadenado a áreas, fases, caudal y residuo físico de cada observación. |
+| Láminas (L) | Operador modal analítico de masa/rigidez/amortiguamiento, energía y guardia de contacto; prueba modal. | No está conectado como binding/observador de campaña física con fuerza–alzada faseada, precursor/impacto y parámetro estructuralmente no identificable. |
+| Térmica (T) | Red concentrada con balance energético cerrado; ajuste de Gi/Ga/C mediante dos transitorios con pared y calor independientes. Dataset analítico reproducible e identificado como `analytical`; CLI genera resultado. | Parcial: no hay binding/celda térmica integrado a los solvers ni importador de canales térmicos experimentales. El banco térmico identifica un componente, no el motor. |
+| Acústica (A) | Respuesta compleja, reflexión/pasividad y límite `ka≤0.25`; ajuste al CSV digitizado Eindhoven. Reproduce beta=0.27327831, delta=0.6464591, J=49.186067, 25 puntos. | Parcial: calibrador de banco auxiliar, no está enlazado a presión de boca/reflexión compleja del solver acústico ni al contrato de fase/covarianza por frecuencia en campañas. |
+| Transporte/barrido (J), combustión (C), fricción (F) | F: campaña física sintética y perfil físico con reoptimización; J/C bindings existentes. Guardias y errores se conservan. | Parcial: no existen operadores experimentales suficientes para balance de trazador, presión de combustión por ciclo, arrastre de banco y temperaturas con planos trazables. |
+| Identificabilidad y covarianza | Bloques SPD, blanqueo, covarianza afín dependiente de parámetros, log-determinante; perfil de parámetros físicos con reoptimización de molestos, límites abiertos/modos competidores; SVD/Jacobiano escalado y prueba de correlación. | **Parcial.** El Jacobiano/SVD local condiciona con Σ en el óptimo, pero no deriva Σ(x) dentro de Fisher/SVD. No hay proyección singular explícita en subespacio resoluble (se exige SPD). La evaluación de perfiles físicos no es una búsqueda multimodo global independiente. |
+| Refinamiento numérico y error experimental | Comparador separa dispersión numérica de sigma experimental y estandariza por observable; prueba sintética. | **Pendiente técnico.** No hay orquestación que ejecute automáticamente variantes de malla, tiempo, periodicidad y conjuntos por observable desde una campaña física, ni un presupuesto de error agregado. |
+| Persistencia y recuperación | Checkpoint atómico versionado, huellas de campaña/observables/covarianza/bindings/controles y fingerprint runtime. `exact-replay` da secuencia determinista idéntica a corrida ininterrumpida; `approximate-restart` reinicia explícitamente desde mejor vector/semilla derivada. Prueba exacta, rechazo de sigma modificada y cancelación Desktop. | Parcial respecto a «continuación exacta»: exact replay recomputa desde el inicio; el checkpoint no guarda estado íntegro de búsqueda, RNG, caché y reservas de trabajo para reanudar el siguiente paso sin replay. No hay prueba de cierre abrupto en cada frontera de escritura. |
+| CLI/Desktop | CLI ofrece campañas físicas, perfiles y calibradores acústico/Cd/térmico; Desktop permite campaña física, cancelación/checkpoint, perfil y bancos auxiliares. Suite Desktop 24/24 4T, 11/11 estudios, auditorías multi y calibración. | Parcial: las salidas de bancos auxiliares aún no forman campañas físicas integradas; falta flujo Desktop para elegir semántica y continuar checkpoint. |
+| Bancos del investigador | Banco experimental digitizado Eindhoven reproducido, hash y clase `experimental-digitized`; resultados guardados. Banco analítico térmico y bancos sintéticos Cd/F son identificables por clase. | Los bancos UPV/NACA de Cd requieren equivalencia de área/planos; no se admiten como Cd de ventana sin tal reducción. No existe un banco experimental de motor con custodia, metrología completa y reserva independiente. |
 
-## Bloques pendientes de implementación o aceptación
+## Auditoría del portable «Curva 4T»
 
-- No se completó calibración de mapas Cd, cobertura direccional ni incertidumbre de nodos. No se propagó incertidumbre geométrica.
-- Bindings/observadores de láminas, térmica, acústica, barrido, fricción y combustión siguen parciales; en particular, no hay operador experimental de impedancia acústica ni presión por ciclo con contrato trazable.
-- La covarianza implementada es fija y SPD. Faltan log-determinante/proyección de covarianza dependiente del estado, perfiles de verosimilitud con reoptimización y análisis de modos competidores en campañas físicas.
-- Refinamientos por observable/condición y separación integral de incertidumbre numérica frente a experimental siguen incompletos.
-- El checkpoint reanuda aproximadamente desde el mejor vector; no reproduce una continuación exacta del algoritmo.
-- Los bancos auxiliares del expediente no se han admitido como mediciones de motor ni usado para atribuir estimaciones experimentales.
+La discrepancia era del script de auditoría: `scripts/audit-desktop.ps1` esperaba que el estado coincidiera con `^\d+ RPM`, mientras Desktop publica `11/11 RPM · …`. La simulación y publicación funcional del binario no eran la causa: una ventana viva alcanzaba `11/11`, la suite de UI terminaba y la captura confirmaba las curvas. La condición se amplió a `^\d+(?:/\d+)? RPM`; la auditoría posterior midió 2.452 ms para 4T y terminó 2T/Otto con `exit=0`. Se extendió el plazo a 240 s para evitar falsos positivos en equipos lentos.
 
-No se ajustaron parámetros físicos para ocultar errores de observación y no se ampliaron guardias certificadas de Stage 15. No se modificó el expediente independiente, no se inició Stage 17 y no se realizó push ni merge.
+## Ejecuciones realizadas en el árbol de desarrollo
+
+- `dotnet build Dino2.slnx -c Release -m:1`: 0 advertencias, 0 errores.
+- `tests/Dino2.Tests`: 31/31 grupos.
+- `tests/Dino2.Desktop.Tests`: smoke UI principal y calibración, 24/24 checks 4T, 11/11 estudios, auditoría y multi Desktop; finalizó correctamente.
+- CLI térmica analítica: clase preservada, objetivo 0.00018240981.
+- CLI mapa Cd sintético: 16 nodos, cobertura 100 % para las cuatro combinaciones cara/sentido.
+- CLI acústica digitizada: referencia Eindhoven reproducida con los valores anteriores.
+- Auditoría de Desktop en portable previo: completada tras corregir expresión de estado; la publicación final de esta intervención aún debe verificarse en extracción limpia.
+
+## Puertas científicas
+
+A0 (protocolo), A1 (datos de motor), A4 (calidad experimental) y A5 (reserva/reproducción independiente) continúan abiertas por falta de protocolo firmado, datos crudos compatibles, metrología y custodio/reserva. A2 y A3 tienen pruebas sintéticas y analíticas nuevas, pero siguen parciales por los pendientes de operadores, acoplamiento de incertidumbre y refinamiento de la matriz. Estos impedimentos científicos no justifican cerrar los pendientes técnicos enumerados arriba.
 
 ## Artefactos
 
-- Portable: `artifacts/Dino2-win-x64.zip`
-- SHA-256 ZIP: `061FFD70B9969C25D560DE82CFA0115D80ED5800BCD972D9760CEB07C3336975`
-- SHA-256 del manifiesto interno: `289647DE96ACC829C7E3B616911AD31EEB2632CE3EC622F78F717A0951A4B864`
-- Regresión integral: `artifacts/stage16-regression-final.log`
-- Manifiesto por archivo del portable: `artifacts/win-x64/SHA256SUMS.txt`
-- Diseños, campañas y truths reproducibles: `examples/physical-*-{design,campaign,truth}.json`
-
-La revisión de entrega debe completar los bloques pendientes y mantener la barrera experimental: ninguna recuperación sintética convierte un motor en calibrado.
+La publicación definitiva, regresión desde worktree limpio, manifiesto del portable y hash de commit se agregarán a este registro solo después de su generación y verificación. El empaquetador ahora incluye CSV auxiliares y usa nombres nuevos `Dino2-stage16-final-r1-win-x64.zip` y `artifacts/win-x64-stage16-final-r1/`; no reemplaza los ZIP previos.

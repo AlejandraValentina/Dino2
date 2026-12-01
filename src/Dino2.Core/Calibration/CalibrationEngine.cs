@@ -16,10 +16,18 @@ public static class CalibrationEngine
     public static CalibrationResult Run(CalibrationProblem problem,
         Func<double[], CalibrationObservation, double> prediction, int seed = 1601, int starts = 8,
         int maximumEvaluations = 20000, double stoppingFraction = 1e-7,
-        CancellationToken cancellation = default, Action<CalibrationProgress>? progress = null)
+        CancellationToken cancellation = default, Action<CalibrationProgress>? progress = null,
+        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider = null)
     {
         problem.Validate();
         ArgumentNullException.ThrowIfNull(prediction);
+        if (covarianceProvider is null && problem.CovarianceModels is { Count: > 0 })
+            covarianceProvider = values =>
+            {
+                var dictionary = problem.Parameters.Select((p, i) => (p.Name, values[i]))
+                    .ToDictionary(p => p.Name, p => p.Item2, StringComparer.Ordinal);
+                return problem.CovarianceModels.Select(model => model.Materialize(dictionary)).ToArray();
+            };
         if (starts < 1 || maximumEvaluations < 1 || !(stoppingFraction > 0)) throw new ArgumentOutOfRangeException(nameof(starts));
         var free = problem.Parameters.Select((p, i) => (p, i)).Where(x => !x.p.IsFixed).ToArray();
         var x = problem.Parameters.Select(p => Math.Clamp(p.Initial, p.Lower, p.Upper)).ToArray();
@@ -30,7 +38,7 @@ public static class CalibrationEngine
         var failedEvaluations = new List<CalibrationFailureRecord>();
         double EvaluateObjective(double[] values)
         {
-            try { return Objective(problem, values, prediction); }
+            try { return Objective(problem, values, prediction, covarianceProvider); }
             catch (CalibrationEvaluationBatchException ex)
             {
                 var vector = problem.Parameters.Select((p, i) => (p.Name, values[i]))
@@ -109,7 +117,7 @@ public static class CalibrationEngine
             localModes.Add((value, (double[])trial.Clone()));
         }
         if (!double.IsFinite(best)) throw new CalibrationEvaluationException("NoValidEvaluation", "All attempted parameter vectors produced invalid or inadmissible solver states.");
-        var jac = Jacobian(problem, bestX, prediction, invalidStates);
+        var jac = Jacobian(problem, bestX, prediction, invalidStates, covarianceProvider);
         var parameterScales = free.Select(q => q.p.MeasuredStandardUncertainty ?? (q.p.Upper - q.p.Lower)).ToArray();
         for (int r = 0; r < jac.GetLength(0); r++) for (int k = 0; k < free.Length; k++) jac[r, k] *= parameterScales[k];
         var (singular, covariance) = Information(jac);
@@ -140,11 +148,14 @@ public static class CalibrationEngine
         var predicted = problem.Observations.ToDictionary(o => ObservationKey(o.Condition, o.Observable), o => prediction(bestX, o), StringComparer.Ordinal);
         var whitened = problem.Observations.ToDictionary(o => ObservationKey(o.Condition, o.Observable),
             o => (predicted[ObservationKey(o.Condition, o.Observable)] - o.Measured) / o.StandardUncertainty, StringComparer.Ordinal);
-        foreach (var block in problem.CovarianceBlocks ?? [])
+        double covarianceLogDeterminant = 0;
+        foreach (var block in covarianceProvider?.Invoke(bestX) ?? problem.CovarianceBlocks ?? [])
         {
             var raw = block.ObservationIds.Select(k => predicted[ObservationKey(k.Condition, k.Observable)] -
                 problem.Observations.Single(o => o.Condition == k.Condition && o.Observable == k.Observable).Measured).ToArray();
-            var values = ForwardSolve(Cholesky(block), raw);
+            var lower = Cholesky(block);
+            if (covarianceProvider is not null) for (int i = 0; i < lower.GetLength(0); i++) covarianceLogDeterminant += 2 * Math.Log(lower[i, i]);
+            var values = ForwardSolve(lower, raw);
             for (int i = 0; i < values.Length; i++) whitened[ObservationKey(block.ObservationIds[i].Condition, block.ObservationIds[i].Observable)] = values[i];
         }
         var residuals = problem.Observations.Select(o =>
@@ -165,9 +176,12 @@ public static class CalibrationEngine
             .GroupBy(m => string.Join("|", m.Parameters.Select(v => Math.Round(v, 5).ToString("R", System.Globalization.CultureInfo.InvariantCulture))))
             .Select(g => g.First()).Select(m => new CalibrationMode(m.Objective,
                 problem.Parameters.Select((p, i) => (p.Name, m.Parameters[i])).ToDictionary(q => q.Name, q => q.Item2))).ToArray();
+        string uncertaintyMethod = covarianceProvider is null
+            ? "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval"
+            : "local-linear mean Jacobian conditioned on parameter-dependent covariance; objective includes Gaussian log determinant; not a profile or posterior interval";
         return new(problem.Name, problem.DataClass, evals, startsExecuted, seed, best, exhausted, diagnostics, singular, fullCovariance,
-            "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval", alternatives, residuals,
-            new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash);
+            uncertaintyMethod, alternatives, residuals,
+            new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash, covarianceLogDeterminant);
     }
 
     private static double Predict(CalibrationProblem problem, double[] x, CalibrationObservation o)
@@ -182,12 +196,14 @@ public static class CalibrationEngine
         return y;
     }
 
-    private static double Objective(CalibrationProblem problem, double[] x, Func<double[], CalibrationObservation, double> prediction)
+    private static double Objective(CalibrationProblem problem, double[] x, Func<double[], CalibrationObservation, double> prediction,
+        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider)
     {
         double sum = 0;
         var predictions = problem.Observations.ToDictionary(o => ObservationKey(o.Condition, o.Observable), o => prediction(x, o), StringComparer.Ordinal);
         var covarianceIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var block in problem.CovarianceBlocks ?? [])
+        IReadOnlyList<CalibrationCovarianceBlock> blocks = covarianceProvider?.Invoke(x) ?? problem.CovarianceBlocks ?? [];
+        foreach (var block in blocks)
         {
             var raw = new double[block.ObservationIds.Count];
             for (int i = 0; i < raw.Length; i++)
@@ -198,7 +214,12 @@ public static class CalibrationEngine
                 raw[i] = predictions[id] - observation.Measured;
                 covarianceIds.Add(id);
             }
-            foreach (double residual in ForwardSolve(Cholesky(block), raw)) sum += residual * residual;
+            double[,] lower;
+            try { lower = Cholesky(block); }
+            catch (ArgumentException ex) { throw new CalibrationEvaluationException("CovarianceInvalid", ex.Message); }
+            foreach (double residual in ForwardSolve(lower, raw)) sum += residual * residual;
+            if (covarianceProvider is not null)
+                for (int i = 0; i < lower.GetLength(0); i++) sum += 2 * Math.Log(lower[i, i]);
         }
         foreach (var o in problem.Observations)
         {
@@ -217,7 +238,8 @@ public static class CalibrationEngine
     }
 
     private static double[,] Jacobian(CalibrationProblem problem, double[] x,
-        Func<double[], CalibrationObservation, double> prediction, ConcurrentDictionary<string, int> invalidStates)
+        Func<double[], CalibrationObservation, double> prediction, ConcurrentDictionary<string, int> invalidStates,
+        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider)
     {
         var free = problem.Parameters.Select((p, i) => (p, i)).Where(v => !v.p.IsFixed).ToArray();
         var j = new double[problem.Observations.Count + problem.Parameters.Count, free.Length];
@@ -244,7 +266,7 @@ public static class CalibrationEngine
             if (p.MeasuredValue is double && p.MeasuredStandardUncertainty is double s) j[problem.Observations.Count + i, k] = 1 / s;
         }
         var blockIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var block in problem.CovarianceBlocks ?? [])
+        foreach (var block in covarianceProvider?.Invoke(x) ?? problem.CovarianceBlocks ?? [])
         {
             var lower = Cholesky(block);
             for (int i = 0; i < block.ObservationIds.Count; i++) blockIds.Add(ObservationKey(block.ObservationIds[i].Condition, block.ObservationIds[i].Observable));

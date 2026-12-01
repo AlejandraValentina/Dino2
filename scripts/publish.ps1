@@ -1,6 +1,6 @@
 param(
-    [string]$Destination = 'artifacts/win-x64',
-    [string]$Archive = 'artifacts/Dino2-win-x64.zip'
+    [string]$Destination = 'artifacts/win-x64-stage16-final-r1',
+    [string]$Archive = 'artifacts/Dino2-stage16-final-r1-win-x64.zip'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -17,6 +17,7 @@ try {
     $docs = Join-Path $Destination 'docs'
     New-Item -ItemType Directory -Force $examples, $docs | Out-Null
     Copy-Item -Path examples/*.json -Destination $examples
+    Copy-Item -Path examples/*.csv -Destination $examples
     Copy-Item -LiteralPath README.md -Destination (Join-Path $Destination 'README.md')
     Copy-Item -Path docs/*.md -Destination $docs
     if (Test-Path -LiteralPath docs/figures) {

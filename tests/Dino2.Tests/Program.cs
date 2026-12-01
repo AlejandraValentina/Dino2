@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using Dino2.Core;
 using Dino2.Core.Calibration;
@@ -239,6 +240,33 @@ planeRejected:
     }
     throw new Exception("Missing transfer taps were replaced by another pressure or returned a synthetic measurement.");
 });
+Check("Experimental chamber pressure observer applies the registered sensor plane and transient response", () =>
+{
+    var source = Path.GetFullPath("examples/physical-4t-friction-design.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var design = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, design.Campaign.ConfigurationFile));
+    var baseObservation = design.Campaign.Observations[0] with { Observable = "cylinder_pressure_pa", Unit = "Pa", AngleDeg = 360,
+        Channel = "cylinder-pressure-transducer", Plane = "combustion-chamber-flush", OperatorId = "cylinder-pressure-transducer-v1:four-stroke",
+        Route = "four-stroke", Component = "cylinder", PositionM = 0, SensorResponse = new InstrumentResponse(1.02, .00015, .00008),
+        ClockReference = "crank-angle-encoder-v1", PmsReference = "measured-compression-TDC" };
+    var instrumentedDesign = design with { Campaign = design.Campaign with { ConfigurationFile = config, Observations = [baseObservation] } };
+    string instrumentedPath = Path.Combine(temporary, "instrumented-pressure-design.json");
+    File.WriteAllText(instrumentedPath, JsonSerializer.Serialize(instrumentedDesign, options));
+    var instrumented = PhysicalCalibrationService.GenerateSynthetic(instrumentedPath, Path.Combine(temporary, "instrumented-pressure-campaign.json"));
+    var directDesign = design with { Campaign = design.Campaign with { ConfigurationFile = config,
+        Observations = [baseObservation with { Plane = "solver-derived", OperatorId = null, Route = null, Component = null,
+            PositionM = null, SensorResponse = null }] } };
+    string directPath = Path.Combine(temporary, "direct-pressure-design.json");
+    File.WriteAllText(directPath, JsonSerializer.Serialize(directDesign, options));
+    var direct = PhysicalCalibrationService.GenerateSynthetic(directPath, Path.Combine(temporary, "direct-pressure-campaign.json"));
+    Assert(Math.Abs(instrumented.SolverPredictions[baseObservation.Id] - direct.SolverPredictions[baseObservation.Id]) > 1,
+        "Registered sensor response was not applied to the predicted pressure trace.");
+    var invalid = instrumentedDesign with { Campaign = instrumentedDesign.Campaign with { Observations = [baseObservation with { Route = "multi-four-stroke" }] } };
+    string invalidPath = Path.Combine(temporary, "instrumented-pressure-invalid.json");
+    File.WriteAllText(invalidPath, JsonSerializer.Serialize(invalid, options));
+    Reject(() => PhysicalCalibrationService.GenerateSynthetic(invalidPath, Path.Combine(temporary, "bad-pressure.json")));
+});
 Check("Network wall heat comes from integrated cylinder traces", () =>
 {
     var source = Path.GetFullPath("examples/physical-multi-4t-adapter-design.json");
@@ -278,6 +306,198 @@ Check("Checkpoint refuses changed measurement uncertainty before resuming", () =
     try { PhysicalCalibrationService.Run(campaignPath, resultPath); }
     catch (InvalidDataException ex) when (ex.Message.Contains("observations/sigmas", StringComparison.Ordinal)) { return; }
     throw new Exception("Checkpoint resumed after its measurement uncertainty had changed.");
+});
+Check("Exact checkpoint replay reproduces the uninterrupted optimizer sequence", () =>
+{
+    var source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    campaign = campaign with { ConfigurationFile = config, Starts = 1, MaximumEvaluations = 16, ResumeFrom = null, ResumeMode = "approximate-restart" };
+    string uninterruptedPath = Path.Combine(temporary, "exact-reference-campaign.json");
+    string interruptedPath = Path.Combine(temporary, "exact-interrupted-campaign.json");
+    string uninterruptedResult = Path.Combine(temporary, "exact-reference-result.json");
+    string interruptedResult = Path.Combine(temporary, "exact-interrupted-result.json");
+    File.WriteAllText(uninterruptedPath, JsonSerializer.Serialize(campaign, options));
+    var reference = PhysicalCalibrationService.Run(uninterruptedPath, uninterruptedResult).Optimization;
+    File.WriteAllText(interruptedPath, JsonSerializer.Serialize(campaign, options));
+    using (var cancellation = new CancellationTokenSource())
+    {
+        try { PhysicalCalibrationService.Run(interruptedPath, interruptedResult, cancellation.Token, p => { if (p.Evaluations == 3) cancellation.Cancel(); }); }
+        catch (OperationCanceledException) { }
+    }
+    string checkpoint = interruptedResult + ".checkpoint.json";
+    Assert(File.Exists(checkpoint), "Interrupted execution did not checkpoint the optimizer state.");
+    File.WriteAllText(interruptedPath, JsonSerializer.Serialize(campaign with { ResumeFrom = Path.GetFileName(checkpoint), ResumeMode = "exact-replay" }, options));
+    var resumed = PhysicalCalibrationService.Run(interruptedPath, interruptedResult).Optimization;
+    Near(resumed.WeightedObjective, reference.WeightedObjective, 0, 0);
+    Assert(resumed.Evaluations == reference.Evaluations && resumed.Parameters.Select(p => p.Value).SequenceEqual(reference.Parameters.Select(p => p.Value)),
+        "Exact replay did not reproduce the uninterrupted evaluation count and parameter vector.");
+});
+Check("Directional Cd maps preserve face/direction, uncertainty, coverage and closed area", () =>
+{
+    var nodes = new List<CdMapNode>();
+    foreach (string direction in new[] { "forward", "reverse" })
+    foreach (string face in new[] { "upstream", "downstream" })
+    foreach (double aperture in new[] { .001, .003 })
+    foreach (double ratio in new[] { .6, .9 })
+        nodes.Add(new(aperture, ratio, direction, face,
+            (direction == "forward" ? .6 : .4) + (face == "upstream" ? 0 : .1) + aperture * 10 + (1 - ratio) * .1, .01));
+    var map = new DirectionalCdMap(nodes);
+    var forward = map.Evaluate(.002, .75, "forward", "upstream");
+    var reverse = map.Evaluate(.002, .75, "reverse", "upstream");
+    Assert(forward.Cd > reverse.Cd && forward.StandardUncertainty > 0 && forward.Covered, "Map lost directional convention or node uncertainty.");
+    Near(map.Evaluate(0, .75, "forward", "upstream").Cd, 0);
+    Assert(map.CoverageFraction("upstream", "forward") == 1, "Observed-node coverage is wrong.");
+    try { map.Evaluate(.004, .75, "forward", "upstream"); } catch (ObservationDomainException) { goto outsideRejected; }
+    throw new Exception("Cd map extrapolated outside coverage.");
+outsideRejected:
+    var hole = new DirectionalCdMap(nodes.Select((n, i) => i == 0 ? n with { Observed = false } : n).ToArray());
+    try { hole.Evaluate(.002, .6, "forward", "upstream"); } catch (ObservationDomainException) { return; }
+    throw new Exception("Cd interpolation crossed an unobserved node.");
+});
+Check("Instrument transfer response deconvolves amplitude and phase", () =>
+{
+    var response = new InstrumentResponse(2, .001, .0002, .03);
+    Complex source = new(10, -4);
+    Complex measured = response.Apply(100, source);
+    Complex recovered = response.Deconvolve(100, measured);
+    Near(recovered.Real, source.Real, 1e-12, 1e-12); Near(recovered.Imaginary, source.Imaginary, 1e-12, 1e-12);
+});
+Check("Geometry covariance agrees between linearization and seeded Monte Carlo", () =>
+{
+    double[,] covariance = { { 1e-8, 2e-9 }, { 2e-9, 4e-8 } };
+    var inputs = new[] { new GeometryMeasurement("bore", .08, "m"), new GeometryMeasurement("stroke", .07, "m") };
+    double[] Area(double[] x) => [Math.PI * x[0] * x[1] / 4, Math.PI * x[0] * x[0] / 4];
+    var linear = GeometryUncertaintyPropagation.Linearize(inputs, covariance, Area, ["swept", "bore"]);
+    var sampled = GeometryUncertaintyPropagation.MonteCarlo(inputs, covariance, Area, ["swept", "bore"], 12000, 16016);
+    Assert(linear.Covariance[0][1] > 0, "Shared geometry covariance did not propagate.");
+    Near(sampled.Means[0], linear.Means[0], 2e-4, 1e-6);
+    Near(sampled.Covariance[0][0], linear.Covariance[0][0], .04, 1e-10);
+    var sharedSensors = GeometryUncertaintyPropagation.Linearize(inputs, covariance, x => [x[0] + x[1], x[0] - x[1]], ["sum", "difference"]);
+    Assert(Math.Abs(sharedSensors.Covariance[0][1]) > 0, "Shared sensor/geometry covariance was dropped.");
+});
+Check("Lumped thermal bank closes energy and exposes stationary rank deficiency", () =>
+{
+    var truth = new ThermalParameters(30, 18, 280);
+    double steady = LumpedThermalOperator.SteadyWallTemperature(500, 300, truth);
+    var other = new ThermalParameters(60, 36, 999);
+    Near(LumpedThermalOperator.SteadyWallTemperature(500, 300, truth), LumpedThermalOperator.SteadyWallTemperature(500, 300, other));
+    var heating = LumpedThermalOperator.Predict(300, truth, [new(8, 500, 300)]);
+    var cooled = LumpedThermalOperator.Predict(heating.WallTemperaturesK[^1], truth, [new(8, 300, 300)]);
+    Assert(heating.WallTemperaturesK[0] > 300 && heating.WallTemperaturesK[0] < steady &&
+        cooled.WallTemperaturesK[0] < heating.WallTemperaturesK[0], "Transient thermal response has the wrong direction.");
+    Assert(Math.Abs(heating.EnergyResidualJ) < 1e-10 && Math.Abs(cooled.EnergyResidualJ) < 1e-10, "Thermal energy balance did not close.");
+    Assert(Math.Abs(heating.GasHeatJ[0] - cooled.GasHeatJ[0]) > 1, "Heating and cooling branches lost their signed heat distinction.");
+});
+Check("Acoustic single-pole operator obeys reflection identity, passivity and certified band", () =>
+{
+    var z = SinglePoleAcousticOperator.Evaluate(1.2, 343, .01, .25, .6465, .2733);
+    Complex expected = (z.LoadImpedance - z.ReferenceImpedance) / (z.LoadImpedance + z.ReferenceImpedance);
+    Near((z.ReflectionCoefficient - expected).Magnitude, 0, 0, 1e-14);
+    Assert(z.Passive && z.ReflectionCoefficient.Magnitude <= 1 + 1e-12, "Acoustic load violates passivity.");
+    try { SinglePoleAcousticOperator.Evaluate(1.2, 343, .01, .25001, .6465, .2733); } catch (ObservationDomainException) { return; }
+    throw new Exception("Acoustic operator exceeded the certified ka guard.");
+});
+Check("Likelihood profiles reoptimize nuisance parameters and expose open intervals", () =>
+{
+    var parameters = new[] { new CalibrationParameter("gain", 1, 0, 3), new CalibrationParameter("offset", 0, -3, 3) };
+    var obs = Enumerable.Range(0, 5).Select(i => new CalibrationObservation($"x{i}", "y", 2 * (.5 * i) + .2, .05,
+        new Dictionary<string, double> { ["gain"] = .5 * i, ["offset"] = 1 })).ToArray();
+    var problem = new CalibrationProblem("profile", "linear-feature", parameters, obs, "synthetic", "");
+    double Predict(double[] x, CalibrationObservation o) => x[0] * o.Features["gain"] + x[1];
+    var fit = CalibrationEngine.Run(problem, Predict, seed: 2, starts: 3, maximumEvaluations: 500);
+    var profile = LikelihoodProfiles.Calculate(problem, Predict, "gain", [0, 1, 2, 2.5, 3], 3, 2, 300);
+    Near(profile.BestValue, fit.Parameters[0].Value, .02, .02);
+    Assert(profile.Points.Any(p => p.DeltaObjective > 3.84) && !profile.ProfileOpenAtLowerBound && !profile.ProfileOpenAtUpperBound,
+        "Profile did not resolve a bounded interval around the optimum.");
+    Assert(profile.Points.All(p => Math.Abs(p.ReoptimizedParameters["offset"] - (2.2 - p.FixedValue)) < .05), "Nuisance offset was not reoptimized at the profile points.");
+});
+Check("Parameter-dependent covariance contributes Gaussian log determinant", () =>
+{
+    var parameter = new CalibrationParameter("gain", 1, .6, 3);
+    var obs = new[] { new CalibrationObservation("one", "y", 1.25, 1, new Dictionary<string, double> { ["gain"] = 1 }) };
+    var problem = new CalibrationProblem("dynamic-covariance", "linear-feature", [parameter], obs, "synthetic", "");
+    double Predict(double[] x, CalibrationObservation o) => x[0];
+    var fixedCovariance = CalibrationEngine.Run(problem, Predict, seed: 1, starts: 1, maximumEvaluations: 200);
+    var model = new CalibrationCovarianceModel("state-dependent", [new("one", "y")], new double[][] { [1] },
+        new Dictionary<string, IReadOnlyList<IReadOnlyList<double>>> { ["gain"] = new double[][] { [.5] } },
+        new Dictionary<string, double> { ["gain"] = 1 });
+    var dynamic = CalibrationEngine.Run(problem with { CovarianceModels = [model] }, Predict,
+        seed: 1, starts: 1, maximumEvaluations: 250);
+    Assert(dynamic.Parameters[0].Value < fixedCovariance.Parameters[0].Value - .05,
+        "State-dependent covariance was omitted from the Gaussian objective.");
+    double estimate = dynamic.Parameters[0].Value, variance = 1 + .5 * (estimate - 1);
+    Near(dynamic.WeightedObjective, (estimate - 1.25) * (estimate - 1.25) / variance + Math.Log(variance), 1e-6, 1e-6);
+    Near(dynamic.CovarianceLogDeterminant, Math.Log(variance), 1e-7, 1e-7);
+    Near(dynamic.Residuals[0].WhitenedResidual, (estimate - 1.25) / Math.Sqrt(variance), 1e-7, 1e-7);
+});
+Check("Archived Eindhoven auxiliary bank reproduces independent acoustic estimate", () =>
+{
+    string csv = Path.GetFullPath("examples/acoustic-eindhoven-digitized.csv");
+    var lines = File.ReadAllLines(csv); var head = lines[0].Split(',');
+    int ix(string n) => Array.IndexOf(head, n);
+    double number(string[] c, string n) => double.Parse(c[ix(n)], CultureInfo.InvariantCulture);
+    var rows = lines.Skip(1).Select((line, i) => (Cells: line.Split(','), Index: i)).Select(x =>
+        new AcousticCalibrationObservation($"point:{x.Index:D4}", number(x.Cells, "ka"), number(x.Cells, "modulo_R"),
+            number(x.Cells, "delta_sobre_a"), Math.Sqrt(Math.Pow(number(x.Cells, "ka") < .1 ? .001 : .003, 2) + Math.Pow(number(x.Cells, "sigma_digit_modulo"), 2)),
+            Math.Sqrt(.02 * .02 + Math.Pow(number(x.Cells, "sigma_digit_delta_a"), 2))))
+        .Where(x => x.Ka is >= .03 and <= .25).ToArray();
+    string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(csv)));
+    var fit = SinglePoleAcousticCalibrator.Fit(rows, hash, maximumKa: .25, commonCorrelation: .5);
+    Near(fit.Fit.Parameters.Single(p => p.Name == "beta").Value, .2732782992332958, 5e-6, 1e-6);
+    Near(fit.Fit.Parameters.Single(p => p.Name == "delta").Value, .6464590529119372, 5e-6, 1e-6);
+    Near(fit.Fit.WeightedObjective, 49.186067413913676, 2e-6, 1e-6);
+    Assert(fit.DataClass == "experimental-digitized" && fit.SourceSha256 == hash, "Auxiliary data provenance was lost.");
+});
+Check("Cd map calibrator recovers a directional 2x2 experimental grid and node uncertainty", () =>
+{
+    double Truth(double a, double r, string d, string f) => .5 + .1 * a / .003 + .05 * (1 - r) + (d == "reverse" ? -.08 : 0) + (f == "out" ? .04 : 0);
+    var data = new List<CdMapCalibrationObservation>();
+    foreach (string d in new[] { "forward", "reverse" }) foreach (string f in new[] { "in", "out" })
+    foreach (double a in new[] { .001, .003 }) foreach (double r in new[] { .6, .9 })
+        data.Add(new($"{d}-{f}-{a}-{r}", a, r, d, f, Truth(a, r, d, f), .005));
+    const string hash = "C1C9F2E328927B9BBBE7C3D6B733CBB9FEEB0CC9E4FCB50A597711A0EC6AE84D";
+    var result = CdMapCalibrator.Fit(data, hash, "synthetic", maximumEvaluations: 3000);
+    Near(result.Map.Evaluate(.002, .75, "forward", "in").Cd,
+        Math.Pow(Truth(.001, .6, "forward", "in") * Truth(.003, .6, "forward", "in") * Truth(.001, .9, "forward", "in") * Truth(.003, .9, "forward", "in"), .25), 1e-8, 1e-8);
+    Assert(result.Map.Nodes.All(n => n.StandardUncertainty > 0) && result.CoverageByFaceDirection.Values.All(v => v == 1), "Node uncertainty or measured directional coverage is absent.");
+    Assert(result.DataClass == "synthetic" && result.SourceSha256 == hash, "Map source classification was lost.");
+});
+Check("Lumped thermal calibrator recovers conductances and heat capacity from heating/cooling", () =>
+{
+    var truth = new ThermalParameters(30, 18, 280); var steps = new List<ThermalStep>();
+    for (int i = 0; i < 8; i++) steps.Add(new(2, 500, 300));
+    for (int i = 0; i < 8; i++) steps.Add(new(2, 300, 300));
+    var generated = LumpedThermalOperator.Predict(300, truth, steps);
+    var measured = steps.Select((s, i) => s with { MeasuredHeatJ = generated.GasHeatJ[i] }).ToArray();
+    var request = new ThermalCalibrationRequest("thermal-step-bank", 300, measured, .05, .1,
+        new(24, 24, 350), new(5, 5, 50), new(100, 100, 1000), 16016, 4, 5000,
+        MeasuredWallTemperaturesK: generated.WallTemperaturesK);
+    var result = LumpedThermalCalibrator.Fit(request);
+    Near(result.Fit.Parameters.Single(p => p.Name == "gasConductanceWPerK").Value, 30, .001, .002);
+    Near(result.Fit.Parameters.Single(p => p.Name == "ambientConductanceWPerK").Value, 18, .001, .002);
+    Near(result.Fit.Parameters.Single(p => p.Name == "wallCapacityJPerK").Value, 280, .001, .005);
+    Assert(Math.Abs(result.AtFit.EnergyResidualJ) < 1e-9, "Thermal fitted state does not conserve energy.");
+});
+Check("Refinement budget keeps numerical error separate from measurement uncertainty", () =>
+{
+    var runs = new[] { new RefinementRun("coarse", "24", ".2", "1e-4", new Dictionary<string, double> { ["pressure"] = 101000 }),
+        new RefinementRun("fine", "48", ".1", "1e-6", new Dictionary<string, double> { ["pressure"] = 100990 }) };
+    var result = RefinementCampaigns.Compare(runs, new Dictionary<string, double> { ["pressure"] = 100 });
+    Assert(result.Observables.Single().MaximumPairwiseNumericalDifference == 10 && result.Observables.Single().ExperimentalStandardUncertainty == 100,
+        "Numerical and measurement uncertainties were conflated.");
+    Near(result.Observables.Single().NumericalToExperimentalRatio, .1);
+});
+Check("Reed modal bank reports structural frequency, damping and contact guard", () =>
+{
+    const double mass = .0000944, stiffness = 1250, zeta = .04;
+    var response = ReedModalOperator.Harmonic(mass, stiffness, zeta, 579.15, 1e-3, 1, .01);
+    Near(response.NaturalFrequencyHz, Math.Sqrt(stiffness / mass) / (2 * Math.PI), 1e-12, 1e-12);
+    Assert(response.DampedFrequencyHz < response.NaturalFrequencyHz && response.DissipatedEnergyJ > 0 && response.ContactFree,
+        "Modal response lost damping or its contact-free state.");
+    try { ReedModalOperator.Harmonic(mass, stiffness, zeta, 579.15, .2, 1, .001); } catch (ObservationDomainException) { return; }
+    throw new Exception("Linear modal operator continued through seat contact.");
 });
 
 int failures = 0;

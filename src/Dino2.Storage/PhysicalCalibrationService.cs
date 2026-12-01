@@ -21,6 +21,67 @@ public static class PhysicalCalibrationService
     { PropertyNameCaseInsensitive = true, WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     private static readonly JsonSerializerOptions ConfigJson = new(JsonSerializerDefaults.Web)
     { IgnoreReadOnlyProperties = true, Converters = { new JsonStringEnumConverter() } };
+    private static readonly ObservationOperatorRegistry ExperimentalOperators = Dino2ExperimentalObservationOperators.CreateRegistry();
+
+    /// <summary>Profile a physical parameter by fixing it at every grid point and rerunning the physical optimizer for nuisance terms.</summary>
+    public static LikelihoodProfileResult Profile(string campaignPath, string parameterName, IReadOnlyList<double> grid,
+        int startsPerPoint = 2, int maximumEvaluationsPerPoint = 1200, double deltaObjectiveThreshold = 3.841459,
+        CancellationToken cancellation = default, Action<int, double, double>? progress = null)
+    {
+        string full = Path.GetFullPath(campaignPath);
+        var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(full), CampaignJson)
+            ?? throw new InvalidDataException("Physical calibration campaign is empty.");
+        int index = Array.FindIndex(campaign.Parameters.ToArray(), p => p.Name == parameterName);
+        if (index < 0 || campaign.Parameters[index].IsFixed) throw new ArgumentException("Profile parameter must exist and be free.");
+        var original = campaign.Parameters[index];
+        if (grid.Count < 3 || grid.Any(v => !double.IsFinite(v) || v < original.Lower || v > original.Upper) ||
+            grid.Distinct().Count() != grid.Count || startsPerPoint < 1 || maximumEvaluationsPerPoint < 1 || !(deltaObjectiveThreshold > 0))
+            throw new ArgumentException("Invalid physical profile grid or execution controls.");
+
+        string configPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(full)!, campaign.ConfigurationFile));
+        byte[] bytes = File.ReadAllBytes(configPath);
+        var state = PhysicalModel.Load(campaign, configPath, bytes);
+        ValidateCampaign(campaign, state);
+        string scratch = Path.Combine(Path.GetTempPath(), "dino2-physical-profile-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(scratch);
+        var points = new List<LikelihoodProfilePoint>();
+        try
+        {
+            int pointIndex = 0; double best = double.PositiveInfinity;
+            foreach (double value in grid.Order())
+            {
+                cancellation.ThrowIfCancellationRequested();
+                var parameters = campaign.Parameters.ToArray();
+                parameters[index] = original with { Initial = value, IsFixed = true };
+                var pointCampaign = campaign with { Name = $"{campaign.Name}-profile-{parameterName}-{value:R}",
+                    ConfigurationFile = "base.json", Parameters = parameters, Seed = unchecked(campaign.Seed + pointIndex),
+                    Starts = startsPerPoint, MaximumEvaluations = maximumEvaluationsPerPoint, ResumeFrom = null };
+                string basePath = Path.Combine(scratch, $"base-{pointIndex}.json");
+                var vector = parameters.Select(p => p.Initial).ToArray();
+                var configurationParameters = parameters.Select((p, i) => i == index ? p with { IsFixed = false } : p).ToArray();
+                state.Save(basePath, pointCampaign with { Parameters = configurationParameters }, parameters.Select((p, i) => (p.Name, vector[i]))
+                    .ToDictionary(p => p.Name, p => p.Item2, StringComparer.Ordinal));
+                pointCampaign = pointCampaign with { ConfigurationFile = Path.GetFileName(basePath) };
+                string pointCampaignPath = Path.Combine(scratch, $"campaign-{pointIndex}.json");
+                string pointResultPath = Path.Combine(scratch, $"fit-{pointIndex}.json");
+                File.WriteAllText(pointCampaignPath, JsonSerializer.Serialize(pointCampaign, CampaignJson));
+                var fit = Run(pointCampaignPath, pointResultPath, cancellation).Optimization;
+                best = Math.Min(best, fit.WeightedObjective);
+                var values = fit.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+                bool nuisanceBoundary = fit.Parameters.Where(p => p.Name != parameterName).Any(p => p.BoundaryActive);
+                points.Add(new(value, fit.WeightedObjective, 0, values, fit.BudgetExhausted, fit.InvalidEvaluationsByState, nuisanceBoundary));
+                progress?.Invoke(++pointIndex, value, best);
+            }
+            if (!double.IsFinite(best)) throw new CalibrationEvaluationException("ProfileInvalid", "Every physical profile point was invalid.");
+            var ordered = points.OrderBy(p => p.FixedValue).Select(p => p with { DeltaObjective = p.Objective - best }).ToArray();
+            double bestValue = ordered.OrderBy(p => p.Objective).First().FixedValue;
+            return new(parameterName, bestValue, best, deltaObjectiveThreshold, ordered,
+                ordered[0].DeltaObjective <= deltaObjectiveThreshold, ordered[^1].DeltaObjective <= deltaObjectiveThreshold,
+                ordered.Where(p => p.DeltaObjective <= deltaObjectiveThreshold).Select(p => p.ReoptimizedParameters).ToArray(),
+                "physical conditional profile; every grid point reruns the active solver and reoptimizes nuisance parameters");
+        }
+        finally { try { Directory.Delete(scratch, true); } catch (IOException) { } }
+    }
 
     public static PhysicalSyntheticTruth GenerateSynthetic(string designPath, string campaignOutputPath,
         string? truthOutputPath = null, CancellationToken cancellation = default)
@@ -73,10 +134,10 @@ public static class PhysicalCalibrationService
         string configPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(campaignFullPath)!, campaign.ConfigurationFile));
         byte[] configBytes = File.ReadAllBytes(configPath);
         string configHash = Convert.ToHexString(SHA256.HashData(configBytes));
-        string campaignContractHash = HashJson(campaign with { ResumeFrom = null });
-        string observationsHash = HashJson(new { campaign.Observations, campaign.CovarianceBlocks });
+        string campaignContractHash = HashJson(campaign with { ResumeFrom = null, ResumeMode = "approximate-restart", MaximumEvaluations = 0 });
+        string observationsHash = HashJson(new { campaign.Observations, campaign.CovarianceBlocks, campaign.CovarianceModels });
         string bindingsHash = HashJson(new { campaign.Parameters, campaign.Bindings });
-        string controlsHash = HashJson(new { campaign.Seed, campaign.Starts, campaign.MaximumEvaluations,
+        string controlsHash = HashJson(new { campaign.Seed, campaign.Starts,
             campaign.MaximumParallelConditions, campaign.CacheCapacity });
         var state = PhysicalModel.Load(campaign, configPath, configBytes);
         ValidateCampaign(campaign, state);
@@ -87,39 +148,51 @@ public static class PhysicalCalibrationService
             string checkpointPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(campaignFullPath)!, campaign.ResumeFrom));
             resumed = JsonSerializer.Deserialize<PhysicalCheckpoint>(File.ReadAllText(checkpointPath), CampaignJson)
                 ?? throw new InvalidDataException("Resume checkpoint is empty.");
-            if (resumed.Version != 2 || resumed.ConfigurationSha256 != configHash || resumed.SolverKind != campaign.SolverKind ||
+            if (resumed.Version != 3 || resumed.ConfigurationSha256 != configHash || resumed.SolverKind != campaign.SolverKind ||
                 resumed.ModelId != state.ModelId || resumed.Revision != state.Revision ||
                 resumed.CampaignContractSha256 != campaignContractHash || resumed.ObservationsSha256 != observationsHash ||
                 resumed.BindingsSha256 != bindingsHash || resumed.ControlsSha256 != controlsHash)
                 throw new InvalidDataException("Checkpoint is incompatible: base configuration, observations/sigmas, bindings, controls, or solver revision changed.");
-            campaign = campaign with
+            if (campaign.ResumeMode == "exact-replay")
             {
-                Parameters = campaign.Parameters.Select(p => resumed.BestParameters.TryGetValue(p.Name, out double v) && !p.IsFixed ? p with { Initial = v } : p).ToArray(),
-                Seed = unchecked(campaign.Seed + Math.Max(1, resumed.CompletedEvaluations))
-            };
+                if (resumed.ResumeSemantics != "deterministic-replay-capable" ||
+                    campaign.MaximumEvaluations < resumed.MaximumEvaluationsAtCheckpoint ||
+                    resumed.RuntimeFingerprint != RuntimeFingerprint())
+                    throw new InvalidDataException("Exact replay requires a compatible deterministic checkpoint, the same runtime fingerprint, and an equal or larger objective budget.");
+                // Replaying from the immutable initial vector/seed reconstructs the exact optimizer sequence.
+            }
+            else if (campaign.ResumeMode == "approximate-restart")
+            {
+                campaign = campaign with
+                {
+                    Parameters = campaign.Parameters.Select(p => resumed.BestParameters.TryGetValue(p.Name, out double v) && !p.IsFixed ? p with { Initial = v } : p).ToArray(),
+                    Seed = unchecked(campaign.Seed + Math.Max(1, resumed.CompletedEvaluations))
+                };
+            }
+            else throw new InvalidDataException("ResumeMode must be exact-replay or approximate-restart.");
         }
 
         var problem = new CalibrationProblem(campaign.Name, "physical-solver", campaign.Parameters,
             campaign.Observations.Select(o => new CalibrationObservation(o.Id, o.Observable, o.Measured,
                 o.StandardUncertainty, new Dictionary<string, double>())).ToArray(), campaign.DataClass, campaignFullPath,
-            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(campaignFullPath))), campaign.CovarianceBlocks);
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(campaignFullPath))), campaign.CovarianceBlocks, campaign.CovarianceModels);
         var cache = new PhysicalEvaluationCache(campaign.CacheCapacity);
         int solverEvaluations = 0;
         IReadOnlyList<PhysicalSolverRunRecord> finalRuns = [];
         string checkpointOutput = Path.GetFullPath(resultPath) + ".checkpoint.json";
-        WriteJsonAtomic(checkpointOutput, new PhysicalCheckpoint(campaignFullPath, configHash, 2, campaignContractHash,
-            observationsHash, bindingsHash, controlsHash, "restart-from-best-vector; not exact continuation", campaign.SolverKind,
+        WriteJsonAtomic(checkpointOutput, new PhysicalCheckpoint(campaignFullPath, configHash, 3, campaignContractHash,
+            observationsHash, bindingsHash, controlsHash, "deterministic-replay-capable", campaign.SolverKind,
             state.ModelId, state.Revision, campaign.Seed, 0, double.MaxValue,
             campaign.Parameters.ToDictionary(p => p.Name, p => p.Initial, StringComparer.Ordinal),
-            cache.InvalidStateCounts, DateTimeOffset.UtcNow));
+            cache.InvalidStateCounts, DateTimeOffset.UtcNow, campaign.MaximumEvaluations, RuntimeFingerprint()));
         Action<CalibrationProgress>? saveCheckpoint = item =>
         {
             if (progress is not null) progress(item);
             if (!double.IsFinite(item.BestObjective)) return;
-            var checkpoint = new PhysicalCheckpoint(campaignFullPath, configHash, 2, campaignContractHash,
-                observationsHash, bindingsHash, controlsHash, "restart-from-best-vector; not exact continuation",
+            var checkpoint = new PhysicalCheckpoint(campaignFullPath, configHash, 3, campaignContractHash,
+                observationsHash, bindingsHash, controlsHash, "deterministic-replay-capable",
                 campaign.SolverKind, state.ModelId, state.Revision, campaign.Seed, item.Evaluations, item.BestObjective, item.BestParameters,
-                cache.InvalidStateCounts, DateTimeOffset.UtcNow);
+                cache.InvalidStateCounts, DateTimeOffset.UtcNow, campaign.MaximumEvaluations, RuntimeFingerprint());
             WriteJsonAtomic(checkpointOutput, checkpoint);
         };
 
@@ -159,6 +232,8 @@ public static class PhysicalCalibrationService
     {
         if (string.IsNullOrWhiteSpace(c.Name) || c.SolverKind != state.Kind || c.DataClass is not ("synthetic" or "experimental-raw" or "experimental-digitized"))
             throw new InvalidDataException("Campaign identity, solver kind, or data class is invalid.");
+        if (c.ResumeMode is not ("exact-replay" or "approximate-restart"))
+            throw new InvalidDataException("ResumeMode must be exact-replay or approximate-restart.");
         if (c.Parameters.Count == 0 || c.Observations.Count == 0 || c.MaximumEvaluations < 1 || c.Starts < 1 ||
             c.MaximumParallelConditions < 1 || c.CacheCapacity < 1)
             throw new InvalidDataException("Campaign must contain parameters and observations and positive run controls.");
@@ -173,8 +248,23 @@ public static class PhysicalCalibrationService
             if (o.Unit != expected) throw new InvalidDataException($"{o.Id}: {o.Observable} requires units {expected}, not {o.Unit}.");
             if (string.IsNullOrWhiteSpace(o.Plane))
                 throw new InvalidDataException($"{o.Id}: an explicit sensor/derived-observable plane is required.");
-            if (o.Plane != "solver-derived")
-                throw new InvalidDataException($"{o.Id}: plane '{o.Plane}' is not supported by the active observation operator for {o.Observable}.");
+            if (o.Plane == "solver-derived")
+            {
+                if (o.OperatorId is not null || o.SensorResponse is not null)
+                    throw new InvalidDataException($"{o.Id}: solver-derived observations cannot carry an unrelated experimental operator or sensor response.");
+            }
+            else
+            {
+                if (o.Observable != "cylinder_pressure_pa" || o.AngleDeg is null || o.SensorResponse is null ||
+                    o.Route != c.SolverKind || o.Component != "cylinder" || o.PositionM != 0 ||
+                    c.SolverKind.StartsWith("multi-", StringComparison.Ordinal) != (o.Cylinder is not null))
+                    throw new InvalidDataException($"{o.Id}: plane '{o.Plane}' has no compatible experimental operator; a pressure operator requires cylinder pressure, explicit route/component, chamber position, phase, sensor response, and cylinder selection for networks.");
+                o.SensorResponse.Validate();
+                double period = c.SolverKind.Contains("four-stroke", StringComparison.Ordinal) ? 720 : 360;
+                double phase = ((o.AngleDeg.Value % period) / period * 2 * Math.PI + Math.PI) % (2 * Math.PI) - Math.PI;
+                ExperimentalOperators.Resolve(new(o.OperatorId ?? "", o.Route, o.Component, o.Plane, o.PositionM.Value,
+                    phase, o.Unit, o.Direction, o.Face));
+            }
             foreach (var (field, value) in new[] { ("specimenId", o.SpecimenId), ("installationId", o.InstallationId),
                          ("sessionId", o.SessionId), ("conditionId", o.ConditionId), ("channel", o.Channel),
                          ("clockReference", o.ClockReference), ("pmsReference", o.PmsReference), ("cycle", o.Cycle), ("reduction", o.Reduction) })
@@ -284,6 +374,7 @@ public static class PhysicalCalibrationService
     }
 
     private static string HashJson<T>(T value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, CampaignJson)));
+    private static string RuntimeFingerprint() => $"{System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}|{System.Runtime.InteropServices.RuntimeInformation.OSDescription}|{System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}";
 
     private sealed record PhysicalEvaluation(IReadOnlyDictionary<string, double> Predictions,
         IReadOnlyList<PhysicalSolverRunRecord> Runs);
@@ -615,7 +706,7 @@ public static class PhysicalCalibrationService
         {
             if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
             if (o.AngleDeg is null) throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no scalar {o.Observable}.");
-            return Trace(o.AngleDeg.Value, 360, p.Trace, s => o.Observable switch
+            Func<TwoStrokeSample, double> get = s => o.Observable switch
             {
                 "cylinder_pressure_pa" => s.CylinderPressurePa, "crankcase_pressure_pa" => s.CrankcasePressurePa,
                 "intake_pressure_pa" => s.IntakeValvePressurePa, "exhaust_pressure_pa" => s.ExhaustPortPressurePa,
@@ -625,21 +716,23 @@ public static class PhysicalCalibrationService
                 "reed_flow_kg_s" => s.ReedKgPerS, "transfer_flow_kg_s" => s.TransferKgPerS,
                 "exhaust_flow_kg_s" => s.ExhaustOutKgPerS, "reed_lift_m" => s.ReedLiftM,
                 _ => double.NaN
-            }, o.Id);
+            };
+            return Observe(o, 360, p.Rpm, p.Trace, get);
         }
 
         private static double ExtractFourStroke(PhysicalObservation o, FourStrokePoint p, IReadOnlyDictionary<string, double?> m)
         {
             if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
             if (o.AngleDeg is null) throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no scalar {o.Observable}.");
-            return Trace(o.AngleDeg.Value, 720, p.Trace, s => o.Observable switch
+            Func<CycleSample, double> get = s => o.Observable switch
             {
                 "cylinder_pressure_pa" => s.PressurePa, "cylinder_temperature_k" or "temperature_k" => s.TemperatureK,
                 "intake_pressure_pa" => s.IntakePortPressurePa, "exhaust_pressure_pa" => s.ExhaustPortPressurePa,
                 "intake_lift_m" => s.IntakeLiftM, "exhaust_lift_m" => s.ExhaustLiftM,
                 "intake_flow_kg_s" => s.IntakeFlowKgPerS, "exhaust_flow_kg_s" => s.ExhaustFlowKgPerS,
                 _ => double.NaN
-            }, o.Id);
+            };
+            return Observe(o, 720, p.Rpm, p.Trace, get);
         }
 
         private static double ExtractMultiTwoStroke(PhysicalObservation o, MultiTwoStrokePoint p, IReadOnlyDictionary<string, double?> m)
@@ -698,13 +791,14 @@ public static class PhysicalCalibrationService
             if (o.Cylinder is int cylinder)
             {
                 var member = p.Cylinders.Single(x => x.CylinderNumber == cylinder);
-                return Trace(o.AngleDeg.Value, 720, member.Trace, s => o.Observable switch
+                Func<CycleSample, double> get = s => o.Observable switch
                 {
                     "cylinder_pressure_pa" => s.PressurePa, "cylinder_temperature_k" or "temperature_k" => s.TemperatureK,
                     "intake_pressure_pa" => s.IntakePortPressurePa, "exhaust_pressure_pa" => s.ExhaustPortPressurePa,
                     "intake_lift_m" => s.IntakeLiftM, "exhaust_lift_m" => s.ExhaustLiftM,
                     _ => double.NaN
-                }, o.Id);
+                };
+                return Observe(o, 720, p.Rpm, member.Trace, get);
             }
             throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: angle-resolved multicylinder observation requires cylinder or manifold channel.");
         }
@@ -737,6 +831,39 @@ public static class PhysicalCalibrationService
                 if (!double.IsFinite(y0) || !double.IsFinite(y1)) throw new CalibrationEvaluationException("ObservableUnavailable", $"{id}: trace does not contain the requested observable.");
                 return b == a ? y0 : y0 + (x - a) / (b - a) * (y1 - y0);
             }
+        }
+
+        private sealed record PhaseValue(double AngleDeg, double Value);
+
+        private static double Observe<T>(PhysicalObservation observation, double phasePeriodDeg, int rpm,
+            IReadOnlyList<T> samples, Func<T, double> getValue)
+        {
+            if (observation.AngleDeg is not double phase) throw new CalibrationEvaluationException("ObservableUnavailable", $"{observation.Id}: phase observation has no phase coordinate.");
+            if (observation.SensorResponse is null) return Trace(phase, phasePeriodDeg, samples, getValue, observation.Id);
+            double periodSeconds = phasePeriodDeg / 360 * 60 / rpm;
+            var response = observation.SensorResponse;
+            response.Validate();
+            if (response.TimeConstantS > 20 * periodSeconds || response.DelayS > 20 * periodSeconds)
+                throw new CalibrationEvaluationException("OperatorDomain", $"{observation.Id}: instrument response time/delay exceeds the registered periodic reconstruction domain.");
+            var angleProperty = typeof(T).GetProperty("AngleDeg") ?? typeof(T).GetProperty("CrankAngleDeg")
+                ?? throw new CalibrationEvaluationException("TraceUnavailable", $"{observation.Id}: no phase coordinate in the source trace.");
+            double Angle(T s) => (double)(angleProperty.GetValue(s) ?? throw new InvalidDataException("Null trace phase."));
+            var sorted = samples.OrderBy(Angle).ToArray();
+            if (sorted.Length < 2) throw new CalibrationEvaluationException("TraceUnavailable", $"{observation.Id}: the sensor response requires a physical phase trace.");
+            if (Angle(sorted[^1]) >= phasePeriodDeg - 1e-10) sorted = sorted[..^1];
+            if (sorted.Length < 2 || Math.Abs(Angle(sorted[0])) > 1e-8) throw new CalibrationEvaluationException("TraceUnavailable", $"{observation.Id}: phase trace must span a full period from its declared zero.");
+            int cycles = Math.Clamp((int)Math.Ceiling(20 * response.TimeConstantS / periodSeconds) + 4, 8, 512);
+            int n = checked(cycles * sorted.Length); var time = new double[n]; var pressure = new double[n];
+            for (int cycle = 0; cycle < cycles; cycle++) for (int i = 0; i < sorted.Length; i++)
+            {
+                int k = cycle * sorted.Length + i;
+                time[k] = cycle * periodSeconds + Angle(sorted[i]) / phasePeriodDeg * periodSeconds;
+                pressure[k] = getValue(sorted[i]);
+                if (!double.IsFinite(pressure[k])) throw new CalibrationEvaluationException("ObservableUnavailable", $"{observation.Id}: transducer source channel is absent from the physical trace.");
+            }
+            var filtered = response.ApplyTimeSeries(time, pressure, response.Gain * pressure[0] + response.Offset);
+            var lastCycle = Enumerable.Range(0, sorted.Length).Select(i => new PhaseValue(Angle(sorted[i]), filtered[(cycles - 1) * sorted.Length + i])).ToArray();
+            return Trace(phase, phasePeriodDeg, lastCycle, s => s.Value, observation.Id);
         }
 
         private static IReadOnlyDictionary<string, double?> ToReadOnly(Dictionary<string, double?> values) => values;

@@ -35,6 +35,66 @@ if (args.Length == 4 && args[0] == "--generate-physical-synthetic")
     }
     catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
 }
+if (args.Length == 5 && args[0] == "--profile-physical")
+{
+    try
+    {
+        var grid = args[3].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var profile = PhysicalCalibrationService.Profile(args[1], args[2], grid,
+            progress: (i, value, best) => Console.WriteLine($"profile={i} fixed={value:G8} best={best:G8}"));
+        File.WriteAllText(args[4], JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"Physical profile complete: {profile.Parameter}; minimum={profile.BestValue:G8}; objective={profile.BestObjective:G8}; lowerOpen={profile.ProfileOpenAtLowerBound}; upperOpen={profile.ProfileOpenAtUpperBound}");
+        return 0;
+    }
+    catch (OperationCanceledException) { Console.Error.WriteLine("Physical profile cancelled; completed points remain available only in progress output."); return 130; }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+if (args.Length is 3 or 4 && args[0] == "--calibrate-acoustic")
+{
+    try
+    {
+        string input = Path.GetFullPath(args[1]);
+        double maxKa = args.Length == 4 ? double.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : .25;
+        var data = AcousticCalibrationCsv.Read(input, maxKa);
+        var result = SinglePoleAcousticCalibrator.Fit(data.Observations, data.SourceSha256, maximumKa: maxKa);
+        File.WriteAllText(args[2], JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+        var values = result.Fit.Parameters.ToDictionary(p => p.Name, p => p.Value);
+        Console.WriteLine($"Acoustic auxiliary calibration complete: data={result.DataClass}; beta={values["beta"]:G8}; delta={values["delta"]:G8}; objective={result.Fit.WeightedObjective:G8}; points={data.Observations.Count}; not engine calibration");
+        return 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+if (args.Length == 3 && args[0] == "--calibrate-cd-map")
+{
+    try
+    {
+        string input = Path.GetFullPath(args[1]);
+        var request = JsonSerializer.Deserialize<CdMapCalibrationRequest>(File.ReadAllText(input), new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidDataException("Cd map calibration request is empty.");
+        string actualHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(input)));
+        var result = CdMapCalibrator.Fit(request.Observations, actualHash, request.DataClass, request.Seed, request.MaximumEvaluations,
+            request.AdjacentLogSmoothnessSigma, request.LogCovarianceBlocks);
+        File.WriteAllText(args[2], JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"Cd map fit complete: nodes={result.Map.Nodes.Count}; observedCoverage={string.Join(",", result.CoverageByFaceDirection.Select(p => p.Key + ":" + p.Value.ToString("P0")))}; class={result.DataClass}");
+        return 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+if (args.Length == 3 && args[0] == "--calibrate-thermal")
+{
+    try
+    {
+        var request = JsonSerializer.Deserialize<ThermalCalibrationRequest>(File.ReadAllText(args[1]), new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidDataException("Thermal calibration request is empty.");
+        request = request with { SourceSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(args[1]))) };
+        var result = LumpedThermalCalibrator.Fit(request);
+        File.WriteAllText(args[2], JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"Thermal auxiliary calibration complete: objective={result.Fit.WeightedObjective:G8}; class={request.DataClass}; not engine calibration");
+        return 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
 
 if (args.Length == 2 && args[0] == "--calibrate-synthetic")
 {
@@ -86,7 +146,7 @@ if (args.Length == 4 && args[0] == "--calibrate-csv")
 
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --profile-physical campaña.json parámetro v1,v2,... perfil.json | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try

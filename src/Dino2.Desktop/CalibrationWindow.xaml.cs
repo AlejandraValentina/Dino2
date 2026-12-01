@@ -34,6 +34,7 @@ public partial class CalibrationWindow : Window
             Parameters.ItemsSource = null;
             ExportButton.IsEnabled = false;
             RunButton.IsEnabled = true;
+            ProfileButton.IsEnabled = false;
             CampaignInfo.Text = $"{problem.Name} · datos: {problem.DataClass} · observaciones: {problem.Observations.Count} · parámetros: {problem.Parameters.Count} · fuente: {problem.Source}";
             Status.Text = "Campaña validada. Revise procedencia, unidades, incertidumbres y parámetros antes del ajuste.";
         }
@@ -55,7 +56,7 @@ public partial class CalibrationWindow : Window
             new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true })
             ?? throw new InvalidDataException("El JSON no contiene una campaña física.");
         physicalResult = null; problem = null; result = null; Parameters.ItemsSource = null;
-        ExportButton.IsEnabled = false; RunButton.IsEnabled = true;
+        ExportButton.IsEnabled = false; RunButton.IsEnabled = true; ProfileButton.IsEnabled = false;
         CampaignInfo.Text = $"{physicalCampaign.Name} · solver: {physicalCampaign.SolverKind} · clase: {physicalCampaign.DataClass} · observaciones: {physicalCampaign.Observations.Count} · parámetros: {physicalCampaign.Parameters.Count} · fuente: {physicalCampaignPath}";
         Status.Text = "Campaña física cargada. El solver validará el proyecto, los bindings y los dominios al ejecutar.";
     }
@@ -125,6 +126,108 @@ public partial class CalibrationWindow : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => physicalCancellation?.Cancel();
 
+    private async void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        if (physicalCampaign is null || physicalCampaignPath is null || Parameters.SelectedItem is not ParameterRow row)
+        {
+            MessageBox.Show(this, "Ejecute una campaña y seleccione un parámetro libre en la tabla.", "Perfil físico", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var parameter = physicalCampaign.Parameters.SingleOrDefault(p => p.Name == row.Name);
+        if (parameter is null || parameter.IsFixed) { Status.Text = "Seleccione un parámetro libre para calcular el perfil."; return; }
+        var save = new SaveFileDialog { Filter = "Perfil de verosimilitud (*.json)|*.json", FileName = $"profile-{parameter.Name}.json" };
+        if (save.ShowDialog(this) != true) return;
+        var grid = Enumerable.Range(0, 9).Select(i => parameter.Lower + i * (parameter.Upper - parameter.Lower) / 8).ToArray();
+        physicalCancellation = new CancellationTokenSource();
+        RunButton.IsEnabled = false; ProfileButton.IsEnabled = false; CancelButton.IsEnabled = true; ExportButton.IsEnabled = false;
+        Status.Text = $"Perfilando {parameter.Name}; se reoptimizan los demás parámetros en cada punto…";
+        try
+        {
+            var profile = await Task.Run(() => PhysicalCalibrationService.Profile(physicalCampaignPath, parameter.Name, grid,
+                startsPerPoint: 2, maximumEvaluationsPerPoint: Math.Max(120, physicalCampaign.MaximumEvaluations / 3),
+                cancellation: physicalCancellation.Token, progress: (i, value, best) => Dispatcher.BeginInvoke(() =>
+                    Status.Text = $"Perfil {parameter.Name}: punto {i}/{grid.Length} · fijado {value:G6} · mínimo {best:G6}")));
+            File.WriteAllText(save.FileName, JsonSerializer.Serialize(profile, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+            Status.Text = $"Perfil físico guardado. Mínimo {profile.BestValue:G7}; intervalo {(profile.ProfileOpenAtLowerBound || profile.ProfileOpenAtUpperBound ? "abierto en una cota" : "cerrado en la rejilla")}; revise modos y puntos junto con la resolución de la malla.";
+        }
+        catch (OperationCanceledException) { Status.Text = "Perfil cancelado; la calibración original y sus resultados se conservan."; }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Falló el perfil físico", MessageBoxButton.OK, MessageBoxImage.Error); }
+        finally
+        {
+            physicalCancellation?.Dispose(); physicalCancellation = null;
+            RunButton.IsEnabled = true; ProfileButton.IsEnabled = true; CancelButton.IsEnabled = false;
+        }
+    }
+
+    private async void AcousticAux_Click(object sender, RoutedEventArgs e)
+    {
+        var open = new OpenFileDialog { Filter = "CSV acústico digitizado (*.csv)|*.csv" };
+        if (open.ShowDialog(this) != true) return;
+        var save = new SaveFileDialog { Filter = "Diagnóstico acústico (*.json)|*.json", FileName = "acoustic-auxiliary-fit.json" };
+        if (save.ShowDialog(this) != true) return;
+        await RunAuxiliaryAsync(async token =>
+        {
+            var data = AcousticCalibrationCsv.Read(open.FileName);
+            var fit = await Task.Run(() => SinglePoleAcousticCalibrator.Fit(data.Observations, data.SourceSha256, cancellation: token), token);
+            File.WriteAllText(save.FileName, JsonSerializer.Serialize(fit, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+            return $"Banco acústico {fit.DataClass} · β={fit.Fit.Parameters.Single(p => p.Name == "beta").Value:G6} · δ={fit.Fit.Parameters.Single(p => p.Name == "delta").Value:G6} · J={fit.Fit.WeightedObjective:G6}. Describe el banco auxiliar, no un motor.";
+        });
+    }
+
+    private async void ThermalAux_Click(object sender, RoutedEventArgs e)
+    {
+        var open = new OpenFileDialog { Filter = "Banco térmico JSON (*.json)|*.json" };
+        if (open.ShowDialog(this) != true) return;
+        var save = new SaveFileDialog { Filter = "Diagnóstico térmico (*.json)|*.json", FileName = "thermal-auxiliary-fit.json" };
+        if (save.ShowDialog(this) != true) return;
+        await RunAuxiliaryAsync(async token =>
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+            var request = JsonSerializer.Deserialize<ThermalCalibrationRequest>(File.ReadAllText(open.FileName), options)
+                ?? throw new InvalidDataException("Solicitud térmica vacía.");
+            request = request with { SourceSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(open.FileName))) };
+            var fit = await Task.Run(() => LumpedThermalCalibrator.Fit(request, token), token);
+            File.WriteAllText(save.FileName, JsonSerializer.Serialize(fit, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+            return $"Banco térmico {request.DataClass} · J={fit.Fit.WeightedObjective:G6} · {fit.Fit.Evaluations} evaluaciones. Resultado condicionado al modelo lumped; no es calibración de motor.";
+        });
+    }
+
+    private async void CdMapAux_Click(object sender, RoutedEventArgs e)
+    {
+        var open = new OpenFileDialog { Filter = "Solicitud de mapa Cd JSON (*.json)|*.json" };
+        if (open.ShowDialog(this) != true) return;
+        var save = new SaveFileDialog { Filter = "Mapa Cd y diagnóstico (*.json)|*.json", FileName = "cd-map-fit.json" };
+        if (save.ShowDialog(this) != true) return;
+        await RunAuxiliaryAsync(async token =>
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+            var request = JsonSerializer.Deserialize<CdMapCalibrationRequest>(File.ReadAllText(open.FileName), options)
+                ?? throw new InvalidDataException("Solicitud de mapa Cd vacía.");
+            string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(open.FileName)));
+            var fit = await Task.Run(() => CdMapCalibrator.Fit(request.Observations, hash, request.DataClass, request.Seed,
+                request.MaximumEvaluations, request.AdjacentLogSmoothnessSigma, request.LogCovarianceBlocks, token), token);
+            File.WriteAllText(save.FileName, JsonSerializer.Serialize(fit, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+            return $"Mapa Cd {fit.DataClass} · nodos {fit.Map.Nodes.Count} · cobertura observada {string.Join(", ", fit.CoverageByFaceDirection.Select(x => x.Key + " " + x.Value.ToString("P0")))}. Evalúe el dominio antes de usarlo en un solver.";
+        });
+    }
+
+    private async Task RunAuxiliaryAsync(Func<CancellationToken, Task<string>> operation)
+    {
+        physicalCancellation = new CancellationTokenSource();
+        RunButton.IsEnabled = false; ProfileButton.IsEnabled = false; CancelButton.IsEnabled = true; ExportButton.IsEnabled = false;
+        Status.Text = "Ejecutando banco auxiliar de identificación…";
+        try { Status.Text = await operation(physicalCancellation.Token); }
+        catch (OperationCanceledException) { Status.Text = "Banco auxiliar cancelado; no se publica un resultado parcial."; }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Falló el banco auxiliar", MessageBoxButton.OK, MessageBoxImage.Error); }
+        finally
+        {
+            physicalCancellation?.Dispose(); physicalCancellation = null;
+            RunButton.IsEnabled = physicalCampaign is not null || problem is not null;
+            ProfileButton.IsEnabled = physicalCampaign is not null && physicalResult is not null;
+            CancelButton.IsEnabled = false;
+        }
+    }
+
     private void DisplayPhysicalResult(PhysicalCalibrationResult value)
     {
         physicalResult = value;
@@ -133,6 +236,7 @@ public partial class CalibrationWindow : Window
             p.BoundaryActive ? "Indeterminado · cota activa" : p.Status switch { ParameterStatus.Fixed => "Fijado", ParameterStatus.Identified => "Estimado · identificado", ParameterStatus.PartiallyIdentified => "Parcialmente identificado", _ => "Indeterminado" },
             string.Join("; ", p.Correlations.Select(c => $"{c.Key}: {c.Value:+0.000;-0.000}")))).ToArray();
         ExportButton.IsEnabled = true;
+        ProfileButton.IsEnabled = true;
         Status.Text = $"Solver {value.SolverKind} · clase {value.Classification} · objetivo {fit.WeightedObjective:G6} · evaluaciones {fit.Evaluations} · ejecuciones físicas {value.SolverEvaluations}. Configuración: {value.CalibratedConfigurationPath}. Intervalos locales: aproximación gaussiana.";
     }
 

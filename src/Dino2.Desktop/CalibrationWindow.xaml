@@ -8,6 +8,10 @@
         <Button Content="Abrir campaña física…" Click="OpenPhysical_Click"/>
         <Button x:Name="RunButton" Content="Ajustar" Click="Run_Click" IsEnabled="False" Background="#176B8C" Foreground="White"/>
         <Button x:Name="CancelButton" Content="Cancelar" Click="Cancel_Click" IsEnabled="False"/>
+        <Button x:Name="ProfileButton" Content="Perfil físico del parámetro seleccionado…" Click="Profile_Click" IsEnabled="False"/>
+        <Button x:Name="AcousticAuxButton" Content="Banco acústico auxiliar CSV…" Click="AcousticAux_Click"/>
+        <Button x:Name="ThermalAuxButton" Content="Banco térmico auxiliar JSON…" Click="ThermalAux_Click"/>
+        <Button x:Name="CdMapAuxButton" Content="Mapa Cd auxiliar JSON…" Click="CdMapAux_Click"/>
         <Button x:Name="ExportButton" Content="Exportar diagnóstico…" Click="Export_Click" IsEnabled="False"/>
       </WrapPanel>
       <Border Background="#FFF3CF" Padding="10" Margin="0,0,0,10">

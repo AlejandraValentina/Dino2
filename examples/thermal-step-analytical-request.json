@@ -1,0 +1,142 @@
+{
+  "name": "thermal-step-analytical-reference",
+  "initialWallTemperatureK": 300.0,
+  "steps": [
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 10849.446344300379
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 9006.453481253546
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 7698.408471776744
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 6770.037135607502
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 6111.135238825367
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 5643.486473004418
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 5311.577627026141
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 500.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": 5076.008776875872
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -5940.630107887111
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -4216.300410910444
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -2992.475348943473
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -2123.8782442688134
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -1507.400486380278
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -1069.8618117451283
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -759.3232897112225
+    },
+    {
+      "durationS": 2.0,
+      "gasTemperatureK": 300.0,
+      "ambientTemperatureK": 300.0,
+      "measuredHeatJ": -538.9218046369791
+    }
+  ],
+  "temperatureStandardUncertaintyK": 0.05,
+  "heatStandardUncertaintyJ": 0.1,
+  "initial": {
+    "gasConductanceWPerK": 24.0,
+    "ambientConductanceWPerK": 24.0,
+    "wallCapacityJPerK": 350.0
+  },
+  "lower": {
+    "gasConductanceWPerK": 5.0,
+    "ambientConductanceWPerK": 5.0,
+    "wallCapacityJPerK": 50.0
+  },
+  "upper": {
+    "gasConductanceWPerK": 100.0,
+    "ambientConductanceWPerK": 100.0,
+    "wallCapacityJPerK": 1000.0
+  },
+  "seed": 16016,
+  "starts": 4,
+  "maximumEvaluations": 5000,
+  "dataClass": "analytical",
+  "source": "closed-form lumped wall step, heating followed by cooling; reference parameters 30 W/K, 18 W/K, 280 J/K",
+  "measuredWallTemperaturesK": [
+    336.2825505388593,
+    362.0337132888796,
+    380.3103331276038,
+    393.28197390250386,
+    402.48846098150597,
+    409.02266939867405,
+    413.66025583882345,
+    416.95173456382844,
+    383.0052768044735,
+    358.912131599271,
+    341.8122724624511,
+    329.6758253523436,
+    321.06210828731344,
+    314.9486122201984,
+    310.60962199327713,
+    307.530068823923
+  ]
+}
