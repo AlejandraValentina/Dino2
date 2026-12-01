@@ -1,0 +1,7 @@
+condition,observable,measured,sigma,feature_gain,feature_offset
+bench-1,response,-0.35,0.02,0,1
+bench-2,response,1.25,0.02,1,0
+bench-3,response,0.90,0.02,1,1
+bench-4,response,2.85,0.02,2,-1
+bench-5,response,-1.95,0.02,-1,2
+bench-6,response,0.80,0.02,0.5,-0.5

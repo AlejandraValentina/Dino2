@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Dino2.Core;
 using Dino2.Storage;
+using Dino2.Core.Calibration;
 using Microsoft.Win32;
 
 namespace Dino2.Desktop;
@@ -108,6 +109,8 @@ public partial class MainWindow : Window
         ExportButton.IsEnabled = true;
         Status.Text = $"{result.Points.Count} regímenes calculados · {OttoCycle.ModelId}. Pase el cursor por las curvas para inspeccionar valores.";
     });
+
+    private void Calibration_Click(object sender, RoutedEventArgs e) => new CalibrationWindow { Owner = this }.ShowDialog();
 
     internal void SaveTo(string path)
     {

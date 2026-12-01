@@ -9,6 +9,7 @@
         <Button x:Name="OpenButton" Content="Abrir…" Click="Open_Click"/>
         <Button x:Name="SaveButton" Content="Guardar como…" Click="Save_Click"/>
         <Button x:Name="CalculateButton" Content="Calcular" Click="Calculate_Click" Background="#176B8C" Foreground="White"/>
+        <Button Content="Calibración…" Click="Calibration_Click"/>
         <Button x:Name="ExportButton" Content="Exportar CSV…" Click="Export_Click" IsEnabled="False"/>
       </WrapPanel>
       <Border Background="#FFF3CF" Padding="12" Margin="0,0,0,14">

@@ -1,0 +1,30 @@
+<Window x:Class="Dino2.Desktop.CalibrationWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dino2 · Calibración experimental" Width="1050" Height="700" MinWidth="760" MinHeight="480" WindowStartupLocation="CenterOwner" Background="#F2F5F8" FontFamily="Segoe UI" FontSize="14">
+  <DockPanel Margin="16">
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="Calibración · identificación por observables" FontSize="23" FontWeight="SemiBold" Foreground="#142F43" Margin="0,0,0,10"/>
+      <WrapPanel Margin="0,0,0,10">
+        <Button Content="Abrir campaña JSON…" Click="Open_Click"/>
+        <Button x:Name="RunButton" Content="Ajustar" Click="Run_Click" IsEnabled="False" Background="#176B8C" Foreground="White"/>
+        <Button x:Name="ExportButton" Content="Exportar diagnóstico…" Click="Export_Click" IsEnabled="False"/>
+      </WrapPanel>
+      <Border Background="#FFF3CF" Padding="10" Margin="0,0,0,10">
+        <TextBlock Text="El importador valida las clases de procedencia. El evaluador incluido es lineal por características; requiere una tabla exportada por el solver y no ajusta todavía cierres físicos de Dino2." TextWrapping="Wrap"/>
+      </Border>
+      <TextBlock x:Name="CampaignInfo" Text="Ninguna campaña cargada." TextWrapping="Wrap" Margin="0,0,0,10"/>
+    </StackPanel>
+    <Border DockPanel.Dock="Bottom" Background="#E1EAF0" Padding="10" Margin="0,10,0,0">
+      <TextBlock x:Name="Status" Text="Abra un proyecto de campaña reproducible." TextWrapping="Wrap"/>
+    </Border>
+    <DataGrid x:Name="Parameters" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" RowHeight="32" ColumnHeaderHeight="34" Background="White">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Parámetro" Binding="{Binding Name}" Width="*" MinWidth="140"/>
+        <DataGridTextColumn Header="Origen" Binding="{Binding InputClass}" Width="*" MinWidth="180"/>
+        <DataGridTextColumn Header="Estimación" Binding="{Binding Value, StringFormat=G8}" Width="*" MinWidth="130"/>
+        <DataGridTextColumn Header="±95 % (local)" Binding="{Binding StandardUncertainty95, StringFormat=G5}" Width="*" MinWidth="130"/>
+        <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="*" MinWidth="170"/>
+        <DataGridTextColumn Header="Correlaciones" Binding="{Binding CorrelationText}" Width="2*" MinWidth="200"/>
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</Window>

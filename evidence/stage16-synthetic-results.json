@@ -1,0 +1,1010 @@
+{
+  "stage": 16,
+  "classification": "synthetic-method-verification-only",
+  "results": [
+    {
+      "Name": "synthetic-well-conditioned",
+      "DataClass": "synthetic",
+      "Evaluations": 1455,
+      "Starts": 8,
+      "Seed": 31,
+      "WeightedObjective": 8.39766470243736E-11,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1.2500000127619701,
+          "StandardUncertainty95": 0.01628659980883073,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "offset": 0.4482758620678633
+          }
+        },
+        {
+          "Name": "offset",
+          "Value": -0.3500000613839225,
+          "StandardUncertainty95": 0.01628659980882372,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "gain": 0.4482758620678633
+          }
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        0.6172133998492192
+      ],
+      "JointCovariance": [
+        [
+          6.904761904753364E-05,
+          3.0952380952253234E-05
+        ],
+        [
+          3.0952380952253234E-05,
+          6.904761904747418E-05
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [],
+      "Residuals": [
+        {
+          "Condition": "bench-1",
+          "Observable": "response",
+          "Measured": -0.35,
+          "Predicted": -0.3500000613839225,
+          "Residual": -6.138392250054636E-08,
+          "WhitenedResidual": -3.069196125027318E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-2",
+          "Observable": "response",
+          "Measured": 1.25,
+          "Predicted": 1.2500000127619701,
+          "Residual": 1.2761970147323609E-08,
+          "WhitenedResidual": 6.380985073661805E-07,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-3",
+          "Observable": "response",
+          "Measured": 0.9,
+          "Predicted": 0.8999999513780477,
+          "Residual": -4.862195235322275E-08,
+          "WhitenedResidual": -2.4310976176611376E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-4",
+          "Observable": "response",
+          "Measured": 2.85,
+          "Predicted": 2.8500000869078628,
+          "Residual": 8.690786268417128E-08,
+          "WhitenedResidual": 4.345393134208564E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-5",
+          "Observable": "response",
+          "Measured": -1.95,
+          "Predicted": -1.950000135529815,
+          "Residual": -1.3552981514841633E-07,
+          "WhitenedResidual": -6.776490757420817E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-6",
+          "Observable": "response",
+          "Measured": 0.8,
+          "Predicted": 0.8000000370729463,
+          "Residual": 3.7072946268423834E-08,
+          "WhitenedResidual": 1.8536473134211917E-06,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-correlated",
+      "DataClass": "synthetic",
+      "Evaluations": 1064,
+      "Starts": 8,
+      "Seed": 32,
+      "WeightedObjective": 1.4037206069434868E-09,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1.252240788090953,
+          "StandardUncertainty95": 3292.4728858394938,
+          "InputClass": "estimated",
+          "Status": 3,
+          "BoundaryActive": false,
+          "Correlations": {
+            "offset": -0.9999999999992213
+          }
+        },
+        {
+          "Name": "offset",
+          "Value": -0.00224070663535203,
+          "StandardUncertainty95": 3292.4685441165243,
+          "InputClass": "estimated",
+          "Status": 3,
+          "BoundaryActive": false,
+          "Correlations": {
+            "gain": -0.9999999999992213
+          }
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        6.240410631210412E-07
+      ],
+      "JointCovariance": [
+        [
+          2821839.2607216383,
+          -2821835.5396123095
+        ],
+        [
+          -2821835.5396123095,
+          2821831.818512283
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [
+        {
+          "WeightedObjective": 1.2889483468548574E-07,
+          "Parameters": {
+            "gain": 0.6499992847442627,
+            "offset": 0.6
+          }
+        },
+        {
+          "WeightedObjective": 5.231535780606561E-09,
+          "Parameters": {
+            "gain": 1.1318735240085653,
+            "offset": 0.11812635569879015
+          }
+        },
+        {
+          "WeightedObjective": 1.54487211615951E-08,
+          "Parameters": {
+            "gain": 1.4566659668108766,
+            "offset": -0.2066657313309781
+          }
+        },
+        {
+          "WeightedObjective": 6.970111695693173E-08,
+          "Parameters": {
+            "gain": 0.8079339707075455,
+            "offset": 0.44206549054906175
+          }
+        },
+        {
+          "WeightedObjective": 4.021778451404266E-08,
+          "Parameters": {
+            "gain": 0.9221482811677248,
+            "offset": 0.32785118985222406
+          }
+        },
+        {
+          "WeightedObjective": 4.6394502833202585E-09,
+          "Parameters": {
+            "gain": 1.1356130195605014,
+            "offset": 0.11438682634122044
+          }
+        },
+        {
+          "WeightedObjective": 8.852394920022353E-08,
+          "Parameters": {
+            "gain": 0.7541818421375395,
+            "offset": 0.4958174255590566
+          }
+        }
+      ],
+      "Residuals": [
+        {
+          "Condition": "c0",
+          "Observable": "response",
+          "Measured": 1.25,
+          "Predicted": 1.250000081455601,
+          "Residual": 8.14556009309797E-08,
+          "WhitenedResidual": 4.072780046548985E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "c1",
+          "Observable": "response",
+          "Measured": 2.5,
+          "Predicted": 2.5000001405041354,
+          "Residual": 1.405041354374248E-07,
+          "WhitenedResidual": 7.02520677187124E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "c2",
+          "Observable": "response",
+          "Measured": 3.75,
+          "Predicted": 3.750000244366803,
+          "Residual": 2.443668027929391E-07,
+          "WhitenedResidual": 1.2218340139646955E-05,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "c3",
+          "Observable": "response",
+          "Measured": 5,
+          "Predicted": 5.000000303415337,
+          "Residual": 3.034153372993842E-07,
+          "WhitenedResidual": 1.517076686496921E-05,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "c4",
+          "Observable": "response",
+          "Measured": 6.25,
+          "Predicted": 6.250000407278005,
+          "Residual": 4.072780050989877E-07,
+          "WhitenedResidual": 2.0363900254949385E-05,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "c5",
+          "Observable": "response",
+          "Measured": 7.5,
+          "Predicted": 7.500000466326539,
+          "Residual": 4.663265391613436E-07,
+          "WhitenedResidual": 2.331632695806718E-05,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-unidentifiable",
+      "DataClass": "synthetic",
+      "Evaluations": 1069,
+      "Starts": 8,
+      "Seed": 33,
+      "WeightedObjective": 0,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1.9,
+          "StandardUncertainty95": null,
+          "InputClass": "estimated",
+          "Status": 3,
+          "BoundaryActive": false,
+          "Correlations": {}
+        },
+        {
+          "Name": "offset",
+          "Value": 0.6,
+          "StandardUncertainty95": null,
+          "InputClass": "estimated",
+          "Status": 3,
+          "BoundaryActive": false,
+          "Correlations": {}
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        0
+      ],
+      "JointCovariance": null,
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [
+        {
+          "WeightedObjective": 3.450371606508115E-11,
+          "Parameters": {
+            "gain": 1.9642059803009033,
+            "offset": 0.5357941371788244
+          }
+        },
+        {
+          "WeightedObjective": 1.551113662741149E-11,
+          "Parameters": {
+            "gain": 1.5846984211933701,
+            "offset": 0.9153016575749904
+          }
+        },
+        {
+          "WeightedObjective": 3.2266978913133915E-11,
+          "Parameters": {
+            "gain": 1.1299930192403844,
+            "offset": 1.3700070943676768
+          }
+        },
+        {
+          "WeightedObjective": 3.021793705343805E-12,
+          "Parameters": {
+            "gain": 1.2155638702602123,
+            "offset": 1.2844360949731732
+          }
+        },
+        {
+          "WeightedObjective": 2.3656874721245E-13,
+          "Parameters": {
+            "gain": 1.9614338874816895,
+            "offset": 0.5385661027906439
+          }
+        },
+        {
+          "WeightedObjective": 3.1532081484905034E-12,
+          "Parameters": {
+            "gain": 1.5109191694701374,
+            "offset": 0.9890807950153127
+          }
+        },
+        {
+          "WeightedObjective": 2.7789898450017635E-12,
+          "Parameters": {
+            "gain": 1.706893882490501,
+            "offset": 0.7931061508501043
+          }
+        }
+      ],
+      "Residuals": [
+        {
+          "Condition": "same-direction",
+          "Observable": "response",
+          "Measured": 2.5,
+          "Predicted": 2.5,
+          "Residual": 0,
+          "WhitenedResidual": 0,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-incomplete",
+      "DataClass": "synthetic",
+      "Evaluations": 1240,
+      "Starts": 8,
+      "Seed": 34,
+      "WeightedObjective": 2.3459567630723538E-11,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1.2500000932032527,
+          "StandardUncertainty95": 0.0392,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "offset": 0
+          }
+        },
+        {
+          "Name": "offset",
+          "Value": -0.3499999735996071,
+          "StandardUncertainty95": 0.0392,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "gain": 0
+          }
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        1
+      ],
+      "JointCovariance": [
+        [
+          0.0004,
+          0
+        ],
+        [
+          0,
+          0.0004
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [],
+      "Residuals": [
+        {
+          "Condition": "bench-1",
+          "Observable": "response",
+          "Measured": -0.35,
+          "Predicted": -0.3499999735996071,
+          "Residual": 2.640039287182816E-08,
+          "WhitenedResidual": 1.320019643591408E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-2",
+          "Observable": "response",
+          "Measured": 1.25,
+          "Predicted": 1.2500000932032527,
+          "Residual": 9.320325267125895E-08,
+          "WhitenedResidual": 4.6601626335629476E-06,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-noise",
+      "DataClass": "synthetic",
+      "Evaluations": 1483,
+      "Starts": 8,
+      "Seed": 35,
+      "WeightedObjective": 0.4107142858014986,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1.2482142102814948,
+          "StandardUncertainty95": 0.01628659980883073,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "offset": 0.4482758620678633
+          }
+        },
+        {
+          "Name": "offset",
+          "Value": -0.34321430324745394,
+          "StandardUncertainty95": 0.01628659980882372,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "gain": 0.4482758620678633
+          }
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        0.6172133998492192
+      ],
+      "JointCovariance": [
+        [
+          6.904761904753364E-05,
+          3.0952380952253234E-05
+        ],
+        [
+          3.0952380952253234E-05,
+          6.904761904747418E-05
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [],
+      "Residuals": [
+        {
+          "Condition": "bench-1",
+          "Observable": "response",
+          "Measured": -0.33999999999999997,
+          "Predicted": -0.34321430324745394,
+          "Residual": -0.0032143032474539757,
+          "WhitenedResidual": -0.16071516237269878,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-2",
+          "Observable": "response",
+          "Measured": 1.24,
+          "Predicted": 1.2482142102814948,
+          "Residual": 0.008214210281494827,
+          "WhitenedResidual": 0.41071051407474135,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-3",
+          "Observable": "response",
+          "Measured": 0.91,
+          "Predicted": 0.9049999070340409,
+          "Residual": -0.0050000929659591575,
+          "WhitenedResidual": -0.2500046482979579,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-4",
+          "Observable": "response",
+          "Measured": 2.8400000000000003,
+          "Predicted": 2.8396427238104436,
+          "Residual": -0.00035727618955672114,
+          "WhitenedResidual": -0.017863809477836057,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-5",
+          "Observable": "response",
+          "Measured": -1.94,
+          "Predicted": -1.9346428167764027,
+          "Residual": 0.005357183223597239,
+          "WhitenedResidual": 0.26785916117986197,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-6",
+          "Observable": "response",
+          "Measured": 0.79,
+          "Predicted": 0.7957142567644744,
+          "Residual": 0.005714256764474346,
+          "WhitenedResidual": 0.2857128382237173,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-well-conditioned",
+      "DataClass": "synthetic",
+      "Evaluations": 2171,
+      "Starts": 12,
+      "Seed": 36,
+      "WeightedObjective": 8.07023337712244E-11,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1.2500000265455342,
+          "StandardUncertainty95": 0.01628659980884159,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "offset": 0.4482758620690514
+          }
+        },
+        {
+          "Name": "offset",
+          "Value": -0.3499999257345776,
+          "StandardUncertainty95": 0.016286599808822105,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "gain": 0.4482758620690514
+          }
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        0.6172133998483014
+      ],
+      "JointCovariance": [
+        [
+          6.904761904762569E-05,
+          3.095238095235283E-05
+        ],
+        [
+          3.095238095235283E-05,
+          6.904761904746049E-05
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [],
+      "Residuals": [
+        {
+          "Condition": "bench-1",
+          "Observable": "response",
+          "Measured": -0.35,
+          "Predicted": -0.3499999257345776,
+          "Residual": 7.426542236732558E-08,
+          "WhitenedResidual": 3.713271118366279E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-2",
+          "Observable": "response",
+          "Measured": 1.25,
+          "Predicted": 1.2500000265455342,
+          "Residual": 2.654553421521655E-08,
+          "WhitenedResidual": 1.3272767107608274E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-3",
+          "Observable": "response",
+          "Measured": 0.9,
+          "Predicted": 0.9000001008109566,
+          "Residual": 1.0081095658254213E-07,
+          "WhitenedResidual": 5.040547829127107E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-4",
+          "Observable": "response",
+          "Measured": 2.85,
+          "Predicted": 2.849999978825646,
+          "Residual": -2.1174354269959395E-08,
+          "WhitenedResidual": -1.0587177134979697E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-5",
+          "Observable": "response",
+          "Measured": -1.95,
+          "Predicted": -1.9499998780146894,
+          "Residual": 1.2198531051943462E-07,
+          "WhitenedResidual": 6.099265525971731E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-6",
+          "Observable": "response",
+          "Measured": 0.8,
+          "Predicted": 0.7999999761400559,
+          "Residual": -2.385994413156567E-08,
+          "WhitenedResidual": -1.1929972065782835E-06,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-bounds",
+      "DataClass": "synthetic",
+      "Evaluations": 870,
+      "Starts": 8,
+      "Seed": 37,
+      "WeightedObjective": 905.1724137931049,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1,
+          "StandardUncertainty95": 0.016286599808726328,
+          "InputClass": "estimated",
+          "Status": 3,
+          "BoundaryActive": true,
+          "Correlations": {
+            "offset": 0.4482758620707675
+          }
+        },
+        {
+          "Name": "offset",
+          "Value": -0.46206895731555875,
+          "StandardUncertainty95": 0.016286599808850256,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "gain": 0.4482758620707675
+          }
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        0.6172133998469758
+      ],
+      "JointCovariance": [
+        [
+          6.904761904664842E-05,
+          3.095238095230578E-05
+        ],
+        [
+          3.095238095230578E-05,
+          6.904761904769917E-05
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [],
+      "Residuals": [
+        {
+          "Condition": "bench-1",
+          "Observable": "response",
+          "Measured": -0.35,
+          "Predicted": -0.46206895731555875,
+          "Residual": -0.11206895731555877,
+          "WhitenedResidual": -5.603447865777938,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-2",
+          "Observable": "response",
+          "Measured": 1.25,
+          "Predicted": 1,
+          "Residual": -0.25,
+          "WhitenedResidual": -12.5,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-3",
+          "Observable": "response",
+          "Measured": 0.9,
+          "Predicted": 0.5379310426844413,
+          "Residual": -0.36206895731555877,
+          "WhitenedResidual": -18.103447865777937,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-4",
+          "Observable": "response",
+          "Measured": 2.85,
+          "Predicted": 2.4620689573155587,
+          "Residual": -0.38793104268444134,
+          "WhitenedResidual": -19.396552134222066,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-5",
+          "Observable": "response",
+          "Measured": -1.95,
+          "Predicted": -1.9241379146311175,
+          "Residual": 0.02586208536888246,
+          "WhitenedResidual": 1.293104268444123,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-6",
+          "Observable": "response",
+          "Measured": 0.8,
+          "Predicted": 0.7310344786577794,
+          "Residual": -0.06896552134222067,
+          "WhitenedResidual": -3.4482760671110335,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-well-conditioned",
+      "DataClass": "synthetic",
+      "Evaluations": 2,
+      "Starts": 1,
+      "Seed": 38,
+      "WeightedObjective": 12449.999999999998,
+      "BudgetExhausted": true,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 0.4,
+          "StandardUncertainty95": 0.016286599808838332,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "offset": 0.4482758620686949
+          }
+        },
+        {
+          "Name": "offset",
+          "Value": -0.4,
+          "StandardUncertainty95": 0.016286599808840674,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {
+            "gain": 0.4482758620686949
+          }
+        }
+      ],
+      "SingularValuesRelative": [
+        1,
+        0.6172133998485767
+      ],
+      "JointCovariance": [
+        [
+          6.904761904759809E-05,
+          3.095238095235732E-05
+        ],
+        [
+          3.095238095235732E-05,
+          6.904761904761793E-05
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [],
+      "Residuals": [
+        {
+          "Condition": "bench-1",
+          "Observable": "response",
+          "Measured": -0.35,
+          "Predicted": -0.4,
+          "Residual": -0.050000000000000044,
+          "WhitenedResidual": -2.500000000000002,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-2",
+          "Observable": "response",
+          "Measured": 1.25,
+          "Predicted": 0.4,
+          "Residual": -0.85,
+          "WhitenedResidual": -42.5,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-3",
+          "Observable": "response",
+          "Measured": 0.9,
+          "Predicted": 0,
+          "Residual": -0.9,
+          "WhitenedResidual": -45,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-4",
+          "Observable": "response",
+          "Measured": 2.85,
+          "Predicted": 1.2000000000000002,
+          "Residual": -1.65,
+          "WhitenedResidual": -82.5,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-5",
+          "Observable": "response",
+          "Measured": -1.95,
+          "Predicted": -1.2000000000000002,
+          "Residual": 0.7499999999999998,
+          "WhitenedResidual": 37.499999999999986,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-6",
+          "Observable": "response",
+          "Measured": 0.8,
+          "Predicted": 0.4,
+          "Residual": -0.4,
+          "WhitenedResidual": -20,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-fixed",
+      "DataClass": "synthetic",
+      "Evaluations": 534,
+      "Starts": 8,
+      "Seed": 39,
+      "WeightedObjective": 1.2181890687055873E-11,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "gain",
+          "Value": 1.25,
+          "StandardUncertainty95": 0,
+          "InputClass": "fixed",
+          "Status": 0,
+          "BoundaryActive": false,
+          "Correlations": {}
+        },
+        {
+          "Name": "offset",
+          "Value": -0.34999997407502526,
+          "StandardUncertainty95": 0.01455851451306345,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {}
+        }
+      ],
+      "SingularValuesRelative": [
+        1
+      ],
+      "JointCovariance": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          5.517241379297144E-05
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [],
+      "Residuals": [
+        {
+          "Condition": "bench-1",
+          "Observable": "response",
+          "Measured": -0.35,
+          "Predicted": -0.34999997407502526,
+          "Residual": 2.592497472253541E-08,
+          "WhitenedResidual": 1.2962487361267705E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-2",
+          "Observable": "response",
+          "Measured": 1.25,
+          "Predicted": 1.25,
+          "Residual": 0,
+          "WhitenedResidual": 0,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-3",
+          "Observable": "response",
+          "Measured": 0.9,
+          "Predicted": 0.9000000259249747,
+          "Residual": 2.592497472253541E-08,
+          "WhitenedResidual": 1.2962487361267705E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-4",
+          "Observable": "response",
+          "Measured": 2.85,
+          "Predicted": 2.8499999740750255,
+          "Residual": -2.5924974611513107E-08,
+          "WhitenedResidual": -1.2962487305756554E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-5",
+          "Observable": "response",
+          "Measured": -1.95,
+          "Predicted": -1.9499999481500505,
+          "Residual": 5.184994944507082E-08,
+          "WhitenedResidual": 2.592497472253541E-06,
+          "State": "Evaluated"
+        },
+        {
+          "Condition": "bench-6",
+          "Observable": "response",
+          "Measured": 0.8,
+          "Predicted": 0.7999999870375126,
+          "Residual": -1.2962487416778856E-08,
+          "WhitenedResidual": -6.481243708389428E-07,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    },
+    {
+      "Name": "synthetic-multiple-solutions",
+      "DataClass": "synthetic",
+      "Evaluations": 794,
+      "Starts": 12,
+      "Seed": 40,
+      "WeightedObjective": 7.016854117603816E-13,
+      "BudgetExhausted": false,
+      "Parameters": [
+        {
+          "Name": "signed_root",
+          "Value": 0.9999999958116668,
+          "StandardUncertainty95": 0.0098000000410523,
+          "InputClass": "estimated",
+          "Status": 1,
+          "BoundaryActive": false,
+          "Correlations": {}
+        }
+      ],
+      "SingularValuesRelative": [
+        1
+      ],
+      "JointCovariance": [
+        [
+          2.5000000209450514E-05
+        ]
+      ],
+      "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "AlternativeSolutions": [
+        {
+          "WeightedObjective": 1.1460603870622885E-09,
+          "Parameters": {
+            "signed_root": -0.9999998307324174
+          }
+        }
+      ],
+      "Residuals": [
+        {
+          "Condition": "positive target",
+          "Observable": "squared response",
+          "Measured": 1,
+          "Predicted": 0.9999999916233335,
+          "Residual": -8.376666471576755E-09,
+          "WhitenedResidual": -8.376666471576755E-07,
+          "State": "Evaluated"
+        }
+      ],
+      "InputSha256": null
+    }
+  ]
+}

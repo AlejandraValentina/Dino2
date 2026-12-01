@@ -1,0 +1,12 @@
+{
+  "name": "synthetic-feature-example-v1",
+  "dataClass": "synthetic",
+  "source": "synthetic fixture",
+  "seed": 1601,
+  "starts": 8,
+  "maximumEvaluations": 20000,
+  "parameters": [
+    { "name": "gain", "initial": 0.4, "lower": 0.0, "upper": 2.0 },
+    { "name": "offset", "initial": -0.4, "lower": -2.0, "upper": 2.0 }
+  ]
+}

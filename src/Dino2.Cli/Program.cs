@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 using Dino2.Core;
 using Dino2.Storage;
 using Dino2.Core.FourStroke;
@@ -6,10 +7,59 @@ using Dino2.Core.TwoStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.Multicylinder;
+using Dino2.Core.Calibration;
+
+if (args.Length == 2 && args[0] == "--calibrate-synthetic")
+{
+    try
+    {
+        var results = CalibrationExamples.VerifySyntheticBanks();
+        File.WriteAllText(args[1], JsonSerializer.Serialize(new { stage = 16, classification = "synthetic-method-verification-only", results }, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"Synthetic calibration banks passed: {results.Count}; output={args[1]}");
+        return 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+if (args.Length == 3 && args[0] == "--calibrate")
+{
+    try
+    {
+        var input = Path.GetFullPath(args[1]);
+        var problem = JsonSerializer.Deserialize<CalibrationProblem>(File.ReadAllText(input), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidDataException("Calibration problem JSON is empty.");
+        problem = problem with { Source = input, SourceSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(input))) };
+        var result = CalibrationEngine.Run(problem);
+        CalibrationEngine.SaveResult(args[2], result);
+        Console.WriteLine($"Calibration complete: {result.Name}; data={result.DataClass}; objective={result.WeightedObjective:G6}; evaluations={result.Evaluations}; budgetExhausted={result.BudgetExhausted}");
+        return result.BudgetExhausted ? 3 : 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+if (args.Length == 4 && args[0] == "--calibrate-csv")
+{
+    try
+    {
+        var designPath = Path.GetFullPath(args[1]);
+        var definition = JsonSerializer.Deserialize<CalibrationCampaignDefinition>(File.ReadAllText(designPath), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidDataException("Calibration design JSON is empty.");
+        var dataPath = Path.GetFullPath(args[2]);
+        byte[] designBytes = File.ReadAllBytes(designPath), dataBytes = File.ReadAllBytes(dataPath);
+        byte[] combined = new byte[designBytes.Length + dataBytes.Length];
+        Buffer.BlockCopy(designBytes, 0, combined, 0, designBytes.Length);
+        Buffer.BlockCopy(dataBytes, 0, combined, designBytes.Length, dataBytes.Length);
+        var problem = CalibrationObservationSet.ReadCsv(dataPath, definition.Name, definition.Parameters, definition.DataClass, dataPath)
+            with { Source = $"{designPath};{dataPath}", SourceSha256 = Convert.ToHexString(SHA256.HashData(combined)) };
+        var result = CalibrationEngine.Run(problem, definition.Seed, definition.Starts, definition.MaximumEvaluations);
+        CalibrationEngine.SaveResult(args[3], result);
+        Console.WriteLine($"Calibration complete: {result.Name}; data={result.DataClass}; objective={result.WeightedObjective:G6}; evaluations={result.Evaluations}; budgetExhausted={result.BudgetExhausted}");
+        return result.BudgetExhausted ? 3 : 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
 
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try
