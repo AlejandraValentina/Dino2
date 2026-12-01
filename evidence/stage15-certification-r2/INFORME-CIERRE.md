@@ -37,7 +37,7 @@ El CSV nombra explícitamente ambas parejas. El test regresivo verifica la fila 
 - Recorridos portables desde extracción nueva: [`portable-smokes-reviewed.log`](portable-smokes-reviewed.log).
 - Contraejemplo histórico A/B extraído: [`historical-ab-smoke.log`](historical-ab-smoke.log).
 - Contadores CLI: [`cli-budget-counters-280000.log`](cli-budget-counters-280000.log) y [`cli-budget-counters.log`](cli-budget-counters.log).
-- ZIP autocontenido Windows x64: `artifacts/Dino2-stage15b-r2-win-x64.zip`.
+- ZIP autocontenido Windows x64: `artifacts/Dino2-stage15b-r2-win-x64.zip`. El ZIP anterior `Dino2-stage15b-final-win-x64.zip` sigue intacto, SHA-256 `B6EB7C1ADA1D9BF0C995E834D1C5FDE611478914E1BA0A9DA6740482261BAC74`; su PE informa ProductVersion `1.0.0+b109de89490fc415307edcb7c4fefd619feb7d11`. No se reutilizó su evidencia para certificar r2.
 - Extracción probada: `artifacts/stage15b-r2-extracted/` (479 archivos del ZIP; se añadió allí aparte el fixture de prueba histórico).
 - Ejecutable y `coreclr.dll`: PE AMD64 (`0x8664`); la prueba observó `coreclr.dll` cargado desde esa extracción.
 - SHA-256 ZIP: `3EF3909F9E2A197BC68BA0BE6B8E475706469D629044DECAD0CD2C607A2651A5`.
