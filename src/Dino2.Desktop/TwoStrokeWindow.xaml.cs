@@ -371,7 +371,7 @@ public partial class TwoStrokeWindow : Window
         ClearResolution();
         dirty = true;
         Render();
-        ShowStatus("Curva original A conservada.");
+        ShowStatus(TwoStrokeFiles.IsScientificallyCurrent(curve) ? "Curva original A conservada." : "Referencia A histórica conservada para inspección. Recalculá A antes de comparar.");
     }
 
     private void Return_Click(object sender, RoutedEventArgs e)
@@ -594,7 +594,7 @@ public partial class TwoStrokeWindow : Window
 
     private void Render()
     {
-        KeepButton.IsEnabled = curve is not null && TwoStrokeFiles.IsScientificallyCurrent(curve);
+        KeepButton.IsEnabled = curve is not null;
         ExportButton.IsEnabled = curve is not null;
         RecalculateOriginalButton.IsEnabled = original is not null && baseline is not null && !TwoStrokeFiles.IsScientificallyCurrent(baseline) && operation is null;
         RemoveOriginalButton.IsEnabled = original is not null;

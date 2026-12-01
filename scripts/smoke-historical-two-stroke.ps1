@@ -122,29 +122,38 @@ try {
     $oldRow = (Get-Content -LiteralPath $old | Where-Object { $_ -match '^two-stroke-reed-expansion-isooctane-v1,5000,periodic' } | Select-Object -First 1).Split(',')
     if ([Math]::Abs([double]::Parse($oldRow[5], [Globalization.CultureInfo]::InvariantCulture) - 5064.68711367464) -gt 1e-8) { throw 'Original historical power was changed.' }
     Click 'KeepButton'
-    $null=Status 'Curva original A conservada'
-    Edit 'RPM paso' '1000'
-    Click 'CalculateButton'
-    "recalculated_status=$(Status 'Curva 2T: 1/1' 55)"
-    $new=Join-Path $output 'current-with-historical-A.csv'
-    File-Dialog 'ExportButton' $new
-    $null=Wait-For { Test-Path -LiteralPath $new } 'new CSV'
-    $comparison = [IO.Path]::ChangeExtension($new,'.ab.csv')
-    if (Test-Path -LiteralPath $comparison) { throw 'Incompatible historical A was exported as a current A/B comparison.' }
-    Click 'KeepButton'
-    $null=Status 'Curva original A conservada'
+    $null=Status 'Referencia A histórica conservada' 15
+    $staleExport=Join-Path $output 'historical-as-current.csv'
+    File-Dialog 'ExportButton' $staleExport
+    $null=Wait-For { Test-Path -LiteralPath $staleExport } 'inspectable historical result CSV'
+    if (Test-Path ([IO.Path]::ChangeExtension($staleExport,'.ab.csv'))) { throw 'Historical A was exported as a current comparison.' }
+    Click 'RecalculateOriginalButton'
+    "recalculate_a_status=$(Status 'Curva A recalculada con la revisión vigente' 90)"
     Edit 'RPM paso' '1'
     Click 'CalculateButton'
-    $null=Status 'Curva 2T: 1/1' 55
+    "recalculated_b_status=$(Status 'Curva 2T: 1/1' 90)"
     $current=Join-Path $output 'current-step-one.csv'
     File-Dialog 'ExportButton' $current
     $currentAb=[IO.Path]::ChangeExtension($current,'.ab.csv')
-    $null=Wait-For { Test-Path -LiteralPath $currentAb } 'current A/B CSV after recalculating both curves'
+    $null=Wait-For { Test-Path -LiteralPath $currentAb } 'current A/B CSV after explicit recalculation'
     $currentData = Get-Content -LiteralPath $currentAb | Where-Object { $_ -match '^5000,' } | Select-Object -First 1
     $delta = [double]::Parse($currentData.Split(',')[3], [Globalization.CultureInfo]::InvariantCulture)
-    if ([Math]::Abs($delta) -gt 1e-9) { throw "Equivalent current configurations produced a false A/B delta: $delta W" }
-    "PASS historical curve preserved and excluded; current one-point step-only A/B delta=$delta W; evidence=$output"
-} finally {
+    if ([Math]::Abs($delta) -gt 1e-9) { throw "Equivalent current configurations produced an A/B delta: $delta W" }
+    $savedProject=Join-Path $output 'historical-preserved.dino2.json'
+    File-Dialog 'SaveTwoStroke' $savedProject
+    $null=Wait-For { Test-Path -LiteralPath $savedProject } 'saved project with historical archive'
+    $document=Get-Content -LiteralPath $savedProject -Raw | ConvertFrom-Json
+    $history=@($document.project.historicalResults)
+    if($history.Count -lt 1) { throw 'The project did not preserve a historical curve.' }
+    $archived=$history | Where-Object { $_.provenance.build -match 'df850ec' } | Select-Object -First 1
+    if($null -eq $archived -or [Math]::Abs($archived.runs[0].point.shaftPowerW-5064.68711367464) -gt 1e-8) { throw 'The archive did not retain the historical result and provenance unchanged.' }
+    File-Dialog 'OpenTwoStroke' $savedProject
+    $reopen=Status 'Proyecto 2T recuperado' 55
+    if($reopen -notmatch 'Proyecto 2T recuperado' -or $reopen -match 'otra revisión|obsoleto') { throw 'Reopened project did not recover compatible results.' }
+    $reopenedCsv=Join-Path $output 'reopened-current.csv'
+    File-Dialog 'ExportButton' $reopenedCsv
+    $null=Wait-For { Test-Path -LiteralPath ([IO.Path]::ChangeExtension($reopenedCsv,'.ab.csv')) } 'A/B comparison after project reopen'
+    "PASS stale result inspectable but excluded; explicit A recalc; history/provenance preserved; save/reopen; current one-point A/B delta=$delta W; evidence=$output"} finally {
     if (!$process.HasExited) { Stop-Process -Id $process.Id }
 }
 
