@@ -208,7 +208,16 @@ public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string
 public sealed record PhysicalCalibrationResult(string Name, string SolverKind, string ConfigurationSha256,
     string ConfigurationModelId, string ConfigurationRevision, CalibrationResult Optimization,
     IReadOnlyList<PhysicalSolverRunRecord> FinalRuns, string CalibratedConfigurationPath,
-    int SolverEvaluations, string EvaluationCacheKey, string Classification);
+    int SolverEvaluations, string EvaluationCacheKey, string Classification)
+{
+    public IReadOnlyList<PhysicalMapNodeDiagnostic> CalibratedMapNodes { get; init; } = [];
+}
+
+public sealed record PhysicalMapNodeDiagnostic(string Parameter, string JsonPath, int PointIndex,
+    double Opening, double PressureRatio, double Cd, double? StandardUncertainty95,
+    IReadOnlyDictionary<string, double> Correlations, string Direction, string Face,
+    string CompatibleModel, string ReferenceArea, string PressureConvention, string DataKind,
+    string Source, string? SourceSha256);
 
 public sealed record PhysicalSyntheticDesign(PhysicalCalibrationCampaign Campaign,
     IReadOnlyDictionary<string, double> KnownParameters, int NoiseSeed = 16016,

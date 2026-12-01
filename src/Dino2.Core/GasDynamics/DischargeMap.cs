@@ -14,6 +14,10 @@ public sealed record DischargeMapMetadata(
     string DataKind)
 {
     public string DataSha256 { get; init; } = "";
+    /// <summary>Observed fraction of the reported face/direction grid; domain coverage is not solver acceptance.</summary>
+    public double? ObservedCoverageFraction { get; init; }
+    /// <summary>Traceable ordered node standard uncertainties and full covariance, serialized without discarding correlations.</summary>
+    public string? NodeDiagnosticsJson { get; init; }
 }
 
 public readonly record struct DischargeMapPoint(double Opening, double PressureRatio, double Cd);

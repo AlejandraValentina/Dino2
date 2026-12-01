@@ -1,6 +1,6 @@
 param(
-    [string]$Destination = 'artifacts/win-x64-stage16-final-r1',
-    [string]$Archive = 'artifacts/Dino2-stage16-final-r1-win-x64.zip'
+    [string]$Destination = 'artifacts/win-x64-stage16-final-r2',
+    [string]$Archive = 'artifacts/Dino2-stage16-final-r2-win-x64.zip'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

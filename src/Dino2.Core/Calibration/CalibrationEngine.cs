@@ -120,6 +120,8 @@ public static class CalibrationEngine
         var jac = Jacobian(problem, bestX, prediction, invalidStates, covarianceProvider);
         var parameterScales = free.Select(q => q.p.MeasuredStandardUncertainty ?? (q.p.Upper - q.p.Lower)).ToArray();
         for (int r = 0; r < jac.GetLength(0); r++) for (int k = 0; k < free.Length; k++) jac[r, k] *= parameterScales[k];
+        if (covarianceProvider is not null && free.Length > 0)
+            jac = AppendCovarianceInformation(jac, problem, bestX, free, parameterScales, covarianceProvider);
         var (singular, covariance) = Information(jac);
         if (covariance is not null)
             for (int i = 0; i < free.Length; i++) for (int jx = 0; jx < free.Length; jx++) covariance[i, jx] *= parameterScales[i] * parameterScales[jx];
@@ -178,7 +180,7 @@ public static class CalibrationEngine
                 problem.Parameters.Select((p, i) => (p.Name, m.Parameters[i])).ToDictionary(q => q.Name, q => q.Item2))).ToArray();
         string uncertaintyMethod = covarianceProvider is null
             ? "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval"
-            : "local-linear mean Jacobian conditioned on parameter-dependent covariance; objective includes Gaussian log determinant; not a profile or posterior interval";
+            : "expected Gaussian Fisher information includes the mean Jacobian and covariance derivatives; objective includes Gaussian log determinant; not a profile or posterior interval";
         return new(problem.Name, problem.DataClass, evals, startsExecuted, seed, best, exhausted, diagnostics, singular, fullCovariance,
             uncertaintyMethod, alternatives, residuals,
             new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash, covarianceLogDeterminant);
@@ -308,6 +310,87 @@ public static class CalibrationEngine
             else lower[i, j] = sum / lower[j, j];
         }
         return lower;
+    }
+
+    private static double[,] AppendCovarianceInformation(double[,] meanJacobian, CalibrationProblem problem,
+        double[] optimum, (CalibrationParameter p, int i)[] free, double[] parameterScales,
+        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>> provider)
+    {
+        var centerBlocks = provider(optimum);
+        var rows = new List<double[]>();
+        for (int b = 0; b < centerBlocks.Count; b++)
+        {
+            var center = centerBlocks[b];
+            int n = center.ObservationIds.Count;
+            var lower = Cholesky(center);
+            var inverseLower = InverseLower(lower);
+            var derivatives = new double[free.Length][,,];
+            for (int p = 0; p < free.Length; p++)
+            {
+                int parameterIndex = free[p].i;
+                double h = Math.Max(Math.Abs(optimum[parameterIndex]) * 1e-5,
+                    Math.Max((free[p].p.Upper - free[p].p.Lower) * 1e-7, 1e-10));
+                double[] plusX = (double[])optimum.Clone(), minusX = (double[])optimum.Clone();
+                plusX[parameterIndex] = Math.Min(free[p].p.Upper, optimum[parameterIndex] + h);
+                minusX[parameterIndex] = Math.Max(free[p].p.Lower, optimum[parameterIndex] - h);
+                double denominator = plusX[parameterIndex] - minusX[parameterIndex];
+                if (!(denominator > 0)) continue;
+                var plus = FindMatchingBlock(provider(plusX), center);
+                var minus = FindMatchingBlock(provider(minusX), center);
+                var sigmaDerivative = new double[n, n];
+                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
+                    sigmaDerivative[i, j] = (plus.Covariance[i][j] - minus.Covariance[i][j]) / denominator * parameterScales[p];
+                // A_i=L^-1 (dΣ/dθ_i) L^-T; vec(A_i)/sqrt(2) adds the covariance term
+                // 1/2 tr(Σ^-1 Σ_i Σ^-1 Σ_j) to the expected Gaussian Fisher matrix.
+                var leftWhitened = Multiply(inverseLower, sigmaDerivative);
+                var symmetricWhitened = Multiply(leftWhitened, Transpose(inverseLower));
+                derivatives[p] = new double[n, n, 1];
+                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) derivatives[p][i, j, 0] = symmetricWhitened[i, j];
+            }
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
+            {
+                var row = new double[free.Length];
+                for (int p = 0; p < free.Length; p++) row[p] = derivatives[p][i, j, 0] / Math.Sqrt(2);
+                if (row.Any(v => v != 0)) rows.Add(row);
+            }
+        }
+        var result = new double[meanJacobian.GetLength(0) + rows.Count, meanJacobian.GetLength(1)];
+        for (int i = 0; i < meanJacobian.GetLength(0); i++) for (int j = 0; j < meanJacobian.GetLength(1); j++) result[i, j] = meanJacobian[i, j];
+        for (int i = 0; i < rows.Count; i++) for (int j = 0; j < free.Length; j++) result[meanJacobian.GetLength(0) + i, j] = rows[i][j];
+        return result;
+
+        static CalibrationCovarianceBlock FindMatchingBlock(IReadOnlyList<CalibrationCovarianceBlock> blocks, CalibrationCovarianceBlock expected) =>
+            blocks.SingleOrDefault(b => b.Name == expected.Name && b.ObservationIds.SequenceEqual(expected.ObservationIds))
+            ?? throw new ArgumentException($"Covariance block {expected.Name} changed identity while differentiating its Fisher information.");
+    }
+
+    private static double[,] InverseLower(double[,] lower)
+    {
+        int n = lower.GetLength(0); var inverse = new double[n, n];
+        for (int column = 0; column < n; column++)
+        {
+            var basis = new double[n]; basis[column] = 1;
+            var solved = ForwardSolve(lower, basis);
+            for (int row = 0; row < n; row++) inverse[row, column] = solved[row];
+        }
+        return inverse;
+    }
+
+    private static double[,] Multiply(double[,] a, double[,] b)
+    {
+        int rows = a.GetLength(0), inner = a.GetLength(1), columns = b.GetLength(1);
+        if (inner != b.GetLength(0)) throw new ArgumentException("Matrix dimensions do not align.");
+        var result = new double[rows, columns];
+        for (int i = 0; i < rows; i++) for (int k = 0; k < inner; k++) for (int j = 0; j < columns; j++)
+            result[i, j] += a[i, k] * b[k, j];
+        return result;
+    }
+
+    private static double[,] Transpose(double[,] a)
+    {
+        var result = new double[a.GetLength(1), a.GetLength(0)];
+        for (int i = 0; i < a.GetLength(0); i++) for (int j = 0; j < a.GetLength(1); j++) result[j, i] = a[i, j];
+        return result;
     }
 
     private static double[] ForwardSolve(double[,] lower, IReadOnlyList<double> source)

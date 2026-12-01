@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Text.Json;
+using Dino2.Core.GasDynamics;
 
 namespace Dino2.Core.Calibration;
 
@@ -127,15 +129,42 @@ public sealed record CdMapCalibrationObservation(string Id, double ApertureM, do
     string Face, double MeasuredCd, double StandardUncertainty);
 public sealed record CdMapCalibrationResult(DirectionalCdMap Map, CalibrationResult Fit,
     IReadOnlyDictionary<string, double> CoverageByFaceDirection, string DataClass, string SourceSha256,
-    double SmoothnessPriorObjective, string Parameterization);
+    double SmoothnessPriorObjective, string Parameterization)
+{
+    public IReadOnlyList<CdOpeningTransformNode>? SolverOpeningTransform { get; init; }
+}
+public sealed record CdOpeningTransformNode(double ApertureM, double SolverOpeningFraction);
 public sealed record CdMapCalibrationRequest(IReadOnlyList<CdMapCalibrationObservation> Observations,
     string SourceSha256, string DataClass, int Seed = 16016, int MaximumEvaluations = 10000,
-    double? AdjacentLogSmoothnessSigma = null, IReadOnlyList<CalibrationCovarianceBlock>? LogCovarianceBlocks = null);
+    double? AdjacentLogSmoothnessSigma = null, IReadOnlyList<CalibrationCovarianceBlock>? LogCovarianceBlocks = null,
+    IReadOnlyList<CdOpeningTransformNode>? SolverOpeningTransform = null);
 
 public static class CdMapCalibrator
 {
     private sealed record Coordinate(double Aperture, double Ratio, string Direction, string Face)
     { public string Key => $"{Direction}|{Face}|{Aperture:R}|{Ratio:R}"; }
+
+    public static CdMapCalibrationResult Fit(CdMapCalibrationRequest request, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = Fit(request.Observations, request.SourceSha256, request.DataClass, request.Seed,
+            request.MaximumEvaluations, request.AdjacentLogSmoothnessSigma, request.LogCovarianceBlocks, cancellation);
+        if (request.SolverOpeningTransform is { } transform)
+        {
+            ValidateOpeningTransform(transform);
+            result = result with { SolverOpeningTransform = transform.ToArray() };
+        }
+        return result;
+    }
+
+    internal static void ValidateOpeningTransform(IReadOnlyList<CdOpeningTransformNode> transform)
+    {
+        if (transform.Count < 2 || transform.Any(n => !double.IsFinite(n.ApertureM) || n.ApertureM < 0 ||
+            !double.IsFinite(n.SolverOpeningFraction) || n.SolverOpeningFraction is < 0 or > 1) ||
+            transform.Zip(transform.Skip(1)).Any(p => p.Second.ApertureM <= p.First.ApertureM ||
+                p.Second.SolverOpeningFraction < p.First.SolverOpeningFraction))
+            throw new ArgumentException("Aperture transform must map strictly increasing measured apertures to nondecreasing solver opening fractions in [0,1].");
+    }
 
     /// <summary>Fit positive Cd nodes in log space from independently reduced flow/pressure records.</summary>
     public static CdMapCalibrationResult Fit(IReadOnlyList<CdMapCalibrationObservation> observations, string sourceSha256,
@@ -237,6 +266,83 @@ public sealed class DirectionalCdMap(IReadOnlyList<CdMapNode> nodes)
         if (plane.Length == 0) return 0;
         var grid = plane.Select(n => (n.ApertureM, n.PressureRatio)).Distinct().Count();
         return (double)plane.Count(n => n.Observed) / grid;
+    }
+
+    /// <summary>
+    /// Converts one calibrated face and flow direction into the solver's native bounded Cd map.
+    /// The statistical node covariance, data source and observed coverage travel with the map.
+    /// Separate maps are required for forward and reverse flow, matching the certified solver contract.
+    /// </summary>
+    public DischargeMap ToSolverMap(CdMapCalibrationResult calibration, string face, string direction,
+        string referenceArea, string pressureConvention, string compatibleModel, string source)
+    {
+        ArgumentNullException.ThrowIfNull(calibration);
+        if (direction is not ("forward" or "reverse") || string.IsNullOrWhiteSpace(face))
+            throw new ArgumentException("A solver Cd map must select one face and one direction.");
+        var transform = calibration.SolverOpeningTransform
+            ?? throw new ObservationDomainException("Aperture meters cannot be relabeled as solver opening fraction. Supply the measured geometry-to-opening transform in the calibration request.");
+        CdMapCalibrator.ValidateOpeningTransform(transform);
+        var plane = data.Where(n => n.Face == face && n.Direction == direction)
+            .OrderBy(n => n.ApertureM).ThenBy(n => n.PressureRatio).ToArray();
+        if (plane.Length < 4 || plane.Any(n => !n.Observed))
+            throw new ObservationDomainException("Solver map installation requires a fully observed rectangular face/direction grid; uncovered cells remain rejected.");
+        var apertures = plane.Select(n => n.ApertureM).Distinct().Order().ToArray();
+        var ratios = plane.Select(n => n.PressureRatio).Distinct().Order().ToArray();
+        if (plane.Length != apertures.Length * ratios.Length)
+            throw new ObservationDomainException("Solver map installation cannot fill a sparse or nonrectangular calibration grid.");
+        if (calibration.Fit.JointCovariance is not { } fullCovariance)
+            throw new ObservationDomainException("Solver map installation requires a resolved joint node covariance; rank-deficient nodes cannot be assigned zero uncertainty.");
+
+        int[] parameterIndices = plane.Select(n =>
+        {
+            int globalNodeIndex = Array.FindIndex(data, d => d == n);
+            string name = $"node_{globalNodeIndex:D4}";
+            int index = calibration.Fit.Parameters.ToList().FindIndex(p => p.Name == name);
+            return index >= 0 && index < fullCovariance.Count && fullCovariance[index].Count == fullCovariance.Count
+                ? index : throw new InvalidDataException($"Cd covariance is missing calibrated node {name}.");
+        }).ToArray();
+        var cdCovariance = new double[plane.Length][];
+        for (int i = 0; i < plane.Length; i++)
+        {
+            cdCovariance[i] = new double[plane.Length];
+            for (int j = 0; j < plane.Length; j++)
+                cdCovariance[i][j] = plane[i].Cd * plane[j].Cd * fullCovariance[parameterIndices[i]][parameterIndices[j]];
+            if (!(cdCovariance[i][i] >= 0) || !double.IsFinite(cdCovariance[i][i]))
+                throw new ObservationDomainException("Cd node covariance is invalid; no uncertainty was written to the physical map.");
+        }
+        double ToOpening(double aperture)
+        {
+            if (aperture < transform[0].ApertureM || aperture > transform[^1].ApertureM)
+                throw new ObservationDomainException("A solver map cannot extrapolate the measured geometry-to-opening transform.");
+            int hi = Array.FindIndex(transform.ToArray(), node => node.ApertureM >= aperture);
+            if (hi == 0) return transform[0].SolverOpeningFraction;
+            if (transform[hi].ApertureM == aperture) return transform[hi].SolverOpeningFraction;
+            var a = transform[hi - 1]; var b = transform[hi];
+            double f = (aperture - a.ApertureM) / (b.ApertureM - a.ApertureM);
+            return a.SolverOpeningFraction + f * (b.SolverOpeningFraction - a.SolverOpeningFraction);
+        }
+        double[] pointsOpening = plane.Select(n => ToOpening(n.ApertureM)).ToArray();
+        var points = plane.Select((n, i) => new DischargeMapPoint(pointsOpening[i], n.PressureRatio, n.Cd)).ToArray();
+        var diagnostics = new
+        {
+            format = "cd-node-covariance-v1",
+            dataClass = calibration.DataClass,
+            source = calibration.SourceSha256,
+            face,
+            direction,
+            points = plane.Select((n, i) => new { n.ApertureM, SolverOpeningFraction = pointsOpening[i], n.PressureRatio, n.Cd, StandardUncertainty = Math.Sqrt(cdCovariance[i][i]), n.Observed }).ToArray(),
+            covariance = cdCovariance,
+            parameterNames = parameterIndices.Select(i => calibration.Fit.Parameters[i].Name).ToArray()
+        };
+        double coverage = calibration.CoverageByFaceDirection.TryGetValue(face + "/" + direction, out double value) ? value : CoverageFraction(face, direction);
+        var metadata = new DischargeMapMetadata(referenceArea, pressureConvention, direction,
+            "opening_fraction,pressure_ratio,dimensionless", source, compatibleModel, calibration.DataClass)
+        {
+            DataSha256 = calibration.SourceSha256,
+            ObservedCoverageFraction = coverage,
+            NodeDiagnosticsJson = JsonSerializer.Serialize(diagnostics)
+        };
+        return new DischargeMap(metadata, points);
     }
 
     private static (double Low, double High, double T) Bracket(double[] grid, double value)

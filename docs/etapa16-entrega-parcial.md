@@ -51,3 +51,25 @@ A0 (protocolo), A1 (datos de motor), A4 (calidad experimental) y A5 (reserva/rep
 La regresión integral desde worktree limpio concluyó con `STAGE16_REGRESSION=PASS`, incluida la suite Desktop y las cuatro rutas físicas sintéticas. El portable versionado está en `artifacts/Dino2-stage16-final-r1-win-x64.zip`; contiene `Dino2.Desktop.exe`, CLI autocontenido, ejemplos JSON/CSV y documentación. Su extracción limpia verificó el manifiesto, reprodujo acústica Eindhoven, ajustó los bancos analítico térmico y sintético Cd, generó una campaña 4T física, recuperó F-69, calculó un perfil y recuperó un checkpoint interrumpido por replay exacto. El Desktop extraído pasó la auditoría 4T/2T/Otto. Logs, campañas, resultados y manifiesto íntegro se conservan en [evidence/stage16-final-r1](../evidence/stage16-final-r1/README.md).
 
 La auditoría de “Curva 4T” corresponde al matcher corregido en `scripts/audit-desktop.ps1`, no a regresión funcional del ejecutable. El empaquetador incluye CSV auxiliares y usa el nombre versionado `Dino2-stage16-final-r1-win-x64.zip`; los ZIP previos permanecen intactos.
+
+## Cierre de integración física · r2
+
+La revisión r2 parte de `834916a`. El mapa Cd tiene ahora una vía de integración física: el ajuste guarda transformación explícita de apertura física a apertura del solver; el instalador incorpora mapas por dirección al proyecto 2T 0D o ports-v4; cada mapa nativo conserva cobertura, procedencia, incertidumbre por nodo y covarianza; los bindings de campaña pueden ajustar nodos identificados por ruta y cara. La aceptación debe recorrer calibrador → instalador → configuración guardada → solver para producir observables → optimizador → resultado y checkpoint. La prueba de aceptación correspondiente usa una malla reducida legal y está en `Dino2.Tests`; sus mediciones son sintéticas.
+
+También se añadió a la información de Fisher la contribución de derivadas de covarianza dependiente de parámetros. Esto no implementa todavía una proyección singular a subespacio resoluble; se siguen rechazando covarianzas no SPD.
+
+| Requisito de cierre | Implementado | Integrado | Verificado con solver | Identificado experimentalmente | Puerta externa |
+|---|---|---|---|---|---|
+| Ajuste Cd y preservación nodal | Sí | Sí, mapa 0D agregado y puertos por cara/sentido | Sí, campaña sintética activa en 0D y ports-v4 | No | Sí, para cualquier motor real |
+| Incertidumbre/covarianza del mapa | Sí, metadatos y diagnósticos de nodos | Parcial: queda asociada al mapa efectivo; la covarianza no se transforma todavía en likelihood conjunto de la campaña de solver | Sí para uso del mapa; no para cobertura estadística conjunta de la inferencia física | No | Sí |
+| Geometría incierta hacia predicción/residuo | Propagador matemático existe | No, permanece separado de la configuración/observables físicos | No | No | No: es pendiente de software |
+| Operadores L/T/A/J/C/F | Bancos y bindings parciales preexistentes | Parcial; no están todos ligados a operadores de medición con semántica física | Parcial, por los ensayos r1 y campañas F/2T previas | No, salvo banco digitizado de impedancia, que no identifica un motor | Sí para los datos de componente; no para integración de software pendiente |
+| Covarianza dependiente del vector | Sí, derivada incorporada a Fisher | Sí en inferencia gaussiana local | Sí, prueba matemática de Fisher; falta aceptación de extremos/matriz dentro de campaña solver | No | No |
+| Proyección explícita singular | No | No | No | No | No: pendiente de software |
+| Refinamientos espaciales, temporales, periódicos y conjuntos orquestados por observable | Comparador aislado | No | No | No | No: pendiente de software |
+| Continuación desde el siguiente paso del optimizador (RNG/caché/reservas) | No; exact-replay y approximate-restart existentes | No | No | No | No: pendiente de software |
+| Desktop/CLI para flujo físico | CLI ajusta e instala mapas; campañas físicas existentes; Desktop puede abrir proyectos y ejecutar campañas | Parcial; falta flujo de calibrar-instalar mapa y continuar estado interno en Desktop; bancos no se importan automáticamente como campaña | CLI/solver sí para mapa; Desktop r2 portable requiere regresión limpia | No | No |
+
+La matriz anterior separa cuatro estados de aceptación y el origen del bloqueo: “identificado experimentalmente” queda en No porque no se recibieron campañas de motor con metrología/custodia suficiente. Los pendientes “No” que dicen software no quedan justificados por la ausencia de esas mediciones. Por ello **esta revisión sigue siendo una entrega parcial y no cierra técnicamente la misión integral**, aunque el circuito Cd tenga una ruta solver-in-the-loop adicional.
+
+La CLI añade `--install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex]`. `scripts/publish.ps1` genera el nombre nuevo `Dino2-stage16-final-r2-win-x64.zip` y destino de extracción independiente; conserva el ZIP r1.

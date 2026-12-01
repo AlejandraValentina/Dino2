@@ -3,6 +3,8 @@ using System.Numerics;
 using System.Text.Json;
 using Dino2.Core;
 using Dino2.Core.Calibration;
+using Dino2.Core.GasDynamics;
+using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 var checks = new List<(string Name, Action Check)>();
@@ -334,6 +336,107 @@ Check("Exact checkpoint replay reproduces the uninterrupted optimizer sequence",
     Assert(resumed.Evaluations == reference.Evaluations && resumed.Parameters.Select(p => p.Value).SequenceEqual(reference.Parameters.Select(p => p.Value)),
         "Exact replay did not reproduce the uninterrupted evaluation count and parameter vector.");
 });
+Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var sourceDesignPath = Path.GetFullPath("examples/physical-2t-adapter-design.json");
+    var sourceDesign = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(sourceDesignPath), options)!;
+
+    PhysicalCalibrationResult Recover(bool portsV4)
+    {
+        string baseConfigPath = Path.GetFullPath(portsV4 ? "examples/2t-transfer-faces.json" : "examples/2t-125cc.json");
+        string fitPath = Path.Combine(temporary, portsV4 ? "ports-v4-cd-fit.json" : "aggregate-0d-cd-fit.json");
+        string face = portsV4 ? "crankcase" : "transfer";
+        var cdObservations = new List<CdMapCalibrationObservation>();
+        foreach (string direction in new[] { "forward", "reverse" })
+        foreach (double aperture in new[] { .001, .003 }) foreach (double ratio in new[] { .05, 1.0 })
+        {
+            double cd = .52 + .1 * aperture / .003 + .05 * (1 - ratio) + (direction == "reverse" ? -.04 : 0);
+            cdObservations.Add(new($"{face}-{direction}-{aperture:R}-{ratio:R}", aperture, ratio, direction, face, cd, .01));
+        }
+        const string sourceHash = "65D35B9D4C133770A7E7B685D2C30A19B009CC3E67685837E8BE0DDDF6AF92B2";
+        var cdFit = CdMapCalibrator.Fit(new CdMapCalibrationRequest(cdObservations, sourceHash, "synthetic", MaximumEvaluations: 400,
+            SolverOpeningTransform: [new(.001, 0), new(.003, 1)]));
+        File.WriteAllText(fitPath, JsonSerializer.Serialize(cdFit, options));
+        string configPath = Path.Combine(temporary, portsV4 ? "effective-ports-v4.json" : "effective-0d.json");
+        string target = portsV4 ? "ports-v4-crankcase" : "aggregate-transfer-0d";
+        var forward = CdMapCalibrationInstaller.Install(fitPath, baseConfigPath, configPath, target, face, "forward");
+        Assert(forward.GridNodes == 4 && forward.ObservedCoverageFraction == 1 && forward.SourceSha256 == sourceHash,
+            "Cd calibrator output was not installed with source coverage into the effective solver configuration.");
+        _ = CdMapCalibrationInstaller.Install(fitPath, configPath, configPath, target, face, "reverse");
+        TwoStrokeProject project = TwoStrokeFiles.Load(configPath);
+        var fastMesh = project.Current with
+        {
+            IntakeDuct = project.Current.IntakeDuct with { Cells = 8 },
+            Expansion = project.Current.Expansion with { Cells = 12 }
+        };
+        if (portsV4)
+        {
+            var paths = fastMesh.IndependentTransfers!.Paths.Select(p => p with { Geometry = p.Geometry with { Cells = 8 } }).ToArray();
+            fastMesh = fastMesh with { IndependentTransfers = new TransferDuctSet(paths) };
+        }
+        TwoStrokeFiles.Save(configPath, project with { Current = fastMesh });
+        string bindingPath;
+        double initialCd;
+        if (portsV4)
+        {
+            var transfer = fastMesh.IndependentTransfers ?? throw new Exception("Fixture has no independent transfer faces.");
+            bindingPath = "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[3].cd";
+            initialCd = transfer.Paths[0].CrankcaseFace!.PortsV4DischargeMap!.Points[3].Cd;
+        }
+        else
+        {
+            bindingPath = "transfer.dischargeMap.points[3].cd";
+            initialCd = fastMesh.Transfer.DischargeMap!.Points[3].Cd;
+        }
+        const string parameter = "effective_map_node_3";
+        var observations = new[] { 5000 }.Select(rpm => sourceDesign.Campaign.Observations[0] with
+        {
+            Id = $"map-power-{rpm}", Rpm = rpm, ConditionId = $"steady-{rpm}-rpm", Observable = "indicated_power_w",
+            Unit = "W", StandardUncertainty = 100, Plane = "solver-derived", OperatorId = null
+        }).ToArray();
+        var campaign = sourceDesign.Campaign with
+        {
+            Name = portsV4 ? "physical-ports-v4-map-fit" : "physical-0d-map-fit", ConfigurationFile = configPath,
+            Parameters = [new CalibrationParameter(parameter, initialCd, .2, .9)],
+            Bindings = [new PhysicalParameterBinding(parameter, "D", "1", bindingPath)],
+            Observations = observations, Starts = 1, MaximumEvaluations = 3, MaximumParallelConditions = 1
+        };
+        var known = new Dictionary<string, double>(StringComparer.Ordinal) { [parameter] = .795 };
+        var design = sourceDesign with { Campaign = campaign, KnownParameters = known, NoiseStandardDeviations = 0 };
+        string designPath = Path.Combine(temporary, portsV4 ? "ports-v4-map-design.json" : "0d-map-design.json");
+        File.WriteAllText(designPath, JsonSerializer.Serialize(design, options));
+        string generatedCampaignPath = Path.Combine(temporary, portsV4 ? "ports-v4-map-campaign.json" : "0d-map-campaign.json");
+        PhysicalSyntheticTruth truth;
+        try { truth = PhysicalCalibrationService.GenerateSynthetic(designPath, generatedCampaignPath); }
+        catch (CalibrationEvaluationBatchException ex)
+        {
+            throw new Exception(string.Join(" | ", ex.Failures.Select(f => $"{f.State}: {f.Message}; run={f.Run?.Detail}")), ex);
+        }
+        Assert(truth.SolverRuns.All(run => run.State == "Periodic"), "Map source campaign did not pass through a periodic solver state.");
+        var fit = PhysicalCalibrationService.Run(generatedCampaignPath, Path.Combine(temporary, portsV4 ? "ports-v4-map-fit.json" : "0d-map-fit.json"));
+        Assert(fit.Optimization.WeightedObjective < 1e-8,
+            $"Physical solver did not recover the known Cd node (J={fit.Optimization.WeightedObjective:R}, Cd={fit.Optimization.Parameters.Single().Value:R}).");
+        Assert(fit.CalibratedMapNodes.Count == 1 && fit.CalibratedMapNodes[0].PointIndex == 3,
+            "Calibrated configuration did not persist the optimized map-node identity.");
+        Near(fit.CalibratedMapNodes[0].Cd, .795, 1e-5, 1e-7);
+        Assert(fit.CalibratedMapNodes[0].Direction == "forward" && fit.CalibratedMapNodes[0].SourceSha256 == sourceHash,
+            "Map direction or provenance was lost during physical calibration.");
+        Assert(fit.CalibratedMapNodes[0].StandardUncertainty95 is > 0 &&
+            fit.CalibratedMapNodes[0].CompatibleModel == (portsV4 ? DischargeMap.EquivalentCapacityModel : "two-stroke-0d-isentropic-nozzle"),
+            "Physical map node uncertainty or active solver contract was lost after optimization.");
+        Assert(File.Exists(fit.CalibratedConfigurationPath) && File.Exists(Path.Combine(temporary,
+            Path.GetFileName(portsV4 ? "ports-v4-map-fit.json" : "0d-map-fit.json") + ".checkpoint.json")),
+            "Physical map campaign did not persist its configuration and checkpoint.");
+        return fit;
+    }
+
+    var zeroD = Recover(false);
+    var ports = Recover(true);
+    Assert(zeroD.FinalRuns.All(r => r.State == "Periodic"), "The 0D map run did not retain a periodic solver result.");
+    Assert(ports.ConfigurationRevision.Contains("ports-v4", StringComparison.Ordinal),
+        "The mapped ports-v4 solver revision was not retained.");
+});
 Check("Directional Cd maps preserve face/direction, uncertainty, coverage and closed area", () =>
 {
     var nodes = new List<CdMapNode>();
@@ -431,6 +534,10 @@ Check("Parameter-dependent covariance contributes Gaussian log determinant", () 
     Near(dynamic.WeightedObjective, (estimate - 1.25) * (estimate - 1.25) / variance + Math.Log(variance), 1e-6, 1e-6);
     Near(dynamic.CovarianceLogDeterminant, Math.Log(variance), 1e-7, 1e-7);
     Near(dynamic.Residuals[0].WhitenedResidual, (estimate - 1.25) / Math.Sqrt(variance), 1e-7, 1e-7);
+    Assert(dynamic.JointCovariance is not null && fixedCovariance.JointCovariance is not null &&
+        dynamic.JointCovariance[0][0] < fixedCovariance.JointCovariance[0][0] &&
+        dynamic.UncertaintyMethod.Contains("covariance derivatives", StringComparison.Ordinal),
+        "Parameter-dependent covariance derivatives were not included in the reported Fisher information.");
 });
 Check("Archived Eindhoven auxiliary bank reproduces independent acoustic estimate", () =>
 {
@@ -458,11 +565,21 @@ Check("Cd map calibrator recovers a directional 2x2 experimental grid and node u
     foreach (double a in new[] { .001, .003 }) foreach (double r in new[] { .6, .9 })
         data.Add(new($"{d}-{f}-{a}-{r}", a, r, d, f, Truth(a, r, d, f), .005));
     const string hash = "C1C9F2E328927B9BBBE7C3D6B733CBB9FEEB0CC9E4FCB50A597711A0EC6AE84D";
-    var result = CdMapCalibrator.Fit(data, hash, "synthetic", maximumEvaluations: 3000);
+    var request = new CdMapCalibrationRequest(data, hash, "synthetic", MaximumEvaluations: 3000,
+        SolverOpeningTransform: [new(.001, .2), new(.003, 1)]);
+    var result = CdMapCalibrator.Fit(request);
     Near(result.Map.Evaluate(.002, .75, "forward", "in").Cd,
         Math.Pow(Truth(.001, .6, "forward", "in") * Truth(.003, .6, "forward", "in") * Truth(.001, .9, "forward", "in") * Truth(.003, .9, "forward", "in"), .25), 1e-8, 1e-8);
     Assert(result.Map.Nodes.All(n => n.StandardUncertainty > 0) && result.CoverageByFaceDirection.Values.All(v => v == 1), "Node uncertainty or measured directional coverage is absent.");
     Assert(result.DataClass == "synthetic" && result.SourceSha256 == hash, "Map source classification was lost.");
+    var solverMap = result.Map.ToSolverMap(result, "in", "forward", "port_open_area", DischargeMap.NozzlePressureConvention,
+        DischargeMap.EquivalentCapacityModel, "stage16-cd-calibration");
+    Assert(solverMap.SupportsPortContract("port_open_area") && solverMap.Metadata.ObservedCoverageFraction == 1 &&
+        solverMap.Metadata.NodeDiagnosticsJson?.Contains("covariance", StringComparison.Ordinal) == true && solverMap.Metadata.DataSha256 == hash,
+        "Solver-native map lost observed coverage, node covariance, or source hash.");
+    var roundTrip = JsonSerializer.Deserialize<DischargeMap>(JsonSerializer.Serialize(solverMap))!;
+    Assert(roundTrip.Metadata.NodeDiagnosticsJson == solverMap.Metadata.NodeDiagnosticsJson && roundTrip.Points.SequenceEqual(solverMap.Points),
+        "Solver-native map persistence discarded uncertainty/correlation metadata or node order.");
 });
 Check("Lumped thermal calibrator recovers conductances and heat capacity from heating/cooling", () =>
 {

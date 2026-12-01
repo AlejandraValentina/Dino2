@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Dino2.Core;
 using Dino2.Core.Calibration;
 using Dino2.Core.FourStroke;
@@ -223,7 +224,8 @@ public static class PhysicalCalibrationService
         string key = MakeCacheKey(configHash, campaign.Parameters.Select(p => best[p.Name]).ToArray(), state.ModelId, state.Revision);
         var result = new PhysicalCalibrationResult(campaign.Name, campaign.SolverKind, configHash, state.ModelId,
             state.Revision, fit, finalRuns, calibratedPath, solverEvaluations, key,
-            campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-calibration");
+            campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-calibration")
+        { CalibratedMapNodes = state.MapNodeDiagnostics(campaign, best, fit) };
         WriteJsonAtomic(resultPath, result);
         return result;
     }
@@ -314,7 +316,9 @@ public static class PhysicalCalibrationService
         string path = kind is "multi-two-stroke" or "multi-four-stroke" ? b.JsonPath.Replace("cylinder.", "", StringComparison.Ordinal) : b.JsonPath;
         bool allowed = b.Block switch
         {
-            "D" => kind.Contains("two-stroke", StringComparison.Ordinal) ? path is "reed.cd" or "transfer.cd" or "exhaust.cd" : path is "intakeValve.dischargeCoefficient" or "exhaustValve.dischargeCoefficient",
+            "D" => kind.Contains("two-stroke", StringComparison.Ordinal)
+                ? path is "reed.cd" or "transfer.cd" or "exhaust.cd" || IsCdMapNodePath(path)
+                : path is "intakeValve.dischargeCoefficient" or "exhaustValve.dischargeCoefficient",
             "L" => kind.Contains("two-stroke", StringComparison.Ordinal) && path is "reed.stiffnessNPerM" or "reed.openingPressurePa" or "reed.dynamicLeaf.youngModulusPa" or "reed.dynamicLeaf.dampingRatio",
             "F" => path is "friction.constantPa" or "friction.peakPressureFactor" or "friction.speedPaPerMPerS" or "friction.speedSquaredPaPerM2PerS2",
             "T" => path == "thermal.hohenbergMultiplier",
@@ -335,6 +339,7 @@ public static class PhysicalCalibrationService
         "reed.dynamicLeaf.dampingRatio" or "scavenging.exhaustJetAccess" or "combustion.burnFraction" or
         "combustion.heatReleaseEfficiency" or "combustion.wiebeExponent" or "thermal.hohenbergMultiplier" or
         "friction.peakPressureFactor" => "1",
+        _ when IsCdMapNodePath(path) => "1",
         "reed.stiffnessNPerM" => "N/m",
         "reed.openingPressurePa" or "friction.constantPa" or "reed.dynamicLeaf.youngModulusPa" => "Pa",
         "friction.speedPaPerMPerS" => "Pa/(m/s)",
@@ -343,6 +348,10 @@ public static class PhysicalCalibrationService
         "combustion.advanceDeg" or "combustion.durationDeg" or "combustion.sparkAdvanceDeg" => "deg",
         _ => throw new InvalidDataException($"No unit contract for parameter path {path}.")
     };
+
+    private static bool IsCdMapNodePath(string path) =>
+        Regex.IsMatch(path, @"^(?:reed|transfer|exhaust)\.(?:dischargeMap|reverseDischargeMap|portsV4DischargeMap|portsV4ReverseDischargeMap)\.points\[\d+\]\.cd$", RegexOptions.CultureInvariant) ||
+        Regex.IsMatch(path, @"^independentTransfers\.paths\[\d+\]\.(?:crankcaseFace|cylinderFace)\.portsV4(?:Reverse)?DischargeMap\.points\[\d+\]\.cd$", RegexOptions.CultureInvariant);
 
     private static string ObservableUnit(string kind, string name) => name switch
     {
@@ -467,6 +476,39 @@ public static class PhysicalCalibrationService
                 case MultiConfiguration c: MultiFiles.Save(path, new MultiProject(c)); break;
                 default: throw new InvalidDataException("Unsupported final physical configuration type.");
             }
+        }
+
+        public IReadOnlyList<PhysicalMapNodeDiagnostic> MapNodeDiagnostics(PhysicalCalibrationCampaign campaign,
+            IReadOnlyDictionary<string, double> values, CalibrationResult fit)
+        {
+            var config = PatchConfiguration(campaign.Parameters.Select(p => values[p.Name]).ToArray(), campaign.Parameters,
+                campaign.Bindings.ToDictionary(b => b.Parameter, b => NormalizeBinding(b.JsonPath), StringComparer.Ordinal));
+            var node = JsonSerializer.SerializeToNode(config, ConfigJson) ?? throw new InvalidDataException("Cannot serialize calibrated map configuration.");
+            var diagnostics = fit.Parameters.ToDictionary(p => p.Name, StringComparer.Ordinal);
+            var result = new List<PhysicalMapNodeDiagnostic>();
+            foreach (var binding in campaign.Bindings)
+            {
+                string path = NormalizeBinding(binding.JsonPath);
+                var match = Regex.Match(path, @"^(?<map>.+)\.points\[(?<index>\d+)\]\.cd$", RegexOptions.CultureInvariant);
+                if (!match.Success) continue;
+                string mapPath = match.Groups["map"].Value;
+                int index = int.Parse(match.Groups["index"].Value, System.Globalization.CultureInfo.InvariantCulture);
+                var point = GetPath(node, mapPath + ".points[" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]");
+                var metadata = GetPath(node, mapPath + ".metadata");
+                double ReadNumber(string suffix) => ReadNumberNode(GetPath(node, mapPath + ".points[" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]." + suffix), path);
+                string ReadString(string suffix) => GetPath(node, mapPath + ".metadata." + suffix)?.GetValue<string>()
+                    ?? throw new InvalidDataException($"Map metadata {mapPath}.{suffix} is missing.");
+                if (point is null || metadata is null) throw new InvalidDataException($"Calibrated map node {path} is missing.");
+                var d = diagnostics[binding.Parameter];
+                string face = path.Contains("crankcaseFace", StringComparison.Ordinal) ? "crankcase" :
+                    path.Contains("cylinderFace", StringComparison.Ordinal) ? "cylinder" : "aggregate";
+                string? sourceSha = metadata["dataSha256"]?.GetValue<string>();
+                result.Add(new(binding.Parameter, path, index, ReadNumber("opening"), ReadNumber("pressureRatio"),
+                    ReadNumber("cd"), d.StandardUncertainty95, d.Correlations, ReadString("direction"), face,
+                    ReadString("compatibleModel"), ReadString("referenceArea"), ReadString("pressureConvention"),
+                    ReadString("dataKind"), ReadString("source"), sourceSha));
+            }
+            return result;
         }
 
         public double ReadBinding(string path)
@@ -867,27 +909,69 @@ public static class PhysicalCalibrationService
         }
 
         private static IReadOnlyDictionary<string, double?> ToReadOnly(Dictionary<string, double?> values) => values;
-        private static double ReadPath(JsonNode node, string path)
+        private static double ReadPath(JsonNode node, string path) => ReadNumberNode(GetPath(node, path), path);
+
+        private static double ReadNumberNode(JsonNode? current, string path)
         {
-            JsonNode? current = node;
-            foreach (string part in path.Split('.', StringSplitOptions.RemoveEmptyEntries)) current = current?[part];
-            if (current is null || !current.AsValue().TryGetValue<double>(out double value)) throw new InvalidDataException($"Binding path is missing or not numeric: {path}.");
+            if (current is null || !current.AsValue().TryGetValue<double>(out double value))
+                throw new InvalidDataException($"Binding path is missing or not numeric: {path}.");
             return value;
         }
+
         private static bool HasValue(JsonNode node, string path)
         {
-            JsonNode? current = node;
-            foreach (string part in path.Split('.', StringSplitOptions.RemoveEmptyEntries)) current = current?[part];
-            return current is not null;
+            try { return GetPath(node, path) is not null; }
+            catch (InvalidDataException) { return false; }
         }
+
+        private static JsonNode? GetPath(JsonNode node, string path)
+        {
+            var segments = ParsePath(path);
+            JsonNode? current = node;
+            foreach (var segment in segments)
+            {
+                current = segment.Index is int index
+                    ? current is JsonArray array && index < array.Count ? array[index] : null
+                    : current is JsonObject obj ? obj[segment.Name!] : null;
+                if (current is null) throw new InvalidDataException($"Binding path {path} is missing.");
+            }
+            return current;
+        }
+
         private static void SetPath(JsonNode node, string path, double value)
         {
-            string[] parts = path.Split('.', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) throw new InvalidDataException("Empty parameter binding path.");
+            if (!double.IsFinite(value)) throw new InvalidDataException($"Binding {path} is nonfinite.");
+            var segments = ParsePath(path);
             JsonNode current = node;
-            foreach (string part in parts[..^1]) current = current[part] ?? throw new InvalidDataException($"Binding path {path} is missing.");
-            if (current[parts[^1]] is null) throw new InvalidDataException($"Binding path {path} is missing.");
-            current[parts[^1]] = JsonValue.Create(value);
+            foreach (var segment in segments[..^1])
+                current = GetChild(current, segment, path) ?? throw new InvalidDataException($"Binding path {path} is missing.");
+            var last = segments[^1];
+            if (last.Index is int index)
+            {
+                if (current is not JsonArray array || index >= array.Count || array[index] is null)
+                    throw new InvalidDataException($"Binding path {path} is missing.");
+                array[index] = JsonValue.Create(value);
+            }
+            else
+            {
+                if (current is not JsonObject obj || obj[last.Name!] is null) throw new InvalidDataException($"Binding path {path} is missing.");
+                obj[last.Name!] = JsonValue.Create(value);
+            }
         }
+
+        private sealed record PathSegment(string? Name, int? Index);
+        private static PathSegment[] ParsePath(string path)
+        {
+            if (!Regex.IsMatch(path, @"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\d+\])*$", RegexOptions.CultureInvariant))
+                throw new InvalidDataException($"Binding path syntax is invalid: {path}.");
+            return Regex.Matches(path, @"([A-Za-z_][A-Za-z0-9_]*)|\[(\d+)\]", RegexOptions.CultureInvariant)
+                .Select(m => m.Groups[1].Success
+                    ? new PathSegment(m.Groups[1].Value, null)
+                    : new PathSegment(null, int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture))).ToArray();
+        }
+
+        private static JsonNode? GetChild(JsonNode current, PathSegment segment, string path) => segment.Index is int index
+            ? current is JsonArray array && index < array.Count ? array[index] : null
+            : current is JsonObject obj ? obj[segment.Name!] : null;
     }
 }

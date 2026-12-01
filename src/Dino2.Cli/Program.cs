@@ -73,10 +73,22 @@ if (args.Length == 3 && args[0] == "--calibrate-cd-map")
         var request = JsonSerializer.Deserialize<CdMapCalibrationRequest>(File.ReadAllText(input), new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true })
             ?? throw new InvalidDataException("Cd map calibration request is empty.");
         string actualHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(input)));
-        var result = CdMapCalibrator.Fit(request.Observations, actualHash, request.DataClass, request.Seed, request.MaximumEvaluations,
-            request.AdjacentLogSmoothnessSigma, request.LogCovarianceBlocks);
+        var result = CdMapCalibrator.Fit(request with { SourceSha256 = actualHash });
         File.WriteAllText(args[2], JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"Cd map fit complete: nodes={result.Map.Nodes.Count}; observedCoverage={string.Join(",", result.CoverageByFaceDirection.Select(p => p.Key + ":" + p.Value.ToString("P0")))}; class={result.DataClass}");
+        return 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+if (args.Length is 7 or 8 && args[0] == "--install-cd-map")
+{
+    try
+    {
+        int transferPathIndex = args.Length == 8
+            ? int.Parse(args[7], System.Globalization.CultureInfo.InvariantCulture) : 0;
+        var installed = CdMapCalibrationInstaller.Install(args[1], args[2], args[3], args[4], args[5], args[6], transferPathIndex);
+        Console.WriteLine($"Cd map installed: target={installed.Target}; face={installed.Face}; direction={installed.Direction}; nodes={installed.GridNodes}; observedCoverage={installed.ObservedCoverageFraction:P0}; model={installed.CompatibleModel}; source={installed.SourceSha256}");
+        Console.WriteLine("The output project preserves the fitted node covariance and provenance; include the matching reverse-direction fit before evaluating reverse flow.");
         return 0;
     }
     catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
@@ -146,7 +158,7 @@ if (args.Length == 4 && args[0] == "--calibrate-csv")
 
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --profile-physical campaña.json parámetro v1,v2,... perfil.json | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --profile-physical campaña.json parámetro v1,v2,... perfil.json | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try

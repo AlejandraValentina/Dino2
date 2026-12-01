@@ -148,5 +148,9 @@
   "sourceSha256": "",
   "dataClass": "synthetic",
   "seed": 16016,
-  "maximumEvaluations": 5000
+  "maximumEvaluations": 5000,
+  "solverOpeningTransform": [
+    { "apertureM": 0.001, "solverOpeningFraction": 0.0 },
+    { "apertureM": 0.003, "solverOpeningFraction": 1.0 }
+  ]
 }
