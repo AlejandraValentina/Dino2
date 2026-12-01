@@ -1,0 +1,2 @@
+Cd map installed: target=aggregate-transfer-0d; face=transfer; direction=forward; nodes=4; observedCoverage=100 %; model=two-stroke-0d-isentropic-nozzle; source=F6EAAF6D0884B7F6416B452045B4C9FD1F02E59D2AF368859327221DE1B188A0
+The output project preserves the fitted node covariance and provenance; include the matching reverse-direction fit before evaluating reverse flow.

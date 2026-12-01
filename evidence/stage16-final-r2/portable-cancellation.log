@@ -1,0 +1,5 @@
+Portable extraction: E:\dino2-stage16-r2-portable-final
+CLI control event: CTRL_BREAK_EVENT delivered to child process group.
+Expected CLI result: exit code 130 (OperationCanceledException handled).
+Observed: exit 130; cancelled-fit.json.checkpoint.json exists and is parseable JSON.
+This is cancellation at the CLI boundary; it does not implement optimizer-state continuation. Recovery evidence uses exact-replay as labelled separately.

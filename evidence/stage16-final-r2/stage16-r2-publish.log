@@ -1,0 +1,13 @@
+  Determinando los proyectos que se van a restaurar...
+  Todos los proyectos están actualizados para la restauración.
+  Dino2.Core -> E:\dino2-stage16\src\Dino2.Core\bin\Release\net10.0\Dino2.Core.dll
+  Dino2.Storage -> E:\dino2-stage16\src\Dino2.Storage\bin\Release\net10.0\Dino2.Storage.dll
+  Dino2.Desktop -> E:\dino2-stage16\src\Dino2.Desktop\bin\Release\net10.0-windows\win-x64\Dino2.Desktop.dll
+  Dino2.Desktop -> E:\dino2-stage16\artifacts\win-x64-stage16-final-r2-docs\
+  Determinando los proyectos que se van a restaurar...
+  Todos los proyectos están actualizados para la restauración.
+  Dino2.Core -> E:\dino2-stage16\src\Dino2.Core\bin\Release\net10.0\Dino2.Core.dll
+  Dino2.Storage -> E:\dino2-stage16\src\Dino2.Storage\bin\Release\net10.0\Dino2.Storage.dll
+  Dino2.Cli -> E:\dino2-stage16\src\Dino2.Cli\bin\Release\net10.0\win-x64\Dino2.Cli.dll
+  Dino2.Cli -> E:\dino2-stage16\artifacts\win-x64-stage16-final-r2-docs\Cli\
+Distribucion: artifacts/Dino2-stage16-final-r2-win-x64.zip. Ejecutar Dino2.Desktop.exe o Cli/Dino2.Cli.exe tras extraer el ZIP.

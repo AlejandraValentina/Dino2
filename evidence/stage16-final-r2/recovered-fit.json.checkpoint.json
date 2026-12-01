@@ -1,0 +1,23 @@
+{
+  "campaignPath": "E:\\dino2-stage16-r2-portable-final\\r2-verification\\recovery-campaign.json",
+  "configurationSha256": "D7201C2DAEA32D46F1D3105167FD9F5210974EDA85E17F584D817036789BC24C",
+  "version": 3,
+  "campaignContractSha256": "88097633EF55A68C5DDB51A14F7695706AD5EF9E6EF401495CE09AFE1094AF38",
+  "observationsSha256": "52FEAD16440D48C3CC237A9D38E035A6C47436AF138E13155E52F585C465B6D2",
+  "bindingsSha256": "1B05567655FD7870691084F8F43BC5C875B0290C4C4D225DEFC7B2019FA225A7",
+  "controlsSha256": "58191EE491AD0150B130B4D9F1EDC6E5631BA2BC011C88D394ECF8A145B12F3F",
+  "resumeSemantics": "deterministic-replay-capable",
+  "solverKind": "four-stroke",
+  "modelId": "four-stroke-0d-air-v1",
+  "revision": "four-stroke-0d-air-v1-solver-v1",
+  "seed": 16016,
+  "completedEvaluations": 69,
+  "bestObjective": 1.470685742852523E-13,
+  "bestParameters": {
+    "friction_constant": 61999.99809265137
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-01T17:50:26.4658188+00:00",
+  "maximumEvaluationsAtCheckpoint": 80,
+  "runtimeFingerprint": ".NET 10.0.15|Microsoft Windows 10.0.19045|X64"
+}

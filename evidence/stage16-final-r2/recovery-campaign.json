@@ -1,0 +1,64 @@
+{
+  "name": "synthetic-4t-friction",
+  "solverKind": "four-stroke",
+  "configurationFile": "..\\examples\\4t-400cc.json",
+  "parameters": [
+    {
+      "name": "friction_constant",
+      "initial": 50000,
+      "lower": 10000,
+      "upper": 90000,
+      "isFixed": false,
+      "measuredValue": null,
+      "measuredStandardUncertainty": null
+    }
+  ],
+  "bindings": [
+    {
+      "parameter": "friction_constant",
+      "block": "F",
+      "unit": "Pa",
+      "jsonPath": "friction.constantPa"
+    }
+  ],
+  "observations": [
+    {
+      "id": "brake-3000",
+      "rpm": 3000,
+      "observable": "brake_power_w",
+      "unit": "W",
+      "measured": 9631.458878930547,
+      "standardUncertainty": 50,
+      "angleDeg": null,
+      "cylinder": null,
+      "channel": "brake_power_w",
+      "plane": "solver-derived",
+      "specimenId": "synthetic-specimen",
+      "installationId": "synthetic-installation",
+      "sessionId": "synthetic-session-16016",
+      "conditionId": "steady-3000-rpm",
+      "clockReference": "solver-crank-clock",
+      "pmsReference": "solver-PMS",
+      "cycle": "periodic-cycle",
+      "reduction": "solver-cycle-observable",
+      "branch": null,
+      "face": null,
+      "direction": null,
+      "operatorId": null,
+      "route": null,
+      "component": null,
+      "positionM": null,
+      "sensorResponse": null
+    }
+  ],
+  "dataClass": "synthetic",
+  "seed": 16016,
+  "starts": 1,
+  "maximumEvaluations": 80,
+  "maximumParallelConditions": 1,
+  "cacheCapacity": 128,
+  "resumeFrom": "fit.json.checkpoint.json",
+  "covarianceBlocks": null,
+  "resumeMode": "exact-replay",
+  "covarianceModels": null
+}
