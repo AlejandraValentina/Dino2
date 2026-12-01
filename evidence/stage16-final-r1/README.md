@@ -16,7 +16,7 @@ SHA-256 del manifiesto interno: `538DC4BDDA94E366E1881A0465EACF3500314D611BFD8B5
 
 `desktop-audit.log` es la auditoría final del Desktop extraído: inicio 1998 ms, 4T 2124 ms, 2T 9812 ms; capturas 4T, 2T y Otto adjuntas. El matcher acepta `N/N RPM`; la discrepancia anterior era del script.
 
-`portable-cli-check.log`, los JSON auxiliares y la campaña contienen resultados obtenidos desde esa extracción. La campaña física 4T sintética estima fricción ≈62000 Pa en 69 evaluaciones; el perfil reoptimiza en cinco puntos. Para comprobar recuperación, se interrumpió el proceso tras guardar checkpoint en evaluación 4 y se continuó con `exact-replay`; se reproduce la solución con 69 evaluaciones. Esto acredita recuperación después de interrupción y persistencia del CLI; la cancelación interactiva de Desktop está cubierta por la suite Desktop limpia. No se infiere calibración experimental de motor.
+`portable-cli-check.log`, los JSON auxiliares y la campaña contienen resultados obtenidos desde esa extracción. La campaña física 4T sintética estima fricción ≈62000 Pa en 69 evaluaciones; el perfil reoptimiza en cinco puntos. Para comprobar recuperación, se interrumpió el proceso tras guardar checkpoint con 2 evaluaciones objetivas completadas y se continuó con `exact-replay`; se reproduce la solución con 69 evaluaciones. Esto acredita recuperación después de interrupción y persistencia del CLI; la cancelación interactiva de Desktop está cubierta por la suite Desktop limpia. No se infiere calibración experimental de motor.
 
 La acústica digitizada reproduce la referencia Eindhoven (β=0.27327831, δ=0.6464591, J=49.186067); térmica es un banco analítico; Cd es banco sintético con 16 nodos y 100 % de cobertura en las combinaciones observadas.
 
@@ -30,4 +30,5 @@ La acústica digitizada reproduce la referencia Eindhoven (β=0.27327831, δ=0.6
 - `SHA256SUMS.txt`: hash de cada evidencia de esta carpeta (excluye el propio manifiesto).
 
 La implementación se deja **parcial** por los límites técnicos enumerados en `docs/etapa16-entrega-parcial.md`; A0/A1/A4/A5 siguen abiertas por dependencias científicas externas.
+
 
