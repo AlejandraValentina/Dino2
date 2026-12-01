@@ -1,0 +1,94 @@
+=== smoke-publish (successful run with save/reopen) ===
+PASS published 4T app opens and calculates: 402.12 cm³ · 11 RPM · 2128 ms · Tmáx 2852 K. Extrapolación de combustión: 7/11 RPM. Ver diagnósticos.
+PASS independent Otto reference: 402.12 cm³  ·  η ideal 60.19 %  ·  Trabajo 249.875 J/ciclo  ·  IMEP 6.214 bar
+PASS bundled runtime: E:\dino2-science\artifacts\stage15b-r2-extracted\coreclr.dll
+PASS published 1D calculation: 11/11 RPM · 107754 ms · four-stroke-isooctane-ducts-v4-muscl-pressure-boundary-wall-ports-v4. Ver diagnósticos. CFL 0,2 · paso máximo 0,15° · tolerancia periódica 1E-06.
+PASS portable 4T advanced project save, reopen and CSV curve/trace: E:\dino2-science\artifacts\stage15b-r2-smoke\publish
+=== smoke-two-stroke ===
+PASS portable 4T/2T selection, simulated curve and immutable baseline
+PASS portable 2T study execution, save, reopen and CSV
+PASS portable applies B, reruns, reopens A/B and exports curves and cycle
+PASS portable cancellation and bundled runtime: E:\dino2-science\artifacts\stage15b-r2-extracted\coreclr.dll
+Evidence: E:\dino2-science\artifacts\stage6-native\2062faeb3f51411783c8e2824908ece5
+=== smoke-studies ===
+PASS portable study executes sampled curves: Estudio completo · 4/4 casos · 1,08 s
+PASS portable numerical comparison: Contraste finalizado · 2,94 s
+PASS portable study save, reopen and CSV export
+PASS portable applies selected B and solves it; runtime: E:\dino2-science\artifacts\stage15b-r2-extracted\coreclr.dll
+Evidence: E:\dino2-science\artifacts\stage5-native\ba416e879fb041748dad018603a3e38b
+=== smoke-multicylinder 4T ===
+4000 RPM · 2 cilindros
+4000 RPM · ciclo 5 · periodicidad 3,93E-003
+Cálculo completado · 1/1 RPM periódicas · 2,66 s
+Configuración y curva guardadas como A.
+4000 RPM · 2 cilindros
+4000 RPM · ciclo 5 · periodicidad 2,32E-003
+4000 RPM · ciclo 10 · periodicidad 9,53E-004
+4000 RPM · ciclo 15 · periodicidad 3,39E-004
+Cálculo completado · 1/1 RPM periódicas · 3,22 s
+Contraste · resolución ×1
+Contraste · resolución ×2
+Contraste · resolución ×4
+4000 RPM · B inferior en la resolución verificada.
+CSV exportado.
+CSV exportado.
+Estudio · 2/3 · caso 1
+Estudio completado · 3 casos · 6,05 s.
+Proyecto multicilíndrico guardado.
+Proyecto multicilíndrico guardado.
+Proyecto multicilíndrico abierto. Compilación 1.0.0+7a3baa3f21ad315bf67fd71a7333070e2cd2fe07 · árbol clean · four-stroke-isooctane-ducts-v4-muscl-pressure-boundary-ports-v4-network-recovery-v1 · 2026-12-01 10:32:13Z.
+CSV exportado.
+Caso 1 aplicado como B. Simulá para inspeccionar su ciclo y compararlo con A.
+Cancelado. Se conservan los resultados anteriores.
+PASS Cálculo completado · 1/1 RPM periódicas · 2,66 s
+PASS Cálculo completado · 1/1 RPM periódicas · 3,22 s
+PASS 4000 RPM · B inferior en la resolución verificada.
+Contraste nativo: 115.7826742 s
+PASS Estudio completado · 3 casos · 6,05 s.
+PASS portable: ciclo, archivos, A/B, estudio, aplicar B, cancelar y runtime incluido (E:\dino2-science\artifacts\stage15b-r2-extracted\coreclr.dll)
+Evidencia: E:\dino2-science\artifacts\stage15b-r2-smoke\multi4t
+=== smoke-multicylinder 2T ===
+Configurá y simulá el motor.
+Proyecto 2T multicilíndrico abierto. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+Proyecto 2T multicilíndrico abierto. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+norm=3.559790E-001, field=celda 8 / energía, index=88, q0=0.000000E+000, q1=0.000000E+000, junctionP=114561.0049/114567.5070, junctionT=855.5120/875.2239, mouthP=111271.5763, mouthT=309.5845, mouthU=-2.58056E+001, gasDeltaJ=-1.520514E+002, boundaryJ=-4.919081E+000, boundaryKg=-3.908245E-004, radiatedJ=0.000000E+000
+norm=2.471909E-002, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=116661.2842/117152.9850, junctionT=917.2511/918.9710, mouthP=114151.8596, mouthT=760.2520, mouthU=-2.21501E+001, gasDeltaJ=-1.366651E+001, boundaryJ=1.235824E+002, boundaryKg=-1.495356E-004, radiatedJ=0.000000E+000
+norm=3.233821E-003, field=celda 9 / energía, index=98, q0=0.000000E+000, q1=0.000000E+000, junctionP=118484.9393/118492.7955, junctionT=922.5543/922.4502, mouthP=115505.0991, mouthT=912.7737, mouthU=-2.23874E+001, gasDeltaJ=-5.946950E+000, boundaryJ=1.306202E+002, boundaryKg=-1.214434E-004, radiatedJ=0.000000E+000
+norm=2.718005E-003, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=118504.0906/118504.1027, junctionT=921.9721/921.9627, mouthP=115519.7325, mouthT=918.8500, mouthU=-2.23266E+001, gasDeltaJ=-2.760908E+000, boundaryJ=1.337549E+002, boundaryKg=-1.200908E-004, radiatedJ=0.000000E+000
+norm=3.228184E-004, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=118498.1054/118497.5202, junctionT=921.9580/921.9611, mouthP=115513.3463, mouthT=918.0798, mouthU=-2.23205E+001, gasDeltaJ=-2.167804E-001, boundaryJ=1.362586E+002, boundaryKg=-1.200996E-004, radiatedJ=0.000000E+000
+Cálculo terminado · 1/1 RPM periódicas. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+Configuración conservada como A.
+Configuración editada. A se conserva.
+norm=3.269775E-001, field=celda 8 / energía, index=88, q0=0.000000E+000, q1=0.000000E+000, junctionP=114463.3176/114414.7920, junctionT=801.9277/833.0267, mouthP=111263.4470, mouthT=309.6036, mouthU=-2.58364E+001, gasDeltaJ=-1.519079E+002, boundaryJ=-4.870493E+000, boundaryKg=-3.889818E-004, radiatedJ=0.000000E+000
+norm=3.906918E-002, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=116116.7938/116599.3302, junctionT=914.9936/917.3973, mouthP=113839.0115, mouthT=692.0885, mouthU=-2.24735E+001, gasDeltaJ=-2.425594E+001, boundaryJ=1.139218E+002, boundaryKg=-1.660684E-004, radiatedJ=0.000000E+000
+norm=2.803574E-003, field=celda 10 / energía, index=108, q0=0.000000E+000, q1=0.000000E+000, junctionP=118288.0700/118317.5461, junctionT=924.1807/924.1818, mouthP=115568.8172, mouthT=906.7077, mouthU=-2.24637E+001, gasDeltaJ=-6.095565E+000, boundaryJ=1.305152E+002, boundaryKg=-1.223975E-004, radiatedJ=0.000000E+000
+norm=2.555497E-003, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=118384.7129/118385.8554, junctionT=923.7707/923.7456, mouthP=115640.2339, mouthT=920.3474, mouthU=-2.24080E+001, gasDeltaJ=-3.580849E+000, boundaryJ=1.329913E+002, boundaryKg=-1.199521E-004, radiatedJ=0.000000E+000
+norm=6.182087E-004, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=118383.8081/118383.2456, junctionT=923.6643/923.6638, mouthP=115637.9770, mouthT=920.1431, mouthU=-2.24000E+001, gasDeltaJ=-5.379275E-001, boundaryJ=1.359994E+002, boundaryKg=-1.198461E-004, radiatedJ=0.000000E+000
+Cálculo terminado · 1/1 RPM periódicas. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+Contraste ×1 · A
+Contraste ×1 · B
+Contraste ×2 · A
+Contraste ×2 · B
+Contraste ×4 · A
+Contraste ×4 · B
+5000 RPM · Sensible a discretización.
+CSV exportado.
+CSV exportado.
+Estudio · 2/3 casos
+Estudio terminado · 3 casos.
+Proyecto 2T multicilíndrico guardado.
+Proyecto 2T multicilíndrico abierto. Compilación 1.0.0+7a3baa3f21ad315bf67fd71a7333070e2cd2fe07 · árbol clean · two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1 · 2026-12-01 10:34:44Z. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+CSV exportado.
+Caso 2 aplicado como B.
+Cancelado. Se conservan los resultados anteriores.
+PASS Cálculo terminado · 1/1 RPM periódicas. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+PASS Cálculo terminado · 1/1 RPM periódicas. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+PASS 5000 RPM · Sensible a discretización. · 138.2925491 s
+PASS Estudio terminado · 3 casos.
+PASS portable: barrido, archivos, A/B, estudio, aplicar B, cancelar y runtime incluido (E:\dino2-science\artifacts\stage15b-r2-extracted\coreclr.dll)
+Evidencia: E:\dino2-science\artifacts\stage15b-r2-smoke\multi2t
+=== smoke-historical-two-stroke from fresh extraction ===
+opened_status=Proyecto 2T recuperado. Compilación 1.0.0+df850ec893b2a937fa4980dfe990540bd49b5100 · árbol clean · two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4 · 2026-11-30 13:13:37Z. Calculado con otra compilación. Resultado de otra revisión. Recalculá antes de interpretarlo.
+recalculate_a_status=Curva A recalculada con la revisión vigente. El resultado anterior queda en el historial.
+recalculated_b_status=Curva 2T: 1/1 regímenes periódicos · 4,53 s.
+PASS stale result inspectable but excluded; explicit A recalc; history/provenance preserved; save/reopen; current one-point A/B delta=0 W; evidence=E:\dino2-science\artifacts\stage15b-r2-smoke\historical-ab-extracted

@@ -1,0 +1,4 @@
+Work budget exhausted; EVO restart saved to E:\dino2-science\artifacts\stage15b-r2-smoke\budget-neighbor.csv.4000.restart.json; diagnostic through last complete cycle accepted=246499, rejected=30816, attempts=277315; checkpoint accumulated accepted=246499, rejected=30816, attempts=277315
+4000: WorkBudgetExceeded · Se agotó el presupuesto configurable de 277.315 intentos de paso acoplados; se conserva la última sección EVO completa.
+evaluations=217, restarts=3, rejected=4, invalid=0, period_two=3.046E-001
+CLI_EXIT=1 (expected: configured work budget exhausted)
