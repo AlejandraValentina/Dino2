@@ -48,4 +48,6 @@ A0 (protocolo), A1 (datos de motor), A4 (calidad experimental) y A5 (reserva/rep
 
 ## Artefactos
 
-La publicación definitiva, regresión desde worktree limpio, manifiesto del portable y hash de commit se agregarán a este registro solo después de su generación y verificación. El empaquetador ahora incluye CSV auxiliares y usa nombres nuevos `Dino2-stage16-final-r1-win-x64.zip` y `artifacts/win-x64-stage16-final-r1/`; no reemplaza los ZIP previos.
+La regresión integral desde worktree limpio concluyó con `STAGE16_REGRESSION=PASS`, incluida la suite Desktop y las cuatro rutas físicas sintéticas. El portable versionado está en `artifacts/Dino2-stage16-final-r1-win-x64.zip`; contiene `Dino2.Desktop.exe`, CLI autocontenido, ejemplos JSON/CSV y documentación. Su extracción limpia verificó el manifiesto, reprodujo acústica Eindhoven, ajustó los bancos analítico térmico y sintético Cd, generó una campaña 4T física, recuperó F-69, calculó un perfil y recuperó un checkpoint interrumpido por replay exacto. El Desktop extraído pasó la auditoría 4T/2T/Otto. Logs, campañas, resultados y manifiesto íntegro se conservan en [evidence/stage16-final-r1](../evidence/stage16-final-r1/README.md).
+
+La auditoría de “Curva 4T” corresponde al matcher corregido en `scripts/audit-desktop.ps1`, no a regresión funcional del ejecutable. El empaquetador incluye CSV auxiliares y usa el nombre versionado `Dino2-stage16-final-r1-win-x64.zip`; los ZIP previos permanecen intactos.
