@@ -21,7 +21,7 @@
     {
       "Name": "offset",
       "Value": -0.34999993086973546,
-      "StandardUncertainty95": 0.01628659980882372,
+      "StandardUncertainty95": 0.016286599808823722,
       "InputClass": "estimated",
       "Status": "Identified",
       "BoundaryActive": false,
@@ -32,7 +32,7 @@
   ],
   "SingularValuesRelative": [
     1,
-    0.6172133998492192
+    0.42090280571401534
   ],
   "JointCovariance": [
     [
@@ -41,7 +41,7 @@
     ],
     [
       3.0952380952253234E-05,
-      6.904761904747418E-05
+      6.904761904747419E-05
     ]
   ],
   "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
@@ -102,5 +102,7 @@
       "State": "Evaluated"
     }
   ],
+  "InvalidEvaluationsByState": {},
+  "FailedEvaluations": [],
   "InputSha256": "936C4CEB085C0AFC97BB42EE5187BC16F1923DE64402CC0C4E1C3436295F7A6D"
 }

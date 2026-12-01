@@ -1,0 +1,56 @@
+{
+  "name": "adapter-smoke-multi-4t",
+  "solverKind": "multi-four-stroke",
+  "configurationFile": "..\\..\\examples\\multi-4t-inline2.json",
+  "parameters": [
+    {
+      "name": "friction_constant",
+      "initial": 50000,
+      "lower": 10000,
+      "upper": 90000,
+      "isFixed": false,
+      "measuredValue": null,
+      "measuredStandardUncertainty": null
+    }
+  ],
+  "bindings": [
+    {
+      "parameter": "friction_constant",
+      "block": "F",
+      "unit": "Pa",
+      "jsonPath": "friction.constantPa"
+    }
+  ],
+  "observations": [
+    {
+      "id": "wall_heat_j",
+      "rpm": 4000,
+      "observable": "wall_heat_j",
+      "unit": "J",
+      "measured": 150.69535702438918,
+      "standardUncertainty": 50,
+      "angleDeg": null,
+      "cylinder": 1,
+      "channel": "wall_heat_j",
+      "plane": "solver-derived",
+      "specimenId": "synthetic-specimen",
+      "installationId": "synthetic-installation",
+      "sessionId": "synthetic-session-16016",
+      "conditionId": "steady-4000-rpm",
+      "clockReference": "solver-crank-clock",
+      "pmsReference": "solver-PMS",
+      "cycle": "periodic-cycle",
+      "reduction": "solver-cycle-observable",
+      "branch": null,
+      "face": null,
+      "direction": null
+    }
+  ],
+  "dataClass": "synthetic",
+  "seed": 16016,
+  "starts": 1,
+  "maximumEvaluations": 80,
+  "maximumParallelConditions": 1,
+  "cacheCapacity": 128,
+  "resumeFrom": null
+}

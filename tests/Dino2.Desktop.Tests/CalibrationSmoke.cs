@@ -1,0 +1,50 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Text.Json;
+using Dino2.Core.Calibration;
+using Dino2.Desktop;
+
+namespace Dino2.Desktop.Tests;
+
+internal static class CalibrationSmoke
+{
+    public static async Task Run(string output)
+    {
+        string campaignPath = Path.GetFullPath("examples/physical-2t-adapter-campaign.json");
+        var window = new CalibrationWindow();
+        window.LoadPhysicalCampaign(campaignPath);
+        var run = (Button)window.FindName("RunButton");
+        var export = (Button)window.FindName("ExportButton");
+        var info = (TextBlock)window.FindName("CampaignInfo");
+        if (!run.IsEnabled || export.IsEnabled || !info.Text.Contains("synthetic", StringComparison.Ordinal))
+            throw new Exception("Campaign metadata or initial command states are not visible.");
+        string resultPath = Path.Combine(output, "calibration-physical-ui.json");
+        var result = window.RunPhysicalCampaign(resultPath);
+        if (result.Classification != "synthetic-solver-verification-only" ||
+            !File.Exists(resultPath) || !File.Exists(result.CalibratedConfigurationPath) || !export.IsEnabled)
+            throw new Exception("Physical calibration UI did not retain its classification and outputs.");
+        var diagnostics = (DataGrid)window.FindName("Parameters");
+        if (diagnostics.Items.Count == 0) throw new Exception("Physical parameter diagnostics are not shown.");
+
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+        var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(campaignPath), options)!;
+        string sourceDirectory = Path.GetDirectoryName(campaignPath)!;
+        string longCampaignPath = Path.Combine(output, "calibration-cancel-campaign.json");
+        var longCampaign = campaign with { ConfigurationFile = Path.GetFullPath(Path.Combine(sourceDirectory, campaign.ConfigurationFile)),
+            Starts = 8, MaximumEvaluations = 2000 };
+        File.WriteAllText(longCampaignPath, JsonSerializer.Serialize(longCampaign, options));
+        window.LoadPhysicalCampaign(longCampaignPath);
+        string cancelledResult = Path.Combine(output, "calibration-cancel-result.json");
+        Task<PhysicalCalibrationResult?> runTask = window.StartPhysicalCampaignAsync(cancelledResult);
+        await Task.Delay(100);
+        ((Button)window.FindName("CancelButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var cancelled = await runTask;
+        if (cancelled is not null || !File.Exists(cancelledResult + ".checkpoint.json") ||
+            !((TextBlock)window.FindName("Status")).Text.Contains("cancelada", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Desktop cancellation did not preserve a checkpoint and a visible cancelled state.");
+        Console.WriteLine("PASS calibration Desktop cancels a running physical campaign and retains its checkpoint");
+        window.Close();
+        Console.WriteLine("PASS calibration Desktop loads a physical campaign, displays classification/diagnostics and persists outputs");
+    }
+}

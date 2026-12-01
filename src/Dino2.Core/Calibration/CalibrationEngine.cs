@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Collections.Concurrent;
 
 namespace Dino2.Core.Calibration;
 
@@ -10,21 +11,62 @@ public static class CalibrationEngine
 {
     public static CalibrationResult Run(CalibrationProblem problem, int seed = 1601, int starts = 8,
         int maximumEvaluations = 20000, double stoppingFraction = 1e-7)
+        => Run(problem, (x, o) => Predict(problem, x, o), seed, starts, maximumEvaluations, stoppingFraction, CancellationToken.None);
+
+    public static CalibrationResult Run(CalibrationProblem problem,
+        Func<double[], CalibrationObservation, double> prediction, int seed = 1601, int starts = 8,
+        int maximumEvaluations = 20000, double stoppingFraction = 1e-7,
+        CancellationToken cancellation = default, Action<CalibrationProgress>? progress = null)
     {
         problem.Validate();
+        ArgumentNullException.ThrowIfNull(prediction);
         if (starts < 1 || maximumEvaluations < 1 || !(stoppingFraction > 0)) throw new ArgumentOutOfRangeException(nameof(starts));
         var free = problem.Parameters.Select((p, i) => (p, i)).Where(x => !x.p.IsFixed).ToArray();
         var x = problem.Parameters.Select(p => Math.Clamp(p.Initial, p.Lower, p.Upper)).ToArray();
         int evals = 0;
         int startsExecuted = 0;
         bool exhausted = false;
+        var invalidStates = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+        var failedEvaluations = new List<CalibrationFailureRecord>();
+        double EvaluateObjective(double[] values)
+        {
+            try { return Objective(problem, values, prediction); }
+            catch (CalibrationEvaluationBatchException ex)
+            {
+                var vector = problem.Parameters.Select((p, i) => (p.Name, values[i]))
+                    .ToDictionary(v => v.Name, v => v.Item2, StringComparer.Ordinal);
+                foreach (var failure in ex.Failures)
+                {
+                    invalidStates.AddOrUpdate(failure.State, 1, (_, count) => count + 1);
+                    failedEvaluations.Add(new(failure.State, vector, failure.Run, failure.Message, ex.CompletedRuns));
+                }
+                return double.PositiveInfinity;
+            }
+            catch (CalibrationEvaluationException ex)
+            {
+                invalidStates.AddOrUpdate(ex.State, 1, (_, count) => count + 1);
+                failedEvaluations.Add(new(ex.State, problem.Parameters.Select((p, i) => (p.Name, values[i]))
+                    .ToDictionary(v => v.Name, v => v.Item2, StringComparer.Ordinal), ex.Run, ex.Message));
+                return double.PositiveInfinity;
+            }
+        }
         double best = double.PositiveInfinity;
         double[] bestX = (double[])x.Clone();
+        void Report(double[] candidate, double objective)
+        {
+            if (objective < best) { best = objective; bestX = (double[])candidate.Clone(); }
+            progress?.Invoke(new(evals, objective, best, problem.Parameters.Select((p, i) => (p.Name, bestX[i]))
+                .ToDictionary(v => v.Name, v => v.Item2, StringComparer.Ordinal)));
+        }
         var rng = new Random(seed);
         int actualStarts = Math.Min(starts, maximumEvaluations);
         var localModes = new List<(double Objective, double[] Parameters)>();
         for (int start = 0; start < actualStarts && !exhausted; start++)
         {
+            cancellation.ThrowIfCancellationRequested();
+            int startsRemaining = actualStarts - start;
+            int evaluationsForThisStart = Math.Max(1, (maximumEvaluations - evals) / startsRemaining);
+            int startEvaluations = 0;
             startsExecuted++;
             var trial = (double[])x.Clone();
             if (start > 0)
@@ -32,8 +74,9 @@ public static class CalibrationEngine
                 foreach (var (p, i) in free)
                     trial[i] = p.Lower + ((start - 1 + rng.NextDouble()) / Math.Max(1, actualStarts - 1)) * (p.Upper - p.Lower);
             }
-            double value = Objective(problem, trial);
-            evals++;
+            double value = EvaluateObjective(trial);
+            evals++; startEvaluations++;
+            Report(trial, value);
             if (value < best) { best = value; bestX = (double[])trial.Clone(); }
             var steps = free.Select(q => (q.p.Upper - q.p.Lower) * .25).ToArray();
             while (steps.Length > 0)
@@ -43,13 +86,16 @@ public static class CalibrationEngine
                 {
                     foreach (int direction in new[] { -1, 1 })
                     {
+                        cancellation.ThrowIfCancellationRequested();
                         if (evals >= maximumEvaluations) { exhausted = true; break; }
+                        if (startEvaluations >= evaluationsForThisStart) break;
                         var candidate = (double[])trial.Clone();
                         var (p, i) = free[j];
                         candidate[i] = Math.Clamp(trial[i] + direction * steps[j], p.Lower, p.Upper);
                         if (candidate[i] == trial[i]) continue;
-                        var candidateValue = Objective(problem, candidate); evals++;
-                        if (candidateValue + 1e-12 * Math.Max(1, value) < value)
+                        var candidateValue = EvaluateObjective(candidate); evals++; startEvaluations++;
+                        Report(candidate, candidateValue);
+                        if (candidateValue < value && (!double.IsFinite(value) || candidateValue + 1e-12 * Math.Max(1, Math.Abs(value)) < value))
                         {
                             trial = candidate; value = candidateValue; improved = true;
                             if (value < best) { best = value; bestX = (double[])trial.Clone(); }
@@ -62,8 +108,13 @@ public static class CalibrationEngine
             }
             localModes.Add((value, (double[])trial.Clone()));
         }
-        var jac = Jacobian(problem, bestX);
+        if (!double.IsFinite(best)) throw new CalibrationEvaluationException("NoValidEvaluation", "All attempted parameter vectors produced invalid or inadmissible solver states.");
+        var jac = Jacobian(problem, bestX, prediction, invalidStates);
+        var parameterScales = free.Select(q => q.p.MeasuredStandardUncertainty ?? (q.p.Upper - q.p.Lower)).ToArray();
+        for (int r = 0; r < jac.GetLength(0); r++) for (int k = 0; k < free.Length; k++) jac[r, k] *= parameterScales[k];
         var (singular, covariance) = Information(jac);
+        if (covariance is not null)
+            for (int i = 0; i < free.Length; i++) for (int jx = 0; jx < free.Length; jx++) covariance[i, jx] *= parameterScales[i] * parameterScales[jx];
         var diagnostics = new List<ParameterDiagnostic>();
         for (int i = 0; i < problem.Parameters.Count; i++)
         {
@@ -86,10 +137,20 @@ public static class CalibrationEngine
             string inputClass = p.MeasuredValue is null ? "estimated" : "estimated-with-measurement-prior";
             diagnostics.Add(new(p.Name, bestX[i], double.IsFinite(se) ? 1.96 * se : null, inputClass, status, boundaryActive, cor));
         }
+        var predicted = problem.Observations.ToDictionary(o => ObservationKey(o.Condition, o.Observable), o => prediction(bestX, o), StringComparer.Ordinal);
+        var whitened = problem.Observations.ToDictionary(o => ObservationKey(o.Condition, o.Observable),
+            o => (predicted[ObservationKey(o.Condition, o.Observable)] - o.Measured) / o.StandardUncertainty, StringComparer.Ordinal);
+        foreach (var block in problem.CovarianceBlocks ?? [])
+        {
+            var raw = block.ObservationIds.Select(k => predicted[ObservationKey(k.Condition, k.Observable)] -
+                problem.Observations.Single(o => o.Condition == k.Condition && o.Observable == k.Observable).Measured).ToArray();
+            var values = ForwardSolve(Cholesky(block), raw);
+            for (int i = 0; i < values.Length; i++) whitened[ObservationKey(block.ObservationIds[i].Condition, block.ObservationIds[i].Observable)] = values[i];
+        }
         var residuals = problem.Observations.Select(o =>
         {
-            double pred = Predict(problem, bestX, o);
-            return new ResidualDiagnostic(o.Condition, o.Observable, o.Measured, pred, pred - o.Measured, (pred - o.Measured) / o.StandardUncertainty);
+            string key = ObservationKey(o.Condition, o.Observable);
+            return new ResidualDiagnostic(o.Condition, o.Observable, o.Measured, predicted[key], predicted[key] - o.Measured, whitened[key]);
         }).ToArray();
         string? hash = problem.SourceSha256 ?? (File.Exists(problem.Source) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(problem.Source))) : null);
         var fullCovariance = covariance is null ? null : Enumerable.Range(0, problem.Parameters.Count)
@@ -105,11 +166,13 @@ public static class CalibrationEngine
             .Select(g => g.First()).Select(m => new CalibrationMode(m.Objective,
                 problem.Parameters.Select((p, i) => (p.Name, m.Parameters[i])).ToDictionary(q => q.Name, q => q.Item2))).ToArray();
         return new(problem.Name, problem.DataClass, evals, startsExecuted, seed, best, exhausted, diagnostics, singular, fullCovariance,
-            "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval", alternatives, residuals, hash);
+            "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval", alternatives, residuals,
+            new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash);
     }
 
     private static double Predict(CalibrationProblem problem, double[] x, CalibrationObservation o)
     {
+        if (problem.ModelKind == "physical-solver") throw new InvalidOperationException("physical-solver requires a solver adapter.");
         double y = 0;
         for (int i = 0; i < problem.Parameters.Count; i++)
         {
@@ -119,10 +182,31 @@ public static class CalibrationEngine
         return y;
     }
 
-    private static double Objective(CalibrationProblem problem, double[] x)
+    private static double Objective(CalibrationProblem problem, double[] x, Func<double[], CalibrationObservation, double> prediction)
     {
         double sum = 0;
-        foreach (var o in problem.Observations) { double r = (Predict(problem, x, o) - o.Measured) / o.StandardUncertainty; sum += r * r; }
+        var predictions = problem.Observations.ToDictionary(o => ObservationKey(o.Condition, o.Observable), o => prediction(x, o), StringComparer.Ordinal);
+        var covarianceIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var block in problem.CovarianceBlocks ?? [])
+        {
+            var raw = new double[block.ObservationIds.Count];
+            for (int i = 0; i < raw.Length; i++)
+            {
+                var key = block.ObservationIds[i];
+                string id = ObservationKey(key.Condition, key.Observable);
+                var observation = problem.Observations.Single(o => o.Condition == key.Condition && o.Observable == key.Observable);
+                raw[i] = predictions[id] - observation.Measured;
+                covarianceIds.Add(id);
+            }
+            foreach (double residual in ForwardSolve(Cholesky(block), raw)) sum += residual * residual;
+        }
+        foreach (var o in problem.Observations)
+        {
+            string id = ObservationKey(o.Condition, o.Observable);
+            if (covarianceIds.Contains(id)) continue;
+            double r = (predictions[id] - o.Measured) / o.StandardUncertainty;
+            sum += r * r;
+        }
         foreach (int i in Enumerable.Range(0, x.Length))
         {
             var p = problem.Parameters[i];
@@ -132,7 +216,8 @@ public static class CalibrationEngine
         return sum;
     }
 
-    private static double[,] Jacobian(CalibrationProblem problem, double[] x)
+    private static double[,] Jacobian(CalibrationProblem problem, double[] x,
+        Func<double[], CalibrationObservation, double> prediction, ConcurrentDictionary<string, int> invalidStates)
     {
         var free = problem.Parameters.Select((p, i) => (p, i)).Where(v => !v.p.IsFixed).ToArray();
         var j = new double[problem.Observations.Count + problem.Parameters.Count, free.Length];
@@ -143,43 +228,126 @@ public static class CalibrationEngine
             for (int r = 0; r < problem.Observations.Count; r++)
             {
                 var o = problem.Observations[r];
-                j[r, k] = (Predict(problem, xp, o) - Predict(problem, xm, o)) / (xp[i] - xm[i]) / o.StandardUncertainty;
+                double baseValue = prediction(x, o);
+                double? plus = TryPredict(xp, o), minus = TryPredict(xm, o);
+                j[r, k] = plus is double pv && minus is double mv ? (pv - mv) / (xp[i] - xm[i]) :
+                    plus is double onlyPlus ? (onlyPlus - baseValue) / (xp[i] - x[i]) :
+                    minus is double onlyMinus ? (baseValue - onlyMinus) / (x[i] - xm[i]) :
+                    throw new CalibrationEvaluationException("SensitivityInvalid", $"No valid one-sided perturbation for {problem.Parameters[free[k].i].Name}.");
+
+                double? TryPredict(double[] vector, CalibrationObservation observation)
+                {
+                    try { return prediction(vector, observation); }
+                    catch (CalibrationEvaluationException ex) { invalidStates.AddOrUpdate(ex.State, 1, (_, count) => count + 1); return null; }
+                }
             }
             if (p.MeasuredValue is double && p.MeasuredStandardUncertainty is double s) j[problem.Observations.Count + i, k] = 1 / s;
+        }
+        var blockIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var block in problem.CovarianceBlocks ?? [])
+        {
+            var lower = Cholesky(block);
+            for (int i = 0; i < block.ObservationIds.Count; i++) blockIds.Add(ObservationKey(block.ObservationIds[i].Condition, block.ObservationIds[i].Observable));
+            for (int k = 0; k < free.Length; k++)
+            {
+                var raw = block.ObservationIds.Select(key => j[Array.FindIndex(problem.Observations.ToArray(), o => o.Condition == key.Condition && o.Observable == key.Observable), k]).ToArray();
+                var solved = ForwardSolve(lower, raw);
+                for (int i = 0; i < block.ObservationIds.Count; i++)
+                {
+                    int row = Array.FindIndex(problem.Observations.ToArray(), o => o.Condition == block.ObservationIds[i].Condition && o.Observable == block.ObservationIds[i].Observable);
+                    j[row, k] = solved[i];
+                }
+            }
+        }
+        for (int r = 0; r < problem.Observations.Count; r++)
+        {
+            var o = problem.Observations[r];
+            if (blockIds.Contains(ObservationKey(o.Condition, o.Observable))) continue;
+            for (int k = 0; k < free.Length; k++) j[r, k] /= o.StandardUncertainty;
         }
         return j;
     }
 
-    private static (List<double> Singular, double[,]? Covariance) Information(double[,] j)
+    private static string ObservationKey(string condition, string observable) => condition + "\u001f" + observable;
+
+    private static double[,] Cholesky(CalibrationCovarianceBlock block)
     {
-        int n = j.GetLength(1); if (n == 0) return ([], new double[0, 0]);
-        var a = new double[n, n];
-        for (int r = 0; r < j.GetLength(0); r++) for (int u = 0; u < n; u++) for (int v = 0; v < n; v++) a[u, v] += j[r, u] * j[r, v];
-        var (eigen, vectors) = SymmetricEigen(a);
-        var vals = eigen.Select(v => Math.Sqrt(Math.Max(0, v))).OrderByDescending(v => v).ToArray();
-        double max = vals.Length == 0 ? 0 : vals[0];
-        var relative = vals.Select(v => max > 0 ? v / max : 0).ToList();
-        if (max == 0 || vals.Any(v => v <= max * 1e-12)) return (relative, null);
-        var inv = new double[n, n];
-        for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) for (int jx = 0; jx < n; jx++) inv[i, jx] += vectors[i, k] * vectors[jx, k] / eigen[k];
-        return (relative, inv);
+        int n = block.Covariance.Count;
+        var lower = new double[n, n];
+        for (int i = 0; i < n; i++) for (int j = 0; j <= i; j++)
+        {
+            double sum = block.Covariance[i][j];
+            for (int k = 0; k < j; k++) sum -= lower[i, k] * lower[j, k];
+            if (i == j)
+            {
+                if (!(sum > 0)) throw new ArgumentException($"Covariance block {block.Name} is not positive definite.");
+                lower[i, j] = Math.Sqrt(sum);
+            }
+            else lower[i, j] = sum / lower[j, j];
+        }
+        return lower;
     }
 
-    private static (double[] Values, double[,] Vectors) SymmetricEigen(double[,] source)
+    private static double[] ForwardSolve(double[,] lower, IReadOnlyList<double> source)
     {
-        int n = source.GetLength(0); var a = (double[,])source.Clone(); var v = new double[n, n];
-        for (int i = 0; i < n; i++) v[i, i] = 1;
-        for (int iter = 0; iter < 100 * n * n; iter++)
+        int n = source.Count;
+        var result = new double[n];
+        for (int i = 0; i < n; i++)
         {
-            int p = 0, q = 0; double largest = 0;
-            for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (Math.Abs(a[i, j]) > largest) { largest = Math.Abs(a[i, j]); p = i; q = j; }
-            if (largest < 1e-14 * Math.Max(1, Enumerable.Range(0, n).Max(i => Math.Abs(a[i, i])))) break;
-            double phi = .5 * Math.Atan2(2 * a[p, q], a[q, q] - a[p, p]); double c = Math.Cos(phi), s = Math.Sin(phi);
-            for (int k = 0; k < n; k++) { double apk = a[p, k], aqk = a[q, k]; a[p, k] = c * apk - s * aqk; a[q, k] = s * apk + c * aqk; }
-            for (int k = 0; k < n; k++) { double akp = a[k, p], akq = a[k, q]; a[k, p] = c * akp - s * akq; a[k, q] = s * akp + c * akq; }
-            for (int k = 0; k < n; k++) { double vkp = v[k, p], vkq = v[k, q]; v[k, p] = c * vkp - s * vkq; v[k, q] = s * vkp + c * vkq; }
+            double value = source[i];
+            for (int j = 0; j < i; j++) value -= lower[i, j] * result[j];
+            result[i] = value / lower[i, i];
         }
-        return (Enumerable.Range(0, n).Select(i => a[i, i]).ToArray(), v);
+        return result;
+    }
+
+    private static (List<double> Singular, double[,]? Covariance) Information(double[,] j)
+    {
+        int rows = j.GetLength(0), n = j.GetLength(1);
+        if (n == 0) return ([], new double[0, 0]);
+        var a = (double[,])j.Clone();
+        var vectors = new double[n, n];
+        for (int i = 0; i < n; i++) vectors[i, i] = 1;
+        for (int sweep = 0; sweep < Math.Max(12, 8 * n * n); sweep++)
+        {
+            bool changed = false;
+            for (int p = 0; p < n; p++) for (int q = p + 1; q < n; q++)
+            {
+                double alpha = 0, beta = 0, gamma = 0;
+                for (int r = 0; r < rows; r++) { double x = a[r, p], y = a[r, q]; alpha += x * x; beta += y * y; gamma += x * y; }
+                if (alpha == 0 || beta == 0 || Math.Abs(gamma) <= 1e-14 * Math.Sqrt(alpha * beta)) continue;
+                double tau = (beta - alpha) / (2 * gamma);
+                double t = tau == 0 ? 1 : Math.CopySign(1, tau) / (Math.Abs(tau) + Math.Sqrt(1 + tau * tau));
+                double c = 1 / Math.Sqrt(1 + t * t), s = c * t;
+                for (int r = 0; r < rows; r++)
+                {
+                    double x = a[r, p], y = a[r, q];
+                    a[r, p] = c * x - s * y; a[r, q] = s * x + c * y;
+                }
+                for (int r = 0; r < n; r++)
+                {
+                    double x = vectors[r, p], y = vectors[r, q];
+                    vectors[r, p] = c * x - s * y; vectors[r, q] = s * x + c * y;
+                }
+                changed = true;
+            }
+            if (!changed) break;
+        }
+        var norms = new double[n];
+        for (int col = 0; col < n; col++) for (int r = 0; r < rows; r++) norms[col] += a[r, col] * a[r, col];
+        int[] order = Enumerable.Range(0, n).OrderByDescending(i => norms[i]).ToArray();
+        double[] singular = order.Select(i => Math.Sqrt(Math.Max(0, norms[i]))).ToArray();
+        double max = singular.Length == 0 ? 0 : singular[0];
+        var relative = singular.Select(value => max > 0 ? value / max : 0).ToList();
+        if (max == 0 || singular.Any(value => value <= max * 1e-12)) return (relative, null);
+        var covariance = new double[n, n];
+        for (int k = 0; k < n; k++)
+        {
+            int source = order[k];
+            for (int i = 0; i < n; i++) for (int q = 0; q < n; q++)
+                covariance[i, q] += vectors[i, source] * vectors[q, source] / norms[source];
+        }
+        return (relative, covariance);
     }
 
     public static void SaveResult(string path, CalibrationResult result) =>

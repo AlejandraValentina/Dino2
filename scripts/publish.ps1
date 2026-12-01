@@ -10,6 +10,9 @@ try {
     $dotnetExe = if (Test-Path -LiteralPath '.tools/dotnet/dotnet.exe') { Join-Path $repoRoot '.tools/dotnet/dotnet.exe' } else { 'dotnet' }
     & $dotnetExe publish src/Dino2.Desktop -c Release -r win-x64 --self-contained true -o $Destination -p:DebugType=None -p:DebugSymbols=false
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
+    $cliDestination = Join-Path $Destination 'Cli'
+    & $dotnetExe publish src/Dino2.Cli -c Release -r win-x64 --self-contained true -o $cliDestination -p:DebugType=None -p:DebugSymbols=false
+    if ($LASTEXITCODE -ne 0) { throw 'CLI publish failed' }
     $examples = Join-Path $Destination 'examples'
     $docs = Join-Path $Destination 'docs'
     New-Item -ItemType Directory -Force $examples, $docs | Out-Null
@@ -21,7 +24,15 @@ try {
         New-Item -ItemType Directory -Force $figures | Out-Null
         Copy-Item -Path docs/figures/* -Destination $figures
     }
+    $root = (Resolve-Path -LiteralPath $Destination).Path
+    $manifestPath = Join-Path $root 'SHA256SUMS.txt'
+    $manifest = Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -ne $manifestPath } |
+        Sort-Object FullName | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/')
+            "$(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 | Select-Object -ExpandProperty Hash)  $relative"
+        }
+    Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8
     Compress-Archive -Path (Join-Path $Destination '*') -DestinationPath $Archive -Force
-    Write-Output "Distribucion: $Archive. Ejecutar Dino2.Desktop.exe tras extraer todo el ZIP."
+    Write-Output "Distribucion: $Archive. Ejecutar Dino2.Desktop.exe o Cli/Dino2.Cli.exe tras extraer el ZIP."
 }
 finally { Pop-Location }

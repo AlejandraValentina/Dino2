@@ -1,0 +1,58 @@
+{
+  "Campaign": {
+    "Name": "adapter-smoke-2t",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "2t-125cc.json",
+    "Parameters": [
+      {
+        "Initial": 0.7,
+        "Upper": 0.9,
+        "Lower": 0.5,
+        "Name": "reed_cd"
+      }
+    ],
+    "Bindings": [
+      {
+        "JsonPath": "reed.cd",
+        "Unit": "1",
+        "Block": "D",
+        "Parameter": "reed_cd"
+      }
+    ],
+    "Observations": [
+      {
+        "installationId": "synthetic-installation",
+        "cycle": "periodic-cycle",
+        "Measured": 0.0,
+        "StandardUncertainty": 100.0,
+        "specimenId": "synthetic-specimen",
+        "Rpm": 5000,
+        "clockReference": "solver-crank-clock",
+        "direction": "into-cylinder",
+        "angleDeg": 140,
+        "reduction": "solver-cycle-observable",
+        "pmsReference": "solver-PMS",
+        "Observable": "transfer_pressure_pa",
+        "cylinder": null,
+        "Unit": "Pa",
+        "Id": "transfer_pressure_pa",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "branch": "transfer-branch-1",
+        "plane": "solver-derived",
+        "channel": "transfer_pressure_pa",
+        "face": "cylinder"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 2,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "reed_cd": 0.72
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

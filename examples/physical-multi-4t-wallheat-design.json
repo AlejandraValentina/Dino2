@@ -1,0 +1,56 @@
+{
+  "Campaign": {
+    "Name": "adapter-smoke-multi-4t",
+    "SolverKind": "multi-four-stroke",
+    "ConfigurationFile": "multi-4t-inline2.json",
+    "Parameters": [
+      {
+        "Lower": 10000,
+        "Initial": 50000,
+        "Upper": 90000,
+        "Name": "friction_constant"
+      }
+    ],
+    "Bindings": [
+      {
+        "Unit": "Pa",
+        "JsonPath": "friction.constantPa",
+        "Parameter": "friction_constant",
+        "Block": "F"
+      }
+    ],
+    "Observations": [
+      {
+        "installationId": "synthetic-installation",
+        "cycle": "periodic-cycle",
+        "Measured": 1.0,
+        "StandardUncertainty": 50.0,
+        "specimenId": "synthetic-specimen",
+        "Rpm": 4000,
+        "clockReference": "solver-crank-clock",
+        "angleDeg": null,
+        "reduction": "solver-cycle-observable",
+        "pmsReference": "solver-PMS",
+        "Observable": "wall_heat_j",
+        "cylinder": 1,
+        "Unit": "J",
+        "Id": "wall_heat_j",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-4000-rpm",
+        "plane": "solver-derived",
+        "channel": "wall_heat_j"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Seed": 16016,
+    "Starts": 1,
+    "MaximumEvaluations": 80,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 128
+  },
+  "KnownParameters": {
+    "friction_constant": 62000
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

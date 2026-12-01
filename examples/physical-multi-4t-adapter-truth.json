@@ -1,0 +1,42 @@
+{
+  "name": "adapter-smoke-multi-4t",
+  "solverKind": "multi-four-stroke",
+  "configurationSha256": "7F8D0E1F24509AC3D8ED6D4D57452EAC40EC0CEF566D168C733B92F73803137D",
+  "modelId": "four-stroke-inline-isooctane-manifolds-v1",
+  "revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "friction_constant": 62000
+  },
+  "solverPredictions": {
+    "multi-brake-4000": 16264.673436742398
+  },
+  "solverRuns": [
+    {
+      "conditionId": "rpm:4000",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "four-stroke-inline-isooctane-manifolds-v1",
+      "revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+      "periodicError": 0.00024667510788309316,
+      "workAttempts": 38987,
+      "elapsedMilliseconds": 4098.0976,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 21336.08581139164,
+        "brake_power_w": 16264.673436742398,
+        "indicated_torque_nm": 50.93615284673748,
+        "brake_torque_nm": 38.82904762849497,
+        "imep_pa": 795877.3882302729,
+        "bmep_pa": 606703.8691952338,
+        "volumetric_efficiency": 0.6829105239560982,
+        "intake_junction_pressure_pa": 97903.9559953504,
+        "exhaust_junction_pressure_pa": 121543.85075063426,
+        "intake_trunk_pressure_pa": 98838.96792244806,
+        "exhaust_trunk_pressure_pa": 116621.83342296527
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

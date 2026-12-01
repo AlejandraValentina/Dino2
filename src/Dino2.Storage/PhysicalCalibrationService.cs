@@ -1,0 +1,766 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Dino2.Core;
+using Dino2.Core.Calibration;
+using Dino2.Core.FourStroke;
+using Dino2.Core.GasDynamics;
+using Dino2.Core.Multicylinder;
+using Dino2.Core.Thermochemistry;
+using Dino2.Core.TwoStroke;
+
+namespace Dino2.Storage;
+
+/// <summary>Runs calibration evaluations through the certified physical solvers and their existing guards.</summary>
+public static class PhysicalCalibrationService
+{
+    private static readonly JsonSerializerOptions CampaignJson = new(JsonSerializerDefaults.Web)
+    { PropertyNameCaseInsensitive = true, WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+    private static readonly JsonSerializerOptions ConfigJson = new(JsonSerializerDefaults.Web)
+    { IgnoreReadOnlyProperties = true, Converters = { new JsonStringEnumConverter() } };
+
+    public static PhysicalSyntheticTruth GenerateSynthetic(string designPath, string campaignOutputPath,
+        string? truthOutputPath = null, CancellationToken cancellation = default)
+    {
+        string designFullPath = Path.GetFullPath(designPath);
+        var design = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(designFullPath), CampaignJson)
+            ?? throw new InvalidDataException("Synthetic physical design is empty.");
+        string sourceConfiguration = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(designFullPath)!, design.Campaign.ConfigurationFile));
+        byte[] sourceBytes = File.ReadAllBytes(sourceConfiguration);
+        string configHash = Convert.ToHexString(SHA256.HashData(sourceBytes));
+        var state = PhysicalModel.Load(design.Campaign, sourceConfiguration, sourceBytes);
+        ValidateCampaign(design.Campaign with { DataClass = "synthetic" }, state);
+        var known = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var p in design.Campaign.Parameters)
+        {
+            if (!design.KnownParameters.TryGetValue(p.Name, out double value))
+                throw new InvalidDataException($"Synthetic truth is missing parameter {p.Name}.");
+            if (!double.IsFinite(value) || value < p.Lower || value > p.Upper || p.IsFixed && value != p.Initial)
+                throw new InvalidDataException($"Synthetic truth for {p.Name} is outside its declared physical bounds.");
+            known[p.Name] = value;
+        }
+        if (design.KnownParameters.Keys.Any(k => !known.ContainsKey(k))) throw new InvalidDataException("Synthetic truth names an unknown parameter.");
+        if (!double.IsFinite(design.NoiseStandardDeviations) || design.NoiseStandardDeviations < 0)
+            throw new InvalidDataException("Synthetic noise scale must be finite and nonnegative.");
+        var outputConfigurationPath = Path.GetRelativePath(Path.GetDirectoryName(Path.GetFullPath(campaignOutputPath))!, sourceConfiguration);
+        var outputCampaign = design.Campaign with { ConfigurationFile = outputConfigurationPath, DataClass = "synthetic", ResumeFrom = null };
+        var generated = state.Evaluate(outputCampaign, outputCampaign.Parameters.Select(p => known[p.Name]).ToArray(), cancellation);
+        var rng = new Random(design.NoiseSeed);
+        double Normal() { double u1 = 1 - rng.NextDouble(), u2 = 1 - rng.NextDouble(); return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2); }
+        var observations = outputCampaign.Observations.Select(o => o with
+        {
+            Measured = generated.Predictions[o.Id] + design.NoiseStandardDeviations * o.StandardUncertainty * Normal()
+        }).ToArray();
+        outputCampaign = outputCampaign with { Observations = observations };
+        WriteJsonAtomic(campaignOutputPath, outputCampaign);
+        string truthPath = truthOutputPath ?? Path.GetFullPath(campaignOutputPath) + ".truth.json";
+        var truth = new PhysicalSyntheticTruth(outputCampaign.Name, outputCampaign.SolverKind, configHash,
+            state.ModelId, state.Revision, design.NoiseSeed, design.NoiseStandardDeviations, known,
+            generated.Predictions, generated.Runs);
+        WriteJsonAtomic(truthPath, truth);
+        return truth;
+    }
+
+    public static PhysicalCalibrationResult Run(string campaignPath, string resultPath,
+        CancellationToken cancellation = default, Action<CalibrationProgress>? progress = null)
+    {
+        string campaignFullPath = Path.GetFullPath(campaignPath);
+        var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(campaignFullPath), CampaignJson)
+            ?? throw new InvalidDataException("Empty physical calibration campaign.");
+        string configPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(campaignFullPath)!, campaign.ConfigurationFile));
+        byte[] configBytes = File.ReadAllBytes(configPath);
+        string configHash = Convert.ToHexString(SHA256.HashData(configBytes));
+        string campaignContractHash = HashJson(campaign with { ResumeFrom = null });
+        string observationsHash = HashJson(new { campaign.Observations, campaign.CovarianceBlocks });
+        string bindingsHash = HashJson(new { campaign.Parameters, campaign.Bindings });
+        string controlsHash = HashJson(new { campaign.Seed, campaign.Starts, campaign.MaximumEvaluations,
+            campaign.MaximumParallelConditions, campaign.CacheCapacity });
+        var state = PhysicalModel.Load(campaign, configPath, configBytes);
+        ValidateCampaign(campaign, state);
+
+        PhysicalCheckpoint? resumed = null;
+        if (!string.IsNullOrWhiteSpace(campaign.ResumeFrom))
+        {
+            string checkpointPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(campaignFullPath)!, campaign.ResumeFrom));
+            resumed = JsonSerializer.Deserialize<PhysicalCheckpoint>(File.ReadAllText(checkpointPath), CampaignJson)
+                ?? throw new InvalidDataException("Resume checkpoint is empty.");
+            if (resumed.Version != 2 || resumed.ConfigurationSha256 != configHash || resumed.SolverKind != campaign.SolverKind ||
+                resumed.ModelId != state.ModelId || resumed.Revision != state.Revision ||
+                resumed.CampaignContractSha256 != campaignContractHash || resumed.ObservationsSha256 != observationsHash ||
+                resumed.BindingsSha256 != bindingsHash || resumed.ControlsSha256 != controlsHash)
+                throw new InvalidDataException("Checkpoint is incompatible: base configuration, observations/sigmas, bindings, controls, or solver revision changed.");
+            campaign = campaign with
+            {
+                Parameters = campaign.Parameters.Select(p => resumed.BestParameters.TryGetValue(p.Name, out double v) && !p.IsFixed ? p with { Initial = v } : p).ToArray(),
+                Seed = unchecked(campaign.Seed + Math.Max(1, resumed.CompletedEvaluations))
+            };
+        }
+
+        var problem = new CalibrationProblem(campaign.Name, "physical-solver", campaign.Parameters,
+            campaign.Observations.Select(o => new CalibrationObservation(o.Id, o.Observable, o.Measured,
+                o.StandardUncertainty, new Dictionary<string, double>())).ToArray(), campaign.DataClass, campaignFullPath,
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(campaignFullPath))), campaign.CovarianceBlocks);
+        var cache = new PhysicalEvaluationCache(campaign.CacheCapacity);
+        int solverEvaluations = 0;
+        IReadOnlyList<PhysicalSolverRunRecord> finalRuns = [];
+        string checkpointOutput = Path.GetFullPath(resultPath) + ".checkpoint.json";
+        WriteJsonAtomic(checkpointOutput, new PhysicalCheckpoint(campaignFullPath, configHash, 2, campaignContractHash,
+            observationsHash, bindingsHash, controlsHash, "restart-from-best-vector; not exact continuation", campaign.SolverKind,
+            state.ModelId, state.Revision, campaign.Seed, 0, double.MaxValue,
+            campaign.Parameters.ToDictionary(p => p.Name, p => p.Initial, StringComparer.Ordinal),
+            cache.InvalidStateCounts, DateTimeOffset.UtcNow));
+        Action<CalibrationProgress>? saveCheckpoint = item =>
+        {
+            if (progress is not null) progress(item);
+            if (!double.IsFinite(item.BestObjective)) return;
+            var checkpoint = new PhysicalCheckpoint(campaignFullPath, configHash, 2, campaignContractHash,
+                observationsHash, bindingsHash, controlsHash, "restart-from-best-vector; not exact continuation",
+                campaign.SolverKind, state.ModelId, state.Revision, campaign.Seed, item.Evaluations, item.BestObjective, item.BestParameters,
+                cache.InvalidStateCounts, DateTimeOffset.UtcNow);
+            WriteJsonAtomic(checkpointOutput, checkpoint);
+        };
+
+        double Predict(double[] parameters, CalibrationObservation observation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var evaluated = cache.GetOrEvaluate(parameters, () =>
+            {
+                var result = state.Evaluate(campaign, parameters, cancellation);
+                Interlocked.Add(ref solverEvaluations, result.Runs.Count);
+                finalRuns = result.Runs;
+                return result;
+            });
+            if (!evaluated.Predictions.TryGetValue(observation.Condition, out double predicted))
+                throw new CalibrationEvaluationException("ObservableUnavailable", $"No solver value for observation {observation.Condition}.");
+            return predicted;
+        }
+
+        var solverProgress = saveCheckpoint is null ? null : saveCheckpoint;
+        var fit = CalibrationEngine.Run(problem, Predict, campaign.Seed, campaign.Starts, campaign.MaximumEvaluations,
+            cancellation: cancellation, progress: solverProgress);
+        var best = fit.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+        var final = state.Evaluate(campaign, campaign.Parameters.Select(p => best[p.Name]).ToArray(), cancellation);
+        finalRuns = final.Runs;
+        Interlocked.Add(ref solverEvaluations, final.Runs.Count);
+        var calibratedPath = Path.GetFullPath(resultPath) + ".calibrated.json";
+        state.Save(calibratedPath, campaign, best);
+        string key = MakeCacheKey(configHash, campaign.Parameters.Select(p => best[p.Name]).ToArray(), state.ModelId, state.Revision);
+        var result = new PhysicalCalibrationResult(campaign.Name, campaign.SolverKind, configHash, state.ModelId,
+            state.Revision, fit, finalRuns, calibratedPath, solverEvaluations, key,
+            campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-calibration");
+        WriteJsonAtomic(resultPath, result);
+        return result;
+    }
+
+    private static void ValidateCampaign(PhysicalCalibrationCampaign c, PhysicalModel state)
+    {
+        if (string.IsNullOrWhiteSpace(c.Name) || c.SolverKind != state.Kind || c.DataClass is not ("synthetic" or "experimental-raw" or "experimental-digitized"))
+            throw new InvalidDataException("Campaign identity, solver kind, or data class is invalid.");
+        if (c.Parameters.Count == 0 || c.Observations.Count == 0 || c.MaximumEvaluations < 1 || c.Starts < 1 ||
+            c.MaximumParallelConditions < 1 || c.CacheCapacity < 1)
+            throw new InvalidDataException("Campaign must contain parameters and observations and positive run controls.");
+        if (c.Observations.Select(o => o.Id).Distinct(StringComparer.Ordinal).Count() != c.Observations.Count)
+            throw new InvalidDataException("Physical observation IDs must be unique.");
+        foreach (var o in c.Observations)
+        {
+            if (string.IsNullOrWhiteSpace(o.Id) || o.Rpm < 1 || string.IsNullOrWhiteSpace(o.Observable) ||
+                !double.IsFinite(o.Measured) || !(o.StandardUncertainty > 0) || !double.IsFinite(o.StandardUncertainty))
+                throw new InvalidDataException($"Invalid measurement {o.Id}.");
+            string expected = ObservableUnit(c.SolverKind, o.Observable);
+            if (o.Unit != expected) throw new InvalidDataException($"{o.Id}: {o.Observable} requires units {expected}, not {o.Unit}.");
+            if (string.IsNullOrWhiteSpace(o.Plane))
+                throw new InvalidDataException($"{o.Id}: an explicit sensor/derived-observable plane is required.");
+            if (o.Plane != "solver-derived")
+                throw new InvalidDataException($"{o.Id}: plane '{o.Plane}' is not supported by the active observation operator for {o.Observable}.");
+            foreach (var (field, value) in new[] { ("specimenId", o.SpecimenId), ("installationId", o.InstallationId),
+                         ("sessionId", o.SessionId), ("conditionId", o.ConditionId), ("channel", o.Channel),
+                         ("clockReference", o.ClockReference), ("pmsReference", o.PmsReference), ("cycle", o.Cycle), ("reduction", o.Reduction) })
+                if (string.IsNullOrWhiteSpace(value)) throw new InvalidDataException($"{o.Id}: required measurement provenance field {field} is missing.");
+            if (o.AngleDeg is double angle && (!double.IsFinite(angle) || angle < 0 || angle > (c.SolverKind.Contains("four-stroke", StringComparison.Ordinal) ? 720 : 360)))
+                throw new InvalidDataException($"{o.Id}: crank angle is outside the cycle convention.");
+            if (o.AngleDeg is not null && (o.ClockReference == "not-applicable" || o.PmsReference == "not-applicable"))
+                throw new InvalidDataException($"{o.Id}: phase-resolved data require a clock and a measured or solver PMS reference.");
+            if (o.Cylinder is int cylinder && (c.SolverKind is "two-stroke" or "four-stroke" || cylinder < 1 || cylinder > state.CylinderCount))
+                throw new InvalidDataException($"{o.Id}: cylinder selection is invalid for this model.");
+            if (o.Observable == "transfer_pressure_pa" && (string.IsNullOrWhiteSpace(o.Branch) || string.IsNullOrWhiteSpace(o.Face) || string.IsNullOrWhiteSpace(o.Direction)))
+                throw new InvalidDataException($"{o.Id}: transfer pressure requires branch, face and flow direction.");
+        }
+        foreach (var (power, torque) in new[] { ("indicated_power_w", "indicated_torque_nm"), ("shaft_power_w", "shaft_torque_nm"), ("brake_power_w", "brake_torque_nm") })
+        {
+            var powerRpms = c.Observations.Where(o => o.Observable == power).Select(o => (o.Rpm, o.Cylinder)).ToHashSet();
+            if (c.Observations.Any(o => o.Observable == torque && powerRpms.Contains((o.Rpm, o.Cylinder))))
+                throw new InvalidDataException($"Power and its matching torque are algebraically dependent at the same RPM; do not count both as independent measurements ({power}/{torque}).");
+        }
+
+        var bindingMap = c.Bindings.ToDictionary(b => b.Parameter, StringComparer.Ordinal);
+        if (bindingMap.Count != c.Bindings.Count || c.Parameters.Any(p => !bindingMap.ContainsKey(p.Name)))
+            throw new InvalidDataException("Every physical parameter must have exactly one configuration binding.");
+        foreach (var p in c.Parameters)
+        {
+            p.Validate();
+            var binding = bindingMap[p.Name];
+            string normalized = state.NormalizeBinding(binding.JsonPath);
+            ValidateBinding(c.SolverKind, binding with { JsonPath = normalized });
+            if (!state.IsBindingActive(normalized))
+                throw new InvalidDataException($"Binding {normalized} is inactive because its degrees/seconds override is selected in the configuration.");
+            if (!double.IsFinite(state.ReadBinding(normalized)) ||
+                Math.Abs(state.ReadBinding(normalized) - p.Initial) > 1e-9 * Math.Max(1, Math.Abs(p.Initial)))
+                throw new InvalidDataException($"Parameter {p.Name}: initial value must equal the value in the loaded base configuration at {normalized}.");
+            if (p.MeasuredValue is double m && (!double.IsFinite(m) || p.MeasuredStandardUncertainty is not > 0))
+                throw new InvalidDataException($"Parameter {p.Name} has an invalid measured prior.");
+        }
+        if (c.ResumeFrom is not null && string.IsNullOrWhiteSpace(c.ResumeFrom)) throw new InvalidDataException("Invalid resume reference.");
+    }
+
+    private static void ValidateBinding(string kind, PhysicalParameterBinding b)
+    {
+        if (b.Block is "G" or "A" || b.JsonPath.Contains("numerics", StringComparison.OrdinalIgnoreCase) ||
+            b.JsonPath.StartsWith("geometry.", StringComparison.OrdinalIgnoreCase) ||
+            b.JsonPath.Contains("solver", StringComparison.OrdinalIgnoreCase) || b.JsonPath.StartsWith("speeds.", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Parameter binding {b.JsonPath} is measured geometry, unsupported physics, or a numerical control and cannot be optimized.");
+        string path = kind is "multi-two-stroke" or "multi-four-stroke" ? b.JsonPath.Replace("cylinder.", "", StringComparison.Ordinal) : b.JsonPath;
+        bool allowed = b.Block switch
+        {
+            "D" => kind.Contains("two-stroke", StringComparison.Ordinal) ? path is "reed.cd" or "transfer.cd" or "exhaust.cd" : path is "intakeValve.dischargeCoefficient" or "exhaustValve.dischargeCoefficient",
+            "L" => kind.Contains("two-stroke", StringComparison.Ordinal) && path is "reed.stiffnessNPerM" or "reed.openingPressurePa" or "reed.dynamicLeaf.youngModulusPa" or "reed.dynamicLeaf.dampingRatio",
+            "F" => path is "friction.constantPa" or "friction.peakPressureFactor" or "friction.speedPaPerMPerS" or "friction.speedSquaredPaPerM2PerS2",
+            "T" => path == "thermal.hohenbergMultiplier",
+            "J" => kind.Contains("two-stroke", StringComparison.Ordinal) && path is "scavenging.jetMixingTimeS" or "scavenging.exhaustJetAccess",
+            "C" => kind.Contains("two-stroke", StringComparison.Ordinal)
+                ? path is "combustion.advanceDeg" or "combustion.delayS" or "combustion.durationS" or "combustion.durationDeg" or "combustion.burnFraction" or "combustion.wiebeExponent"
+                : path is "combustion.sparkAdvanceDeg" or "combustion.ignitionDelayS" or "combustion.durationS" or "combustion.durationDeg" or "combustion.heatReleaseEfficiency" or "combustion.wiebeExponent",
+            _ => false
+        };
+        if (!allowed) throw new InvalidDataException($"Binding {b.JsonPath} is not an approved, currently supported parameter in block {b.Block} for {kind}.");
+        string expectedUnit = ExpectedBindingUnit(path);
+        if (b.Unit != expectedUnit) throw new InvalidDataException($"{b.JsonPath} expects parameter unit {expectedUnit}.");
+    }
+
+    private static string ExpectedBindingUnit(string path) => path switch
+    {
+        "reed.cd" or "transfer.cd" or "exhaust.cd" or "intakeValve.dischargeCoefficient" or "exhaustValve.dischargeCoefficient" or
+        "reed.dynamicLeaf.dampingRatio" or "scavenging.exhaustJetAccess" or "combustion.burnFraction" or
+        "combustion.heatReleaseEfficiency" or "combustion.wiebeExponent" or "thermal.hohenbergMultiplier" or
+        "friction.peakPressureFactor" => "1",
+        "reed.stiffnessNPerM" => "N/m",
+        "reed.openingPressurePa" or "friction.constantPa" or "reed.dynamicLeaf.youngModulusPa" => "Pa",
+        "friction.speedPaPerMPerS" => "Pa/(m/s)",
+        "friction.speedSquaredPaPerM2PerS2" => "Pa/(m/s)^2",
+        "scavenging.jetMixingTimeS" or "combustion.delayS" or "combustion.durationS" or "combustion.ignitionDelayS" => "s",
+        "combustion.advanceDeg" or "combustion.durationDeg" or "combustion.sparkAdvanceDeg" => "deg",
+        _ => throw new InvalidDataException($"No unit contract for parameter path {path}.")
+    };
+
+    private static string ObservableUnit(string kind, string name) => name switch
+    {
+        "indicated_power_w" or "shaft_power_w" or "brake_power_w" => "W",
+        "indicated_torque_nm" or "shaft_torque_nm" or "brake_torque_nm" or "gas_torque_nm" => "N*m",
+        "imep_pa" or "bmep_pa" or "cylinder_pressure_pa" or "crankcase_pressure_pa" or "intake_pressure_pa" or "exhaust_pressure_pa" or "transfer_pressure_pa" or "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa" or "intake_trunk_pressure_pa" or "exhaust_trunk_pressure_pa" or "pressure_pa" => "Pa",
+        "temperature_k" or "cylinder_temperature_k" => "K",
+        "cylinder_work_j" or "crankcase_work_j" or "pumping_work_j" or "wall_heat_j" => "J",
+        "fresh_marker_kg" or "fresh_delivered_kg" or "fresh_trapped_kg" or "fresh_exhaust_out_kg" or "residual_mass_kg" or "fuel_mass_kg" => "kg",
+        "delivery_ratio" or "trapping_efficiency" or "scavenging_efficiency" or "charging_efficiency" or "volumetric_efficiency" => "1",
+        "intake_lift_m" or "exhaust_lift_m" or "reed_lift_m" => "m",
+        "reed_flow_kg_s" or "transfer_flow_kg_s" or "exhaust_flow_kg_s" or "intake_flow_kg_s" => "kg/s",
+        "radiated_acoustic_power_w" => "W",
+        _ => throw new InvalidDataException($"Unsupported observable {name} for {kind}.")
+    };
+
+    private static string MakeCacheKey(string configHash, double[] values, string model, string revision)
+    {
+        string material = configHash + "|" + model + "|" + revision + "|" + string.Join(",", values.Select(BitConverter.DoubleToInt64Bits));
+        return Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(material)));
+    }
+
+    private static void WriteJsonAtomic<T>(string path, T value)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(value, CampaignJson));
+        File.Move(temporary, path, true);
+    }
+
+    private static string HashJson<T>(T value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, CampaignJson)));
+
+    private sealed record PhysicalEvaluation(IReadOnlyDictionary<string, double> Predictions,
+        IReadOnlyList<PhysicalSolverRunRecord> Runs);
+
+    private sealed class PhysicalEvaluationCache(int capacity)
+    {
+        private readonly Dictionary<string, PhysicalEvaluation> items = new(StringComparer.Ordinal);
+        private readonly Queue<string> order = new();
+        private readonly object gate = new();
+        private readonly ConcurrentDictionary<string, int> invalid = new(StringComparer.Ordinal);
+        public IReadOnlyDictionary<string, int> InvalidStateCounts => new Dictionary<string, int>(invalid);
+        public PhysicalEvaluation GetOrEvaluate(double[] values, Func<PhysicalEvaluation> evaluate)
+        {
+            string key = string.Join(";", values.Select(v => BitConverter.DoubleToInt64Bits(v).ToString("X16")));
+            lock (gate) if (items.TryGetValue(key, out var found)) return found;
+            PhysicalEvaluation result;
+            try { result = evaluate(); }
+            catch (CalibrationEvaluationBatchException ex)
+            {
+                foreach (var failure in ex.Failures) invalid.AddOrUpdate(failure.State, 1, (_, count) => count + 1);
+                throw;
+            }
+            catch (CalibrationEvaluationException ex) { invalid.AddOrUpdate(ex.State, 1, (_, count) => count + 1); throw; }
+            lock (gate)
+            {
+                if (items.TryGetValue(key, out var found)) return found;
+                items[key] = result; order.Enqueue(key);
+                while (items.Count > capacity && order.TryDequeue(out string? oldest)) items.Remove(oldest);
+                return result;
+            }
+        }
+    }
+
+    private sealed class PhysicalModel
+    {
+        private readonly string configPath;
+        private readonly byte[] configBytes;
+        private readonly object baseConfiguration;
+        private readonly string rootPrefix;
+        public string Kind { get; }
+        public string ModelId { get; }
+        public string Revision { get; }
+        public int CylinderCount { get; }
+
+        private PhysicalModel(string kind, string path, byte[] bytes, object config, string prefix,
+            string modelId, string revision, int cylinderCount)
+        { Kind = kind; configPath = path; configBytes = bytes; baseConfiguration = config; rootPrefix = prefix; ModelId = modelId; Revision = revision; CylinderCount = cylinderCount; }
+
+        public static PhysicalModel Load(PhysicalCalibrationCampaign campaign, string path, byte[] bytes)
+        {
+            switch (campaign.SolverKind)
+            {
+                case "two-stroke":
+                {
+                    var p = TwoStrokeFiles.Load(path);
+                    return new(campaign.SolverKind, path, bytes, p.Current, "", TwoStrokeConfiguration.ModelId, p.Current.Revision, 1);
+                }
+                case "four-stroke":
+                {
+                    var p = FourStrokeFiles.Load(path); var c = p.Current;
+                    return new(campaign.SolverKind, path, bytes, c, "", c.ModelIdentifier, c.ModelIdentifier + "-solver-v1", 1);
+                }
+                case "multi-two-stroke":
+                {
+                    var p = TwoStrokeFiles.LoadMulti(path); var c = p.Current;
+                    return new(campaign.SolverKind, path, bytes, c, "cylinder.", MultiTwoStrokeConfiguration.ModelId, c.Revision, c.Phases.Count);
+                }
+                case "multi-four-stroke":
+                {
+                    var p = MultiFiles.Load(path); var c = p.Current;
+                    return new(campaign.SolverKind, path, bytes, c, "cylinder.", MultiConfiguration.ModelId,
+                        c.Cylinder.ModelIdentifier + "-network-recovery-v1", c.Phases.Count);
+                }
+                default: throw new InvalidDataException("solverKind must be two-stroke, four-stroke, multi-two-stroke, or multi-four-stroke.");
+            }
+        }
+
+        public string NormalizeBinding(string path) => rootPrefix.Length == 0 ? path : path.StartsWith(rootPrefix, StringComparison.Ordinal) ? path : rootPrefix + path;
+
+        public void Save(string path, PhysicalCalibrationCampaign campaign, IReadOnlyDictionary<string, double> values)
+        {
+            var vector = campaign.Parameters.Select(p => values[p.Name]).ToArray();
+            var bindings = campaign.Bindings.ToDictionary(b => b.Parameter, b => NormalizeBinding(b.JsonPath), StringComparer.Ordinal);
+            var config = PatchConfiguration(vector, campaign.Parameters, bindings);
+            switch (config)
+            {
+                case TwoStrokeConfiguration c: TwoStrokeFiles.Save(path, new TwoStrokeProject(c, null)); break;
+                case FourStrokeConfiguration c: FourStrokeFiles.Save(path, new FourStrokeProject(c, null)); break;
+                case MultiTwoStrokeConfiguration c: TwoStrokeFiles.SaveMulti(path, new MultiTwoStrokeProject(c)); break;
+                case MultiConfiguration c: MultiFiles.Save(path, new MultiProject(c)); break;
+                default: throw new InvalidDataException("Unsupported final physical configuration type.");
+            }
+        }
+
+        public double ReadBinding(string path)
+        {
+            var node = JsonSerializer.SerializeToNode(baseConfiguration, ConfigJson) ?? throw new InvalidDataException("Cannot serialize base configuration.");
+            return ReadPath(node, path);
+        }
+
+        public bool IsBindingActive(string path)
+        {
+            string? overridePath = path.EndsWith(".durationS", StringComparison.Ordinal) ? path[..^"durationS".Length] + "durationDeg" :
+                path.EndsWith(".durationDeg", StringComparison.Ordinal) ? path[..^"durationDeg".Length] + "durationS" : null;
+            if (overridePath is null) return true;
+            var node = JsonSerializer.SerializeToNode(baseConfiguration, ConfigJson) ?? throw new InvalidDataException("Cannot serialize base configuration.");
+            return path.EndsWith(".durationDeg", StringComparison.Ordinal) ? HasValue(node, path) : !HasValue(node, overridePath);
+        }
+
+        public PhysicalEvaluation Evaluate(PhysicalCalibrationCampaign campaign, double[] values, CancellationToken cancellation)
+        {
+            var parameters = campaign.Parameters.ToDictionary(p => p.Name, p => p, StringComparer.Ordinal);
+            var bindings = campaign.Bindings.ToDictionary(b => b.Parameter, b => NormalizeBinding(b.JsonPath), StringComparer.Ordinal);
+            object config;
+            try { config = PatchConfiguration(values, campaign.Parameters, bindings); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or JsonException)
+            { throw new CalibrationEvaluationException("InvalidConfiguration", ex.Message); }
+            int[] rpms = campaign.Observations.Select(o => o.Rpm).Distinct().Order().ToArray();
+            var runs = new ConcurrentDictionary<int, PhysicalSolverRunRecord>();
+            var predictions = new ConcurrentDictionary<string, double>(StringComparer.Ordinal);
+            var failures = new ConcurrentBag<CalibrationEvaluationException>();
+            try
+            {
+                Parallel.ForEach(rpms, new ParallelOptions { MaxDegreeOfParallelism = campaign.MaximumParallelConditions, CancellationToken = cancellation }, rpm =>
+                {
+                    try
+                    {
+                        var needed = campaign.Observations.Where(o => o.Rpm == rpm).ToArray();
+                        var one = RunAt(config, rpm, needed, cancellation);
+                        runs[rpm] = one.Record;
+                        foreach (var observation in needed)
+                        {
+                            if (!one.Values.TryGetValue(observation.Id, out double value))
+                                throw new CalibrationEvaluationException("ObservableUnavailable", $"{observation.Id}: observable could not be extracted from a valid solver state.", one.Record);
+                            predictions[observation.Id] = value;
+                        }
+                        if (one.Record.State != "Periodic") throw new CalibrationEvaluationException(one.Record.State,
+                            $"RPM {rpm}: {one.Record.Detail}", one.Record);
+                    }
+                    catch (CalibrationEvaluationException ex)
+                    {
+                        if (ex.Run is not null) runs[rpm] = ex.Run;
+                        failures.Add(ex);
+                    }
+                });
+            }
+            catch (AggregateException ex) when (ex.Flatten().InnerExceptions.Count > 0 &&
+                ex.Flatten().InnerExceptions.All(inner => inner is CalibrationEvaluationException))
+            {
+                foreach (var failure in ex.Flatten().InnerExceptions.OfType<CalibrationEvaluationException>()) failures.Add(failure);
+            }
+            if (!failures.IsEmpty)
+                throw new CalibrationEvaluationBatchException(failures.ToArray(), runs.Values.OrderBy(r => r.Rpm).ToArray());
+            return new(new Dictionary<string, double>(predictions), rpms.Select(r => runs[r]).ToArray());
+        }
+
+        private object PatchConfiguration(double[] values, IReadOnlyList<CalibrationParameter> parameters,
+            IReadOnlyDictionary<string, string> bindings)
+        {
+            var node = JsonSerializer.SerializeToNode(baseConfiguration, ConfigJson) ?? throw new InvalidDataException("Cannot serialize base configuration.");
+            for (int i = 0; i < values.Length; i++)
+            {
+                var p = parameters[i];
+                if (p.IsFixed) continue;
+                SetPath(node, bindings[p.Name], values[i]);
+            }
+            return Kind switch
+            {
+                "two-stroke" => JsonSerializer.Deserialize<TwoStrokeConfiguration>(node, ConfigJson) ?? throw new InvalidDataException("Invalid 2T config."),
+                "four-stroke" => JsonSerializer.Deserialize<FourStrokeConfiguration>(node, ConfigJson) ?? throw new InvalidDataException("Invalid 4T config."),
+                "multi-two-stroke" => JsonSerializer.Deserialize<MultiTwoStrokeConfiguration>(node, ConfigJson) ?? throw new InvalidDataException("Invalid multi-2T config."),
+                "multi-four-stroke" => JsonSerializer.Deserialize<MultiConfiguration>(node, ConfigJson) ?? throw new InvalidDataException("Invalid multi-4T config."),
+                _ => throw new InvalidDataException("Unknown physical solver.")
+            };
+        }
+
+        private (PhysicalSolverRunRecord Record, IReadOnlyDictionary<string, double> Values) RunAt(object config, int rpm,
+            IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation)
+        {
+            var timer = Stopwatch.StartNew();
+            try
+            {
+                return Kind switch
+                {
+                    "two-stroke" => RunTwoStroke((TwoStrokeConfiguration)config, rpm, observations, cancellation, timer),
+                    "four-stroke" => RunFourStroke((FourStrokeConfiguration)config, rpm, observations, cancellation, timer),
+                    "multi-two-stroke" => RunMultiTwoStroke((MultiTwoStrokeConfiguration)config, rpm, observations, cancellation, timer),
+                    "multi-four-stroke" => RunMultiFourStroke((MultiConfiguration)config, rpm, observations, cancellation, timer),
+                    _ => throw new InvalidDataException("Unknown physical solver.")
+                };
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (CalibrationEvaluationException) { throw; }
+            catch (ModelDomainException ex) { return Invalid(rpm, "OutsideDomain", ex.Message, timer, conditionId: ConditionIdentifier(rpm, observations)); }
+            catch (CycleConvergenceException ex) { return Invalid(rpm, "NonConverged", ex.Message, timer, conditionId: ConditionIdentifier(rpm, observations)); }
+            catch (WorkBudgetExceededException ex) { return Invalid(rpm, "WorkBudgetExceeded", ex.Message, timer, conditionId: ConditionIdentifier(rpm, observations)); }
+            catch (ArgumentException ex) { return Invalid(rpm, "InvalidConfiguration", ex.Message, timer, conditionId: ConditionIdentifier(rpm, observations)); }
+            catch (Exception ex) when (ex is ArithmeticException or InvalidOperationException)
+            { return Invalid(rpm, "NumericalFailure", ex.Message, timer, conditionId: ConditionIdentifier(rpm, observations)); }
+        }
+
+        private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) RunTwoStroke(TwoStrokeConfiguration baseConfig,
+            int rpm, IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation, Stopwatch timer)
+        {
+            var config = baseConfig with { Speeds = new RpmRange(rpm, rpm, 1) };
+            config.Validate();
+            var run = TwoStrokeSimulator.Sweep(config, true, cancellation: cancellation).Runs.Single();
+            if (run.Status != TwoStrokeRunStatus.Periodic || run.Point is null)
+                return Invalid(rpm, run.Status.ToString(), run.Failure, timer, TwoStrokeConfiguration.ModelId, config.Revision, run.Convergence?.Residual,
+                    run.Convergence is null ? null : (long)run.Convergence.AcceptedSteps + run.Convergence.RejectedSteps, ConditionIdentifier(rpm, observations));
+            timer.Stop();
+            var p = run.Point;
+            var metrics = new Dictionary<string, double?>
+            {
+                ["indicated_power_w"] = p.IndicatedPowerW, ["shaft_power_w"] = p.ShaftPowerW,
+                ["indicated_torque_nm"] = p.IndicatedTorqueNm, ["shaft_torque_nm"] = p.ShaftTorqueNm,
+                ["imep_pa"] = p.ImepPa, ["bmep_pa"] = p.BmepPa, ["cylinder_work_j"] = p.CylinderWorkJ,
+                ["crankcase_work_j"] = p.CrankcaseWorkJ, ["wall_heat_j"] = p.WallHeatJ,
+                ["fresh_delivered_kg"] = p.FreshDeliveredKg, ["fresh_trapped_kg"] = p.FreshTrappedKg,
+                ["fresh_exhaust_out_kg"] = p.FreshExhaustOutKg, ["residual_mass_kg"] = p.ResidualMassKg,
+                ["fuel_mass_kg"] = p.FuelMassKg, ["delivery_ratio"] = p.DeliveryRatio,
+                ["trapping_efficiency"] = p.TrappingEfficiency, ["scavenging_efficiency"] = p.ScavengingEfficiency,
+                ["charging_efficiency"] = p.ChargingEfficiency, ["peak_pressure_pa"] = p.PeakPressurePa,
+                ["peak_temperature_k"] = p.PeakTemperatureK, ["fresh_marker_kg"] = p.Balance.FreshMarkerKg
+            };
+            var record = new PhysicalSolverRunRecord(ConditionIdentifier(rpm, observations), rpm, "Periodic", TwoStrokeConfiguration.ModelId, config.Revision, p.PeriodicError,
+                (long)p.TotalAcceptedSteps + p.TotalRejectedSteps, timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics));
+            try
+            {
+                var values = observations.ToDictionary(o => o.Id, o => ExtractTwoStroke(o, p, metrics), StringComparer.Ordinal);
+                return (record, values);
+            }
+            catch (CalibrationEvaluationException ex) when (ex.Run is null)
+            { throw new CalibrationEvaluationException(ex.State, ex.Message, record); }
+        }
+
+        private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) RunFourStroke(FourStrokeConfiguration baseConfig,
+            int rpm, IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation, Stopwatch timer)
+        {
+            var config = baseConfig with { Speeds = new RpmRange(rpm, rpm, 1) };
+            var p = config.Thermochemistry is null
+                ? FourStrokeSimulator.Simulate(config, rpm, cancellation)
+                : ReactiveSimulator.Simulate(config, rpm, cancellation);
+            timer.Stop();
+            var metrics = new Dictionary<string, double?>
+            {
+                ["indicated_power_w"] = p.IndicatedPowerW, ["brake_power_w"] = p.BrakePowerW,
+                ["indicated_torque_nm"] = p.IndicatedTorqueNm, ["brake_torque_nm"] = p.BrakeTorqueNm,
+                ["pumping_work_j"] = p.PumpingWorkJ, ["wall_heat_j"] = p.WallHeatJ,
+                ["fuel_mass_kg"] = p.FuelMassKg, ["peak_pressure_pa"] = p.PeakPressurePa,
+                ["peak_temperature_k"] = p.PeakTemperatureK, ["volumetric_efficiency"] = p.VolumetricEfficiency,
+                ["mass_residual_kg"] = p.MassResidualKg, ["energy_residual_j"] = p.EnergyResidualJ
+            };
+            var values = observations.ToDictionary(o => o.Id, o => ExtractFourStroke(o, p, metrics), StringComparer.Ordinal);
+            string revision = config.ModelIdentifier + "-solver-v1";
+            return (new(ConditionIdentifier(rpm, observations), rpm, "Periodic", config.ModelIdentifier, revision, p.PeriodicError,
+                p.AcceptedSteps + (long)p.RejectedSteps, timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics)), values);
+        }
+
+        private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) RunMultiTwoStroke(MultiTwoStrokeConfiguration baseConfig,
+            int rpm, IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation, Stopwatch timer)
+        {
+            var config = baseConfig with { Cylinder = baseConfig.Cylinder with { Speeds = new RpmRange(rpm, rpm, 1) } };
+            var run = TwoStrokeSimulator.Sweep(config, true, cancellation: cancellation).Runs.Single();
+            if (run.Status != TwoStrokeRunStatus.Periodic || run.Point is null)
+                return Invalid(rpm, run.Status.ToString(), run.Failure, timer, MultiTwoStrokeConfiguration.ModelId, config.Revision,
+                    run.Convergence?.Residual, run.Convergence is null ? null : (long)run.Convergence.AcceptedSteps + run.Convergence.RejectedSteps,
+                    ConditionIdentifier(rpm, observations));
+            timer.Stop(); var p = run.Point;
+            var metrics = new Dictionary<string, double?>
+            {
+                ["indicated_power_w"] = p.IndicatedPowerW, ["shaft_power_w"] = p.ShaftPowerW,
+                ["indicated_torque_nm"] = p.IndicatedTorqueNm, ["shaft_torque_nm"] = p.ShaftTorqueNm,
+                ["imep_pa"] = p.ImepPa, ["bmep_pa"] = p.BmepPa,
+                ["intake_junction_pressure_pa"] = p.Cycle.FirstOrDefault().IntakeJunctionPa,
+                ["exhaust_junction_pressure_pa"] = p.Cycle.FirstOrDefault().ExhaustJunctionPa
+            };
+            var values = observations.ToDictionary(o => o.Id, o => ExtractMultiTwoStroke(o, p, metrics), StringComparer.Ordinal);
+            return (new(ConditionIdentifier(rpm, observations), rpm, "Periodic", MultiTwoStrokeConfiguration.ModelId, config.Revision,
+                run.Convergence?.Residual, run.Convergence is null ? null : (long)run.Convergence.AcceptedSteps + run.Convergence.RejectedSteps,
+                timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics)), values);
+        }
+
+        private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) RunMultiFourStroke(MultiConfiguration baseConfig,
+            int rpm, IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation, Stopwatch timer)
+        {
+            var config = baseConfig with { Cylinder = baseConfig.Cylinder with { Speeds = new RpmRange(rpm, rpm, 1) } };
+            var run = MultiSimulator.Run(config, cancellation: cancellation).Points.Single();
+            timer.Stop();
+            if (run.Status != MultiStatus.Converged || run.Metrics is null)
+                return Invalid(rpm, run.Status.ToString(), run.Detail, timer, MultiConfiguration.ModelId,
+                    config.Cylinder.ModelIdentifier + "-network-recovery-v1", run.PeriodicError, run.AcceptedSteps + run.RejectedSteps,
+                    ConditionIdentifier(rpm, observations));
+            var m = run.Metrics;
+            var metrics = new Dictionary<string, double?>
+            {
+                ["indicated_power_w"] = m.IndicatedPowerW, ["brake_power_w"] = m.BrakePowerW,
+                ["indicated_torque_nm"] = m.IndicatedTorqueNm, ["brake_torque_nm"] = m.BrakeTorqueNm,
+                ["imep_pa"] = m.ImepPa, ["bmep_pa"] = m.BmepPa, ["volumetric_efficiency"] = m.VolumetricEfficiency,
+                ["intake_junction_pressure_pa"] = run.Cycle.FirstOrDefault().IntakeJunctionPa,
+                ["exhaust_junction_pressure_pa"] = run.Cycle.FirstOrDefault().ExhaustJunctionPa,
+                ["intake_trunk_pressure_pa"] = run.Cycle.FirstOrDefault().IntakeTrunkPa,
+                ["exhaust_trunk_pressure_pa"] = run.Cycle.FirstOrDefault().ExhaustTrunkPa
+            };
+            var values = observations.ToDictionary(o => o.Id, o => ExtractMultiFourStroke(o, run, metrics), StringComparer.Ordinal);
+            return (new(ConditionIdentifier(rpm, observations), rpm, "Periodic", MultiConfiguration.ModelId,
+                config.Cylinder.ModelIdentifier + "-network-recovery-v1", run.PeriodicError,
+                run.AcceptedSteps + run.RejectedSteps, timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics)), values);
+        }
+
+        private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) Invalid(int rpm, string state, string? detail,
+            Stopwatch timer, string? model = null, string? revision = null, double? error = null, long? attempts = null,
+            string? conditionId = null)
+        {
+            timer.Stop();
+            var record = new PhysicalSolverRunRecord(conditionId ?? ConditionIdentifier(rpm, []), rpm, state, model ?? ModelId, revision ?? Revision, error, attempts,
+                timer.Elapsed.TotalMilliseconds, detail, new Dictionary<string, double?>());
+            throw new CalibrationEvaluationException(state, detail ?? state, record);
+        }
+
+        private static string ConditionIdentifier(int rpm, IReadOnlyList<PhysicalObservation> observations)
+        {
+            var conditions = observations.Select(o => o.ConditionId).Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.Ordinal).ToArray();
+            return conditions.Length == 0 ? $"rpm:{rpm}" : string.Join("+", conditions);
+        }
+
+        private static double ExtractTwoStroke(PhysicalObservation o, TwoStrokePoint p, IReadOnlyDictionary<string, double?> m)
+        {
+            if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
+            if (o.AngleDeg is null) throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no scalar {o.Observable}.");
+            return Trace(o.AngleDeg.Value, 360, p.Trace, s => o.Observable switch
+            {
+                "cylinder_pressure_pa" => s.CylinderPressurePa, "crankcase_pressure_pa" => s.CrankcasePressurePa,
+                "intake_pressure_pa" => s.IntakeValvePressurePa, "exhaust_pressure_pa" => s.ExhaustPortPressurePa,
+                // The current 0D cylinder adapter has no branch-resolved transfer tap.
+                // Never substitute cylinder pressure for that missing measurement.
+                "transfer_pressure_pa" => double.NaN, "cylinder_temperature_k" or "temperature_k" => s.CylinderTemperatureK,
+                "reed_flow_kg_s" => s.ReedKgPerS, "transfer_flow_kg_s" => s.TransferKgPerS,
+                "exhaust_flow_kg_s" => s.ExhaustOutKgPerS, "reed_lift_m" => s.ReedLiftM,
+                _ => double.NaN
+            }, o.Id);
+        }
+
+        private static double ExtractFourStroke(PhysicalObservation o, FourStrokePoint p, IReadOnlyDictionary<string, double?> m)
+        {
+            if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
+            if (o.AngleDeg is null) throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no scalar {o.Observable}.");
+            return Trace(o.AngleDeg.Value, 720, p.Trace, s => o.Observable switch
+            {
+                "cylinder_pressure_pa" => s.PressurePa, "cylinder_temperature_k" or "temperature_k" => s.TemperatureK,
+                "intake_pressure_pa" => s.IntakePortPressurePa, "exhaust_pressure_pa" => s.ExhaustPortPressurePa,
+                "intake_lift_m" => s.IntakeLiftM, "exhaust_lift_m" => s.ExhaustLiftM,
+                "intake_flow_kg_s" => s.IntakeFlowKgPerS, "exhaust_flow_kg_s" => s.ExhaustFlowKgPerS,
+                _ => double.NaN
+            }, o.Id);
+        }
+
+        private static double ExtractMultiTwoStroke(PhysicalObservation o, MultiTwoStrokePoint p, IReadOnlyDictionary<string, double?> m)
+        {
+            if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
+            if (o.AngleDeg is null)
+            {
+                if (o.Cylinder is int c)
+                {
+                    var member = p.Cylinders.Single(x => x.Number == c).Point;
+                    return o.Observable switch { "cylinder_work_j" => member.CylinderWorkJ, "crankcase_work_j" => member.CrankcaseWorkJ,
+                        "wall_heat_j" => member.WallHeatJ, "fresh_delivered_kg" => member.FreshDeliveredKg,
+                        "fresh_trapped_kg" => member.FreshTrappedKg, "residual_mass_kg" => member.ResidualMassKg,
+                        "peak_pressure_pa" => member.PeakPressurePa, "peak_temperature_k" => member.PeakTemperatureK,
+                        "delivery_ratio" => member.DeliveryRatio, "scavenging_efficiency" => member.ScavengingEfficiency,
+                        _ => throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no per-cylinder scalar {o.Observable}.") };
+                }
+                throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no scalar {o.Observable}.");
+            }
+            if (o.Observable is "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa")
+                return Trace(o.AngleDeg.Value, 360, p.Cycle, s => o.Observable == "intake_junction_pressure_pa" ? s.IntakeJunctionPa ?? double.NaN : s.ExhaustJunctionPa ?? double.NaN, o.Id);
+            if (o.Cylinder is int cylinder)
+                return ExtractTwoStroke(o, p.Cylinders.Single(x => x.Number == cylinder).Point,
+                    new Dictionary<string, double?>());
+            throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: angle-resolved multi-2T observation requires a cylinder or a junction channel.");
+        }
+
+        private static double ExtractMultiFourStroke(PhysicalObservation o, MultiPoint p, IReadOnlyDictionary<string, double?> m)
+        {
+            if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
+            if (o.AngleDeg is null)
+            {
+                if (o.Cylinder is int c)
+                {
+                    var member = p.Cylinders.Single(x => x.CylinderNumber == c);
+                    return o.Observable switch { "pumping_work_j" => member.PumpingWorkJ,
+                        "wall_heat_j" => member.Trace.Count == 0 ? throw new CalibrationEvaluationException("TraceUnavailable", $"{o.Id}: no cylinder heat trace.") : member.Trace[^1].WallHeatJ,
+                        "cylinder_temperature_k" => member.PeakTemperatureK,
+                        _ => throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no per-cylinder scalar {o.Observable}.") };
+                }
+                if (o.Observable == "wall_heat_j")
+                {
+                    if (p.Cylinders.Any(cylinder => cylinder.Trace.Count == 0))
+                        throw new CalibrationEvaluationException("TraceUnavailable", $"{o.Id}: one or more cylinders have no heat trace.");
+                    return p.Cylinders.Sum(cylinder => cylinder.Trace[^1].WallHeatJ);
+                }
+                throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no scalar {o.Observable}.");
+            }
+            if (o.Observable is "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa" or "intake_trunk_pressure_pa" or "exhaust_trunk_pressure_pa" or "indicated_torque_nm")
+                return Trace(o.AngleDeg.Value, 720, p.Cycle, s => o.Observable switch
+                {
+                    "intake_junction_pressure_pa" => s.IntakeJunctionPa, "exhaust_junction_pressure_pa" => s.ExhaustJunctionPa,
+                    "intake_trunk_pressure_pa" => s.IntakeTrunkPa, "exhaust_trunk_pressure_pa" => s.ExhaustTrunkPa,
+                    _ => s.IndicatedTorqueNm
+                }, o.Id);
+            if (o.Cylinder is int cylinder)
+            {
+                var member = p.Cylinders.Single(x => x.CylinderNumber == cylinder);
+                return Trace(o.AngleDeg.Value, 720, member.Trace, s => o.Observable switch
+                {
+                    "cylinder_pressure_pa" => s.PressurePa, "cylinder_temperature_k" or "temperature_k" => s.TemperatureK,
+                    "intake_pressure_pa" => s.IntakePortPressurePa, "exhaust_pressure_pa" => s.ExhaustPortPressurePa,
+                    "intake_lift_m" => s.IntakeLiftM, "exhaust_lift_m" => s.ExhaustLiftM,
+                    _ => double.NaN
+                }, o.Id);
+            }
+            throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: angle-resolved multicylinder observation requires cylinder or manifold channel.");
+        }
+
+        private static double Trace<T>(double requestedAngle, double period, IReadOnlyList<T> samples, Func<T, double> getValue, string id)
+        {
+            if (samples.Count < 2) throw new CalibrationEvaluationException("TraceUnavailable", $"{id}: solver returned no trace.");
+            var angleProp = typeof(T).GetProperty("AngleDeg") ?? typeof(T).GetProperty("CrankAngleDeg");
+            if (angleProp is null) throw new CalibrationEvaluationException("TraceUnavailable", $"{id}: trace has no phase coordinate.");
+            double Angle(T sample) => (double)(angleProp.GetValue(sample) ?? throw new InvalidDataException("Null angle."));
+            double target = requestedAngle == period ? 0 : requestedAngle;
+            var sorted = samples.OrderBy(Angle).ToArray();
+            int upper = Array.FindIndex(sorted, s => Angle(s) >= target);
+            if (upper == 0)
+            {
+                var left = sorted[^1]; var right = sorted[0];
+                double a = Angle(left) - period, b = Angle(right);
+                return Interpolate(left, right, a, b, target);
+            }
+            if (upper < 0)
+            {
+                var left = sorted[^1]; var right = sorted[0];
+                return Interpolate(left, right, Angle(left), Angle(right) + period, target);
+            }
+            var lo = sorted[upper - 1]; var hi = sorted[upper];
+            return Interpolate(lo, hi, Angle(lo), Angle(hi), target);
+            double Interpolate(T left, T right, double a, double b, double x)
+            {
+                double y0 = getValue(left), y1 = getValue(right);
+                if (!double.IsFinite(y0) || !double.IsFinite(y1)) throw new CalibrationEvaluationException("ObservableUnavailable", $"{id}: trace does not contain the requested observable.");
+                return b == a ? y0 : y0 + (x - a) / (b - a) * (y1 - y0);
+            }
+        }
+
+        private static IReadOnlyDictionary<string, double?> ToReadOnly(Dictionary<string, double?> values) => values;
+        private static double ReadPath(JsonNode node, string path)
+        {
+            JsonNode? current = node;
+            foreach (string part in path.Split('.', StringSplitOptions.RemoveEmptyEntries)) current = current?[part];
+            if (current is null || !current.AsValue().TryGetValue<double>(out double value)) throw new InvalidDataException($"Binding path is missing or not numeric: {path}.");
+            return value;
+        }
+        private static bool HasValue(JsonNode node, string path)
+        {
+            JsonNode? current = node;
+            foreach (string part in path.Split('.', StringSplitOptions.RemoveEmptyEntries)) current = current?[part];
+            return current is not null;
+        }
+        private static void SetPath(JsonNode node, string path, double value)
+        {
+            string[] parts = path.Split('.', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) throw new InvalidDataException("Empty parameter binding path.");
+            JsonNode current = node;
+            foreach (string part in parts[..^1]) current = current[part] ?? throw new InvalidDataException($"Binding path {path} is missing.");
+            if (current[parts[^1]] is null) throw new InvalidDataException($"Binding path {path} is missing.");
+            current[parts[^1]] = JsonValue.Create(value);
+        }
+    }
+}

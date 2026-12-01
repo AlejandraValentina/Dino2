@@ -1,0 +1,56 @@
+{
+  "Campaign": {
+    "Name": "synthetic-4t-friction",
+    "SolverKind": "four-stroke",
+    "ConfigurationFile": "4t-400cc.json",
+    "Parameters": [
+      {
+        "Lower": 10000,
+        "Initial": 50000,
+        "Upper": 90000,
+        "Name": "friction_constant"
+      }
+    ],
+    "Bindings": [
+      {
+        "Unit": "Pa",
+        "JsonPath": "friction.constantPa",
+        "Parameter": "friction_constant",
+        "Block": "F"
+      }
+    ],
+    "Observations": [
+      {
+        "installationId": "synthetic-installation",
+        "cycle": "periodic-cycle",
+        "Measured": 1.0,
+        "StandardUncertainty": 50.0,
+        "specimenId": "synthetic-specimen",
+        "Rpm": 3000,
+        "clockReference": "solver-crank-clock",
+        "angleDeg": null,
+        "reduction": "solver-cycle-observable",
+        "pmsReference": "solver-PMS",
+        "Observable": "brake_power_w",
+        "cylinder": null,
+        "Unit": "W",
+        "Id": "brake_power_w",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-3000-rpm",
+        "plane": "plano-fisicamente-incompatible",
+        "channel": "brake_power_w"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Seed": 16016,
+    "Starts": 1,
+    "MaximumEvaluations": 80,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 128
+  },
+  "KnownParameters": {
+    "friction_constant": 62000
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

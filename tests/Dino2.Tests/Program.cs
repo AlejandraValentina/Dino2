@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Dino2.Core;
+using Dino2.Core.Calibration;
 using Dino2.Storage;
 
 var checks = new List<(string Name, Action Check)>();
@@ -179,6 +180,104 @@ Check("CSV round trip numbers and traceability across decimal cultures", () =>
         Near(double.Parse(values[2], CultureInfo.InvariantCulture), baseline.Points[^1].IndicatedPowerW, 0, 0);
     }
     finally { CultureInfo.CurrentCulture = previous; }
+});
+Check("Experimental covariance blocks whiten correlated residuals and preserve diagonal weighting", () =>
+{
+    var parameter = new CalibrationParameter("gain", 1, 0, 3);
+    var observations = new[]
+    {
+        new CalibrationObservation("rpm:1", "power", 1.1, 1, new Dictionary<string, double> { ["gain"] = 1 }),
+        new CalibrationObservation("rpm:2", "power", 3.7, 2, new Dictionary<string, double> { ["gain"] = 2 })
+    };
+    var diagonal = new CalibrationCovarianceBlock("independent", [new("rpm:1", "power"), new("rpm:2", "power")],
+        new double[][] { [1, 0], [0, 4] });
+    var independent = CalibrationEngine.Run(new("independent", "linear-feature", [parameter], observations, "synthetic", ""),
+        seed: 1, starts: 1, maximumEvaluations: 200);
+    var blockedDiagonal = CalibrationEngine.Run(new("blocked-diagonal", "linear-feature", [parameter], observations, "synthetic", "", null, [diagonal]),
+        seed: 1, starts: 1, maximumEvaluations: 200);
+    Near(blockedDiagonal.Parameters[0].Value, independent.Parameters[0].Value, 1e-8, 1e-8);
+    Near(blockedDiagonal.WeightedObjective, independent.WeightedObjective, 1e-8, 1e-8);
+
+    var correlated = new CalibrationCovarianceBlock("shared-sensor", [new("rpm:1", "power"), new("rpm:2", "power")],
+        new double[][] { [1, 1], [1, 4] });
+    var fit = CalibrationEngine.Run(new("correlated", "linear-feature", [parameter], observations, "synthetic", "", null, [correlated]),
+        seed: 1, starts: 1, maximumEvaluations: 200);
+    var r = fit.Residuals.OrderBy(x => x.Condition, StringComparer.Ordinal).ToArray();
+    Near(r[0].WhitenedResidual, r[0].Residual, 1e-7, 1e-7);
+    Near(r[1].WhitenedResidual, (r[1].Residual - r[0].Residual) / Math.Sqrt(3), 1e-7, 1e-7);
+    Near(fit.WeightedObjective, fit.Residuals.Sum(x => x.WhitenedResidual * x.WhitenedResidual), 1e-8, 1e-8);
+});
+Check("Physical observation contracts reject unsupported planes and never alias transfer pressure", () =>
+{
+    var source = Path.GetFullPath("examples/physical-2t-adapter-design.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var design = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, design.Campaign.ConfigurationFile));
+    var wrongPlane = design with { Campaign = design.Campaign with { ConfigurationFile = config,
+        Observations = [design.Campaign.Observations[0] with { Plane = "plano-fisicamente-incompatible" }] } };
+    string wrongPlanePath = Path.Combine(temporary, "wrong-plane.json");
+    File.WriteAllText(wrongPlanePath, JsonSerializer.Serialize(wrongPlane, options));
+    try { PhysicalCalibrationService.GenerateSynthetic(wrongPlanePath, Path.Combine(temporary, "wrong.json")); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("plane", StringComparison.OrdinalIgnoreCase)) { goto planeRejected; }
+    throw new Exception("An arbitrary sensor plane was accepted.");
+planeRejected:
+    var independentRpm = design.Campaign.Observations[0] with { Id = "independent-rpm", Rpm = 6000,
+        ConditionId = "steady-6000-rpm" };
+    var transfer = design with { Campaign = design.Campaign with { ConfigurationFile = config, MaximumParallelConditions = 2,
+        Observations = [design.Campaign.Observations[0] with { Observable = "transfer_pressure_pa", Unit = "Pa", AngleDeg = 140,
+            Branch = "transfer-branch-1", Face = "cylinder", Direction = "into-cylinder" }, independentRpm] } };
+    string transferPath = Path.Combine(temporary, "transfer.json");
+    File.WriteAllText(transferPath, JsonSerializer.Serialize(transfer, options));
+    try { PhysicalCalibrationService.GenerateSynthetic(transferPath, Path.Combine(temporary, "transfer-campaign.json")); }
+    catch (CalibrationEvaluationBatchException ex) when (ex.Failures.Any(failure => failure.State == "ObservableUnavailable"))
+    {
+        Assert(ex.CompletedRuns.Any(run => run.Rpm == 6000 && run.State == "Periodic"),
+            "A valid parallel condition was discarded when a different channel failed.");
+        Assert(ex.Failures.Any(failure => failure.Run?.State == "Periodic" && failure.Run.Rpm == 5000),
+            "The failed observation did not retain its completed solver run.");
+        return;
+    }
+    throw new Exception("Missing transfer taps were replaced by another pressure or returned a synthetic measurement.");
+});
+Check("Network wall heat comes from integrated cylinder traces", () =>
+{
+    var source = Path.GetFullPath("examples/physical-multi-4t-adapter-design.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var design = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, design.Campaign.ConfigurationFile));
+    var campaign = design.Campaign with { ConfigurationFile = config,
+        Observations = [design.Campaign.Observations[0] with { Id = "wall-heat", Observable = "wall_heat_j", Unit = "J", Cylinder = 1 }] };
+    string designPath = Path.Combine(temporary, "multi-wall-heat.json");
+    File.WriteAllText(designPath, JsonSerializer.Serialize(design with { Campaign = campaign }, options));
+    var truth = PhysicalCalibrationService.GenerateSynthetic(designPath, Path.Combine(temporary, "wall-heat-campaign.json"),
+        Path.Combine(temporary, "wall-heat-truth.json"));
+    Assert(truth.SolverPredictions.TryGetValue("wall-heat", out double heat) && Math.Abs(heat) > 1e-6,
+        "Integrated multicylinder wall heat was zero or unavailable.");
+});
+Check("Checkpoint refuses changed measurement uncertainty before resuming", () =>
+{
+    var source = Path.GetFullPath("examples/physical-2t-adapter-design.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var design = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, design.Campaign.ConfigurationFile));
+    string campaignPath = Path.Combine(temporary, "checkpoint-campaign.json");
+    string resultPath = Path.Combine(temporary, "checkpoint-result.json");
+    var campaign = design.Campaign with { ConfigurationFile = config, ResumeFrom = null };
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(campaign, options));
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { PhysicalCalibrationService.Run(campaignPath, resultPath, cancelled.Token); }
+        catch (OperationCanceledException) { }
+    }
+    string checkpoint = resultPath + ".checkpoint.json";
+    Assert(File.Exists(checkpoint), "Atomic checkpoint was not created before cancellation.");
+    var changed = campaign with { ResumeFrom = Path.GetFileName(checkpoint),
+        Observations = [campaign.Observations[0] with { StandardUncertainty = campaign.Observations[0].StandardUncertainty * 2 }] };
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(changed, options));
+    try { PhysicalCalibrationService.Run(campaignPath, resultPath); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("observations/sigmas", StringComparison.Ordinal)) { return; }
+    throw new Exception("Checkpoint resumed after its measurement uncertainty had changed.");
 });
 
 int failures = 0;

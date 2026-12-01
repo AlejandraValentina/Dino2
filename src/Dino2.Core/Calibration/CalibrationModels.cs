@@ -24,13 +24,14 @@ public sealed record CalibrationObservation(
 public sealed record CalibrationProblem(
     string Name, string ModelKind, IReadOnlyList<CalibrationParameter> Parameters,
     IReadOnlyList<CalibrationObservation> Observations, string DataClass,
-    string Source, string? SourceSha256 = null)
+    string Source, string? SourceSha256 = null,
+    IReadOnlyList<CalibrationCovarianceBlock>? CovarianceBlocks = null)
 {
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Name) || Parameters.Count == 0 || Observations.Count == 0)
             throw new ArgumentException("Calibration requires a name, parameters, and observations.");
-        if (ModelKind is not ("linear-feature" or "quadratic-feature")) throw new ArgumentException("Supported model kinds are linear-feature and quadratic-feature.");
+        if (ModelKind is not ("linear-feature" or "quadratic-feature" or "physical-solver")) throw new ArgumentException("Supported model kinds are linear-feature, quadratic-feature and physical-solver.");
         if (DataClass is not ("synthetic" or "experimental-raw" or "experimental-digitized" or "analytical"))
             throw new ArgumentException("DataClass must distinguish synthetic, raw experimental, digitized experimental, or analytical data.");
         foreach (var p in Parameters) p.Validate();
@@ -43,8 +44,62 @@ public sealed record CalibrationProblem(
             if (o.Features.Keys.Any(k => !names.Contains(k)) || o.Features.Values.Any(v => !double.IsFinite(v)))
                 throw new ArgumentException($"Observation {o.Condition}/{o.Observable} has an invalid feature mapping.");
         }
+        var observationIds = Observations.Select(o => o.Condition + "\u001f" + o.Observable).ToHashSet(StringComparer.Ordinal);
+        var observationById = Observations.ToDictionary(o => o.Condition + "\u001f" + o.Observable, StringComparer.Ordinal);
+        var usedCovarianceIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var block in CovarianceBlocks ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(block.Name) || block.ObservationIds.Count == 0 ||
+                block.ObservationIds.Count != block.Covariance.Count ||
+                block.Covariance.Any(row => row.Count != block.ObservationIds.Count))
+                throw new ArgumentException($"Covariance block {block.Name} must be a nonempty square matrix keyed to observations.");
+            foreach (var key in block.ObservationIds)
+            {
+                string id = key.Condition + "\u001f" + key.Observable;
+                if (!observationIds.Contains(id)) throw new ArgumentException($"Covariance block {block.Name} references unknown observation {id}.");
+                if (!usedCovarianceIds.Add(id)) throw new ArgumentException($"Observation {id} appears in more than one covariance block.");
+            }
+            for (int i = 0; i < block.Covariance.Count; i++)
+                for (int j = 0; j < block.Covariance.Count; j++)
+                {
+                    double value = block.Covariance[i][j];
+                    if (!double.IsFinite(value) || Math.Abs(value - block.Covariance[j][i]) > 1e-10 * Math.Max(1, Math.Abs(value)))
+                        throw new ArgumentException($"Covariance block {block.Name} must be finite and symmetric.");
+                }
+            for (int i = 0; i < block.Covariance.Count; i++)
+            {
+                string id = block.ObservationIds[i].Condition + "\u001f" + block.ObservationIds[i].Observable;
+                double sigmaSquared = Math.Pow(observationById[id].StandardUncertainty, 2);
+                if (Math.Abs(block.Covariance[i][i] - sigmaSquared) > 1e-8 * Math.Max(1, sigmaSquared))
+                    throw new ArgumentException($"Covariance block {block.Name} diagonal must match the declared standard uncertainties.");
+            }
+            _ = Cholesky(block);
+        }
+    }
+
+    private static double[,] Cholesky(CalibrationCovarianceBlock block)
+    {
+        int n = block.Covariance.Count;
+        var lower = new double[n, n];
+        for (int i = 0; i < n; i++) for (int j = 0; j <= i; j++)
+        {
+            double sum = block.Covariance[i][j];
+            for (int k = 0; k < j; k++) sum -= lower[i, k] * lower[j, k];
+            if (i == j)
+            {
+                if (!(sum > 0)) throw new ArgumentException($"Covariance block {block.Name} is not positive definite.");
+                lower[i, j] = Math.Sqrt(sum);
+            }
+            else lower[i, j] = sum / lower[j, j];
+        }
+        return lower;
     }
 }
+
+public sealed record CalibrationCovarianceKey(string Condition, string Observable);
+
+public sealed record CalibrationCovarianceBlock(string Name, IReadOnlyList<CalibrationCovarianceKey> ObservationIds,
+    IReadOnlyList<IReadOnlyList<double>> Covariance);
 
 public sealed record CalibrationCampaignDefinition(string Name, string DataClass, string Source,
     IReadOnlyList<CalibrationParameter> Parameters, int Seed = 1601, int Starts = 8,
@@ -60,10 +115,62 @@ public sealed record CalibrationResult(
     bool BudgetExhausted, IReadOnlyList<ParameterDiagnostic> Parameters,
     IReadOnlyList<double> SingularValuesRelative, IReadOnlyList<IReadOnlyList<double>>? JointCovariance,
     string UncertaintyMethod, IReadOnlyList<CalibrationMode> AlternativeSolutions,
-    IReadOnlyList<ResidualDiagnostic> Residuals, string? InputSha256);
+    IReadOnlyList<ResidualDiagnostic> Residuals, IReadOnlyDictionary<string, int> InvalidEvaluationsByState,
+    IReadOnlyList<CalibrationFailureRecord> FailedEvaluations, string? InputSha256);
 
 public sealed record ResidualDiagnostic(string Condition, string Observable, double Measured,
     double Predicted, double Residual, double WhitenedResidual, string State = "Evaluated");
+
+public sealed record CalibrationFailureRecord(string State, IReadOnlyDictionary<string, double> ParameterVector,
+    PhysicalSolverRunRecord? Run, string Detail, IReadOnlyList<PhysicalSolverRunRecord>? CompletedRuns = null);
+
+public class CalibrationEvaluationException(string state, string message, PhysicalSolverRunRecord? run = null) : ArithmeticException(message)
+{
+    public string State { get; } = state;
+    public PhysicalSolverRunRecord? Run { get; } = run;
+}
+
+public sealed class CalibrationEvaluationBatchException(IReadOnlyList<CalibrationEvaluationException> failures,
+    IReadOnlyList<PhysicalSolverRunRecord> completedRuns)
+    : CalibrationEvaluationException("ConditionFailures", $"{failures.Count} condition(s) failed ({string.Join(", ", failures.Select(failure => failure.State).Distinct(StringComparer.Ordinal))}); successful condition records were retained.")
+{
+    public IReadOnlyList<CalibrationEvaluationException> Failures { get; } = failures;
+    public IReadOnlyList<PhysicalSolverRunRecord> CompletedRuns { get; } = completedRuns;
+}
+
+public sealed record PhysicalObservation(string Id, int Rpm, string Observable, string Unit,
+    double Measured, double StandardUncertainty, double? AngleDeg = null, int? Cylinder = null,
+    string? Channel = null, string? Plane = null, string? SpecimenId = null, string? InstallationId = null,
+    string? SessionId = null, string? ConditionId = null, string? ClockReference = null,
+    string? PmsReference = null, string? Cycle = null, string? Reduction = null,
+    string? Branch = null, string? Face = null, string? Direction = null);
+
+public sealed record PhysicalParameterBinding(string Parameter, string Block, string Unit, string JsonPath);
+
+public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind, string ConfigurationFile,
+    IReadOnlyList<CalibrationParameter> Parameters, IReadOnlyList<PhysicalParameterBinding> Bindings,
+    IReadOnlyList<PhysicalObservation> Observations, string DataClass, int Seed = 1601,
+    int Starts = 8, int MaximumEvaluations = 2000, int MaximumParallelConditions = 1,
+    int CacheCapacity = 64, string? ResumeFrom = null,
+    IReadOnlyList<CalibrationCovarianceBlock>? CovarianceBlocks = null);
+
+public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string State, string ModelId,
+    string Revision, double? PeriodicError, long? WorkAttempts, double ElapsedMilliseconds,
+    string? Detail, IReadOnlyDictionary<string, double?> Observables);
+
+public sealed record PhysicalCalibrationResult(string Name, string SolverKind, string ConfigurationSha256,
+    string ConfigurationModelId, string ConfigurationRevision, CalibrationResult Optimization,
+    IReadOnlyList<PhysicalSolverRunRecord> FinalRuns, string CalibratedConfigurationPath,
+    int SolverEvaluations, string EvaluationCacheKey, string Classification);
+
+public sealed record PhysicalSyntheticDesign(PhysicalCalibrationCampaign Campaign,
+    IReadOnlyDictionary<string, double> KnownParameters, int NoiseSeed = 16016,
+    double NoiseStandardDeviations = 0);
+
+public sealed record PhysicalSyntheticTruth(string Name, string SolverKind, string ConfigurationSha256,
+    string ModelId, string Revision, int NoiseSeed, double NoiseStandardDeviations,
+    IReadOnlyDictionary<string, double> KnownParameters, IReadOnlyDictionary<string, double> SolverPredictions,
+    IReadOnlyList<PhysicalSolverRunRecord> SolverRuns, string Classification = "synthetic-solver-data-not-experiment");
 
 public sealed class CalibrationObservationSet
 {

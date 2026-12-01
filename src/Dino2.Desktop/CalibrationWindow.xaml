@@ -5,11 +5,13 @@
       <TextBlock Text="Calibración · identificación por observables" FontSize="23" FontWeight="SemiBold" Foreground="#142F43" Margin="0,0,0,10"/>
       <WrapPanel Margin="0,0,0,10">
         <Button Content="Abrir campaña JSON…" Click="Open_Click"/>
+        <Button Content="Abrir campaña física…" Click="OpenPhysical_Click"/>
         <Button x:Name="RunButton" Content="Ajustar" Click="Run_Click" IsEnabled="False" Background="#176B8C" Foreground="White"/>
+        <Button x:Name="CancelButton" Content="Cancelar" Click="Cancel_Click" IsEnabled="False"/>
         <Button x:Name="ExportButton" Content="Exportar diagnóstico…" Click="Export_Click" IsEnabled="False"/>
       </WrapPanel>
       <Border Background="#FFF3CF" Padding="10" Margin="0,0,0,10">
-        <TextBlock Text="El importador valida las clases de procedencia. El evaluador incluido es lineal por características; requiere una tabla exportada por el solver y no ajusta todavía cierres físicos de Dino2." TextWrapping="Wrap"/>
+        <TextBlock Text="Las campañas físicas ejecutan los solvers Dino2 y conservan estados, procedencia y residuos. Las campañas sintéticas verifican el método; no son mediciones experimentales." TextWrapping="Wrap"/>
       </Border>
       <TextBlock x:Name="CampaignInfo" Text="Ninguna campaña cargada." TextWrapping="Wrap" Margin="0,0,0,10"/>
     </StackPanel>

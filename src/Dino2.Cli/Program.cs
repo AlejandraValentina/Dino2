@@ -9,6 +9,33 @@ using Dino2.Core.Thermochemistry;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.Calibration;
 
+if (args.Length == 3 && args[0] == "--calibrate-physical")
+{
+    using var cancellation = new CancellationTokenSource();
+    ConsoleCancelEventHandler handler = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
+    Console.CancelKeyPress += handler;
+    try
+    {
+        var result = PhysicalCalibrationService.Run(args[1], args[2], cancellation.Token,
+            p => Console.WriteLine($"evaluations={p.Evaluations} objective={p.Objective:G6} best={p.BestObjective:G6}"));
+        Console.WriteLine($"Physical calibration complete: {result.Name}; solver={result.SolverKind}; class={result.Classification}; objective={result.Optimization.WeightedObjective:G6}; evals={result.Optimization.Evaluations}; solverRuns={result.SolverEvaluations}");
+        return result.Optimization.BudgetExhausted ? 3 : 0;
+    }
+    catch (OperationCanceledException) { Console.Error.WriteLine("Physical calibration cancelled; checkpoint saved when progress was available."); return 130; }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+    finally { Console.CancelKeyPress -= handler; }
+}
+if (args.Length == 4 && args[0] == "--generate-physical-synthetic")
+{
+    try
+    {
+        var truth = PhysicalCalibrationService.GenerateSynthetic(args[1], args[2], args[3]);
+        Console.WriteLine($"Synthetic solver campaign generated: {truth.Name}; solver={truth.SolverKind}; observations={truth.SolverPredictions.Count}; classification={truth.Classification}");
+        return 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+
 if (args.Length == 2 && args[0] == "--calibrate-synthetic")
 {
     try
@@ -59,7 +86,7 @@ if (args.Length == 4 && args[0] == "--calibrate-csv")
 
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try
