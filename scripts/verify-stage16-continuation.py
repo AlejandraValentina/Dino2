@@ -104,24 +104,37 @@ def main():
                "committedAtCancellation": cancelled["completedEvaluations"]}
 
     if args.publication:
-        diagnostic_target = output / "diagnostic-kill.json"
-        diagnostic_checkpoint = Path(str(diagnostic_target) + ".checkpoint.json")
-        with (output / "diagnostic-kill.log").open("w", encoding="utf-8") as log:
-            with subprocess.Popen([cli, "--calibrate-physical", str(case), str(diagnostic_target)],
-                                  stdout=log, stderr=subprocess.STDOUT, text=True) as process:
-                deadline = monotonic() + 180
-                while process.poll() is None and monotonic() < deadline:
-                    try:
-                        observed = read(diagnostic_checkpoint)["continuationState"]
-                    except (FileNotFoundError, PermissionError):
-                        observed = {}
-                    if observed.get("diagnosticFit") is not None and observed.get("finalEvaluation") is None:
-                        process.kill()
-                        break
-                    sleep(.008)
-                if process.poll() is None:
+        search_target = output / "finished-search.json"
+        search_checkpoint = Path(str(search_target) + ".checkpoint.json")
+        with subprocess.Popen([cli, "--calibrate-physical", str(case), str(search_target)],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as process:
+            messages = []
+            for line in process.stdout:
+                messages.append(line)
+                if line.startswith(f"evaluations={summary['objectiveEvaluations']} "):
                     process.kill()
-                process.wait(timeout=30)
+                    break
+            process.wait(timeout=30)
+        (output / "finished-search.log").write_text("".join(messages), encoding="utf-8")
+        search_snapshot = read(search_checkpoint)["continuationState"]
+        assert search_snapshot["search"]["pending"] is None and not search_target.exists()
+        assert search_snapshot["finalEvaluation"] is None
+
+        diagnostic_target, diagnostic_checkpoint = search_target, search_checkpoint
+        if search_snapshot["diagnosticFit"] is None:
+            diagnostic_target = output / "diagnostic-kill.json"
+            diagnostic_checkpoint = Path(str(diagnostic_target) + ".checkpoint.json")
+            with (output / "diagnostic-kill.log").open("w", encoding="utf-8") as log:
+                with subprocess.Popen([cli, "--continue-physical", str(case), str(diagnostic_target), str(search_checkpoint)],
+                                      stdout=log, stderr=subprocess.STDOUT, text=True) as process:
+                    # With the search complete, the first new checkpoint is the durable diagnostic.
+                    # Check existence only, so Windows never has to replace an open file.
+                    deadline = monotonic() + 180
+                    while process.poll() is None and not diagnostic_checkpoint.exists() and monotonic() < deadline:
+                        sleep(.004)
+                    if process.poll() is None:
+                        process.kill()
+                    process.wait(timeout=30)
         saved_diagnostic = read(diagnostic_checkpoint)["continuationState"]
         assert saved_diagnostic["diagnosticFit"] is not None
         assert saved_diagnostic["finalEvaluation"] is None and not diagnostic_target.exists()
