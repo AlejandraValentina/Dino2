@@ -1,0 +1,88 @@
+"""Check Windows CLI continuation against an uninterrupted physical run."""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+import subprocess
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def proposals(output):
+    return [line for line in output.splitlines() if line.startswith("evaluations=")]
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("cli", type=Path)
+    parser.add_argument("campaign", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    cli = str(args.cli.resolve())
+    original = args.campaign.resolve()
+    campaign = read(original)
+    campaign["configurationFile"] = str((original.parent / campaign["configurationFile"]).resolve())
+    campaign["resumeFrom"] = None
+    campaign["starts"] = 3
+    campaign["maximumEvaluations"] = 48
+    case = output / "campaign.json"
+    case.write_text(json.dumps(campaign, indent=2), encoding="utf-8")
+
+    def run(label, command, expected=(0, 3)):
+        target = output / f"{label}.json"
+        result = subprocess.run([cli, command, str(case), str(target)], capture_output=True, text=True, errors="replace")
+        (output / f"{label}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+        assert result.returncode in expected, (label, result.returncode, result.stderr)
+        return result, target
+
+    reference, reference_path = run("reference", "--calibrate-physical")
+    interrupted_path = output / "interrupted.json"
+    with subprocess.Popen([cli, "--calibrate-physical", str(case), str(interrupted_path)],
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as process:
+        prefix = []
+        for line in process.stdout:
+            prefix.append(line)
+            if line.startswith("evaluations=8 "):
+                process.kill()
+                break
+        process.wait(timeout=30)
+    (output / "interrupted.log").write_text("".join(prefix), encoding="utf-8")
+    checkpoint = Path(str(interrupted_path) + ".checkpoint.json")
+    snapshot = read(checkpoint)
+    completed = snapshot["completedEvaluations"]
+    assert 8 <= completed < 48 and not interrupted_path.exists()
+    assert snapshot["continuationState"]["search"]["pending"] is not None
+    assert proposals("".join(prefix)) == proposals(reference.stdout)[:8]
+
+    def resume(label, source, expected):
+        target = output / f"{label}.json"
+        result = subprocess.run([cli, "--continue-physical", str(case), str(target), str(source)],
+                                capture_output=True, text=True, errors="replace")
+        (output / f"{label}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+        assert result.returncode in expected, (label, result.returncode, result.stderr)
+        return result, target
+
+    continued, continued_path = resume("continued", checkpoint, (0, 3))
+    assert proposals(continued.stdout) == proposals(reference.stdout)[completed:]
+    left, right = read(reference_path), read(continued_path)
+    assert left["solverEvaluations"] == right["solverEvaluations"]
+    for key in ("evaluations", "starts", "weightedObjective", "parameters", "budgetExhausted"):
+        assert left["optimization"][key] == right["optimization"][key], key
+
+    truncated = output / "truncated.checkpoint.json"
+    truncated.write_bytes(checkpoint.read_bytes()[: len(checkpoint.read_bytes()) // 2])
+    resume("truncated-rejected", truncated, (1,))
+    campaign["observations"][0]["standardUncertainty"] *= 2
+    case.write_text(json.dumps(campaign, indent=2), encoding="utf-8")
+    rejected, _ = resume("incompatible-rejected", checkpoint, (1,))
+    assert "observations/sigmas" in rejected.stderr
+    print(json.dumps({"committedBeforeKill": completed, "objectiveEvaluations": left["optimization"]["evaluations"],
+                      "solverRuns": left["solverEvaluations"], "objective": left["optimization"]["weightedObjective"],
+                      "continuedSequenceMatches": True, "truncatedAndIncompatibleRejected": True}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
