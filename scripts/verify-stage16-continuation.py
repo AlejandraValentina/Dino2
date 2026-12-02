@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import signal
 import subprocess
+from time import monotonic, sleep
 
 
 def read(path):
@@ -19,6 +20,7 @@ def main():
     parser.add_argument("cli", type=Path)
     parser.add_argument("campaign", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--publication", action="store_true", help="Interrupt after the diagnostic checkpoint.")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -96,10 +98,51 @@ def main():
     (output / "cancelled.log").write_text("".join(messages), encoding="utf-8")
     cancelled = read(Path(str(cancel_path) + ".checkpoint.json"))
     assert cancelled["completedEvaluations"] >= 5 and not cancel_path.exists()
-    print(json.dumps({"committedBeforeKill": completed, "objectiveEvaluations": left["optimization"]["evaluations"],
-                      "solverRuns": left["solverEvaluations"], "objective": left["optimization"]["weightedObjective"],
-                      "continuedSequenceMatches": True, "truncatedAndIncompatibleRejected": True,
-                      "committedAtCancellation": cancelled["completedEvaluations"]}, indent=2))
+    summary = {"committedBeforeKill": completed, "objectiveEvaluations": left["optimization"]["evaluations"],
+               "solverRuns": left["solverEvaluations"], "objective": left["optimization"]["weightedObjective"],
+               "continuedSequenceMatches": True, "truncatedAndIncompatibleRejected": True,
+               "committedAtCancellation": cancelled["completedEvaluations"]}
+
+    if args.publication:
+        diagnostic_target = output / "diagnostic-kill.json"
+        diagnostic_checkpoint = Path(str(diagnostic_target) + ".checkpoint.json")
+        with (output / "diagnostic-kill.log").open("w", encoding="utf-8") as log:
+            with subprocess.Popen([cli, "--calibrate-physical", str(case), str(diagnostic_target)],
+                                  stdout=log, stderr=subprocess.STDOUT, text=True) as process:
+                deadline = monotonic() + 180
+                while process.poll() is None and monotonic() < deadline:
+                    try:
+                        observed = read(diagnostic_checkpoint)["continuationState"]
+                    except (FileNotFoundError, PermissionError):
+                        observed = {}
+                    if observed.get("diagnosticFit") is not None and observed.get("finalEvaluation") is None:
+                        process.kill()
+                        break
+                    sleep(.008)
+                if process.poll() is None:
+                    process.kill()
+                process.wait(timeout=30)
+        saved_diagnostic = read(diagnostic_checkpoint)["continuationState"]
+        assert saved_diagnostic["diagnosticFit"] is not None
+        assert saved_diagnostic["finalEvaluation"] is None and not diagnostic_target.exists()
+
+        post_diagnostic, post_diagnostic_path = resume("post-diagnostic", diagnostic_checkpoint, (0, 3))
+        assert not proposals(post_diagnostic.stdout)
+        finalized = read(post_diagnostic_path)
+        assert finalized["optimization"] == saved_diagnostic["diagnosticFit"]
+        assert finalized["solverEvaluations"] == saved_diagnostic["solverEvaluations"] + finalized["finalSolverRuns"]
+        assert finalized["solverEvaluations"] == left["solverEvaluations"]
+
+        publication_checkpoint = Path(str(post_diagnostic_path) + ".checkpoint.json")
+        republished, republished_path = resume("republished", publication_checkpoint, (0, 3))
+        assert not proposals(republished.stdout)
+        published_again = read(republished_path)
+        for key in ("optimization", "finalRuns", "solverEvaluations", "searchSolverRuns", "diagnosticSolverRuns", "finalSolverRuns"):
+            assert published_again[key] == finalized[key], key
+        summary.update(diagnosticCheckpointReused=True, finalCheckpointReused=True,
+                       committedBeforePublication=saved_diagnostic["solverEvaluations"])
+
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

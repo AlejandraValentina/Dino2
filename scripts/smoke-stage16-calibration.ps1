@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$Application,
     [Parameter(Mandatory)][string]$CdFit,
-    [Parameter(Mandatory)][string]$Destination
+    [Parameter(Mandatory)][string]$Destination,
+    [switch]$VerifyPhysicalProfile
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -44,8 +45,16 @@ function Window([string]$title) {
     Wait-For {
         foreach ($thread in $process.Threads) {
             foreach ($handle in [DialogWindows]::Find([uint32]$thread.Id, 'HwndWrapper')) {
-                $window = $element::FromHandle($handle)
-                if ($window -and $window.Current.Name -eq $title -and !$window.Current.IsOffscreen) { return $window }
+                try {
+                    $window = $element::FromHandle($handle)
+                    if ($window -and $window.Current.Name -eq $title -and !$window.Current.IsOffscreen) { return $window }
+                }
+                catch {
+                    # WPF may close or replace a dialog between enumeration and the UI Automation call.
+                    $cause = $_.Exception.GetBaseException()
+                    if ($cause -isnot [System.Runtime.InteropServices.COMException] -and
+                        $cause -isnot [System.Windows.Automation.ElementNotAvailableException]) { throw }
+                }
             }
         }
     } $title
@@ -114,6 +123,26 @@ try {
     if ($refined.numericalIdentificationStatus -ne 'WithinNumericalBudget' -or
         ($refined.categories | Where-Object category -eq 'joint').status -ne 'Evaluated') { throw 'Desktop refinement diagnostic is incomplete.' }
     'PASS Desktop refinement executed the solver and wrote the error budget.'
+
+    if ($VerifyPhysicalProfile) {
+        $grid = Find-Control $calibration 'Parameters' -ById
+        $rowType = [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::DataItem)
+        $row = Wait-For { $grid.FindFirst($tree, $rowType) } 'parameter row'
+        $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Invoke-Control $calibration 'ProfileButton' -ById
+        $profilePath = Join-Path $out 'profile.json'
+        Pick-File $profilePath
+        $null = Wait-For {
+            (Test-Path -LiteralPath $profilePath) -and (Find-Control $calibration 'ProfileButton' -ById).Current.IsEnabled
+        } 'physical profile output' 90
+        $profile = Get-Content -LiteralPath $profilePath -Raw | ConvertFrom-Json
+        if ($profile.parameter -ne 'friction_constant' -or $profile.points.Count -ne 9 -or
+            $profile.bestValue -ne 60000 -or @($profile.points | Where-Object { $_.searchSolverRuns -lt 1 -or $_.finalSolverRuns -ne 1 }).Count -ne 0) {
+            throw 'Desktop exported an incomplete physical profile.'
+        }
+        'PASS Desktop exported nine physical profile points and the per-point solver counts.'
+    }
 
     Invoke-Control $calibration 'Instalar ajuste Cd en proyecto 2T…'
     Pick-File $fit
