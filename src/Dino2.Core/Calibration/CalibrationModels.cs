@@ -51,14 +51,14 @@ public sealed record CalibrationProblem(
         foreach (var block in CovarianceBlocks ?? [])
         {
             ValidateCovarianceShape(block, observationIds, observationById, usedCovarianceIds);
-            _ = Cholesky(block);
+            _ = CovarianceSubspace.Factor(ToMatrix(block));
         }
         var parameterValues = Parameters.ToDictionary(p => p.Name, p => p.Initial, StringComparer.Ordinal);
         foreach (var model in CovarianceModels ?? [])
         {
             var block = model.Materialize(parameterValues);
             ValidateCovarianceShape(block, observationIds, observationById, usedCovarianceIds);
-            _ = Cholesky(block);
+            _ = CovarianceSubspace.Factor(ToMatrix(block));
         }
     }
 
@@ -91,22 +91,12 @@ public sealed record CalibrationProblem(
             }
     }
 
-    private static double[,] Cholesky(CalibrationCovarianceBlock block)
+    private static double[,] ToMatrix(CalibrationCovarianceBlock block)
     {
         int n = block.Covariance.Count;
-        var lower = new double[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j <= i; j++)
-        {
-            double sum = block.Covariance[i][j];
-            for (int k = 0; k < j; k++) sum -= lower[i, k] * lower[j, k];
-            if (i == j)
-            {
-                if (!(sum > 0)) throw new ArgumentException($"Covariance block {block.Name} is not positive definite.");
-                lower[i, j] = Math.Sqrt(sum);
-            }
-            else lower[i, j] = sum / lower[j, j];
-        }
-        return lower;
+        var matrix = new double[n, n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) matrix[i, j] = block.Covariance[i][j];
+        return matrix;
     }
 }
 
@@ -159,7 +149,10 @@ public sealed record CalibrationResult(
     string UncertaintyMethod, IReadOnlyList<CalibrationMode> AlternativeSolutions,
     IReadOnlyList<ResidualDiagnostic> Residuals, IReadOnlyDictionary<string, int> InvalidEvaluationsByState,
     IReadOnlyList<CalibrationFailureRecord> FailedEvaluations, string? InputSha256,
-    double CovarianceLogDeterminant = 0);
+    double CovarianceLogDeterminant = 0)
+{
+    public IReadOnlyList<CovarianceBlockDiagnostic> CovarianceDiagnostics { get; init; } = [];
+}
 
 public sealed record ResidualDiagnostic(string Condition, string Observable, double Measured,
     double Predicted, double Residual, double WhitenedResidual, string State = "Evaluated");
@@ -192,6 +185,9 @@ public sealed record PhysicalObservation(string Id, int Rpm, string Observable, 
 
 public sealed record PhysicalParameterBinding(string Parameter, string Block, string Unit, string JsonPath);
 
+/// <summary>A measured, non-optimizable physical input whose covariance is propagated through the active solver.</summary>
+public sealed record PhysicalMeasuredInput(string Name, string Unit, string JsonPath, double Value);
+
 public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind, string ConfigurationFile,
     IReadOnlyList<CalibrationParameter> Parameters, IReadOnlyList<PhysicalParameterBinding> Bindings,
     IReadOnlyList<PhysicalObservation> Observations, string DataClass, int Seed = 1601,
@@ -199,7 +195,9 @@ public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind,
     int CacheCapacity = 64, string? ResumeFrom = null,
     IReadOnlyList<CalibrationCovarianceBlock>? CovarianceBlocks = null,
     string ResumeMode = "approximate-restart",
-    IReadOnlyList<CalibrationCovarianceModel>? CovarianceModels = null);
+    IReadOnlyList<CalibrationCovarianceModel>? CovarianceModels = null,
+    IReadOnlyList<PhysicalMeasuredInput>? MeasuredInputs = null,
+    IReadOnlyList<IReadOnlyList<double>>? MeasuredInputCovariance = null);
 
 public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string State, string ModelId,
     string Revision, double? PeriodicError, long? WorkAttempts, double ElapsedMilliseconds,
@@ -211,7 +209,20 @@ public sealed record PhysicalCalibrationResult(string Name, string SolverKind, s
     int SolverEvaluations, string EvaluationCacheKey, string Classification)
 {
     public IReadOnlyList<PhysicalMapNodeDiagnostic> CalibratedMapNodes { get; init; } = [];
+    public PhysicalInputPropagationDiagnostic? InputUncertaintyPropagation { get; init; }
 }
+
+public sealed record PhysicalInputPropagationDiagnostic(IReadOnlyList<string> InputNames,
+    IReadOnlyList<string> ObservationIds, IReadOnlyList<IReadOnlyList<double>> Sensitivity,
+    IReadOnlyList<IReadOnlyList<double>> PredictedObservableCovariance, int InputRank,
+    string Method, string DoubleCountingPolicy);
+
+public sealed record PhysicalRefinementCategoryResult(string Category, string Status, string? Detail,
+    RefinementCampaignResult? ErrorBudget, IReadOnlyList<PhysicalSolverRunRecord> SolverRuns);
+
+public sealed record PhysicalRefinementResult(string CampaignName, string ConfigurationSha256,
+    string SolverKind, string ParameterVectorSha256, IReadOnlyList<PhysicalRefinementCategoryResult> Categories,
+    string Method, string Classification);
 
 public sealed record PhysicalMapNodeDiagnostic(string Parameter, string JsonPath, int PointIndex,
     double Opening, double PressureRatio, double Cd, double? StandardUncertainty95,

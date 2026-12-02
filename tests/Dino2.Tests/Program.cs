@@ -210,6 +210,35 @@ Check("Experimental covariance blocks whiten correlated residuals and preserve d
     Near(r[1].WhitenedResidual, (r[1].Residual - r[0].Residual) / Math.Sqrt(3), 1e-7, 1e-7);
     Near(fit.WeightedObjective, fit.Residuals.Sum(x => x.WhitenedResidual * x.WhitenedResidual), 1e-8, 1e-8);
 });
+Check("Singular covariance projects residuals onto an independently checked resolvable subspace", () =>
+{
+    var factor = CovarianceSubspace.Factor(new double[,] { { 1, 1 }, { 1, 1 } });
+    Assert(factor.Rank == 1 && factor.Dimension == 2, "Rank-one common-error covariance was not resolved at rank one.");
+    Near(factor.Whiten([2, 2])[0], 2, 1e-12, 1e-12);
+    Near(factor.NullspaceNorm([2, 2]), 0, 0, 1e-12);
+    Near(factor.Whiten([1, -1]).Sum(v => v * v), 0, 0, 1e-12);
+    Near(factor.NullspaceNorm([1, -1]), Math.Sqrt(2), 1e-12, 1e-12);
+    Assert(CovarianceSubspace.Factor(new double[,] { { 1, 1 }, { 1, 1 + 1e-12 } }).Rank == 1,
+        "A numerical eigenmode below the documented relative threshold was retained.");
+    Assert(CovarianceSubspace.Factor(new double[,] { { 1, 1 }, { 1, 1 + 1e-8 } }).Rank == 2,
+        "A covariance eigenmode above the documented relative threshold was discarded.");
+
+    var parameter = new CalibrationParameter("gain", 1, 0, 3);
+    var observations = new[]
+    {
+        new CalibrationObservation("a", "power", 1, 1, new Dictionary<string, double> { ["gain"] = 1 }),
+        new CalibrationObservation("b", "power", 3, 1, new Dictionary<string, double> { ["gain"] = 1 })
+    };
+    var block = new CalibrationCovarianceBlock("shared-common-mode", [new("a", "power"), new("b", "power")],
+        new double[][] { [1, 1], [1, 1] });
+    var fit = CalibrationEngine.Run(new("singular-projected-fit", "linear-feature", [parameter], observations,
+        "synthetic", "", null, [block]), seed: 1, starts: 1, maximumEvaluations: 80);
+    Near(fit.Parameters[0].Value, 2, 1e-6, 1e-6);
+    Near(fit.WeightedObjective, 0, 0, 1e-12);
+    Assert(fit.CovarianceDiagnostics.Single().ResolvedRank == 1 &&
+        Math.Abs(fit.CovarianceDiagnostics.Single().NullspaceResidualNorm - Math.Sqrt(2)) < 1e-9,
+        "Fit did not persist its resolved rank and excluded nullspace residual magnitude.");
+});
 Check("Physical observation contracts reject unsupported planes and never alias transfer pressure", () =>
 {
     var source = Path.GetFullPath("examples/physical-2t-adapter-design.json");
@@ -479,6 +508,44 @@ Check("Geometry covariance agrees between linearization and seeded Monte Carlo",
     Near(sampled.Covariance[0][0], linear.Covariance[0][0], .04, 1e-10);
     var sharedSensors = GeometryUncertaintyPropagation.Linearize(inputs, covariance, x => [x[0] + x[1], x[0] - x[1]], ["sum", "difference"]);
     Assert(Math.Abs(sharedSensors.Covariance[0][1]) > 0, "Shared sensor/geometry covariance was dropped.");
+});
+Check("Measured geometry is propagated through the physical solver into joint campaign covariance", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    string source = Path.GetFullPath("examples/physical-4t-friction-design.json");
+    var design = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(source), options)!;
+    string configuration = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, design.Campaign.ConfigurationFile));
+    var project = FourStrokeFiles.Load(configuration);
+    double bore = project.Current.Geometry.BoreM;
+    var campaign = design.Campaign with
+    {
+        ConfigurationFile = configuration,
+        Starts = 1,
+        MaximumEvaluations = 3,
+        MeasuredInputs = [new PhysicalMeasuredInput("measured_bore", "m", "geometry.boreM", bore)],
+        MeasuredInputCovariance = [[Math.Pow(bore * 1e-3, 2)]]
+    };
+    string designPath = Path.Combine(temporary, "geometry-physical-design.json");
+    string campaignPath = Path.Combine(temporary, "geometry-physical-campaign.json");
+    string truthPath = Path.Combine(temporary, "geometry-physical-truth.json");
+    File.WriteAllText(designPath, JsonSerializer.Serialize(design with { Campaign = campaign }, options));
+    _ = PhysicalCalibrationService.GenerateSynthetic(designPath, campaignPath, truthPath);
+    var result = PhysicalCalibrationService.Run(campaignPath, Path.Combine(temporary, "geometry-physical-fit.json"));
+    var propagated = result.InputUncertaintyPropagation ?? throw new Exception("Physical fit did not persist measured-geometry propagation.");
+    Assert(propagated.InputNames.SequenceEqual(["measured_bore"]) && propagated.ObservationIds.SequenceEqual(["brake-3000"]) &&
+        propagated.InputRank == 1 && propagated.Sensitivity.Count == 1 && propagated.PredictedObservableCovariance[0][0] > 0,
+        "Geometry uncertainty did not reach the solver observable with traceable rank and covariance.");
+    var block = result.Optimization.CovarianceDiagnostics.Single(d => d.Name == "physical-observation-plus-measured-inputs");
+    Assert(block.ResolvedRank == 1 && Math.Abs(block.ResolvedEigenvalues[0] -
+        campaign.Observations[0].StandardUncertainty * campaign.Observations[0].StandardUncertainty - propagated.PredictedObservableCovariance[0][0]) < 1e-7,
+        "Instrument and propagated geometry covariance were not combined once in the physical objective.");
+
+    var doubleBound = campaign with { Parameters = [campaign.Parameters[0] with { Initial = bore, Lower = bore * .99, Upper = bore * 1.01 }],
+        Bindings = [new PhysicalParameterBinding(campaign.Parameters[0].Name, "G", "m", "geometry.boreM")] };
+    File.WriteAllText(designPath, JsonSerializer.Serialize(design with { Campaign = doubleBound }, options));
+    try { PhysicalCalibrationService.GenerateSynthetic(designPath, campaignPath, truthPath); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("measured geometry", StringComparison.OrdinalIgnoreCase)) { return; }
+    throw new Exception("A measured geometry input was simultaneously treated as an adjustable parameter.");
 });
 Check("Lumped thermal bank closes energy and exposes stationary rank deficiency", () =>
 {

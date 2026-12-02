@@ -377,7 +377,7 @@ public static class GeometryUncertaintyPropagation
         Func<double[], double[]> map, IReadOnlyList<string> outputNames)
     {
         int n = inputs.Count; if (inputCovariance.GetLength(0) != n || inputCovariance.GetLength(1) != n) throw new ArgumentException("Geometry covariance dimension mismatch.");
-        ValidateCovariance(inputCovariance);
+        _ = CovarianceSubspace.Factor(inputCovariance);
         double[] x = inputs.Select(i => i.Value).ToArray(); double[] y = map(x);
         if (y.Length != outputNames.Count || y.Any(v => !double.IsFinite(v))) throw new ArgumentException("Geometry operator returned invalid outputs.");
         var j = new double[y.Length, n];
@@ -395,13 +395,13 @@ public static class GeometryUncertaintyPropagation
         Func<double[], double[]> map, IReadOnlyList<string> outputNames, int samples = 50000, int seed = 16016)
     {
         int n = inputs.Count; if (inputCovariance.GetLength(0) != n || inputCovariance.GetLength(1) != n || samples < 100) throw new ArgumentException("Invalid Monte Carlo dimensions or sample count.");
-        ValidateCovariance(inputCovariance); double[,] l = Cholesky(inputCovariance); var rng = new Random(seed);
+        var factor = CovarianceSubspace.Factor(inputCovariance); var rng = new Random(seed);
         double[] mean = new double[outputNames.Count]; var acc = new double[outputNames.Count, outputNames.Count];
         double[] x = inputs.Select(i => i.Value).ToArray(); int accepted = 0;
         for (int s = 0; s < samples; s++)
         {
-            double[] z = Enumerable.Range(0, n).Select(_ => Normal(rng)).ToArray(); double[] draw = (double[])x.Clone();
-            for (int i = 0; i < n; i++) for (int k = 0; k <= i; k++) draw[i] += l[i, k] * z[k];
+            double[] z = Enumerable.Range(0, factor.Rank).Select(_ => Normal(rng)).ToArray(); double[] perturbation = factor.TransformStandardNormal(z); double[] draw = (double[])x.Clone();
+            for (int i = 0; i < n; i++) draw[i] += perturbation[i];
             double[] y; try { y = map(draw); } catch (ObservationDomainException) { continue; }
             if (y.Length != outputNames.Count || y.Any(v => !double.IsFinite(v))) continue;
             accepted++;
@@ -415,17 +415,6 @@ public static class GeometryUncertaintyPropagation
     }
 
     private static double Normal(Random r) { double u1 = 1 - r.NextDouble(), u2 = 1 - r.NextDouble(); return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2); }
-    private static void ValidateCovariance(double[,] c)
-    {
-        if (c.GetLength(0) == 0 || c.GetLength(0) != c.GetLength(1)) throw new ArgumentException("Covariance must be square.");
-        _ = Cholesky(c);
-    }
-    private static double[,] Cholesky(double[,] c)
-    {
-        int n = c.GetLength(0); var l = new double[n,n];
-        for (int i=0;i<n;i++) for(int j=0;j<=i;j++) { if (!double.IsFinite(c[i,j]) || Math.Abs(c[i,j]-c[j,i])>1e-10*Math.Max(1,Math.Abs(c[i,j]))) throw new ArgumentException("Covariance must be finite and symmetric."); double s=c[i,j]; for(int k=0;k<j;k++) s-=l[i,k]*l[j,k]; if(i==j) { if(!(s>0)) throw new ArgumentException("Covariance must be positive definite."); l[i,j]=Math.Sqrt(s); } else l[i,j]=s/l[j,j]; }
-        return l;
-    }
     private static double[,] Multiply(double[,] a, double[,] b) { var c=new double[a.GetLength(0),b.GetLength(1)]; for(int i=0;i<c.GetLength(0);i++)for(int k=0;k<a.GetLength(1);k++)for(int j=0;j<c.GetLength(1);j++)c[i,j]+=a[i,k]*b[k,j]; return c; }
     private static double[,] Transpose(double[,] a) { var b=new double[a.GetLength(1),a.GetLength(0)]; for(int i=0;i<a.GetLength(0);i++)for(int j=0;j<a.GetLength(1);j++)b[j,i]=a[i,j];return b; }
     private static IReadOnlyList<IReadOnlyList<double>> ToRows(double[,] a) => Enumerable.Range(0,a.GetLength(0)).Select(i=>(IReadOnlyList<double>)Enumerable.Range(0,a.GetLength(1)).Select(j=>a[i,j]).ToArray()).ToArray();

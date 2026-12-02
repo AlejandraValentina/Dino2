@@ -174,6 +174,55 @@ public partial class CalibrationWindow : Window
         });
     }
 
+    private async void Refine_Click(object sender, RoutedEventArgs e)
+    {
+        if (physicalCampaignPath is null) return;
+        var fit = new OpenFileDialog { Filter = "Resultado de ajuste físico (*.json)|*.json", Title = "Resultado opcional para fijar el vector evaluado" };
+        string? fitPath = fit.ShowDialog(this) == true ? fit.FileName : null;
+        var save = new SaveFileDialog { Filter = "Presupuesto de refinamiento (*.json)|*.json", FileName = "physical-refinement.json" };
+        if (save.ShowDialog(this) != true) return;
+        await RunAuxiliaryAsync(token => Task.Run(() =>
+        {
+            var result = PhysicalCalibrationService.Refine(physicalCampaignPath, save.FileName, fitPath, cancellation: token);
+            return $"Refinamiento físico · {string.Join(", ", result.Categories.Select(c => c.Category + "=" + c.Status))}. Se guardó el presupuesto por observable; comparación contra la incertidumbre declarada.";
+        }, token));
+    }
+
+    private void InstallCdMap_Click(object sender, RoutedEventArgs e)
+    {
+        var fit = new OpenFileDialog { Filter = "Ajuste de mapa Cd (*.json)|*.json" };
+        if (fit.ShowDialog(this) != true) return;
+        var project = new OpenFileDialog { Filter = "Proyecto 2T (*.json)|*.json", Title = "Proyecto base 2T" };
+        if (project.ShowDialog(this) != true) return;
+        string? target = Prompt("Destino", "aggregate-transfer-0d, ports-v4-crankcase o ports-v4-cylinder", "aggregate-transfer-0d");
+        if (target is null) return;
+        string? face = Prompt("Cara", "upstream o downstream", "upstream");
+        if (face is null) return;
+        string? direction = Prompt("Dirección", "forward o reverse", "forward");
+        if (direction is null) return;
+        string? indexText = Prompt("Índice de ruta", "Índice de ducto transfer (0 en mapa 0D)", "0");
+        if (indexText is null || !int.TryParse(indexText, out int index) || index < 0) return;
+        var output = new SaveFileDialog { Filter = "Proyecto 2T (*.json)|*.json", FileName = "motor-2t-cd-calibrado.json" };
+        if (output.ShowDialog(this) != true) return;
+        try
+        {
+            var installed = CdMapCalibrationInstaller.Install(fit.FileName, project.FileName, output.FileName, target, face, direction, index);
+            Status.Text = $"Mapa Cd instalado en {installed.Target} · cara {installed.Face} · {installed.Direction} · cobertura {installed.ObservedCoverageFraction:P0} · {installed.GridNodes} nodos. Proyecto: {installed.OutputConfigurationPath}";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "No se pudo instalar el mapa Cd", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    private string? Prompt(string title, string label, string initial)
+    {
+        var input = new System.Windows.Controls.TextBox { Text = initial, MinWidth = 360, Margin = new Thickness(0, 6, 0, 12) };
+        var ok = new System.Windows.Controls.Button { Content = "Aceptar", IsDefault = true, Padding = new Thickness(14, 5, 14, 5), HorizontalAlignment = HorizontalAlignment.Right };
+        var window = new Window { Title = title, Owner = this, SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new System.Windows.Controls.StackPanel { Margin = new Thickness(14), Children =
+            { new System.Windows.Controls.TextBlock { Text = label }, input, ok } } };
+        ok.Click += (_, _) => window.DialogResult = true;
+        return window.ShowDialog() == true ? input.Text.Trim() : null;
+    }
+
     private async void ThermalAux_Click(object sender, RoutedEventArgs e)
     {
         var open = new OpenFileDialog { Filter = "Banco térmico JSON (*.json)|*.json" };
@@ -237,6 +286,7 @@ public partial class CalibrationWindow : Window
             string.Join("; ", p.Correlations.Select(c => $"{c.Key}: {c.Value:+0.000;-0.000}")))).ToArray();
         ExportButton.IsEnabled = true;
         ProfileButton.IsEnabled = true;
+        RefineButton.IsEnabled = true;
         Status.Text = $"Solver {value.SolverKind} · clase {value.Classification} · objetivo {fit.WeightedObjective:G6} · evaluaciones {fit.Evaluations} · ejecuciones físicas {value.SolverEvaluations}. Configuración: {value.CalibratedConfigurationPath}. Intervalos locales: aproximación gaussiana.";
     }
 

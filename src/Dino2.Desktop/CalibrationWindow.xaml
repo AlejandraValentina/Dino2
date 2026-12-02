@@ -9,6 +9,8 @@
         <Button x:Name="RunButton" Content="Ajustar" Click="Run_Click" IsEnabled="False" Background="#176B8C" Foreground="White"/>
         <Button x:Name="CancelButton" Content="Cancelar" Click="Cancel_Click" IsEnabled="False"/>
         <Button x:Name="ProfileButton" Content="Perfil físico del parámetro seleccionado…" Click="Profile_Click" IsEnabled="False"/>
+        <Button x:Name="RefineButton" Content="Refinar malla y periodicidad…" Click="Refine_Click" IsEnabled="False"/>
+        <Button Content="Instalar ajuste Cd en proyecto 2T…" Click="InstallCdMap_Click"/>
         <Button x:Name="AcousticAuxButton" Content="Banco acústico auxiliar CSV…" Click="AcousticAux_Click"/>
         <Button x:Name="ThermalAuxButton" Content="Banco térmico auxiliar JSON…" Click="ThermalAux_Click"/>
         <Button x:Name="CdMapAuxButton" Content="Mapa Cd auxiliar JSON…" Click="CdMapAux_Click"/>

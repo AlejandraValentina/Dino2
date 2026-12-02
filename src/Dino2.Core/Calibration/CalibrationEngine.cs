@@ -151,14 +151,26 @@ public static class CalibrationEngine
         var whitened = problem.Observations.ToDictionary(o => ObservationKey(o.Condition, o.Observable),
             o => (predicted[ObservationKey(o.Condition, o.Observable)] - o.Measured) / o.StandardUncertainty, StringComparer.Ordinal);
         double covarianceLogDeterminant = 0;
+        var covarianceDiagnostics = new List<CovarianceBlockDiagnostic>();
         foreach (var block in covarianceProvider?.Invoke(bestX) ?? problem.CovarianceBlocks ?? [])
         {
             var raw = block.ObservationIds.Select(k => predicted[ObservationKey(k.Condition, k.Observable)] -
                 problem.Observations.Single(o => o.Condition == k.Condition && o.Observable == k.Observable).Measured).ToArray();
-            var lower = Cholesky(block);
-            if (covarianceProvider is not null) for (int i = 0; i < lower.GetLength(0); i++) covarianceLogDeterminant += 2 * Math.Log(lower[i, i]);
-            var values = ForwardSolve(lower, raw);
-            for (int i = 0; i < values.Length; i++) whitened[ObservationKey(block.ObservationIds[i].Condition, block.ObservationIds[i].Observable)] = values[i];
+            var factor = Factor(block);
+            if (covarianceProvider is not null) covarianceLogDeterminant += factor.PseudoLogDeterminant;
+            var projected = factor.ProjectResolved(raw);
+            double[] whitenedBlock;
+            if (factor.Rank == factor.Dimension)
+                whitenedBlock = ForwardSolve(Cholesky(block), raw);
+            else
+                whitenedBlock = projected.Select((value, i) => value / Math.Sqrt(block.Covariance[i][i])).ToArray();
+            for (int i = 0; i < whitenedBlock.Length; i++)
+            {
+                var key = block.ObservationIds[i];
+                whitened[ObservationKey(key.Condition, key.Observable)] = whitenedBlock[i];
+            }
+            covarianceDiagnostics.Add(new(block.Name, factor.Dimension, factor.Rank, factor.RelativeEigenvalueTolerance,
+                factor.NullspaceNorm(raw), factor.PseudoLogDeterminant, factor.ProjectedEigenvalues));
         }
         var residuals = problem.Observations.Select(o =>
         {
@@ -181,9 +193,10 @@ public static class CalibrationEngine
         string uncertaintyMethod = covarianceProvider is null
             ? "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval"
             : "expected Gaussian Fisher information includes the mean Jacobian and covariance derivatives; objective includes Gaussian log determinant; not a profile or posterior interval";
-        return new(problem.Name, problem.DataClass, evals, startsExecuted, seed, best, exhausted, diagnostics, singular, fullCovariance,
+        return new CalibrationResult(problem.Name, problem.DataClass, evals, startsExecuted, seed, best, exhausted, diagnostics, singular, fullCovariance,
             uncertaintyMethod, alternatives, residuals,
-            new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash, covarianceLogDeterminant);
+            new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash, covarianceLogDeterminant)
+        { CovarianceDiagnostics = covarianceDiagnostics };
     }
 
     private static double Predict(CalibrationProblem problem, double[] x, CalibrationObservation o)
@@ -216,12 +229,12 @@ public static class CalibrationEngine
                 raw[i] = predictions[id] - observation.Measured;
                 covarianceIds.Add(id);
             }
-            double[,] lower;
-            try { lower = Cholesky(block); }
+            CovarianceSubspace factor;
+            try { factor = Factor(block); }
             catch (ArgumentException ex) { throw new CalibrationEvaluationException("CovarianceInvalid", ex.Message); }
-            foreach (double residual in ForwardSolve(lower, raw)) sum += residual * residual;
+            foreach (double residual in factor.Whiten(raw)) sum += residual * residual;
             if (covarianceProvider is not null)
-                for (int i = 0; i < lower.GetLength(0); i++) sum += 2 * Math.Log(lower[i, i]);
+                sum += factor.PseudoLogDeterminant;
         }
         foreach (var o in problem.Observations)
         {
@@ -244,7 +257,9 @@ public static class CalibrationEngine
         Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider)
     {
         var free = problem.Parameters.Select((p, i) => (p, i)).Where(v => !v.p.IsFixed).ToArray();
-        var j = new double[problem.Observations.Count + problem.Parameters.Count, free.Length];
+        var covarianceBlocks = covarianceProvider?.Invoke(x) ?? problem.CovarianceBlocks ?? [];
+        int covarianceRows = covarianceBlocks.Sum(block => Factor(block).Rank);
+        var j = new double[problem.Observations.Count + problem.Parameters.Count + covarianceRows, free.Length];
         for (int k = 0; k < free.Length; k++)
         {
             var (p, i) = free[k]; double h = Math.Max((p.Upper - p.Lower) * 1e-5, 1e-8 * Math.Max(1, Math.Abs(x[i])));
@@ -268,20 +283,25 @@ public static class CalibrationEngine
             if (p.MeasuredValue is double && p.MeasuredStandardUncertainty is double s) j[problem.Observations.Count + i, k] = 1 / s;
         }
         var blockIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var block in covarianceProvider?.Invoke(x) ?? problem.CovarianceBlocks ?? [])
+        int covarianceRow = problem.Observations.Count + problem.Parameters.Count;
+        foreach (var block in covarianceBlocks)
         {
-            var lower = Cholesky(block);
+            var factor = Factor(block);
             for (int i = 0; i < block.ObservationIds.Count; i++) blockIds.Add(ObservationKey(block.ObservationIds[i].Condition, block.ObservationIds[i].Observable));
-            for (int k = 0; k < free.Length; k++)
+            var raw = new double[block.ObservationIds.Count, free.Length];
+            for (int i = 0; i < block.ObservationIds.Count; i++)
             {
-                var raw = block.ObservationIds.Select(key => j[Array.FindIndex(problem.Observations.ToArray(), o => o.Condition == key.Condition && o.Observable == key.Observable), k]).ToArray();
-                var solved = ForwardSolve(lower, raw);
-                for (int i = 0; i < block.ObservationIds.Count; i++)
-                {
-                    int row = Array.FindIndex(problem.Observations.ToArray(), o => o.Condition == block.ObservationIds[i].Condition && o.Observable == block.ObservationIds[i].Observable);
-                    j[row, k] = solved[i];
-                }
+                int row = Array.FindIndex(problem.Observations.ToArray(), o => o.Condition == block.ObservationIds[i].Condition && o.Observable == block.ObservationIds[i].Observable);
+                for (int k = 0; k < free.Length; k++) raw[i, k] = j[row, k];
             }
+            var solved = factor.WhitenRows(raw);
+            for (int i = 0; i < block.ObservationIds.Count; i++)
+            {
+                int row = Array.FindIndex(problem.Observations.ToArray(), o => o.Condition == block.ObservationIds[i].Condition && o.Observable == block.ObservationIds[i].Observable);
+                for (int k = 0; k < free.Length; k++) j[row, k] = 0;
+            }
+            for (int i = 0; i < factor.Rank; i++) for (int k = 0; k < free.Length; k++) j[covarianceRow + i, k] = solved[i, k];
+            covarianceRow += factor.Rank;
         }
         for (int r = 0; r < problem.Observations.Count; r++)
         {
@@ -293,6 +313,14 @@ public static class CalibrationEngine
     }
 
     private static string ObservationKey(string condition, string observable) => condition + "\u001f" + observable;
+
+    private static CovarianceSubspace Factor(CalibrationCovarianceBlock block)
+    {
+        int n = block.Covariance.Count;
+        var matrix = new double[n, n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) matrix[i, j] = block.Covariance[i][j];
+        return CovarianceSubspace.Factor(matrix);
+    }
 
     private static double[,] Cholesky(CalibrationCovarianceBlock block)
     {
@@ -322,8 +350,7 @@ public static class CalibrationEngine
         {
             var center = centerBlocks[b];
             int n = center.ObservationIds.Count;
-            var lower = Cholesky(center);
-            var inverseLower = InverseLower(lower);
+            var factor = Factor(center);
             var derivatives = new double[free.Length][,,];
             for (int p = 0; p < free.Length; p++)
             {
@@ -342,12 +369,14 @@ public static class CalibrationEngine
                     sigmaDerivative[i, j] = (plus.Covariance[i][j] - minus.Covariance[i][j]) / denominator * parameterScales[p];
                 // A_i=L^-1 (dΣ/dθ_i) L^-T; vec(A_i)/sqrt(2) adds the covariance term
                 // 1/2 tr(Σ^-1 Σ_i Σ^-1 Σ_j) to the expected Gaussian Fisher matrix.
-                var leftWhitened = Multiply(inverseLower, sigmaDerivative);
-                var symmetricWhitened = Multiply(leftWhitened, Transpose(inverseLower));
-                derivatives[p] = new double[n, n, 1];
-                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) derivatives[p][i, j, 0] = symmetricWhitened[i, j];
+                var symmetricWhitened = factor.WhitenCovarianceDerivative(sigmaDerivative);
+                if (FindMatchingBlock(provider(plusX), center) is { } plusBlock && Factor(plusBlock).Rank != factor.Rank ||
+                    FindMatchingBlock(provider(minusX), center) is { } minusBlock && Factor(minusBlock).Rank != factor.Rank)
+                    throw new ArgumentException($"Covariance block {center.Name} changes resolved rank under parameter perturbation.");
+                derivatives[p] = new double[factor.Rank, factor.Rank, 1];
+                for (int i = 0; i < factor.Rank; i++) for (int j = 0; j < factor.Rank; j++) derivatives[p][i, j, 0] = symmetricWhitened[i, j];
             }
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
+            for (int i = 0; i < factor.Rank; i++) for (int j = 0; j < factor.Rank; j++)
             {
                 var row = new double[free.Length];
                 for (int p = 0; p < free.Length; p++) row[p] = derivatives[p][i, j, 0] / Math.Sqrt(2);
