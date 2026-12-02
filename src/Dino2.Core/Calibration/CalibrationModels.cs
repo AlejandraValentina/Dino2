@@ -147,7 +147,10 @@ public sealed record CalibrationSingularDirection(double RelativeSingularValue,
     IReadOnlyDictionary<string, double> ScaledParameterComponents);
 
 public sealed record CalibrationSensitivityStepDiagnostic(string Parameter, double CoarseStep, double FineStep,
-    double RelativeDisagreement, string Status);
+    double RelativeDisagreement, string Status)
+{
+    public double? CovarianceRelativeDisagreement { get; init; }
+}
 
 public sealed record CalibrationResult(
     string Name, string DataClass, int Evaluations, int Starts, int Seed, double WeightedObjective,
@@ -195,7 +198,12 @@ public sealed record PhysicalObservation(string Id, int Rpm, string Observable, 
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? HarmonicOrder { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AcousticLinePropagation? AcousticPropagation { get; init; }
 }
+
+/// <summary>Measured per-harmonic propagation in a uniform, reciprocal, no-mean-flow stinger.</summary>
+public sealed record AcousticLinePropagation(double AttenuationNpPerM, double PhaseWavenumberRadPerM);
 
 public sealed record PhysicalParameterBinding(string Parameter, string Block, string Unit, string JsonPath);
 
@@ -237,6 +245,26 @@ public sealed record PhysicalCalibrationResult(string Name, string SolverKind, s
     public int SearchSolverRuns { get; init; }
     public int DiagnosticSolverRuns { get; init; }
     public int FinalSolverRuns { get; init; }
+    public string? NumericalIdentificationStatus { get; init; }
+
+    public PhysicalCalibrationResult WithNumericalAssessment(string status)
+    {
+        if (status is "WithinNumericalBudget" or "PendingDifferentialRefinement")
+            return this with { NumericalIdentificationStatus = status };
+        return this with
+        {
+            NumericalIdentificationStatus = status,
+            Optimization = Optimization with
+            {
+                JointCovariance = null,
+                Parameters = Optimization.Parameters.Select(parameter => parameter.Status == ParameterStatus.Fixed ? parameter :
+                    parameter with { Status = ParameterStatus.Indeterminate, StandardUncertainty95 = null,
+                        Correlations = new Dictionary<string, double>() }).ToArray()
+            },
+            CalibratedMapNodes = CalibratedMapNodes.Select(node => node with
+                { StandardUncertainty95 = null, Correlations = new Dictionary<string, double>() }).ToArray()
+        };
+    }
 }
 
 public sealed record PhysicalInputPropagationDiagnostic(IReadOnlyList<string> InputNames,
@@ -257,6 +285,8 @@ public sealed record PhysicalRefinementCategoryResult(string Category, string St
 {
     public IReadOnlyDictionary<string, double>? EffectiveOverrides { get; init; }
     public IReadOnlyList<CdDifferentialRefinement> CdDifferentials { get; init; } = [];
+    public int AdditionalNominalSolverRuns { get; init; }
+    public IReadOnlyList<PhysicalSolverRunRecord> PerturbationSolverRuns { get; init; } = [];
 }
 
 public sealed record PhysicalRefinementResult(string CampaignName, string ConfigurationSha256,
@@ -265,6 +295,21 @@ public sealed record PhysicalRefinementResult(string CampaignName, string Config
 {
     public IReadOnlyList<string> ObservablesExceedingNumericalBudget { get; init; } = [];
     public string? NumericalIdentificationStatus { get; init; }
+    public IReadOnlyList<string> ObservablesWithUnresolvedCd { get; init; } = [];
+    public IReadOnlyList<PhysicalSolverRunRecord> BaselinePerturbationSolverRuns { get; init; } = [];
+    public int SolverEvaluations { get; init; }
+    public PhysicalCalibrationResult? AuditedFit { get; init; }
+
+    public static string Assess(IReadOnlyList<PhysicalRefinementCategoryResult> categories, bool exceedsAbsoluteBudget)
+    {
+        if (categories.SelectMany(category => category.CdDifferentials)
+            .Any(differential => differential.Status is "NumericallyUnresolved" or "PerturbationSensitive"))
+            return "NumericallyUnresolved";
+        if (exceedsAbsoluteBudget) return "LimitedByNumericalSpread";
+        if (categories.Any(category => category.Status is "Failed" or "AtControlLimit") ||
+            categories.All(category => category.Status != "Evaluated")) return "IncompleteRefinementEvidence";
+        return "WithinNumericalBudget";
+    }
 }
 
 public sealed record PhysicalMapNodeDiagnostic(string Parameter, string JsonPath, int PointIndex,

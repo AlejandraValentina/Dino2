@@ -210,29 +210,31 @@ public static class CalibrationEngine
             throw new CalibrationEvaluationException("NoValidEvaluation", $"All attempted parameter vectors were inadmissible ({reasons}).");
         }
         var jac = Jacobian(problem, bestX, prediction, invalidStates, covarianceProvider);
+        var parameterScales = free.Select(q => q.p.MeasuredStandardUncertainty ?? (q.p.Upper - q.p.Lower)).ToArray();
+        var information = (double[,])jac.Clone();
+        for (int r = 0; r < jac.GetLength(0); r++) for (int k = 0; k < free.Length; k++) information[r, k] *= parameterScales[k];
+        if (covarianceProvider is not null && free.Length > 0)
+            information = AppendCovarianceInformation(information, problem, bestX, free, parameterScales, covarianceProvider);
         var stepChecks = new List<CalibrationSensitivityStepDiagnostic>();
         if (verifySensitivitySteps && free.Length > 0)
         {
             var fine = Jacobian(problem, bestX, prediction, invalidStates, covarianceProvider, .5);
+            var fineInformation = covarianceProvider is null ? null : AppendCovarianceInformation(
+                new double[0, free.Length], problem, bestX, free, parameterScales, covarianceProvider, .5);
             for (int k = 0; k < free.Length; k++)
             {
-                double delta = 0, norm = 0;
-                for (int r = 0; r < jac.GetLength(0); r++)
-                {
-                    delta += Math.Pow(jac[r, k] - fine[r, k], 2);
-                    norm += Math.Pow(fine[r, k], 2);
-                }
-                double relative = Math.Sqrt(delta) / Math.Max(Math.Sqrt(norm), 1e-15);
+                var (relative, norm) = CompareColumn(jac, fine, k);
+                var (covarianceRelative, covarianceNorm) = fineInformation is null
+                    ? (0d, 0d) : CompareColumn(information, fineInformation, k, jac.GetLength(0));
                 double step = SensitivityStep(free[k].p, bestX[free[k].i]);
                 stepChecks.Add(new(free[k].p.Name, step, step / 2, relative,
-                    relative > .1 ? "PerturbationSensitive" : norm == 0 ? "VanishingDifferential" : "StableAcrossPerturbationSteps"));
+                    Math.Max(relative, covarianceRelative) > .1 ? "PerturbationSensitive" :
+                    norm == 0 && covarianceNorm == 0 ? "VanishingDifferential" : "StableAcrossPerturbationSteps")
+                { CovarianceRelativeDisagreement = covarianceProvider is null ? null : covarianceRelative });
             }
         }
-        var parameterScales = free.Select(q => q.p.MeasuredStandardUncertainty ?? (q.p.Upper - q.p.Lower)).ToArray();
-        for (int r = 0; r < jac.GetLength(0); r++) for (int k = 0; k < free.Length; k++) jac[r, k] *= parameterScales[k];
-        if (covarianceProvider is not null && free.Length > 0)
-            jac = AppendCovarianceInformation(jac, problem, bestX, free, parameterScales, covarianceProvider);
-        var (singular, covariance, weak) = Information(jac);
+        var (singular, covariance, weak) = Information(information);
+        if (stepChecks.Any(check => check.Status == "PerturbationSensitive")) covariance = null;
         var weakDirections = weak.Select(direction => new CalibrationSingularDirection(direction.Relative,
             free.Select((entry, index) => (entry.p.Name, direction.Vector[index]))
                 .ToDictionary(entry => entry.Name, entry => entry.Item2, StringComparer.Ordinal))).ToArray();
@@ -478,9 +480,20 @@ public static class CalibrationEngine
         return lower;
     }
 
+    private static (double Relative, double Norm) CompareColumn(double[,] coarse, double[,] fine, int column, int coarseStart = 0)
+    {
+        double difference = 0, norm = 0;
+        for (int row = 0; row < fine.GetLength(0); row++)
+        {
+            difference += Math.Pow(coarse[row + coarseStart, column] - fine[row, column], 2);
+            norm += Math.Pow(fine[row, column], 2);
+        }
+        return (Math.Sqrt(difference) / Math.Max(Math.Sqrt(norm), 1e-15), Math.Sqrt(norm));
+    }
+
     private static double[,] AppendCovarianceInformation(double[,] meanJacobian, CalibrationProblem problem,
         double[] optimum, (CalibrationParameter p, int i)[] free, double[] parameterScales,
-        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>> provider)
+        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>> provider, double stepFactor = 1)
     {
         var centerBlocks = provider(optimum);
         var rows = new List<double[]>();
@@ -495,7 +508,7 @@ public static class CalibrationEngine
             {
                 int parameterIndex = free[p].i;
                 double h = Math.Max(Math.Abs(optimum[parameterIndex]) * 1e-5,
-                    Math.Max((free[p].p.Upper - free[p].p.Lower) * 1e-7, 1e-10));
+                    Math.Max((free[p].p.Upper - free[p].p.Lower) * 1e-7, 1e-10)) * stepFactor;
                 double[] plusX = (double[])optimum.Clone(), minusX = (double[])optimum.Clone();
                 plusX[parameterIndex] = Math.Min(free[p].p.Upper, optimum[parameterIndex] + h);
                 minusX[parameterIndex] = Math.Max(free[p].p.Lower, optimum[parameterIndex] - h);
@@ -517,7 +530,7 @@ public static class CalibrationEngine
             {
                 var row = new double[free.Length];
                 for (int p = 0; p < free.Length; p++) row[p] = derivatives[p][i, j] / Math.Sqrt(2);
-                if (row.Any(v => v != 0)) rows.Add(row);
+                rows.Add(row);
             }
         }
         var result = new double[meanJacobian.GetLength(0) + rows.Count, meanJacobian.GetLength(1)];

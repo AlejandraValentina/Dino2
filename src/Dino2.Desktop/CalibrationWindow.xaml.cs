@@ -196,11 +196,37 @@ public partial class CalibrationWindow : Window
         string? fitPath = fit.ShowDialog(this) == true ? fit.FileName : null;
         var save = new SaveFileDialog { Filter = "Presupuesto de refinamiento (*.json)|*.json", FileName = "physical-refinement.json" };
         if (save.ShowDialog(this) != true) return;
-        await RunAuxiliaryAsync(token => Task.Run(() =>
+        await RunAuxiliaryAsync(async token =>
         {
-            var result = PhysicalCalibrationService.Refine(physicalCampaignPath, save.FileName, fitPath, cancellation: token);
-            return $"Refinamiento físico · {string.Join(", ", result.Categories.Select(c => c.Category + "=" + c.Status))}. Se guardó el presupuesto por observable; comparación contra la incertidumbre declarada.";
-        }, token));
+            var result = await Task.Run(() => PhysicalCalibrationService.Refine(physicalCampaignPath, save.FileName, fitPath, cancellation: token), token);
+            if (result.AuditedFit is { } assessed) DisplayPhysicalResult(assessed);
+            return $"Refinamiento físico · {result.NumericalIdentificationStatus} · {result.SolverEvaluations} corridas. " +
+                string.Join(", ", result.Categories.Select(c => c.Category + "=" + c.Status));
+        });
+    }
+
+    private void InspectCdNodes_Click(object sender, RoutedEventArgs e)
+    {
+        if (physicalResult is not { CalibratedMapNodes.Count: > 0 } fit)
+        {
+            Status.Text = "Ejecute primero una campaña física con nodos Cd ajustados.";
+            return;
+        }
+
+        var rows = fit.CalibratedMapNodes.Select(node => new
+        {
+            Parámetro = node.Parameter, Apertura = node.Opening, RelaciónP = node.PressureRatio,
+            node.Cd, Incertidumbre95 = node.StandardUncertainty95, Cara = node.Face, Sentido = node.Direction,
+            Correlaciones = string.Join(", ", node.Correlations.Select(pair => $"{pair.Key} {pair.Value:G4}")),
+            Modelo = node.CompatibleModel, Fuente = node.Source, node.SourceSha256
+        }).ToArray();
+        var window = new Window
+        {
+            Owner = this, Title = $"Nodos Cd · {fit.NumericalIdentificationStatus ?? "diagnóstico local"}",
+            Width = 960, Height = 410, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new System.Windows.Controls.DataGrid { ItemsSource = rows, IsReadOnly = true, CanUserAddRows = false }
+        };
+        window.ShowDialog();
     }
 
     private void InstallCdMap_Click(object sender, RoutedEventArgs e)
@@ -302,7 +328,8 @@ public partial class CalibrationWindow : Window
         ExportButton.IsEnabled = true;
         ProfileButton.IsEnabled = true;
         RefineButton.IsEnabled = true;
-        Status.Text = $"Solver {value.SolverKind} · clase {value.Classification} · objetivo {fit.WeightedObjective:G6} · evaluaciones {fit.Evaluations} · ejecuciones físicas {value.SolverEvaluations}. Configuración: {value.CalibratedConfigurationPath}. Intervalos locales: aproximación gaussiana.";
+        Status.Text = $"Solver {value.SolverKind} · clase {value.Classification} · objetivo {fit.WeightedObjective:G6} · evaluaciones {fit.Evaluations} · ejecuciones físicas {value.SolverEvaluations}. Configuración: {value.CalibratedConfigurationPath}. " +
+            (value.NumericalIdentificationStatus is { } assessment ? $"Resolución numérica {assessment}." : "Intervalos locales por aproximación gaussiana.");
     }
 
     private void Export_Click(object sender, RoutedEventArgs e)

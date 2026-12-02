@@ -15,7 +15,11 @@ public static class AcousticMouthObservation
             observation.Component != "shared-exhaust" || observation.AngleDeg is not null || observation.Cylinder is not null ||
             observation.HarmonicOrder is not > 0 || observation.PositionM is not double position ||
             !double.IsFinite(position) ||
-            !(observation.Plane == "mouth" && position == 0 || observation.Plane == "uniform-stinger-probe" && position > 0) ||
+            !(observation.Plane == "mouth" && position == 0 && observation.AcousticPropagation is null ||
+              observation.Plane == "uniform-stinger-probe" && position > 0 && observation.AcousticPropagation is null ||
+              observation.Plane == "uniform-reciprocal-lossy-stinger-probe" && position > 0 &&
+                observation.AcousticPropagation is { AttenuationNpPerM: >= 0 and < double.PositiveInfinity,
+                    PhaseWavenumberRadPerM: > 0 and < double.PositiveInfinity }) ||
             observation.OperatorId != "pressure-wave-ratio-v1" || observation.SensorResponse is null ||
             observation.Reduction != "reflected-over-incident-exp-iwt" || observation.Unit != "1")
             throw new ArgumentException($"{observation.Id}: invalid complex mouth reflection contract.");
@@ -39,7 +43,8 @@ public static class AcousticMouthObservation
         int order = observation.HarmonicOrder!.Value;
         double frequency = order * (point.Rpm / 60d);
         double waveNumber = 2 * Math.PI * frequency / soundSpeed;
-        if (waveNumber * expansion.StingerDiameterM / 2 > .25)
+        double phaseWavenumber = observation.AcousticPropagation?.PhaseWavenumberRadPerM ?? waveNumber;
+        if (Math.Max(waveNumber, phaseWavenumber) * expansion.StingerDiameterM / 2 > .25)
             throw new CalibrationEvaluationException("AcousticBandExceeded", $"{observation.Id}: ka exceeds .25.");
 
         var samples = point.Cycle.Where(sample => sample.AngleDeg >= 0 && sample.AngleDeg < 360).ToArray();
@@ -64,9 +69,9 @@ public static class AcousticMouthObservation
         if (2 * incident.Magnitude <= Math.Max(1e-10 * basePressure, .005 * excursion))
             throw new CalibrationEvaluationException("AcousticUnexcited", $"{observation.Id}: the incident harmonic is unresolved.");
         Complex mouth = reflected / incident;
-        // x is positive toward the mouth, x=-position at the probe. The wave ratio there
-        // has phase -2*k*position relative to the mouth for the exp(+i*omega*t) convention.
-        Complex probe = mouth * Complex.FromPolarCoordinates(1, -2 * waveNumber * position);
+        // For exp(+i*omega*t), each leg from probe to mouth and back contributes exp(-(alpha+i*beta)*d).
+        double attenuation = observation.AcousticPropagation?.AttenuationNpPerM ?? 0;
+        Complex probe = mouth * Complex.FromPolarCoordinates(Math.Exp(-2 * attenuation * position), -2 * phaseWavenumber * position);
         Complex measured = observation.SensorResponse!.Apply(frequency, probe);
         return observation.Observable == "reflection_real" ? measured.Real : measured.Imaginary;
 

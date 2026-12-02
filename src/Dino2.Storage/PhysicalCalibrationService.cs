@@ -387,6 +387,9 @@ public static class PhysicalCalibrationService
             DiagnosticSolverRuns = diagnosticsEnd - lastSearchRuns,
             FinalSolverRuns = solverEvaluations - diagnosticsEnd
         };
+        if (includesCd)
+            result = result.WithNumericalAssessment(inputPropagation?.ResolutionStatus == "PerturbationSensitive"
+                ? "NumericallyUnresolved" : "PendingDifferentialRefinement");
         WriteJsonAtomic(resultPath, result);
         return result;
     }
@@ -396,6 +399,7 @@ public static class PhysicalCalibrationService
         double maximumNumericalBudgetSigma = .3, CancellationToken cancellation = default)
     {
         string fullCampaign = Path.GetFullPath(campaignPath);
+        byte[] campaignBytes = File.ReadAllBytes(fullCampaign);
         var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(fullCampaign), CampaignJson)
             ?? throw new InvalidDataException("Empty physical refinement campaign.");
         string configPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(fullCampaign)!, campaign.ConfigurationFile));
@@ -407,14 +411,16 @@ public static class PhysicalCalibrationService
             throw new ArgumentOutOfRangeException(nameof(maximumNumericalBudgetSigma));
 
         double[] vector = campaign.Parameters.Select(p => p.Initial).ToArray();
+        PhysicalCalibrationResult? fit = null;
         if (fitPath is not null)
         {
-            var fit = JsonSerializer.Deserialize<PhysicalCalibrationResult>(File.ReadAllText(fitPath), CampaignJson)
+            fit = JsonSerializer.Deserialize<PhysicalCalibrationResult>(File.ReadAllText(fitPath), CampaignJson)
                 ?? throw new InvalidDataException("Physical fit result is empty.");
-            if (fit.ConfigurationSha256 != configHash || fit.SolverKind != campaign.SolverKind || fit.Name != campaign.Name)
+            if (fit.ConfigurationSha256 != configHash || fit.SolverKind != campaign.SolverKind || fit.Name != campaign.Name ||
+                fit.Optimization.InputSha256 != Convert.ToHexString(SHA256.HashData(campaignBytes)))
                 throw new InvalidDataException("Refinement fit does not match campaign identity, solver and base configuration.");
             var fitted = fit.Optimization.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
-            vector = campaign.Parameters.Select(p => fitted.TryGetValue(p.Name, out double value) ? value : p.Initial).ToArray();
+            vector = campaign.Parameters.Select(p => fitted[p.Name]).ToArray();
         }
 
         var sources = InputSources(campaign, state);
@@ -423,19 +429,33 @@ public static class PhysicalCalibrationService
         var cdInputs = ContainsCd(sources) ? sources.SelectMany(source => source.Inputs).ToArray() : [];
         var cdCovariance = cdInputs.Length == 0 ? null : CombineInputCovariance(sources);
 
-        CdDifferentialPropagation.Result? Differential(PhysicalModel model, PhysicalEvaluation nominal)
+        CdDifferentialPropagation.Result? Differential(PhysicalModel model, PhysicalEvaluation nominal,
+            List<PhysicalSolverRunRecord> probeRuns)
         {
             if (cdCovariance is null) return null;
             double[] mean = cdInputs.Select(input => centers?.GetValueOrDefault(model.NormalizeBinding(input.JsonPath), input.Value) ?? input.Value).ToArray();
             return CdDifferentialPropagation.Evaluate(mean, cdCovariance, values =>
             {
-                var perturbed = mean.SequenceEqual(values) ? nominal : model.Evaluate(campaign, vector, cancellation,
-                    cdInputs.Select((input, i) => (model.NormalizeBinding(input.JsonPath), values[i]))
-                        .ToDictionary(pair => pair.Item1, pair => pair.Item2, StringComparer.Ordinal));
+                if (mean.SequenceEqual(values))
+                    return campaign.Observations.Select(observation => nominal.Predictions[observation.Id]).ToArray();
+                PhysicalEvaluation perturbed;
+                try
+                {
+                    perturbed = model.Evaluate(campaign, vector, cancellation,
+                        cdInputs.Select((input, i) => (model.NormalizeBinding(input.JsonPath), values[i]))
+                            .ToDictionary(pair => pair.Item1, pair => pair.Item2, StringComparer.Ordinal));
+                    probeRuns.AddRange(perturbed.Runs);
+                }
+                catch (CalibrationEvaluationBatchException ex)
+                {
+                    probeRuns.AddRange(ex.CompletedRuns);
+                    throw;
+                }
                 return campaign.Observations.Select(observation => perturbed.Predictions[observation.Id]).ToArray();
             });
         }
-        var baseDifferential = Differential(state, baseline);
+        var baselineProbes = new List<PhysicalSolverRunRecord>();
+        var baseDifferential = Differential(state, baseline, baselineProbes);
         string scratch = Path.Combine(Path.GetTempPath(), "dino2-refinement-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
         try
@@ -445,6 +465,12 @@ public static class PhysicalCalibrationService
             foreach (string category in new[] { "spatial", "temporal", "periodic", "joint" })
             {
                 cancellation.ThrowIfCancellationRequested();
+                if (campaign.RadiationWarmStartFile is not null && available.Contains(category))
+                {
+                    categories.Add(new(category, "AtControlLimit",
+                        "This refinement requires a separately certified compatible radiation restart for the changed mesh or controls.", null, []));
+                    continue;
+                }
                 if (!suggested.TryGetValue(category, out var overrides) || overrides.Count == 0)
                 {
                     bool atLimit = category == "joint" ? available.Count > 0 : available.Contains(category);
@@ -453,6 +479,8 @@ public static class PhysicalCalibrationService
                         : "The active configuration has no control for this refinement.", null, []));
                     continue;
                 }
+                var probes = new List<PhysicalSolverRunRecord>();
+                int nominalRuns = 0;
                 try
                 {
                     string variantConfig = Path.Combine(scratch, category + ".json");
@@ -460,7 +488,8 @@ public static class PhysicalCalibrationService
                     byte[] variantBytes = File.ReadAllBytes(variantConfig);
                     var variantState = PhysicalModel.Load(campaign, variantConfig, variantBytes);
                     var evaluation = variantState.Evaluate(campaign, vector, cancellation, centers);
-                    var variantDifferential = Differential(variantState, evaluation);
+                    nominalRuns = evaluation.Runs.Count;
+                    var variantDifferential = Differential(variantState, evaluation, probes);
                     var comparisons = new List<CdDifferentialRefinement>();
                     if (baseDifferential is not null && variantDifferential is not null)
                         for (int i = 0; i < campaign.Observations.Count; i++)
@@ -483,16 +512,19 @@ public static class PhysicalCalibrationService
                         campaign.Observations.ToDictionary(o => o.Id, _ => maximumNumericalBudgetSigma, StringComparer.Ordinal));
                     categories.Add(new(category, "Evaluated", "Variants were generated from the active solver configuration and executed through the physical solver.", compared,
                         baseline.Runs.Concat(evaluation.Runs).ToArray())
-                    { EffectiveOverrides = overrides, CdDifferentials = comparisons });
+                    { EffectiveOverrides = overrides, CdDifferentials = comparisons,
+                        AdditionalNominalSolverRuns = nominalRuns, PerturbationSolverRuns = probes });
                 }
                 catch (CalibrationEvaluationBatchException ex)
                 {
-                    categories.Add(new(category, "Failed", ex.Message, null, ex.CompletedRuns) { EffectiveOverrides = overrides });
+                    categories.Add(new(category, "Failed", ex.Message, null, nominalRuns == 0 ? ex.CompletedRuns : [])
+                    { EffectiveOverrides = overrides, PerturbationSolverRuns = probes,
+                        AdditionalNominalSolverRuns = nominalRuns == 0 ? ex.CompletedRuns.Count : nominalRuns });
                 }
                 catch (Exception ex) when (ex is CalibrationEvaluationException or ArgumentException or InvalidDataException)
                 {
                     categories.Add(new(category, "Failed", ex.Message, null, ex is CalibrationEvaluationException { Run: { } run } ? [run] : [])
-                    { EffectiveOverrides = overrides });
+                    { EffectiveOverrides = overrides, AdditionalNominalSolverRuns = nominalRuns, PerturbationSolverRuns = probes });
                 }
             }
             string vectorHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
@@ -501,14 +533,20 @@ public static class PhysicalCalibrationService
                 .SelectMany(category => category.ErrorBudget!.Observables.Where(observable =>
                     observable.NumericalToExperimentalRatio > category.ErrorBudget.PerObservableBudgetSigma[observable.Observable]))
                 .Select(observable => observable.Observable).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            string assessment = PhysicalRefinementResult.Assess(categories, budgetExceeded.Length > 0);
             var result = new PhysicalRefinementResult(campaign.Name, configHash, campaign.SolverKind, vectorHash, categories,
                 "Automatic solver-in-the-loop variants: spatial mesh ×1.5 (capped at 256 cells), maximum crank step ÷2, periodic tolerance ÷2 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
                 campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-refinement")
             {
                 ObservablesExceedingNumericalBudget = budgetExceeded,
-                NumericalIdentificationStatus = budgetExceeded.Length > 0 ? "LimitedByNumericalSpread" :
-                    categories.Any(category => category.Status is "Failed" or "AtControlLimit") ||
-                    categories.All(category => category.Status != "Evaluated") ? "IncompleteRefinementEvidence" : "WithinNumericalBudget"
+                NumericalIdentificationStatus = assessment,
+                ObservablesWithUnresolvedCd = categories.SelectMany(category => category.CdDifferentials)
+                    .Where(differential => differential.Status is "NumericallyUnresolved" or "PerturbationSensitive")
+                    .Select(differential => differential.ObservationId).Distinct(StringComparer.Ordinal).ToArray(),
+                BaselinePerturbationSolverRuns = baselineProbes,
+                SolverEvaluations = baseline.Runs.Count + baselineProbes.Count + categories.Sum(category =>
+                    category.AdditionalNominalSolverRuns + category.PerturbationSolverRuns.Count),
+                AuditedFit = cdCovariance is not null ? fit?.WithNumericalAssessment(assessment) : null
             };
             WriteJsonAtomic(resultPath, result);
             return result;
@@ -709,9 +747,11 @@ public static class PhysicalCalibrationService
         "indicated_power_w" or "shaft_power_w" or "brake_power_w" => "W",
         "indicated_torque_nm" or "shaft_torque_nm" or "brake_torque_nm" or "gas_torque_nm" => "N*m",
         "imep_pa" or "bmep_pa" or "cylinder_pressure_pa" or "crankcase_pressure_pa" or "intake_pressure_pa" or "exhaust_pressure_pa" or "transfer_pressure_pa" or "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa" or "intake_trunk_pressure_pa" or "exhaust_trunk_pressure_pa" or "pressure_pa" => "Pa",
-        "temperature_k" or "cylinder_temperature_k" or "intake_wall_mean_temperature_k" or "expansion_wall_mean_temperature_k" => "K",
+        "temperature_k" or "cylinder_temperature_k" or "intake_wall_mean_temperature_k" or "expansion_wall_mean_temperature_k"
+            or "intake_duct_wall_temperature_k" or "exhaust_expansion_wall_temperature_k" => "K",
         "cylinder_work_j" or "crankcase_work_j" or "pumping_work_j" or "wall_heat_j" or "heat_released_j"
-            or "gross_work_j" or "friction_work_j" or "net_work_j" or "duct_wall_heat_j" => "J",
+            or "gross_work_j" or "friction_work_j" or "net_work_j" or "duct_wall_heat_j"
+            or "reed_cycle_impact_loss_j" or "local_duct_cycle_heat_j" => "J",
         "peak_pressure_pa" => "Pa",
         "peak_temperature_k" => "K",
         "fresh_marker_kg" or "fresh_delivered_kg" or "fresh_trapped_kg" or "fresh_exhaust_out_kg" or "residual_mass_kg" or "fuel_mass_kg"
@@ -719,7 +759,7 @@ public static class PhysicalCalibrationService
         "jet_fresh_exhaust_kg_s" => "kg/s",
         "reed_differential_pressure_pa" => "Pa",
         "reed_pressure_force_n" => "N",
-        "reed_seat_impulse_ns" or "reed_stop_impulse_ns" => "N*s",
+        "reed_seat_impulse_ns" or "reed_stop_impulse_ns" or "reed_cycle_seat_impulse_ns" or "reed_cycle_stop_impulse_ns" => "N*s",
         "delivery_ratio" or "trapping_efficiency" or "scavenging_efficiency" or "charging_efficiency" or "volumetric_efficiency" => "1",
         "intake_lift_m" or "exhaust_lift_m" or "reed_lift_m" => "m",
         "reed_flow_kg_s" or "transfer_flow_kg_s" or "exhaust_flow_kg_s" or "intake_flow_kg_s" => "kg/s",
@@ -1336,12 +1376,17 @@ public static class PhysicalCalibrationService
                 ["intake_junction_pressure_pa"] = p.Cycle.FirstOrDefault().IntakeJunctionPa,
                 ["exhaust_junction_pressure_pa"] = p.Cycle.FirstOrDefault().ExhaustJunctionPa
             };
-            var values = observations.ToDictionary(o => o.Id, o => AcousticMouthObservation.IsReflection(o.Observable)
-                ? AcousticMouthObservation.Predict(o, config, p)
-                : ExtractMultiTwoStroke(o, p, metrics, config.Cylinder), StringComparer.Ordinal);
-            return (new(ConditionIdentifier(rpm, observations), rpm, "Periodic", MultiTwoStrokeConfiguration.ModelId, config.Revision,
+            var record = new PhysicalSolverRunRecord(ConditionIdentifier(rpm, observations), rpm, "Periodic", MultiTwoStrokeConfiguration.ModelId, config.Revision,
                 run.Convergence?.Residual, run.Convergence is null ? null : (long)run.Convergence.AcceptedSteps + run.Convergence.RejectedSteps,
-                timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics)), values);
+                timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics));
+            try
+            {
+                return (record, observations.ToDictionary(o => o.Id, o => AcousticMouthObservation.IsReflection(o.Observable)
+                    ? AcousticMouthObservation.Predict(o, config, p)
+                    : ExtractMultiTwoStroke(o, p, metrics, config.Cylinder), StringComparer.Ordinal));
+            }
+            catch (CalibrationEvaluationException ex) when (ex.Run is null)
+            { throw new CalibrationEvaluationException(ex.State, ex.Message, record); }
         }
 
         private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) RunMultiFourStroke(MultiConfiguration baseConfig,
@@ -1365,10 +1410,12 @@ public static class PhysicalCalibrationService
                 ["intake_trunk_pressure_pa"] = run.Cycle.FirstOrDefault().IntakeTrunkPa,
                 ["exhaust_trunk_pressure_pa"] = run.Cycle.FirstOrDefault().ExhaustTrunkPa
             };
-            var values = observations.ToDictionary(o => o.Id, o => ExtractMultiFourStroke(o, run, metrics), StringComparer.Ordinal);
-            return (new(ConditionIdentifier(rpm, observations), rpm, "Periodic", MultiConfiguration.ModelId,
+            var record = new PhysicalSolverRunRecord(ConditionIdentifier(rpm, observations), rpm, "Periodic", MultiConfiguration.ModelId,
                 config.Cylinder.ModelIdentifier + "-network-recovery-v1", run.PeriodicError,
-                run.AcceptedSteps + run.RejectedSteps, timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics)), values);
+                run.AcceptedSteps + run.RejectedSteps, timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics));
+            try { return (record, observations.ToDictionary(o => o.Id, o => ExtractMultiFourStroke(o, run, metrics), StringComparer.Ordinal)); }
+            catch (CalibrationEvaluationException ex) when (ex.Run is null)
+            { throw new CalibrationEvaluationException(ex.State, ex.Message, record); }
         }
 
         private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) Invalid(int rpm, string state, string? detail,
@@ -1390,6 +1437,8 @@ public static class PhysicalCalibrationService
 
         private static double ExtractTwoStroke(PhysicalObservation o, TwoStrokePoint p, IReadOnlyDictionary<string, double?> m, ReedLeaf? leaf)
         {
+            if (PhysicalTraceObservations.IsCycleLedger(o.Observable))
+                return PhysicalTraceObservations.CycleLedger(o.Observable, p.Balance, leaf is not null);
             if (o.AngleDeg is null)
                 return m.TryGetValue(o.Observable, out var value) && value.HasValue ? value.Value :
                     throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no scalar {o.Observable}.");
@@ -1407,8 +1456,8 @@ public static class PhysicalCalibrationService
                 "reed_differential_pressure_pa" => s.IntakeValvePressurePa - s.CrankcasePressurePa,
                 "reed_pressure_force_n" when leaf is not null =>
                     (s.IntakeValvePressurePa - s.CrankcasePressurePa) * leaf.EffectivePressureAreaM2,
-                "intake_wall_mean_temperature_k" => s.IntakeWallMeanTemperatureK ?? double.NaN,
-                "expansion_wall_mean_temperature_k" => s.ExpansionWallMeanTemperatureK ?? double.NaN,
+                "intake_wall_mean_temperature_k" or "intake_duct_wall_temperature_k" => s.IntakeWallMeanTemperatureK ?? double.NaN,
+                "expansion_wall_mean_temperature_k" or "exhaust_expansion_wall_temperature_k" => s.ExpansionWallMeanTemperatureK ?? double.NaN,
                 "fresh_cylinder_kg" => s.FreshCylinderKg, "jet_mass_kg" => s.JetMassKg ?? double.NaN,
                 "jet_fresh_exhaust_kg_s" => s.JetFreshExhaustKgPerS ?? double.NaN,
                 _ => double.NaN
@@ -1442,6 +1491,8 @@ public static class PhysicalCalibrationService
                 if (o.Cylinder is int c)
                 {
                     var member = p.Cylinders.Single(x => x.Number == c).Point;
+                    if (PhysicalTraceObservations.IsCycleLedger(o.Observable))
+                        return PhysicalTraceObservations.CycleLedger(o.Observable, member.Balance, config.Reed.DynamicLeaf is not null);
                     return o.Observable switch { "cylinder_work_j" => member.CylinderWorkJ, "crankcase_work_j" => member.CrankcaseWorkJ,
                         "wall_heat_j" => member.WallHeatJ, "fresh_delivered_kg" => member.FreshDeliveredKg,
                         "fresh_trapped_kg" => member.FreshTrappedKg, "residual_mass_kg" => member.ResidualMassKg,

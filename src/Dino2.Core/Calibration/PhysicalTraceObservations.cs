@@ -13,14 +13,42 @@ public static class PhysicalTraceObservations
         observable is "transfer_branch_pressure_pa" or "transfer_branch_mass_flow_kg_s" or
             "transfer_branch_fresh_flow_kg_s" or "transfer_branch_wall_mean_temperature_k";
 
-    public static bool IsSpecialized(string observable) => IsSpecies(observable) || IsBranch(observable);
+    public static bool IsDuctWall(string observable) =>
+        observable is "intake_duct_wall_temperature_k" or "exhaust_expansion_wall_temperature_k";
+
+    public static bool IsCycleLedger(string observable) =>
+        observable is "reed_cycle_seat_impulse_ns" or "reed_cycle_stop_impulse_ns" or
+            "reed_cycle_impact_loss_j" or "local_duct_cycle_heat_j";
+
+    public static bool IsSpecialized(string observable) => IsSpecies(observable) || IsBranch(observable) ||
+        IsDuctWall(observable) || IsCycleLedger(observable);
 
     public static void Validate(PhysicalObservation observation, string route)
     {
+        if (IsCycleLedger(observation.Observable))
+        {
+            string component = observation.Observable == "local_duct_cycle_heat_j" ? "local-ducts" : "reed";
+            if (!route.Contains("two-stroke", StringComparison.Ordinal) || observation.Route != route ||
+                route.StartsWith("multi-", StringComparison.Ordinal) != (observation.Cylinder is not null) ||
+                observation.Component != component || observation.Plane != "component-cycle-ledger" ||
+                observation.OperatorId != "cycle-ledger-v1" || observation.Reduction != "complete-cycle-integral" ||
+                observation.AngleDeg is not null || observation.PositionM is not null || observation.SensorResponse is not null)
+                throw new ArgumentException($"{observation.Id}: this integral requires a full-cycle 2T component ledger and explicit local cylinder in a network.");
+            return;
+        }
         if (observation.AngleDeg is null || observation.Route != route || observation.SensorResponse is null ||
             route.StartsWith("multi-", StringComparison.Ordinal) != (observation.Cylinder is not null))
             throw new ArgumentException($"{observation.Id}: physical trace channels require a route, angle, sensor model and network cylinder where applicable.");
         observation.SensorResponse.Validate();
+        if (IsDuctWall(observation.Observable))
+        {
+            string component = observation.Observable == "intake_duct_wall_temperature_k" ? "intake-duct" : "exhaust-expansion";
+            if (!route.Contains("two-stroke", StringComparison.Ordinal) || observation.Component != component ||
+                observation.Plane != "duct-wall-axial-average" || observation.PositionM is not null ||
+                observation.OperatorId != "duct-wall-temperature-v1")
+                throw new ArgumentException($"{observation.Id}: expected the mean wall temperature of the specified local 2T duct.");
+            return;
+        }
         if (IsSpecies(observation.Observable))
         {
             if (observation.Plane != "cylinder-bulk" || observation.Component != "cylinder" || observation.PositionM is not null ||
@@ -41,6 +69,20 @@ public static class PhysicalTraceObservations
         if (observation.Observable is "transfer_branch_mass_flow_kg_s" or "transfer_branch_fresh_flow_kg_s" &&
             observation.Direction is not ("forward" or "reverse"))
             throw new ArgumentException($"{observation.Id}: transfer flux requires an explicit positive direction.");
+    }
+
+    public static double CycleLedger(string observable, TwoStrokeBalance balance, bool dynamicReed)
+    {
+        if (observable == "local_duct_cycle_heat_j") return balance.DuctWallHeatJ;
+        if (!dynamicReed)
+            throw new CalibrationEvaluationException("ObservableUnavailable", "A static reed has no dynamic impact ledger.");
+        return observable switch
+        {
+            "reed_cycle_seat_impulse_ns" => balance.ReedSeatImpulseNs,
+            "reed_cycle_stop_impulse_ns" => balance.ReedStopImpulseNs,
+            "reed_cycle_impact_loss_j" => balance.ReedImpactDissipationJ,
+            _ => throw new ArgumentException($"Unknown ledger: {observable}.")
+        };
     }
 
     public static double Species(string observable, SpeciesMasses? measurement)

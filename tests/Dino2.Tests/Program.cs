@@ -498,9 +498,62 @@ Check("Mouth reflections recover complex Fourier components and reject out-of-ba
     Near(AcousticMouthObservation.Predict(observation, config, point), real, 1e-10, 1e-10);
     Near(AcousticMouthObservation.Predict(observation with { Observable = "reflection_imag" }, config, point),
         imaginary, 1e-10, 1e-10);
+    const double distance = .04, attenuation = 2.8, beta = 2.3;
+    var lossy = observation with { Plane = "uniform-reciprocal-lossy-stinger-probe", PositionM = distance,
+        AcousticPropagation = new(attenuation, beta) };
+    AcousticMouthObservation.Validate(lossy, "multi-two-stroke");
+    // Independent normalized pressure and volume-velocity transfer matrix, NIST TN 1994 Appendix B.
+    Complex mouthPressure = Complex.One + new Complex(real, imaginary);
+    Complex mouthVelocity = Complex.One - new Complex(real, imaginary);
+    var length = new Complex(attenuation, beta) * distance;
+    Complex probePressure = Complex.Cosh(length) * mouthPressure + Complex.Sinh(length) * mouthVelocity;
+    Complex probeVelocity = Complex.Sinh(length) * mouthPressure + Complex.Cosh(length) * mouthVelocity;
+    Complex reference = (probePressure - probeVelocity) / (probePressure + probeVelocity);
+    Near(AcousticMouthObservation.Predict(lossy, config, point), reference.Real, 1e-10, 1e-10);
+    Near(AcousticMouthObservation.Predict(lossy with { Observable = "reflection_imag" }, config, point),
+        reference.Imaginary, 1e-10, 1e-10);
+    Assert(reference.Magnitude < new Complex(real, imaginary).Magnitude, "The lossy line amplified the reflected pressure ratio.");
+    Reject(() => AcousticMouthObservation.Validate(lossy with { AcousticPropagation = new(-1, beta) }, "multi-two-stroke"));
+    Reject(() => AcousticMouthObservation.Validate(lossy with { Plane = "tapered-stinger" }, "multi-two-stroke"));
     try { _ = AcousticMouthObservation.Predict(observation with { HarmonicOrder = 200 }, config, point); }
     catch (CalibrationEvaluationException ex) when (ex.State == "AcousticBandExceeded") { return; }
     throw new Exception("An out-of-band harmonic reached the acoustic objective.");
+});
+Check("Cd refinement gates global numerical inference independently of absolute agreement", () =>
+{
+    var accepted = new PhysicalRefinementCategoryResult("joint", "Evaluated", null, null, [])
+        { CdDifferentials = [new("power", .067, .043, "AgreesWithBaseline")] };
+    var unresolved = accepted with { CdDifferentials = [new("power", .036, .599, "NumericallyUnresolved")] };
+    Assert(PhysicalRefinementResult.Assess([accepted], false) == "WithinNumericalBudget", "Stable Cd contrast was rejected.");
+    Assert(PhysicalRefinementResult.Assess([unresolved], false) == "NumericallyUnresolved", "Absolute agreement hid unresolved Cd.");
+    Assert(PhysicalRefinementResult.Assess([accepted], true) == "LimitedByNumericalSpread", "Absolute budget was disregarded.");
+    var parameters = new[] { new CalibrationParameter("cd", .8, .2, 1) };
+    var observations = new[] { new CalibrationObservation("cycle", "power", .8, .01, new Dictionary<string, double>()) };
+    var problem = new CalibrationProblem("tested", "physical-solver", parameters, observations, "synthetic", "");
+    var fit = CalibrationEngine.Run(problem, (x, _) => x[0], starts: 1, maximumEvaluations: 40);
+    var physical = new PhysicalCalibrationResult("tested", "two-stroke", "", "", "", fit, [], "", 0, "", "synthetic");
+    var audited = physical.WithNumericalAssessment("NumericallyUnresolved");
+    Assert(audited.Optimization.JointCovariance is null && audited.Optimization.Parameters[0].StandardUncertainty95 is null &&
+        audited.Optimization.Parameters[0].Status == ParameterStatus.Indeterminate &&
+        audited.Optimization.Parameters[0].Value == fit.Parameters[0].Value, "An unresolved audit published fit precision.");
+});
+Check("Integrated reed and local duct cycle ledgers distinguish absent hardware from zero impulse", () =>
+{
+    var seat = new PhysicalObservation("seat", 5000, "reed_cycle_seat_impulse_ns", "N*s", 0, .001,
+        Cylinder: 1, Plane: "component-cycle-ledger", Reduction: "complete-cycle-integral", OperatorId: "cycle-ledger-v1",
+        Route: "multi-two-stroke", Component: "reed");
+    PhysicalTraceObservations.Validate(seat, "multi-two-stroke");
+    Reject(() => PhysicalTraceObservations.Validate(seat with { Cylinder = null }, "multi-two-stroke"));
+    Reject(() => PhysicalTraceObservations.Validate(seat with { AngleDeg = 20 }, "multi-two-stroke"));
+    var balance = new TwoStrokeBalance(0, default, 0, 0, 0, 0, 0, 0)
+        { ReedSeatImpulseNs = .004, ReedImpactDissipationJ = .007, DuctWallHeatJ = 3 };
+    Near(PhysicalTraceObservations.CycleLedger(seat.Observable, balance, true), .004, 0, 0);
+    Near(PhysicalTraceObservations.CycleLedger("reed_cycle_stop_impulse_ns", balance, true), 0, 0, 0);
+    Near(PhysicalTraceObservations.CycleLedger("reed_cycle_impact_loss_j", balance, true), .007, 0, 0);
+    Near(PhysicalTraceObservations.CycleLedger("local_duct_cycle_heat_j", balance, false), 3, 0, 0);
+    try { _ = PhysicalTraceObservations.CycleLedger(seat.Observable, balance, false); }
+    catch (CalibrationEvaluationException ex) when (ex.State == "ObservableUnavailable") { return; }
+    throw new Exception("The static reed returned a dynamic impact measurement.");
 });
 Check("Transfer branch operators preserve the selected face, signed flux and missing wall limits", () =>
 {
@@ -834,13 +887,15 @@ Check("Parameter-dependent covariance contributes Gaussian log determinant", () 
         new Dictionary<string, IReadOnlyList<IReadOnlyList<double>>> { ["gain"] = new double[][] { [.5] } },
         new Dictionary<string, double> { ["gain"] = 1 });
     var dynamic = CalibrationEngine.Run(problem with { CovarianceModels = [model] }, Predict,
-        seed: 1, starts: 1, maximumEvaluations: 250);
+        seed: 1, starts: 1, maximumEvaluations: 250, verifySensitivitySteps: true);
     Assert(dynamic.Parameters[0].Value < fixedCovariance.Parameters[0].Value - .05,
         "State-dependent covariance was omitted from the Gaussian objective.");
     double estimate = dynamic.Parameters[0].Value, variance = 1 + .5 * (estimate - 1);
     Near(dynamic.WeightedObjective, (estimate - 1.25) * (estimate - 1.25) / variance + Math.Log(variance), 1e-6, 1e-6);
     Near(dynamic.CovarianceLogDeterminant, Math.Log(variance), 1e-7, 1e-7);
     Near(dynamic.Residuals[0].WhitenedResidual, (estimate - 1.25) / Math.Sqrt(variance), 1e-7, 1e-7);
+    Near(dynamic.JointCovariance![0][0], 1 / (1 / variance + .5 * Math.Pow(.5 / variance, 2)), 1e-8, 1e-8);
+    Near(dynamic.SensitivityStepChecks.Single().CovarianceRelativeDisagreement!.Value, 0, 0, 1e-8);
     Assert(dynamic.JointCovariance is not null && fixedCovariance.JointCovariance is not null &&
         dynamic.JointCovariance[0][0] < fixedCovariance.JointCovariance[0][0] &&
         dynamic.UncertaintyMethod.Contains("covariance derivatives", StringComparison.Ordinal),
