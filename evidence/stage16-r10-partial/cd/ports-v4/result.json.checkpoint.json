@@ -1,0 +1,811 @@
+{
+  "campaignPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\conditional-ports\\campaign.json",
+  "configurationSha256": "FE5D5199C7BEAF24C713D5F74FD4003379A4F608F38535006C924E7C0A85EE2A",
+  "version": 4,
+  "campaignContractSha256": "09118EFC3597526B007107C1638055B18D4A2F4B4B212CEFB7296D99CCDDF133",
+  "observationsSha256": "4FDD694939B2BAF4B2FE456F918ABC00F885195803A55ACC6C8AB64099D71265",
+  "bindingsSha256": "A99F525E774A88E75A79768F0C01B6B7A4B111F571357BC9AF1AD73BDEF6E730",
+  "controlsSha256": "F9A9F4C993962B44710CDF5A84B2F1C85914D0103AA1C32D3CB93B7C344616A8",
+  "resumeSemantics": "optimizer-continuation-capable",
+  "solverKind": "two-stroke",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+  "seed": 1601,
+  "completedEvaluations": 3,
+  "bestObjective": 9.2103404926876,
+  "bestParameters": {
+    "free_cd": 0.7949999999999999
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-02T14:08:27.1561322+00:00",
+  "maximumEvaluationsAtCheckpoint": 3,
+  "runtimeFingerprint": ".NET 10.0.0|Microsoft Windows 10.0.19045|X64|fa76236a-950f-425b-a8ed-1f3670a61a69|c2a87a67-6374-4319-a89e-5988926eac5e",
+  "continuationState": {
+    "search": {
+      "method": "coordinate",
+      "simplex": null,
+      "covarianceReference": [
+        {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.00349609804
+            ]
+          ]
+        }
+      ],
+      "initializations": [
+        [
+          0.62
+        ]
+      ],
+      "start": 1,
+      "startsExecuted": 1,
+      "evaluations": 3,
+      "startEvaluations": 3,
+      "reservation": 3,
+      "cursor": 0,
+      "improved": false,
+      "exhausted": true,
+      "trial": null,
+      "trialValue": 9.2103404926876,
+      "steps": [
+        0.0875
+      ],
+      "pending": null,
+      "bestObjective": 9.2103404926876,
+      "bestVector": [
+        0.7949999999999999
+      ],
+      "modes": [
+        {
+          "objective": 9.2103404926876,
+          "parameters": [
+            0.7949999999999999
+          ]
+        }
+      ],
+      "invalidStates": {},
+      "failures": []
+    },
+    "evaluations": [
+      {
+        "key": "3FE3D70A3D70A3D7",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 2838.435694359889
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+              "periodicError": 8.392773314103152E-07,
+              "workAttempts": 82545,
+              "elapsedMilliseconds": 36325.8338,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 2838.435694359889,
+                "shaft_power_w": 1808.7874843139136,
+                "indicated_torque_nm": 5.421012856870231,
+                "shaft_torque_nm": 3.4545296295757617,
+                "imep_pa": 272889.23405797716,
+                "bmep_pa": 173898.1200627106,
+                "cylinder_work_j": 37.93428601221163,
+                "crankcase_work_j": -3.8730576798929572,
+                "wall_heat_j": 27.314835544569963,
+                "fresh_delivered_kg": 6.385356310749587E-05,
+                "fresh_trapped_kg": 3.884765612451483E-05,
+                "fresh_exhaust_out_kg": 3.066884740713218E-05,
+                "residual_mass_kg": 2.010867858051649E-05,
+                "fuel_mass_kg": 3.9825239788030795E-06,
+                "delivery_ratio": 0.44978725101376715,
+                "trapping_efficiency": 0.5588263815200324,
+                "scavenging_efficiency": 0.6589225113616092,
+                "charging_efficiency": 0.27364456431598033,
+                "peak_pressure_pa": 3100825.373816646,
+                "peak_temperature_k": 2458.3696958600985,
+                "fresh_marker_kg": -5.353248226647178E-19,
+                "fresh_transfer_return_kg": 0,
+                "fresh_exhaust_return_kg": 5.662940424151115E-06,
+                "fuel_burned_kg": 2.3581706837324177E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FDC7AE147AE147B",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 2766.4762775047448
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+              "periodicError": 7.402838732017969E-07,
+              "workAttempts": 85040,
+              "elapsedMilliseconds": 36334.8312,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 2766.4762775047448,
+                "shaft_power_w": 1738.9154006468734,
+                "indicated_torque_nm": 5.283580494136153,
+                "shaft_torque_nm": 3.3210837795788826,
+                "imep_pa": 265971.0043486064,
+                "bmep_pa": 167180.56805622292,
+                "cylinder_work_j": 36.94715961804291,
+                "crankcase_work_j": -3.7494442879859755,
+                "wall_heat_j": 26.99145010248179,
+                "fresh_delivered_kg": 6.179082941951719E-05,
+                "fresh_trapped_kg": 3.7906951563287366E-05,
+                "fresh_exhaust_out_kg": 2.9331821907045743E-05,
+                "residual_mass_kg": 2.0320377051867425E-05,
+                "fuel_mass_kg": 3.853872024318228E-06,
+                "delivery_ratio": 0.4352572659990311,
+                "trapping_efficiency": 0.5637662557900847,
+                "scavenging_efficiency": 0.6510164980060814,
+                "charging_efficiency": 0.2670182008364936,
+                "peak_pressure_pa": 3050655.948095871,
+                "peak_temperature_k": 2448.518947153337,
+                "fresh_marker_kg": -3.1170812458958252E-19,
+                "fresh_transfer_return_kg": 0,
+                "fresh_exhaust_return_kg": 5.44794405081591E-06,
+                "fuel_burned_kg": 2.3018050529467934E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE970A3D70A3D70",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 2882.524078697429
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+              "periodicError": 8.561132932016768E-07,
+              "workAttempts": 81340,
+              "elapsedMilliseconds": 29816.9861,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 2882.524078697429,
+                "shaft_power_w": 1851.5926556869097,
+                "indicated_torque_nm": 5.505215468473288,
+                "shaft_torque_nm": 3.536281484942658,
+                "imep_pa": 277127.92280355335,
+                "bmep_pa": 178013.43979777035,
+                "cylinder_work_j": 38.5439216361713,
+                "crankcase_work_j": -3.953632691802146,
+                "wall_heat_j": 27.5143755593259,
+                "fresh_delivered_kg": 6.513391271612073E-05,
+                "fresh_trapped_kg": 3.9428404776501084E-05,
+                "fresh_exhaust_out_kg": 3.150811978605482E-05,
+                "residual_mass_kg": 1.997544497881053E-05,
+                "fuel_mass_kg": 4.0623789269748615E-06,
+                "delivery_ratio": 0.45880608884792906,
+                "trapping_efficiency": 0.5558265649416029,
+                "scavenging_efficiency": 0.6637348410735885,
+                "charging_efficiency": 0.27773538285444,
+                "peak_pressure_pa": 3131667.626445752,
+                "peak_temperature_k": 2464.3540514988963,
+                "fresh_marker_kg": 2.236166980751353E-19,
+                "fresh_transfer_return_kg": 0,
+                "fresh_exhaust_return_kg": 5.802611846435173E-06,
+                "fuel_burned_kg": 2.3929568911743933E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE970B28522EA0F",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 2882.525393331011
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+              "periodicError": 8.561084222091786E-07,
+              "workAttempts": 81340,
+              "elapsedMilliseconds": 33437.6657,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 2882.525393331011,
+                "shaft_power_w": 1851.5939318912226,
+                "indicated_torque_nm": 5.505217979238483,
+                "shaft_torque_nm": 3.536283922313355,
+                "imep_pa": 277128.04919336445,
+                "bmep_pa": 178013.5624929641,
+                "cylinder_work_j": 38.54393987832866,
+                "crankcase_work_j": -3.953635158356525,
+                "wall_heat_j": 27.514381560395943,
+                "fresh_delivered_kg": 6.513395121467559E-05,
+                "fresh_trapped_kg": 3.942842215492586E-05,
+                "fresh_exhaust_out_kg": 3.150814540952947E-05,
+                "residual_mass_kg": 1.99754410596082E-05,
+                "fuel_mass_kg": 4.062381327959257E-06,
+                "delivery_ratio": 0.458806360033409,
+                "trapping_efficiency": 0.5558264729837662,
+                "scavenging_efficiency": 0.6637349832372366,
+                "charging_efficiency": 0.27773550526881324,
+                "peak_pressure_pa": 3131668.5501000877,
+                "peak_temperature_k": 2464.354228553591,
+                "fresh_marker_kg": -5.014435047745458E-19,
+                "fresh_transfer_return_kg": 0,
+                "fresh_exhaust_return_kg": 5.802616349779771E-06,
+                "fuel_burned_kg": 2.392957932098836E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE9709528F190D1",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 2882.5227638654196
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+              "periodicError": 8.56117825742686E-07,
+              "workAttempts": 81340,
+              "elapsedMilliseconds": 32730.9701,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 2882.5227638654196,
+                "shaft_power_w": 1851.5913792897954,
+                "indicated_torque_nm": 5.505212957329125,
+                "shaft_torque_nm": 3.536279047203737,
+                "imep_pa": 277127.7963946653,
+                "bmep_pa": 178013.31708404055,
+                "cylinder_work_j": 38.543903391134144,
+                "crankcase_work_j": -3.953630224749108,
+                "wall_heat_j": 27.514369557467635,
+                "fresh_delivered_kg": 6.513387421120526E-05,
+                "fresh_trapped_kg": 3.942838739531777E-05,
+                "fresh_exhaust_out_kg": 3.150809415881148E-05,
+                "residual_mass_kg": 1.997544889886842E-05,
+                "fuel_mass_kg": 4.0623765253615955E-06,
+                "delivery_ratio": 0.45880581761764466,
+                "trapping_efficiency": 0.5558266569118077,
+                "scavenging_efficiency": 0.6637346988847015,
+                "charging_efficiency": 0.2777352604206355,
+                "peak_pressure_pa": 3131666.7026561913,
+                "peak_temperature_k": 2464.3538744158022,
+                "fresh_marker_kg": -1.0028870095490916E-18,
+                "fresh_transfer_return_kg": 0,
+                "fresh_exhaust_return_kg": 5.802607342923999E-06,
+                "fuel_burned_kg": 2.3929558500855033E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE970B48329EB8B",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 2882.5255716213055
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+              "periodicError": 8.561075506285931E-07,
+              "workAttempts": 81340,
+              "elapsedMilliseconds": 38479.742,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 2882.5255716213055,
+                "shaft_power_w": 1851.5941049697929,
+                "indicated_torque_nm": 5.505218319747864,
+                "shaft_torque_nm": 3.5362842528690748,
+                "imep_pa": 277128.06633432064,
+                "bmep_pa": 178013.5791328614,
+                "cylinder_work_j": 38.5439423523147,
+                "crankcase_work_j": -3.9536354928590374,
+                "wall_heat_j": 27.51438237426505,
+                "fresh_delivered_kg": 6.51339564358551E-05,
+                "fresh_trapped_kg": 3.942842451174988E-05,
+                "fresh_exhaust_out_kg": 3.150814888461671E-05,
+                "residual_mass_kg": 1.9975440528084048E-05,
+                "fuel_mass_kg": 4.062381653591358E-06,
+                "delivery_ratio": 0.4588063968116226,
+                "trapping_efficiency": 0.5558264605119686,
+                "scavenging_efficiency": 0.6637350025172724,
+                "charging_efficiency": 0.2777355218703832,
+                "peak_pressure_pa": 3131668.675364819,
+                "peak_temperature_k": 2464.354252565895,
+                "fresh_marker_kg": -5.421010862427522E-20,
+                "fresh_transfer_return_kg": 0,
+                "fresh_exhaust_return_kg": 5.802616960511419E-06,
+                "fuel_burned_kg": 2.3929580732667303E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE970932AEA8F55",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 2882.522585283967
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+              "periodicError": 8.561187030409201E-07,
+              "workAttempts": 81340,
+              "elapsedMilliseconds": 28513.6193,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 2882.522585283967,
+                "shaft_power_w": 1851.5912059285788,
+                "indicated_torque_nm": 5.505212616263674,
+                "shaft_torque_nm": 3.536278716108202,
+                "imep_pa": 277127.779225717,
+                "bmep_pa": 178013.30041696943,
+                "cylinder_work_j": 38.54390091315798,
+                "crankcase_work_j": -3.953629889750367,
+                "wall_heat_j": 27.514368742301915,
+                "fresh_delivered_kg": 6.51338689815891E-05,
+                "fresh_trapped_kg": 3.9428385034669034E-05,
+                "fresh_exhaust_out_kg": 3.150809067798848E-05,
+                "residual_mass_kg": 1.9975449431163995E-05,
+                "fuel_mass_kg": 4.062376199155462E-06,
+                "delivery_ratio": 0.458805780780003,
+                "trapping_efficiency": 0.5558266694046331,
+                "scavenging_efficiency": 0.6637346795743773,
+                "charging_efficiency": 0.277735243792124,
+                "peak_pressure_pa": 3131666.5771868913,
+                "peak_temperature_k": 2464.3538503665322,
+                "fresh_marker_kg": -1.111307226797642E-18,
+                "fresh_transfer_return_kg": 0,
+                "fresh_exhaust_return_kg": 5.80260673106835E-06,
+                "fuel_burned_kg": 2.3929557086883325E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "cacheInvalidStates": {},
+    "covariances": [
+      {
+        "key": "3FE3D70A3D70A3D7",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.00349609804
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[0].cd"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              0.05912781105416798
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.003496098040057389
+            ]
+          ],
+          "inputRank": 1,
+          "method": "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma",
+          "doubleCountingPolicy": "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.",
+          "inputModes": [
+            [
+              0.008
+            ]
+          ],
+          "relativeDifferentialDisagreement": [
+            9.171131585371782E-06
+          ],
+          "resolutionStatus": "StableAcrossPerturbationSteps"
+        }
+      },
+      {
+        "key": "3FDC7AE147AE147B",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.011430040859
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[0].cd"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              0.10691136917466793
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.011430040858802134
+            ]
+          ],
+          "inputRank": 1,
+          "method": "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma",
+          "doubleCountingPolicy": "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.",
+          "inputModes": [
+            [
+              0.008
+            ]
+          ],
+          "relativeDifferentialDisagreement": [
+            1.2895693019840151E-05
+          ],
+          "resolutionStatus": "StableAcrossPerturbationSteps"
+        }
+      },
+      {
+        "key": "3FE970A3D70A3D70",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.00120711424
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[0].cd"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              0.03474354961326753
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.0012071142397295826
+            ]
+          ],
+          "inputRank": 1,
+          "method": "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma",
+          "doubleCountingPolicy": "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.",
+          "inputModes": [
+            [
+              0.008
+            ]
+          ],
+          "relativeDifferentialDisagreement": [
+            2.6885858994663676E-06
+          ],
+          "resolutionStatus": "StableAcrossPerturbationSteps"
+        }
+      },
+      {
+        "key": "3FE970B48329EB8B",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.001207086862
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[0].cd"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              0.03474315560197283
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.001207086861182896
+            ]
+          ],
+          "inputRank": 1,
+          "method": "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma",
+          "doubleCountingPolicy": "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.",
+          "inputModes": [
+            [
+              0.008
+            ]
+          ],
+          "relativeDifferentialDisagreement": [
+            4.0475644441877705E-06
+          ],
+          "resolutionStatus": "StableAcrossPerturbationSteps"
+        }
+      },
+      {
+        "key": "3FE970932AEA8F55",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.001207156229
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[0].cd"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              0.034744153865176486
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.0012071562278070582
+            ]
+          ],
+          "inputRank": 1,
+          "method": "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma",
+          "doubleCountingPolicy": "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.",
+          "inputModes": [
+            [
+              0.008
+            ]
+          ],
+          "relativeDifferentialDisagreement": [
+            1.8134972847886262E-06
+          ],
+          "resolutionStatus": "StableAcrossPerturbationSteps"
+        }
+      }
+    ],
+    "solverEvaluations": 28,
+    "searchSolverRuns": 15,
+    "diagnosticFit": {
+      "name": "conditional-cd-ports-v4",
+      "dataClass": "synthetic",
+      "evaluations": 3,
+      "starts": 1,
+      "seed": 1601,
+      "weightedObjective": 9.2103404926876,
+      "budgetExhausted": true,
+      "parameters": [
+        {
+          "name": "free_cd",
+          "value": 0.7949999999999999,
+          "standardUncertainty95": 1.0435581186761143,
+          "inputClass": "estimated",
+          "status": "PartiallyIdentified",
+          "boundaryActive": false,
+          "correlations": {}
+        }
+      ],
+      "singularValuesRelative": [
+        1
+      ],
+      "jointCovariance": [
+        [
+          0.28347916156154496
+        ]
+      ],
+      "uncertaintyMethod": "expected Gaussian Fisher information includes the mean Jacobian and covariance derivatives; objective includes Gaussian log determinant; not a profile or posterior interval",
+      "alternativeSolutions": [],
+      "residuals": [
+        {
+          "condition": "power-5000",
+          "observable": "indicated_power_w",
+          "measured": 2882.524078697429,
+          "predicted": 2882.524078697429,
+          "residual": 0,
+          "whitenedResidual": 0,
+          "state": "Evaluated"
+        }
+      ],
+      "invalidEvaluationsByState": {},
+      "failedEvaluations": [],
+      "inputSha256": "5AB36268FE6438066DA4ABECEC471B4C130D7956FEDDF10F040EEABD8DD6D751",
+      "covarianceLogDeterminant": 9.2103404926876,
+      "covarianceDiagnostics": [
+        {
+          "name": "physical-observation-plus-measured-inputs",
+          "dimension": 1,
+          "resolvedRank": 1,
+          "relativeEigenvalueTolerance": 1E-10,
+          "nullspaceResidualNorm": 0,
+          "pseudoLogDeterminant": 9.2103404926876,
+          "resolvedEigenvalues": [
+            1.000000120711424
+          ],
+          "standardizationScales": [
+            100
+          ]
+        }
+      ],
+      "searchMethod": "coordinate",
+      "weakDirections": []
+    },
+    "finalEvaluation": {
+      "predictions": {
+        "power-5000": 2882.524078697429
+      },
+      "runs": [
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1",
+          "periodicError": 8.561132932016768E-07,
+          "workAttempts": 81340,
+          "elapsedMilliseconds": 29053.8209,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 2882.524078697429,
+            "shaft_power_w": 1851.5926556869097,
+            "indicated_torque_nm": 5.505215468473288,
+            "shaft_torque_nm": 3.536281484942658,
+            "imep_pa": 277127.92280355335,
+            "bmep_pa": 178013.43979777035,
+            "cylinder_work_j": 38.5439216361713,
+            "crankcase_work_j": -3.953632691802146,
+            "wall_heat_j": 27.5143755593259,
+            "fresh_delivered_kg": 6.513391271612073E-05,
+            "fresh_trapped_kg": 3.9428404776501084E-05,
+            "fresh_exhaust_out_kg": 3.150811978605482E-05,
+            "residual_mass_kg": 1.997544497881053E-05,
+            "fuel_mass_kg": 4.0623789269748615E-06,
+            "delivery_ratio": 0.45880608884792906,
+            "trapping_efficiency": 0.5558265649416029,
+            "scavenging_efficiency": 0.6637348410735885,
+            "charging_efficiency": 0.27773538285444,
+            "peak_pressure_pa": 3131667.626445752,
+            "peak_temperature_k": 2464.3540514988963,
+            "fresh_marker_kg": 2.236166980751353E-19,
+            "fresh_transfer_return_kg": 0,
+            "fresh_exhaust_return_kg": 5.802611846435173E-06,
+            "fuel_burned_kg": 2.3929568911743933E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        }
+      ]
+    },
+    "finalInputPropagation": {
+      "inputNames": [
+        "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[0].cd"
+      ],
+      "observationIds": [
+        "power-5000"
+      ],
+      "sensitivity": [
+        [
+          0.03474354961326753
+        ]
+      ],
+      "predictedObservableCovariance": [
+        [
+          0.0012071142397295826
+        ]
+      ],
+      "inputRank": 1,
+      "method": "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma",
+      "doubleCountingPolicy": "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.",
+      "inputModes": [
+        [
+          0.008
+        ]
+      ],
+      "relativeDifferentialDisagreement": [
+        2.6885858994663676E-06
+      ],
+      "resolutionStatus": "StableAcrossPerturbationSteps"
+    }
+  },
+  "continuationSha256": "E4EE743A2F0F5CE2CEF0E21657142B2281F653584FEE9ADC9F7DDA8FFBA03210"
+}

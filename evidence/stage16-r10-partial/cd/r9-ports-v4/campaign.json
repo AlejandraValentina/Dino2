@@ -1,0 +1,69 @@
+{
+  "name": "conditional-cd-ports-v4",
+  "solverKind": "two-stroke",
+  "configurationFile": "base.json",
+  "parameters": [
+    {
+      "name": "free_cd",
+      "initial": 0.62,
+      "lower": 0.2,
+      "upper": 0.9,
+      "isFixed": false,
+      "measuredValue": null,
+      "measuredStandardUncertainty": null
+    }
+  ],
+  "bindings": [
+    {
+      "parameter": "free_cd",
+      "block": "D",
+      "unit": "1",
+      "jsonPath": "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap.points[3].cd"
+    }
+  ],
+  "observations": [
+    {
+      "id": "power-5000",
+      "rpm": 5000,
+      "observable": "indicated_power_w",
+      "unit": "W",
+      "measured": 2882.524078697429,
+      "standardUncertainty": 100,
+      "angleDeg": null,
+      "cylinder": null,
+      "channel": "indicated_power_w",
+      "plane": "solver-derived",
+      "specimenId": "synthetic-specimen",
+      "installationId": "synthetic-installation",
+      "sessionId": "synthetic-session-16016",
+      "conditionId": "steady-5000-rpm",
+      "clockReference": "solver-crank-clock",
+      "pmsReference": "solver-PMS",
+      "cycle": "periodic-cycle",
+      "reduction": "solver-cycle-observable",
+      "branch": null,
+      "face": null,
+      "direction": null,
+      "operatorId": null,
+      "route": null,
+      "component": null,
+      "positionM": null,
+      "sensorResponse": null
+    }
+  ],
+  "dataClass": "synthetic",
+  "seed": 1601,
+  "starts": 1,
+  "maximumEvaluations": 3,
+  "maximumParallelConditions": 1,
+  "cacheCapacity": 8,
+  "resumeFrom": null,
+  "covarianceBlocks": null,
+  "resumeMode": "approximate-restart",
+  "covarianceModels": null,
+  "measuredInputs": null,
+  "measuredInputCovariance": null,
+  "marginalizedCdMaps": [
+    "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap"
+  ]
+}

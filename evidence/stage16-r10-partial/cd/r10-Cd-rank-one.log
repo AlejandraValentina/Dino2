@@ -1,0 +1,4 @@
+evaluations=1 objective=9,23934 best=9,23934
+evaluations=2 objective=9,31322 best=9,23934
+evaluations=3 objective=9,21034 best=9,21034
+Physical calibration complete: rank-one-fixed-cd-0d; solver=two-stroke; class=synthetic-solver-verification-only; objective=9,21034; evals=3; solverRuns=28

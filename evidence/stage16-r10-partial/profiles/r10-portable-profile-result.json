@@ -1,0 +1,213 @@
+{
+  "Parameter": "advance",
+  "BestValue": 18,
+  "BestObjective": 0,
+  "Threshold": 3.841459,
+  "Points": [
+    {
+      "FixedValue": 0,
+      "Objective": 4680.063601095668,
+      "DeltaObjective": 4680.063601095668,
+      "ReoptimizedParameters": {
+        "advance": 0,
+        "duration": 0.0019980150646241447
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 8,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 10,
+      "Objective": 597.0631978846758,
+      "DeltaObjective": 597.0631978846758,
+      "ReoptimizedParameters": {
+        "advance": 10,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 8,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 16,
+      "Objective": 24.78967552994844,
+      "DeltaObjective": 24.78967552994844,
+      "ReoptimizedParameters": {
+        "advance": 16,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 8,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 18,
+      "Objective": 0,
+      "DeltaObjective": 0,
+      "ReoptimizedParameters": {
+        "advance": 18,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 9,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 20,
+      "Objective": 17.454247482663742,
+      "DeltaObjective": 17.454247482663742,
+      "ReoptimizedParameters": {
+        "advance": 20,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 8,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 24,
+      "Objective": 101.80273956247545,
+      "DeltaObjective": 101.80273956247545,
+      "ReoptimizedParameters": {
+        "advance": 24,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 9,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 30,
+      "Objective": 168.57607131293693,
+      "DeltaObjective": 168.57607131293693,
+      "ReoptimizedParameters": {
+        "advance": 30,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 8,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 36,
+      "Objective": 90.02268955184627,
+      "DeltaObjective": 90.02268955184627,
+      "ReoptimizedParameters": {
+        "advance": 36,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 9,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 40,
+      "Objective": 18.26194473805649,
+      "DeltaObjective": 18.26194473805649,
+      "ReoptimizedParameters": {
+        "advance": 40,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 9,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 42,
+      "Objective": 0.9466296558030342,
+      "DeltaObjective": 0.9466296558030342,
+      "ReoptimizedParameters": {
+        "advance": 42,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 8,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 44,
+      "Objective": 7.358432680807607,
+      "DeltaObjective": 7.358432680807607,
+      "ReoptimizedParameters": {
+        "advance": 44,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 9,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    },
+    {
+      "FixedValue": 46,
+      "Objective": 45.272905950181034,
+      "DeltaObjective": 45.272905950181034,
+      "ReoptimizedParameters": {
+        "advance": 46,
+        "duration": 0.002
+      },
+      "BudgetExhausted": true,
+      "InvalidEvaluationsByState": {},
+      "AnyNuisanceBoundActive": false,
+      "ObjectiveEvaluations": 9,
+      "SearchSolverRuns": 8,
+      "DiagnosticSolverRuns": 2,
+      "FinalSolverRuns": 1
+    }
+  ],
+  "ProfileOpenAtLowerBound": false,
+  "ProfileOpenAtUpperBound": false,
+  "CompetingModes": [
+    {
+      "advance": 18,
+      "duration": 0.002
+    },
+    {
+      "advance": 42,
+      "duration": 0.002
+    }
+  ],
+  "Method": "physical conditional profile; every grid point reruns the active solver and reoptimizes nuisance parameters"
+}

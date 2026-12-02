@@ -1,0 +1,161 @@
+{
+  "Campaign": {
+    "Name": "4T network cylinder-local compression phase",
+    "SolverKind": "multi-four-stroke",
+    "ConfigurationFile": "E:\\dino2-stage16-sol\\examples\\multi-4t-inline2.json",
+    "Parameters": [
+      {
+        "Lower": 10000,
+        "Initial": 50000,
+        "Upper": 90000,
+        "Name": "friction_constant"
+      }
+    ],
+    "Bindings": [
+      {
+        "Unit": "Pa",
+        "JsonPath": "friction.constantPa",
+        "Parameter": "friction_constant",
+        "Block": "F"
+      }
+    ],
+    "Observations": [
+      {
+        "Measured": 1.0,
+        "Unit": "Pa",
+        "Rpm": 4000,
+        "StandardUncertainty": 50.0,
+        "Observable": "cylinder_pressure_pa",
+        "Id": "c1-360",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-4000-rpm",
+        "channel": "brake_power_w",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "Channel": "pressure",
+        "Route": "multi-four-stroke",
+        "Component": "cylinder",
+        "PositionM": 0,
+        "Plane": "combustion-chamber-flush",
+        "OperatorId": "cylinder-pressure-transducer-v1:multi-four-stroke",
+        "SensorResponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "Cylinder": 1,
+        "AngleDeg": 360
+      },
+      {
+        "Measured": 1.0,
+        "Unit": "Pa",
+        "Rpm": 4000,
+        "StandardUncertainty": 50.0,
+        "Observable": "cylinder_pressure_pa",
+        "Id": "c1-720",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-4000-rpm",
+        "channel": "brake_power_w",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "Channel": "pressure",
+        "Route": "multi-four-stroke",
+        "Component": "cylinder",
+        "PositionM": 0,
+        "Plane": "combustion-chamber-flush",
+        "OperatorId": "cylinder-pressure-transducer-v1:multi-four-stroke",
+        "SensorResponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "Cylinder": 1,
+        "AngleDeg": 720
+      },
+      {
+        "Measured": 1.0,
+        "Unit": "Pa",
+        "Rpm": 4000,
+        "StandardUncertainty": 50.0,
+        "Observable": "cylinder_pressure_pa",
+        "Id": "c2-360",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-4000-rpm",
+        "channel": "brake_power_w",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "Channel": "pressure",
+        "Route": "multi-four-stroke",
+        "Component": "cylinder",
+        "PositionM": 0,
+        "Plane": "combustion-chamber-flush",
+        "OperatorId": "cylinder-pressure-transducer-v1:multi-four-stroke",
+        "SensorResponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "Cylinder": 2,
+        "AngleDeg": 360
+      },
+      {
+        "Measured": 1.0,
+        "Unit": "Pa",
+        "Rpm": 4000,
+        "StandardUncertainty": 50.0,
+        "Observable": "cylinder_pressure_pa",
+        "Id": "c2-720",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-4000-rpm",
+        "channel": "brake_power_w",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "Channel": "pressure",
+        "Route": "multi-four-stroke",
+        "Component": "cylinder",
+        "PositionM": 0,
+        "Plane": "combustion-chamber-flush",
+        "OperatorId": "cylinder-pressure-transducer-v1:multi-four-stroke",
+        "SensorResponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "Cylinder": 2,
+        "AngleDeg": 720
+      }
+    ],
+    "DataClass": "synthetic",
+    "Seed": 16016,
+    "Starts": 1,
+    "MaximumEvaluations": 3,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 128,
+    "VerifySensitivitySteps": true
+  },
+  "KnownParameters": {
+    "friction_constant": 62000
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

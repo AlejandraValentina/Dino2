@@ -1,0 +1,9 @@
+{
+  "committedBeforeKill": 8,
+  "objectiveEvaluations": 48,
+  "solverRuns": 53,
+  "objective": 44.42559384808118,
+  "continuedSequenceMatches": true,
+  "truncatedAndIncompatibleRejected": true,
+  "committedAtCancellation": 5
+}

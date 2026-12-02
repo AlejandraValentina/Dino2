@@ -1,0 +1,10 @@
+Cd map fit complete: nodes=8; observedCoverage=crankcase/forward:100 %,crankcase/reverse:100 %; class=synthetic
+Cd map installed: target=ports-v4-crankcase; face=crankcase; direction=forward; nodes=4; observedCoverage=100 %; model=ports-v4-equivalent-capacity-v1; source=D1F4B30D6FAF2FB1A4DBB4180A8231A7397B34BDD5F9AFE1651540EF1F3D4251
+The output project preserves the fitted node covariance and provenance; include the matching reverse-direction fit before evaluating reverse flow.
+Cd map installed: target=ports-v4-crankcase; face=crankcase; direction=reverse; nodes=4; observedCoverage=100 %; model=ports-v4-equivalent-capacity-v1; source=D1F4B30D6FAF2FB1A4DBB4180A8231A7397B34BDD5F9AFE1651540EF1F3D4251
+The output project preserves the fitted node covariance and provenance; include the matching reverse-direction fit before evaluating reverse flow.
+Synthetic solver campaign generated: conditional-cd-ports-v4; solver=two-stroke; observations=1; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=9,40472 best=9,40472
+evaluations=2 objective=10,557 best=9,40472
+evaluations=3 objective=9,21034 best=9,21034
+Physical calibration complete: conditional-cd-ports-v4; solver=two-stroke; class=synthetic-solver-verification-only; objective=9,21034; evals=3; solverRuns=28

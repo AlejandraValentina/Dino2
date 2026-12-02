@@ -1,0 +1,178 @@
+{
+  "name": "C-4T",
+  "solverKind": "four-stroke",
+  "configurationSha256": "40473DB5D02649451CC92C740CD1F17E74DE6B3CB341145EAE63F7835DC3B853",
+  "configurationModelId": "four-stroke-0d-air-v1",
+  "configurationRevision": "four-stroke-0d-air-v1-solver-v1",
+  "optimization": {
+    "name": "C-4T",
+    "dataClass": "synthetic",
+    "evaluations": 210,
+    "starts": 3,
+    "seed": 16016,
+    "weightedObjective": 92.61892698453937,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "advance",
+        "value": 23.375,
+        "standardUncertainty95": 0.020409949501770545,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {
+          "duration": 0.7520168838172245
+        }
+      },
+      {
+        "name": "duration",
+        "value": 0.0021289062499999997,
+        "standardUncertainty95": 5.40424064066203E-06,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {
+          "advance": 0.7520168838172245
+        }
+      }
+    ],
+    "singularValuesRelative": [
+      1,
+      0.16468270487860723
+    ],
+    "jointCovariance": [
+      [
+        0.00010843555775323403,
+        2.1591959541696683E-08
+      ],
+      [
+        2.1591959541696683E-08,
+        7.602513770872331E-12
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "cylinder_pressure_pa-3000-330",
+        "observable": "cylinder_pressure_pa",
+        "measured": 1081807.3860895208,
+        "predicted": 1080647.5071801776,
+        "residual": -1159.878909343155,
+        "whitenedResidual": -0.1449848636678944,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-350",
+        "observable": "cylinder_pressure_pa",
+        "measured": 2570329.888884068,
+        "predicted": 2513618.411326488,
+        "residual": -56711.47755757999,
+        "whitenedResidual": -7.088934694697499,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-358",
+        "observable": "cylinder_pressure_pa",
+        "measured": 5256668.605153299,
+        "predicted": 5225976.712913362,
+        "residual": -30691.892239936627,
+        "whitenedResidual": -3.8364865299920785,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-365",
+        "observable": "cylinder_pressure_pa",
+        "measured": 7504122.152535001,
+        "predicted": 7544586.944581915,
+        "residual": 40464.79204691388,
+        "whitenedResidual": 5.058099005864235,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-374",
+        "observable": "cylinder_pressure_pa",
+        "measured": 7311096.346179374,
+        "predicted": 7322309.887132337,
+        "residual": 11213.540952963755,
+        "whitenedResidual": 1.4016926191204693,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-385",
+        "observable": "cylinder_pressure_pa",
+        "measured": 5101970.38381625,
+        "predicted": 5102683.822766423,
+        "residual": 713.4389501735568,
+        "whitenedResidual": 0.0891798687716946,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-400",
+        "observable": "cylinder_pressure_pa",
+        "measured": 2922787.683752698,
+        "predicted": 2922801.756615538,
+        "residual": 14.072862840257585,
+        "whitenedResidual": 0.001759107855032198,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-430",
+        "observable": "cylinder_pressure_pa",
+        "measured": 1183565.8831448809,
+        "predicted": 1185670.6355316301,
+        "residual": 2104.7523867492564,
+        "whitenedResidual": 0.26309404834365707,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "35C4ACFAAF2E57438D3FFDEBDD04715AA1E0351D695CB48B70579DB07A60546A",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "c4-3000",
+      "rpm": 3000,
+      "state": "Periodic",
+      "modelId": "four-stroke-0d-air-v1",
+      "revision": "four-stroke-0d-air-v1-solver-v1",
+      "periodicError": 4.1919034607160465E-09,
+      "workAttempts": 8844,
+      "elapsedMilliseconds": 50.3385,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 11369.955553255957,
+        "brake_power_w": 9639.715229126816,
+        "indicated_torque_nm": 36.191692580716634,
+        "brake_torque_nm": 30.684166574275103,
+        "pumping_work_j": -17.802310332585904,
+        "wall_heat_j": 221.61361588699606,
+        "fuel_mass_kg": 2.5875481265196036E-05,
+        "peak_pressure_pa": 7871697.950216262,
+        "peak_temperature_k": 3132.0553362119463,
+        "volumetric_efficiency": 0.87232686284068,
+        "mass_residual_kg": 1.0842021724855044E-19,
+        "energy_residual_j": 1.8758328224066645E-12,
+        "heat_released_j": 1057.0118170056226,
+        "gross_work_j": 472.6005324628243,
+        "friction_work_j": 69.20961296516569,
+        "net_work_j": 454.79822213023834
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\r10-C4-coordinate-result.json.calibrated.json",
+  "solverEvaluations": 176,
+  "evaluationCacheKey": "5E69C0509E9A31DA1BF6D22F2F31D80A7F366E0398ED53DFD571FBF3BE29DEE2",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 171,
+  "diagnosticSolverRuns": 4,
+  "finalSolverRuns": 1
+}

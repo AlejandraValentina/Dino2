@@ -1,0 +1,129 @@
+{
+  "name": "4T network cylinder-local compression phase",
+  "solverKind": "multi-four-stroke",
+  "configurationSha256": "7F8D0E1F24509AC3D8ED6D4D57452EAC40EC0CEF566D168C733B92F73803137D",
+  "configurationModelId": "four-stroke-inline-isooctane-manifolds-v1",
+  "configurationRevision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+  "optimization": {
+    "name": "4T network cylinder-local compression phase",
+    "dataClass": "synthetic",
+    "evaluations": 3,
+    "starts": 1,
+    "seed": 16016,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "friction_constant",
+        "value": 50000,
+        "standardUncertainty95": null,
+        "inputClass": "estimated",
+        "status": "Indeterminate",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      0
+    ],
+    "jointCovariance": null,
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "c1-360",
+        "observable": "cylinder_pressure_pa",
+        "measured": 2322334.849620535,
+        "predicted": 2322334.849620535,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "c1-720",
+        "observable": "cylinder_pressure_pa",
+        "measured": 205469.82784973187,
+        "predicted": 205469.82784973187,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "c2-360",
+        "observable": "cylinder_pressure_pa",
+        "measured": 2322344.7661126936,
+        "predicted": 2322344.7661126936,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "c2-720",
+        "observable": "cylinder_pressure_pa",
+        "measured": 205469.18573631105,
+        "predicted": 205469.18573631105,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "CFEA5BB2D60A6FCE7E3A32A101E2C97A6B0FAB545C2FF8C22E6448BD7E1CA5F8",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [
+      {
+        "parameter": "friction_constant",
+        "coarseStep": 0.8,
+        "fineStep": 0.4,
+        "relativeDisagreement": 0,
+        "status": "VanishingDifferential"
+      }
+    ],
+    "weakDirections": [
+      {
+        "relativeSingularValue": 0,
+        "scaledParameterComponents": {
+          "friction_constant": 1
+        }
+      }
+    ]
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "four-stroke-inline-isooctane-manifolds-v1",
+      "revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+      "periodicError": 0.00024667510788309316,
+      "workAttempts": 38987,
+      "elapsedMilliseconds": 3662.8915,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 21336.08581139164,
+        "brake_power_w": 16586.372524469993,
+        "indicated_torque_nm": 50.93615284673748,
+        "brake_torque_nm": 39.59704762849498,
+        "imep_pa": 795877.3882302729,
+        "bmep_pa": 618703.8691952338,
+        "volumetric_efficiency": 0.6829105239560982,
+        "intake_junction_pressure_pa": 97903.9559953504,
+        "exhaust_junction_pressure_pa": 121543.85075063426,
+        "intake_trunk_pressure_pa": 98838.96792244806,
+        "exhaust_trunk_pressure_pa": 116621.83342296527
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\local-phase-result.json.calibrated.json",
+  "solverEvaluations": 8,
+  "evaluationCacheKey": "6E7F5F5DBE6C700EC0655F53DBCD24F91887B64E1D54131AD290C90A14FACA14",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 3,
+  "diagnosticSolverRuns": 4,
+  "finalSolverRuns": 1
+}

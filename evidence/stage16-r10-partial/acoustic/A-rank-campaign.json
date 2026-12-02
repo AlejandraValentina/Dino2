@@ -1,0 +1,86 @@
+{
+  "name": "single-quadrature-acoustic-rank",
+  "solverKind": "multi-two-stroke",
+  "configurationFile": "A-base.json",
+  "parameters": [
+    {
+      "name": "correction",
+      "initial": 0.8216,
+      "lower": 0.7,
+      "upper": 0.9,
+      "isFixed": false,
+      "measuredValue": null,
+      "measuredStandardUncertainty": null
+    },
+    {
+      "upper": 0.8,
+      "lower": 0.25,
+      "name": "loss",
+      "initial": 0.5
+    }
+  ],
+  "bindings": [
+    {
+      "parameter": "correction",
+      "block": "A",
+      "unit": "1",
+      "jsonPath": "sharedExhaust.radiation.endCorrection"
+    },
+    {
+      "parameter": "loss",
+      "block": "A",
+      "jsonPath": "sharedExhaust.radiation.resistanceCoefficient",
+      "unit": "1"
+    }
+  ],
+  "observations": [
+    {
+      "id": "A-2-real",
+      "rpm": 4000,
+      "observable": "reflection_real",
+      "unit": "1",
+      "measured": -0.9690613833154923,
+      "standardUncertainty": 0.002,
+      "angleDeg": null,
+      "cylinder": null,
+      "channel": "indicated_power_w",
+      "plane": "uniform-stinger-probe",
+      "specimenId": "synthetic-specimen",
+      "installationId": "synthetic-installation",
+      "sessionId": "synthetic-session-16016",
+      "conditionId": "steady-4000-rpm",
+      "clockReference": "solver-crank-clock",
+      "pmsReference": "solver-PMS",
+      "cycle": "periodic-cycle",
+      "reduction": "reflected-over-incident-exp-iwt",
+      "branch": null,
+      "face": null,
+      "direction": null,
+      "operatorId": "pressure-wave-ratio-v1",
+      "route": "multi-two-stroke",
+      "component": "shared-exhaust",
+      "positionM": 0.04,
+      "sensorResponse": {
+        "gain": 1,
+        "timeConstantS": 0,
+        "delayS": 0,
+        "phaseOffsetRad": 0,
+        "offset": 0
+      },
+      "harmonicOrder": 2
+    }
+  ],
+  "dataClass": "synthetic",
+  "seed": 1601,
+  "starts": 1,
+  "maximumEvaluations": 1,
+  "maximumParallelConditions": 1,
+  "cacheCapacity": 8,
+  "resumeFrom": null,
+  "covarianceBlocks": null,
+  "resumeMode": "approximate-restart",
+  "covarianceModels": null,
+  "measuredInputs": null,
+  "measuredInputCovariance": null,
+  "radiationWarmStartFile": "E:\\dino2-research\\stage15-certification\\resultados\\acoustic-spectrum-dense-restart.json"
+}

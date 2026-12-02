@@ -1,0 +1,279 @@
+{
+  "name": "C-4T",
+  "solverKind": "four-stroke",
+  "configurationSha256": "40473DB5D02649451CC92C740CD1F17E74DE6B3CB341145EAE63F7835DC3B853",
+  "configurationModelId": "four-stroke-0d-air-v1",
+  "configurationRevision": "four-stroke-0d-air-v1-solver-v1",
+  "optimization": {
+    "name": "C-4T",
+    "dataClass": "synthetic",
+    "evaluations": 210,
+    "starts": 3,
+    "seed": 16016,
+    "weightedObjective": 0.5470278588006358,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "advance",
+        "value": 23.981570097268545,
+        "standardUncertainty95": 0.031064103441282027,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {
+          "duration": 0.40757546562735697
+        }
+      },
+      {
+        "name": "duration",
+        "value": 0.0021991035714637825,
+        "standardUncertainty95": 1.568486447843703E-06,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {
+          "advance": 0.40757546562735697
+        }
+      }
+    ],
+    "singularValuesRelative": [
+      1,
+      0.584516597152018
+    ],
+    "jointCovariance": [
+      [
+        0.0002511918270019445,
+        5.169344609860299E-09
+      ],
+      [
+        5.169344609860299E-09,
+        6.403971618776962E-13
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "cylinder_pressure_pa-3000-330",
+        "observable": "cylinder_pressure_pa",
+        "measured": 1081807.3860895208,
+        "predicted": 1080644.8734789991,
+        "residual": -1162.5126105216332,
+        "whitenedResidual": -0.14531407631520415,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-350",
+        "observable": "cylinder_pressure_pa",
+        "measured": 2570329.888884068,
+        "predicted": 2569132.240338157,
+        "residual": -1197.64854591107,
+        "whitenedResidual": -0.14970606823888374,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-358",
+        "observable": "cylinder_pressure_pa",
+        "measured": 5256668.605153299,
+        "predicted": 5257822.342056383,
+        "residual": 1153.736903084442,
+        "whitenedResidual": 0.14421711288555525,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-365",
+        "observable": "cylinder_pressure_pa",
+        "measured": 7504122.152535001,
+        "predicted": 7503727.28781012,
+        "residual": -394.8647248810157,
+        "whitenedResidual": -0.04935809061012696,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-374",
+        "observable": "cylinder_pressure_pa",
+        "measured": 7311096.346179374,
+        "predicted": 7307882.034646647,
+        "residual": -3214.3115327265114,
+        "whitenedResidual": -0.4017889415908139,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-385",
+        "observable": "cylinder_pressure_pa",
+        "measured": 5101970.38381625,
+        "predicted": 5105272.067617507,
+        "residual": 3301.6838012570515,
+        "whitenedResidual": 0.41271047515713144,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-400",
+        "observable": "cylinder_pressure_pa",
+        "measured": 2922787.683752698,
+        "predicted": 2924250.2454420966,
+        "residual": 1462.5616893987171,
+        "whitenedResidual": 0.18282021117483965,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "cylinder_pressure_pa-3000-430",
+        "observable": "cylinder_pressure_pa",
+        "measured": 1183565.8831448809,
+        "predicted": 1186279.7285924705,
+        "residual": 2713.8454475896433,
+        "whitenedResidual": 0.3392306809487054,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {
+      "NonConverged": 3
+    },
+    "failedEvaluations": [
+      {
+        "state": "NonConverged",
+        "parameterVector": {
+          "advance": 23.95876960754393,
+          "duration": 0.0021965545988082875
+        },
+        "run": {
+          "conditionId": "c4-3000",
+          "rpm": 3000,
+          "state": "NonConverged",
+          "modelId": "four-stroke-0d-air-v1",
+          "revision": "four-stroke-0d-air-v1-solver-v1",
+          "periodicError": null,
+          "workAttempts": null,
+          "elapsedMilliseconds": 434.9339,
+          "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 1,444E-006).",
+          "observables": {}
+        },
+        "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 1,444E-006).",
+        "completedRuns": [
+          {
+            "conditionId": "c4-3000",
+            "rpm": 3000,
+            "state": "NonConverged",
+            "modelId": "four-stroke-0d-air-v1",
+            "revision": "four-stroke-0d-air-v1-solver-v1",
+            "periodicError": null,
+            "workAttempts": null,
+            "elapsedMilliseconds": 434.9339,
+            "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 1,444E-006).",
+            "observables": {}
+          }
+        ]
+      },
+      {
+        "state": "NonConverged",
+        "parameterVector": {
+          "advance": 23.87742542683958,
+          "duration": 0.0023168255963609895
+        },
+        "run": {
+          "conditionId": "c4-3000",
+          "rpm": 3000,
+          "state": "NonConverged",
+          "modelId": "four-stroke-0d-air-v1",
+          "revision": "four-stroke-0d-air-v1-solver-v1",
+          "periodicError": null,
+          "workAttempts": null,
+          "elapsedMilliseconds": 440.6612,
+          "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+          "observables": {}
+        },
+        "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+        "completedRuns": [
+          {
+            "conditionId": "c4-3000",
+            "rpm": 3000,
+            "state": "NonConverged",
+            "modelId": "four-stroke-0d-air-v1",
+            "revision": "four-stroke-0d-air-v1-solver-v1",
+            "periodicError": null,
+            "workAttempts": null,
+            "elapsedMilliseconds": 440.6612,
+            "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+            "observables": {}
+          }
+        ]
+      },
+      {
+        "state": "NonConverged",
+        "parameterVector": {
+          "advance": 24.080858654378645,
+          "duration": 0.0022098264851854524
+        },
+        "run": {
+          "conditionId": "c4-3000",
+          "rpm": 3000,
+          "state": "NonConverged",
+          "modelId": "four-stroke-0d-air-v1",
+          "revision": "four-stroke-0d-air-v1-solver-v1",
+          "periodicError": null,
+          "workAttempts": null,
+          "elapsedMilliseconds": 433.1092,
+          "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,123E-006).",
+          "observables": {}
+        },
+        "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,123E-006).",
+        "completedRuns": [
+          {
+            "conditionId": "c4-3000",
+            "rpm": 3000,
+            "state": "NonConverged",
+            "modelId": "four-stroke-0d-air-v1",
+            "revision": "four-stroke-0d-air-v1-solver-v1",
+            "periodicError": null,
+            "workAttempts": null,
+            "elapsedMilliseconds": 433.1092,
+            "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,123E-006).",
+            "observables": {}
+          }
+        ]
+      }
+    ],
+    "inputSha256": "40DF37D5EE1F6EDEEF6DD3D20EC9C0C4C782DB8EEA208811562071A30546AA1D",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "simplex",
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "c4-3000",
+      "rpm": 3000,
+      "state": "Periodic",
+      "modelId": "four-stroke-0d-air-v1",
+      "revision": "four-stroke-0d-air-v1-solver-v1",
+      "periodicError": 4.183966243387596E-09,
+      "workAttempts": 8809,
+      "elapsedMilliseconds": 48.2512,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 11359.509686187226,
+        "brake_power_w": 9631.76895652872,
+        "indicated_torque_nm": 36.158442353139236,
+        "brake_torque_nm": 30.65887280301225,
+        "pumping_work_j": -17.8073360744199,
+        "wall_heat_j": 221.75140649004538,
+        "fuel_mass_kg": 2.5875678639881364E-05,
+        "peak_pressure_pa": 7830258.073578031,
+        "peak_temperature_k": 3123.556761771725,
+        "volumetric_efficiency": 0.872333516832476,
+        "mass_residual_kg": 1.0842021724855044E-19,
+        "energy_residual_j": 5.115907697472721E-13,
+        "heat_released_j": 1057.0208782154186,
+        "gross_work_j": 472.1877235219089,
+        "friction_work_j": 69.10962918634021,
+        "net_work_j": 454.380387447489
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\C4-simplex-result.json.calibrated.json",
+  "solverEvaluations": 215,
+  "evaluationCacheKey": "6BBAE9545201768189FD16D0882B10D1B53D86900E53B01ACE5D92F091C07DA8",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null
+}

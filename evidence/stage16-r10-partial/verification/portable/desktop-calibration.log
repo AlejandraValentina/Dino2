@@ -1,0 +1,3 @@
+PASS Desktop continuation persisted 69 evaluations and 43 solver runs.
+PASS Desktop refinement executed the solver and wrote the error budget.
+PASS Desktop installation persisted 4 Cd nodes, full coverage and nodal covariance.

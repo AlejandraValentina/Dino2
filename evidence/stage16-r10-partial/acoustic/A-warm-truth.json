@@ -1,0 +1,42 @@
+{
+  "name": "synthetic-radiating-2t",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "DBFB3D66EA65BB9DE5D0A3A661C44DF672848F7F571D06865F427930D1F803D4",
+  "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "correction": 0.7716
+  },
+  "solverPredictions": {
+    "A-4-imag": 0.4493218959252213,
+    "A-4-real": -0.8794409679729351,
+    "A-2-imag": 0.2337294351466726,
+    "A-2-real": -0.9690613833154923
+  },
+  "solverRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+      "periodicError": 1.3379514112058272E-05,
+      "workAttempts": 358316,
+      "elapsedMilliseconds": 69589.7575,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": -14.273782659031047,
+        "shaft_power_w": -61.417159788979035,
+        "indicated_torque_nm": -0.03407614600206253,
+        "shaft_torque_nm": -0.14662266856621203,
+        "imep_pa": -17038.073001031265,
+        "bmep_pa": -73311.334283106,
+        "intake_junction_pressure_pa": 129876.42502624136,
+        "exhaust_junction_pressure_pa": 129903.16777070166
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

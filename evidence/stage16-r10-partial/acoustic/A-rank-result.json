@@ -1,0 +1,101 @@
+{
+  "name": "single-quadrature-acoustic-rank",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "DBFB3D66EA65BB9DE5D0A3A661C44DF672848F7F571D06865F427930D1F803D4",
+  "configurationModelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+  "optimization": {
+    "name": "single-quadrature-acoustic-rank",
+    "dataClass": "synthetic",
+    "evaluations": 1,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0.44140152997524823,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "correction",
+        "value": 0.8216,
+        "standardUncertainty95": null,
+        "inputClass": "estimated",
+        "status": "Indeterminate",
+        "boundaryActive": false,
+        "correlations": {}
+      },
+      {
+        "name": "loss",
+        "value": 0.5,
+        "standardUncertainty95": null,
+        "inputClass": "estimated",
+        "status": "Indeterminate",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1,
+      1.7796710977051238E-160
+    ],
+    "jointCovariance": null,
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "A-2-real",
+        "observable": "reflection_real",
+        "measured": -0.9690613833154923,
+        "predicted": -0.9677326221932807,
+        "residual": 0.0013287611222115858,
+        "whitenedResidual": 0.6643805611057929,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "0FFF6AC0BB3BBE19DCD800C6E8C83B6EFBBDD896E2DB4A5345AF308F54810E4D",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "weakDirections": [
+      {
+        "relativeSingularValue": 1.7796710977051238E-160,
+        "scaledParameterComponents": {
+          "correction": -0.5164736730326955,
+          "loss": 0.8563030684659002
+        }
+      }
+    ]
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+      "periodicError": 1.1805951514563135E-05,
+      "workAttempts": 32088,
+      "elapsedMilliseconds": 6973.898,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": -14.27377032963883,
+        "shaft_power_w": -61.41715444588766,
+        "indicated_torque_nm": -0.034076116567806784,
+        "shaft_torque_nm": -0.14662265581052097,
+        "imep_pa": -17038.05828390339,
+        "bmep_pa": -73311.32790526046,
+        "intake_junction_pressure_pa": 129876.4246724373,
+        "exhaust_junction_pressure_pa": 129903.72956393316
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\A-rank-result.json.calibrated.json",
+  "solverEvaluations": 6,
+  "evaluationCacheKey": "7B94650D0083CE2440D48770706B6103E52374E1B45E3976BA1F9A527FB49008",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 1,
+  "diagnosticSolverRuns": 4,
+  "finalSolverRuns": 1
+}

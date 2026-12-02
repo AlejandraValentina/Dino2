@@ -1,0 +1,169 @@
+{
+  "name": "ports-v4 instrumented branch phase",
+  "solverKind": "two-stroke",
+  "configurationSha256": "A93B6879E4026878DB7B2B73EC73FB58D6B3766188737143555A75BD32E86153",
+  "configurationModelId": "two-stroke-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1-cell-wall-v1-scavenging-jet-bulk-v1-jet-exhaust-access-v1",
+  "optimization": {
+    "name": "ports-v4 instrumented branch phase",
+    "dataClass": "synthetic",
+    "evaluations": 1,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "mixing_time",
+        "value": 0.00035,
+        "standardUncertainty95": 1.2442132735062436E-12,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        4.0297445594781395E-25
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "tap-a",
+        "observable": "transfer_branch_pressure_pa",
+        "measured": 147949.83121646315,
+        "predicted": 147949.83121646315,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "tap-b",
+        "observable": "transfer_branch_pressure_pa",
+        "measured": 138506.73304560687,
+        "predicted": 138506.73304560687,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "marker-fwd",
+        "observable": "transfer_branch_fresh_flow_kg_s",
+        "measured": 0.008568402923982298,
+        "predicted": 0.008568402923982298,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "marker-rev",
+        "observable": "transfer_branch_fresh_flow_kg_s",
+        "measured": -0.008568402923982298,
+        "predicted": -0.008568402923982298,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "mass",
+        "observable": "transfer_branch_mass_flow_kg_s",
+        "measured": 0.008568402923982327,
+        "predicted": 0.008568402923982327,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "wall",
+        "observable": "transfer_branch_wall_mean_temperature_k",
+        "measured": 407.6997213090277,
+        "predicted": 407.6997213090277,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "co2",
+        "observable": "cylinder_co2_mole_fraction",
+        "measured": 0.12166086149293603,
+        "predicted": 0.12166086149293603,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "B6CE4E46F71CE76A7F34D2CE49C70DCC28C8E3D2DA31C299D321010BDC99D0FB",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [
+      {
+        "parameter": "mixing_time",
+        "coarseStep": 1E-08,
+        "fineStep": 5E-09,
+        "relativeDisagreement": 8.764707423863909E-05,
+        "status": "StableAcrossPerturbationSteps"
+      }
+    ],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1-cell-wall-v1-scavenging-jet-bulk-v1-jet-exhaust-access-v1",
+      "periodicError": 8.221535849617378E-07,
+      "workAttempts": 81601,
+      "elapsedMilliseconds": 11034.8867,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 2925.949293300079,
+        "shaft_power_w": 1894.1963297335747,
+        "indicated_torque_nm": 5.588151519179346,
+        "shaft_torque_nm": 3.617648508763489,
+        "imep_pa": 281302.85393737024,
+        "bmep_pa": 182109.38743602467,
+        "cylinder_work_j": 39.051876177118764,
+        "crankcase_work_j": -3.94048465751782,
+        "wall_heat_j": 27.79735099408044,
+        "fresh_delivered_kg": 6.496647545309495E-05,
+        "fresh_trapped_kg": 3.99008808654701E-05,
+        "fresh_exhaust_out_kg": 3.0819525151052206E-05,
+        "residual_mass_kg": 1.9780017330687812E-05,
+        "fuel_mass_kg": 4.051935920097697E-06,
+        "delivery_ratio": 0.45762665354959103,
+        "trapping_efficiency": 0.5642060490454216,
+        "scavenging_efficiency": 0.6685703813358292,
+        "charging_efficiency": 0.28106352479178726,
+        "peak_pressure_pa": 3151413.5003363946,
+        "peak_temperature_k": 2468.7088485821605,
+        "fresh_marker_kg": 2.371692252312041E-19,
+        "fresh_transfer_return_kg": 0,
+        "fresh_exhaust_return_kg": 5.753930563427337E-06,
+        "fuel_burned_kg": 2.421157339414116E-06,
+        "duct_wall_heat_j": 0.06586671694407005,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\branch-result.json.calibrated.json",
+  "solverEvaluations": 6,
+  "evaluationCacheKey": "5CDB076D93B0626D8DC6A5E44F17B60213D7F910C471086401FA49CB707C09C0",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 1,
+  "diagnosticSolverRuns": 4,
+  "finalSolverRuns": 1
+}

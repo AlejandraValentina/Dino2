@@ -1,0 +1,6 @@
+evaluations=1 objective=37,9859 best=37,9859
+evaluations=2 objective=0,406653 best=0,406653
+evaluations=3 objective=37,9859 best=0,406653
+evaluations=4 objective=0 best=0
+evaluations=5 objective=0,406653 best=0
+Physical calibration complete: joint-acoustic-synthetic; solver=multi-two-stroke; class=synthetic-solver-verification-only; objective=0; evals=5; solverRuns=8

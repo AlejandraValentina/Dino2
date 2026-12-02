@@ -1,0 +1,242 @@
+{
+  "0": {
+    "cylinder_pressure_pa-3000-358": 2277929.9219169794,
+    "cylinder_pressure_pa-3000-365": 2205829.698248512,
+    "cylinder_pressure_pa-3000-330": 1080067.813470491,
+    "cylinder_pressure_pa-3000-374": 2426760.998791101,
+    "cylinder_pressure_pa-3000-430": 1341491.5702988596,
+    "cylinder_pressure_pa-3000-400": 3301872.0528543214,
+    "cylinder_pressure_pa-3000-350": 2058180.5148606005,
+    "cylinder_pressure_pa-3000-385": 4271698.756354151
+  },
+  "2": {
+    "cylinder_pressure_pa-3000-358": 2278125.1558111766,
+    "cylinder_pressure_pa-3000-365": 2211083.1897801054,
+    "cylinder_pressure_pa-3000-330": 1080136.0798975625,
+    "cylinder_pressure_pa-3000-374": 2886972.3095043954,
+    "cylinder_pressure_pa-3000-430": 1321337.4932957122,
+    "cylinder_pressure_pa-3000-400": 3255751.236791415,
+    "cylinder_pressure_pa-3000-350": 2058346.801560251,
+    "cylinder_pressure_pa-3000-385": 4666975.866045516
+  },
+  "4": {
+    "cylinder_pressure_pa-3000-358": 2278316.8944634316,
+    "cylinder_pressure_pa-3000-365": 2262064.313119157,
+    "cylinder_pressure_pa-3000-330": 1080203.1075496192,
+    "cylinder_pressure_pa-3000-374": 3469359.0719874934,
+    "cylinder_pressure_pa-3000-430": 1302046.8512234942,
+    "cylinder_pressure_pa-3000-400": 3208332.426719522,
+    "cylinder_pressure_pa-3000-350": 2058510.1036974879,
+    "cylinder_pressure_pa-3000-385": 4961625.6167895645
+  },
+  "6": {
+    "cylinder_pressure_pa-3000-358": 2278364.947668841,
+    "cylinder_pressure_pa-3000-365": 2411013.69497609,
+    "cylinder_pressure_pa-3000-330": 1080305.961272859,
+    "cylinder_pressure_pa-3000-374": 4136589.2376714465,
+    "cylinder_pressure_pa-3000-430": 1283736.6748164257,
+    "cylinder_pressure_pa-3000-400": 3163346.4575166637,
+    "cylinder_pressure_pa-3000-350": 2058594.9193207282,
+    "cylinder_pressure_pa-3000-385": 5153666.461377415
+  },
+  "8": {
+    "cylinder_pressure_pa-3000-358": 2278922.3341772542,
+    "cylinder_pressure_pa-3000-365": 2700313.7671891646,
+    "cylinder_pressure_pa-3000-330": 1080369.7444308917,
+    "cylinder_pressure_pa-3000-374": 4836694.832039491,
+    "cylinder_pressure_pa-3000-430": 1266525.0358941923,
+    "cylinder_pressure_pa-3000-400": 3121079.83865021,
+    "cylinder_pressure_pa-3000-350": 2058746.1631416632,
+    "cylinder_pressure_pa-3000-385": 5255264.13342145
+  },
+  "10": {
+    "cylinder_pressure_pa-3000-358": 2300506.843455164,
+    "cylinder_pressure_pa-3000-365": 3151800.3290328323,
+    "cylinder_pressure_pa-3000-330": 1080410.3924717829,
+    "cylinder_pressure_pa-3000-374": 5510936.585704215,
+    "cylinder_pressure_pa-3000-430": 1250527.389759521,
+    "cylinder_pressure_pa-3000-400": 3081812.24346444,
+    "cylinder_pressure_pa-3000-350": 2058929.3342130287,
+    "cylinder_pressure_pa-3000-385": 5289353.092704792
+  },
+  "12": {
+    "cylinder_pressure_pa-3000-358": 2396562.9980854243,
+    "cylinder_pressure_pa-3000-365": 3759555.738685733,
+    "cylinder_pressure_pa-3000-330": 1080455.6838582193,
+    "cylinder_pressure_pa-3000-374": 6107355.840131787,
+    "cylinder_pressure_pa-3000-430": 1235853.5201961128,
+    "cylinder_pressure_pa-3000-400": 3045809.1388424896,
+    "cylinder_pressure_pa-3000-350": 2059086.809959792,
+    "cylinder_pressure_pa-3000-385": 5280650.954960866
+  },
+  "14": {
+    "cylinder_pressure_pa-3000-358": 2616987.5545846703,
+    "cylinder_pressure_pa-3000-365": 4493727.722072774,
+    "cylinder_pressure_pa-3000-330": 1080529.47288947,
+    "cylinder_pressure_pa-3000-374": 6587498.302408439,
+    "cylinder_pressure_pa-3000-430": 1222603.8034350977,
+    "cylinder_pressure_pa-3000-400": 3013312.769750546,
+    "cylinder_pressure_pa-3000-350": 2059168.6801404255,
+    "cylinder_pressure_pa-3000-385": 5249266.515394235
+  },
+  "16": {
+    "cylinder_pressure_pa-3000-358": 2995852.33163986,
+    "cylinder_pressure_pa-3000-365": 5303088.622662609,
+    "cylinder_pressure_pa-3000-330": 1080544.9629677709,
+    "cylinder_pressure_pa-3000-374": 6936222.991553115,
+    "cylinder_pressure_pa-3000-430": 1210865.1919318447,
+    "cylinder_pressure_pa-3000-400": 2984532.4757615086,
+    "cylinder_pressure_pa-3000-350": 2059625.558961519,
+    "cylinder_pressure_pa-3000-385": 5209473.658879491
+  },
+  "18": {
+    "cylinder_pressure_pa-3000-358": 3543505.431435725,
+    "cylinder_pressure_pa-3000-365": 6123910.589870672,
+    "cylinder_pressure_pa-3000-330": 1080585.8319273936,
+    "cylinder_pressure_pa-3000-374": 7160821.808091575,
+    "cylinder_pressure_pa-3000-430": 1200708.361702973,
+    "cylinder_pressure_pa-3000-400": 2959637.8601137684,
+    "cylinder_pressure_pa-3000-350": 2079610.0529027455,
+    "cylinder_pressure_pa-3000-385": 5167095.650177866
+  },
+  "20": {
+    "cylinder_pressure_pa-3000-358": 4242631.301532377,
+    "cylinder_pressure_pa-3000-365": 6890850.344713687,
+    "cylinder_pressure_pa-3000-330": 1080620.6179370466,
+    "cylinder_pressure_pa-3000-374": 7285580.281176921,
+    "cylinder_pressure_pa-3000-430": 1192183.5399460609,
+    "cylinder_pressure_pa-3000-400": 2938748.7197038187,
+    "cylinder_pressure_pa-3000-350": 2169021.4105830416,
+    "cylinder_pressure_pa-3000-385": 5130573.187183241
+  },
+  "22": {
+    "cylinder_pressure_pa-3000-358": 5051492.549480259,
+    "cylinder_pressure_pa-3000-365": 7549670.44570817,
+    "cylinder_pressure_pa-3000-330": 1080648.942554415,
+    "cylinder_pressure_pa-3000-374": 7341675.824005843,
+    "cylinder_pressure_pa-3000-430": 1185319.0059984722,
+    "cylinder_pressure_pa-3000-400": 2921931.5016224533,
+    "cylinder_pressure_pa-3000-350": 2374692.5680797235,
+    "cylinder_pressure_pa-3000-385": 5101174.303376177
+  },
+  "24": {
+    "cylinder_pressure_pa-3000-358": 5910568.185263555,
+    "cylinder_pressure_pa-3000-365": 8068180.704303407,
+    "cylinder_pressure_pa-3000-330": 1080711.311258506,
+    "cylinder_pressure_pa-3000-374": 7358393.065910472,
+    "cylinder_pressure_pa-3000-430": 1180117.982552499,
+    "cylinder_pressure_pa-3000-400": 2909189.188287229,
+    "cylinder_pressure_pa-3000-350": 2729260.4474918135,
+    "cylinder_pressure_pa-3000-385": 5078904.879230943
+  },
+  "26": {
+    "cylinder_pressure_pa-3000-358": 6752681.139233802,
+    "cylinder_pressure_pa-3000-365": 8440764.952134397,
+    "cylinder_pressure_pa-3000-330": 1080728.0857594647,
+    "cylinder_pressure_pa-3000-374": 7357834.971153614,
+    "cylinder_pressure_pa-3000-430": 1176578.512602177,
+    "cylinder_pressure_pa-3000-400": 2900543.12069177,
+    "cylinder_pressure_pa-3000-350": 3242106.2545002983,
+    "cylinder_pressure_pa-3000-385": 5063762.894832583
+  },
+  "28": {
+    "cylinder_pressure_pa-3000-358": 7514563.944722864,
+    "cylinder_pressure_pa-3000-365": 8687488.723214611,
+    "cylinder_pressure_pa-3000-330": 1080733.59054547,
+    "cylinder_pressure_pa-3000-374": 7352453.313536106,
+    "cylinder_pressure_pa-3000-430": 1174616.9507526448,
+    "cylinder_pressure_pa-3000-400": 2895719.195268864,
+    "cylinder_pressure_pa-3000-350": 3898422.3544787113,
+    "cylinder_pressure_pa-3000-385": 5055359.134960769
+  },
+  "30": {
+    "cylinder_pressure_pa-3000-358": 8150400.823749623,
+    "cylinder_pressure_pa-3000-365": 8836871.574850278,
+    "cylinder_pressure_pa-3000-330": 1080730.392413342,
+    "cylinder_pressure_pa-3000-374": 7349898.139252947,
+    "cylinder_pressure_pa-3000-430": 1174208.7030613658,
+    "cylinder_pressure_pa-3000-400": 2894719.436050769,
+    "cylinder_pressure_pa-3000-350": 4659626.687870292,
+    "cylinder_pressure_pa-3000-385": 5053611.893247806
+  },
+  "32": {
+    "cylinder_pressure_pa-3000-358": 8640533.054302348,
+    "cylinder_pressure_pa-3000-365": 8925522.39464316,
+    "cylinder_pressure_pa-3000-330": 1080735.643938675,
+    "cylinder_pressure_pa-3000-374": 7356479.264057979,
+    "cylinder_pressure_pa-3000-430": 1175260.1675942221,
+    "cylinder_pressure_pa-3000-400": 2897294.39405017,
+    "cylinder_pressure_pa-3000-350": 5471215.617150289,
+    "cylinder_pressure_pa-3000-385": 5058112.079632852
+  },
+  "34": {
+    "cylinder_pressure_pa-3000-358": 8988779.074597772,
+    "cylinder_pressure_pa-3000-365": 8981331.281399699,
+    "cylinder_pressure_pa-3000-330": 1080708.715425602,
+    "cylinder_pressure_pa-3000-374": 7371594.439052761,
+    "cylinder_pressure_pa-3000-430": 1177674.8602014356,
+    "cylinder_pressure_pa-3000-400": 2903208.0774290264,
+    "cylinder_pressure_pa-3000-350": 6271015.641181508,
+    "cylinder_pressure_pa-3000-385": 5068447.615343966
+  },
+  "36": {
+    "cylinder_pressure_pa-3000-358": 9222274.777770292,
+    "cylinder_pressure_pa-3000-365": 9025287.798269993,
+    "cylinder_pressure_pa-3000-330": 1080912.5242207092,
+    "cylinder_pressure_pa-3000-374": 7394573.955959133,
+    "cylinder_pressure_pa-3000-430": 1181345.228862248,
+    "cylinder_pressure_pa-3000-400": 2912197.7163661346,
+    "cylinder_pressure_pa-3000-350": 7000090.688246203,
+    "cylinder_pressure_pa-3000-385": 5084160.015325274
+  },
+  "38": {
+    "cylinder_pressure_pa-3000-358": 9374809.347614182,
+    "cylinder_pressure_pa-3000-365": 9064102.692519732,
+    "cylinder_pressure_pa-3000-330": 1093622.253792509,
+    "cylinder_pressure_pa-3000-374": 7424701.571200929,
+    "cylinder_pressure_pa-3000-430": 1186156.0862788288,
+    "cylinder_pressure_pa-3000-400": 2923982.069443218,
+    "cylinder_pressure_pa-3000-350": 7614829.661502127,
+    "cylinder_pressure_pa-3000-385": 5104758.7824013345
+  },
+  "40": {
+    "cylinder_pressure_pa-3000-358": 9478700.436011529,
+    "cylinder_pressure_pa-3000-365": 9109091.385157133,
+    "cylinder_pressure_pa-3000-330": 1150888.1089862422,
+    "cylinder_pressure_pa-3000-374": 7461238.28526321,
+    "cylinder_pressure_pa-3000-430": 1191988.5034969598,
+    "cylinder_pressure_pa-3000-400": 2938270.8617646457,
+    "cylinder_pressure_pa-3000-350": 8095094.330654039,
+    "cylinder_pressure_pa-3000-385": 5129737.771107272
+  },
+  "42": {
+    "cylinder_pressure_pa-3000-358": 9558441.272991937,
+    "cylinder_pressure_pa-3000-365": 9161055.221554069,
+    "cylinder_pressure_pa-3000-330": 1282703.0393064546,
+    "cylinder_pressure_pa-3000-374": 7503435.737129942,
+    "cylinder_pressure_pa-3000-430": 1198723.1598980213,
+    "cylinder_pressure_pa-3000-400": 2954773.1153727695,
+    "cylinder_pressure_pa-3000-350": 8445227.919752715,
+    "cylinder_pressure_pa-3000-385": 5158587.417225861
+  },
+  "44": {
+    "cylinder_pressure_pa-3000-358": 9627435.737568155,
+    "cylinder_pressure_pa-3000-365": 9219108.710211094,
+    "cylinder_pressure_pa-3000-330": 1508578.456409339,
+    "cylinder_pressure_pa-3000-374": 7550576.42241452,
+    "cylinder_pressure_pa-3000-430": 1206242.324953598,
+    "cylinder_pressure_pa-3000-400": 2973201.0756993215,
+    "cylinder_pressure_pa-3000-350": 8687807.614055095,
+    "cylinder_pressure_pa-3000-385": 5190810.368888365
+  },
+  "46": {
+    "cylinder_pressure_pa-3000-358": 9694128.356545264,
+    "cylinder_pressure_pa-3000-365": 9282384.797437035,
+    "cylinder_pressure_pa-3000-330": 1834324.0823507959,
+    "cylinder_pressure_pa-3000-374": 7601954.0687735565,
+    "cylinder_pressure_pa-3000-430": 1214433.5329005297,
+    "cylinder_pressure_pa-3000-400": 2993280.432083737,
+    "cylinder_pressure_pa-3000-350": 8853513.361576863,
+    "cylinder_pressure_pa-3000-385": 5225926.002868655
+  }
+}

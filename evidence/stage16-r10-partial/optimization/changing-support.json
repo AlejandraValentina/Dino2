@@ -1,0 +1,74 @@
+{
+  "name": "variable statistical support",
+  "modelKind": "linear-feature",
+  "dataClass": "synthetic",
+  "source": "r8 rank guard",
+  "parameters": [
+    {
+      "name": "a",
+      "initial": 0,
+      "lower": 0,
+      "upper": 1
+    }
+  ],
+  "observations": [
+    {
+      "condition": "r",
+      "observable": "pressure",
+      "measured": 0,
+      "standardUncertainty": 1,
+      "features": {
+        "a": 1
+      }
+    },
+    {
+      "condition": "r",
+      "observable": "wall",
+      "measured": 0,
+      "standardUncertainty": 1,
+      "features": {
+        "a": 1
+      }
+    }
+  ],
+  "covarianceModels": [
+    {
+      "name": "rank change",
+      "observationIds": [
+        {
+          "condition": "r",
+          "observable": "pressure"
+        },
+        {
+          "condition": "r",
+          "observable": "wall"
+        }
+      ],
+      "baseCovariance": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "parameterDerivatives": {
+        "a": [
+          [
+            0,
+            -0.5
+          ],
+          [
+            -0.5,
+            0
+          ]
+        ]
+      },
+      "centers": {
+        "a": 0
+      }
+    }
+  ]
+}

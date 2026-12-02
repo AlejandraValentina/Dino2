@@ -1,0 +1,5 @@
+Synthetic solver campaign generated: synthetic-radiating-2t; solver=multi-two-stroke; observations=4; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=38,5237 best=38,5237
+evaluations=2 objective=0 best=0
+evaluations=3 objective=38,5237 best=0
+Physical calibration complete: synthetic-radiating-2t; solver=multi-two-stroke; class=synthetic-solver-verification-only; objective=0; evals=3; solverRuns=5

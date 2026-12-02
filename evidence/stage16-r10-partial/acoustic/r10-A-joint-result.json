@@ -1,0 +1,134 @@
+{
+  "name": "joint-acoustic-synthetic",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "DBFB3D66EA65BB9DE5D0A3A661C44DF672848F7F571D06865F427930D1F803D4",
+  "configurationModelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+  "optimization": {
+    "name": "joint-acoustic-synthetic",
+    "dataClass": "synthetic",
+    "evaluations": 5,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "correction",
+        "value": 0.7716,
+        "standardUncertainty95": 0.01588458237371256,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {
+          "loss": 0.11948929326935248
+        }
+      },
+      {
+        "name": "loss",
+        "value": 0.45,
+        "standardUncertainty95": 0.15442995245140484,
+        "inputClass": "estimated",
+        "status": "PartiallyIdentified",
+        "boundaryActive": false,
+        "correlations": {
+          "correction": 0.11948929326935248
+        }
+      }
+    ],
+    "singularValuesRelative": [
+      1,
+      0.10210694110707755
+    ],
+    "jointCovariance": [
+      [
+        6.568095511954908E-05,
+        7.629993862693492E-05
+      ],
+      [
+        7.629993862693492E-05,
+        0.006207988914552051
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "A-2-real",
+        "observable": "reflection_real",
+        "measured": -0.9693613786197882,
+        "predicted": -0.9693613786197882,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "A-2-imag",
+        "observable": "reflection_imag",
+        "measured": 0.23382362126812367,
+        "predicted": 0.23382362126812367,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "A-4-real",
+        "observable": "reflection_real",
+        "measured": -0.8804559223474024,
+        "predicted": -0.8804559223474024,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "A-4-imag",
+        "observable": "reflection_imag",
+        "measured": 0.45002731037772425,
+        "predicted": 0.45002731037772425,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "E95050911705003D502339DEA18DC089C69A6298A41D83AC4389ED9E7D0B7BD6",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+      "periodicError": 1.2533331670263892E-05,
+      "workAttempts": 369012,
+      "elapsedMilliseconds": 65964.0221,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": -14.273786441137975,
+        "shaft_power_w": -61.417163304848984,
+        "indicated_torque_nm": -0.034076155031177724,
+        "shaft_torque_nm": -0.14662267695973324,
+        "imep_pa": -17038.07751558886,
+        "bmep_pa": -73311.33847986661,
+        "intake_junction_pressure_pa": 129876.4253024643,
+        "exhaust_junction_pressure_pa": 129903.1535241118
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\r10-A-joint-result.json.calibrated.json",
+  "solverEvaluations": 8,
+  "evaluationCacheKey": "CABDD61BFC2EF78C02B247CF66134C78D5E1400D3957608F9906BFC95E8F823A",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 3,
+  "diagnosticSolverRuns": 4,
+  "finalSolverRuns": 1
+}

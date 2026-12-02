@@ -1,0 +1,114 @@
+{
+  "name": "synthetic-radiating-2t",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "DBFB3D66EA65BB9DE5D0A3A661C44DF672848F7F571D06865F427930D1F803D4",
+  "configurationModelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+  "optimization": {
+    "name": "synthetic-radiating-2t",
+    "dataClass": "synthetic",
+    "evaluations": 3,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "correction",
+        "value": 0.7716,
+        "standardUncertainty95": 0.01577803263899623,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        6.480276810631777E-05
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "A-2-real",
+        "observable": "reflection_real",
+        "measured": -0.9690613833154923,
+        "predicted": -0.9690613833154923,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "A-2-imag",
+        "observable": "reflection_imag",
+        "measured": 0.2337294351466726,
+        "predicted": 0.2337294351466726,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "A-4-real",
+        "observable": "reflection_real",
+        "measured": -0.8794409679729351,
+        "predicted": -0.8794409679729351,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "A-4-imag",
+        "observable": "reflection_imag",
+        "measured": 0.4493218959252213,
+        "predicted": 0.4493218959252213,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "087465EA65FAE7A1C5FA3590BCBE276E2A21A9FAF97921355E926C3F57A94D91",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+      "periodicError": 1.3379514112058272E-05,
+      "workAttempts": 358316,
+      "elapsedMilliseconds": 83728.6861,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": -14.273782659031047,
+        "shaft_power_w": -61.417159788979035,
+        "indicated_torque_nm": -0.03407614600206253,
+        "shaft_torque_nm": -0.14662266856621203,
+        "imep_pa": -17038.073001031265,
+        "bmep_pa": -73311.334283106,
+        "intake_junction_pressure_pa": 129876.42502624136,
+        "exhaust_junction_pressure_pa": 129903.16777070166
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\A-warm-result.json.calibrated.json",
+  "solverEvaluations": 5,
+  "evaluationCacheKey": "683540FF44598B2313039C5CC8F829DF68BDCD9D002540DC2C0A614B854483CB",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 2,
+  "diagnosticSolverRuns": 2,
+  "finalSolverRuns": 1
+}

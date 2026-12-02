@@ -1,0 +1,2651 @@
+{
+  "campaignPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r7\\r10-publication-boundaries\\campaign.json",
+  "configurationSha256": "40473DB5D02649451CC92C740CD1F17E74DE6B3CB341145EAE63F7835DC3B853",
+  "version": 4,
+  "campaignContractSha256": "14D600C5F3322596AC53E95961FDF92CEC7567DFE8436EB90D7393917236C9BD",
+  "observationsSha256": "7E6E07435B4CCC1921F087ACE8A47D3E2213227B625B30575DB542C81DA7952B",
+  "bindingsSha256": "6D300CC2AAB90E0551855BF0B5E44568C11D332AE233AC923938EFE13A82C919",
+  "controlsSha256": "F67A71A18B6E5216A81E152E01B1CEAD601BECBF3F7EFE0AF25BF3F007F412AF",
+  "resumeSemantics": "optimizer-continuation-capable",
+  "solverKind": "four-stroke",
+  "modelId": "four-stroke-0d-air-v1",
+  "revision": "four-stroke-0d-air-v1-solver-v1",
+  "seed": 16016,
+  "completedEvaluations": 48,
+  "bestObjective": 44.42559384808118,
+  "bestParameters": {
+    "advance": 24.38680042683958,
+    "duration": 0.00224657169011099
+  },
+  "invalidStates": {
+    "NonConverged": 1
+  },
+  "updatedUtc": "2026-12-02T15:45:42.0438072+00:00",
+  "maximumEvaluationsAtCheckpoint": 48,
+  "runtimeFingerprint": ".NET 10.0.15|Microsoft Windows 10.0.19045|X64|9e72bdfb-4a18-432e-b5e4-d9f7ecbad8c1|b9d3482e-7830-4a1a-ba85-44bc5233f325",
+  "continuationState": {
+    "search": {
+      "method": "simplex",
+      "simplex": null,
+      "covarianceReference": null,
+      "initializations": [
+        [
+          20,
+          0.002
+        ],
+        [
+          21.12060258496581,
+          0.0016154475750939212
+        ],
+        [
+          28.077425426839582,
+          0.0020830755963609903
+        ]
+      ],
+      "start": 3,
+      "startsExecuted": 3,
+      "evaluations": 48,
+      "startEvaluations": 16,
+      "reservation": 16,
+      "cursor": 0,
+      "improved": false,
+      "exhausted": true,
+      "trial": null,
+      "trialValue": "Infinity",
+      "steps": [],
+      "pending": null,
+      "bestObjective": 44.42559384808118,
+      "bestVector": [
+        24.38680042683958,
+        0.00224657169011099
+      ],
+      "modes": [
+        {
+          "objective": 121.81163048461265,
+          "parameters": [
+            23.29999999999999,
+            0.0021237499999999998
+          ]
+        },
+        {
+          "objective": 907.1183965649426,
+          "parameters": [
+            22.208102584965804,
+            0.001979392887593921
+          ]
+        },
+        {
+          "objective": 44.42559384808118,
+          "parameters": [
+            24.38680042683958,
+            0.00224657169011099
+          ]
+        }
+      ],
+      "invalidStates": {
+        "NonConverged": 1
+      },
+      "failures": [
+        {
+          "state": "NonConverged",
+          "parameterVector": {
+            "advance": 23.87742542683958,
+            "duration": 0.0023168255963609895
+          },
+          "run": {
+            "conditionId": "c4-3000",
+            "rpm": 3000,
+            "state": "NonConverged",
+            "modelId": "four-stroke-0d-air-v1",
+            "revision": "four-stroke-0d-air-v1-solver-v1",
+            "periodicError": null,
+            "workAttempts": null,
+            "elapsedMilliseconds": 726.7041,
+            "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+            "observables": {}
+          },
+          "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+          "completedRuns": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "NonConverged",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": null,
+              "workAttempts": null,
+              "elapsedMilliseconds": 726.7041,
+              "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+              "observables": {}
+            }
+          ]
+        }
+      ]
+    },
+    "evaluations": [
+      {
+        "key": "4034000000000000;3F60624DD2F1A9FC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4242631.301532377,
+            "cylinder_pressure_pa-3000-365": 6890850.344713687,
+            "cylinder_pressure_pa-3000-330": 1080620.6179370466,
+            "cylinder_pressure_pa-3000-374": 7285580.281176921,
+            "cylinder_pressure_pa-3000-430": 1192183.5399460609,
+            "cylinder_pressure_pa-3000-400": 2938748.7197038187,
+            "cylinder_pressure_pa-3000-350": 2169021.4105830416,
+            "cylinder_pressure_pa-3000-385": 5130573.187183241
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.318186825321289E-09,
+              "workAttempts": 8782,
+              "elapsedMilliseconds": 195.8955,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11466.250286187016,
+                "brake_power_w": 9752.096036828396,
+                "indicated_torque_nm": 36.49820823551047,
+                "brake_torque_nm": 31.041885795362433,
+                "pumping_work_j": -17.853813642820704,
+                "wall_heat_j": 214.88012341467504,
+                "fuel_mass_kg": 2.5877494698271232E-05,
+                "peak_pressure_pa": 7605012.709104354,
+                "peak_temperature_k": 3110.3836012753386,
+                "volumetric_efficiency": 0.8723947406799374,
+                "mass_residual_kg": -9.215718466126788E-19,
+                "energy_residual_j": 1.0231815394945443E-12,
+                "heat_released_j": 1057.0956582949837,
+                "gross_work_j": 476.50382509030135,
+                "friction_work_j": 68.56616997434483,
+                "net_work_j": 458.65001144748067
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4037333333333333;3F60624DD2F1A9FC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5565256.68937138,
+            "cylinder_pressure_pa-3000-365": 7879754.697178195,
+            "cylinder_pressure_pa-3000-330": 1080668.6060540522,
+            "cylinder_pressure_pa-3000-374": 7355078.21215646,
+            "cylinder_pressure_pa-3000-430": 1181977.8223910015,
+            "cylinder_pressure_pa-3000-400": 2913710.4475249527,
+            "cylinder_pressure_pa-3000-350": 2568295.004086561,
+            "cylinder_pressure_pa-3000-385": 5086851.4081024155
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 1.5658266599923252E-09,
+              "workAttempts": 16245,
+              "elapsedMilliseconds": 241.3915,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11344.749207504497,
+                "brake_power_w": 9601.667098077245,
+                "indicated_torque_nm": 36.11145829024406,
+                "brake_torque_nm": 30.563055611636155,
+                "pumping_work_j": -17.773322475334076,
+                "wall_heat_j": 224.24317417917814,
+                "fuel_mass_kg": 2.587433907956696E-05,
+                "peak_pressure_pa": 8084597.284416174,
+                "peak_temperature_k": 3164.154075806611,
+                "volumetric_efficiency": 0.8722883569208718,
+                "mass_residual_kg": -4.336808689942018E-19,
+                "energy_residual_j": -6.252776074688882E-13,
+                "heat_released_j": 1056.9667512938695,
+                "gross_work_j": 471.56329077551396,
+                "friction_work_j": 69.72328437709011,
+                "net_work_j": 453.7899683001799
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4034000000000000;3F622FAD6CB53501",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 3790559.904589256,
+            "cylinder_pressure_pa-3000-365": 6144381.886887824,
+            "cylinder_pressure_pa-3000-330": 1080580.5612491507,
+            "cylinder_pressure_pa-3000-374": 7062351.379526784,
+            "cylinder_pressure_pa-3000-430": 1202015.0320255645,
+            "cylinder_pressure_pa-3000-400": 2962849.9726586477,
+            "cylinder_pressure_pa-3000-350": 2139776.6246482115,
+            "cylinder_pressure_pa-3000-385": 5171750.839796163
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.473084343580898E-09,
+              "workAttempts": 8796,
+              "elapsedMilliseconds": 103.1254,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11473.13338661157,
+                "brake_power_w": 9785.6482328991,
+                "indicated_torque_nm": 36.52011782463778,
+                "brake_torque_nm": 31.148685752487246,
+                "pumping_work_j": -17.9313146269027,
+                "wall_heat_j": 210.25242683041807,
+                "fuel_mass_kg": 2.5880484341779607E-05,
+                "peak_pressure_pa": 7162875.375784017,
+                "peak_temperature_k": 3050.424661676515,
+                "volumetric_efficiency": 0.872495529002131,
+                "mass_residual_kg": 3.7947076036992655E-19,
+                "energy_residual_j": -7.389644451905042E-13,
+                "heat_released_j": 1057.2177852908403,
+                "gross_work_j": 476.8566500913655,
+                "friction_work_j": 67.49940614849885,
+                "net_work_j": 458.9253354644628
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4037333333333334;3F5D29DC725C3DEE",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 6397985.447195764,
+            "cylinder_pressure_pa-3000-365": 8443080.68499745,
+            "cylinder_pressure_pa-3000-330": 1080732.4842711643,
+            "cylinder_pressure_pa-3000-374": 7360966.560229754,
+            "cylinder_pressure_pa-3000-430": 1176130.146914525,
+            "cylinder_pressure_pa-3000-400": 2899442.8376552346,
+            "cylinder_pressure_pa-3000-350": 2765009.996116596,
+            "cylinder_pressure_pa-3000-385": 5061841.983889007
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 3.976148110443779E-09,
+              "workAttempts": 8829,
+              "elapsedMilliseconds": 119.9321,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11266.42907754311,
+                "brake_power_w": 9499.86890614917,
+                "indicated_torque_nm": 35.86215757370497,
+                "brake_torque_nm": 30.23902190277274,
+                "pumping_work_j": -17.726761704746878,
+                "wall_heat_j": 229.97215483127076,
+                "fuel_mass_kg": 2.5872490305484248E-05,
+                "peak_pressure_pa": 8473831.619438685,
+                "peak_temperature_k": 3222.8575658315194,
+                "volumetric_efficiency": 0.872226030145994,
+                "mass_residual_kg": 2.168404344971009E-19,
+                "energy_residual_j": 6.821210263296962E-13,
+                "heat_released_j": 1056.8905207448036,
+                "gross_work_j": 468.38392480647127,
+                "friction_work_j": 70.66240685575761,
+                "net_work_j": 450.6571631017244
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4036666666666667;3F5EF73C0C1FC8F3",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5595683.488758589,
+            "cylinder_pressure_pa-3000-365": 7997002.387198438,
+            "cylinder_pressure_pa-3000-330": 1080713.5149756283,
+            "cylinder_pressure_pa-3000-374": 7365424.218975826,
+            "cylinder_pressure_pa-3000-430": 1180704.2099196268,
+            "cylinder_pressure_pa-3000-400": 2910633.041104691,
+            "cylinder_pressure_pa-3000-350": 2497622.593181554,
+            "cylinder_pressure_pa-3000-385": 5081416.152034336
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.085324732441638E-09,
+              "workAttempts": 8805,
+              "elapsedMilliseconds": 102.4163,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11352.24112965984,
+                "brake_power_w": 9603.704529523578,
+                "indicated_torque_nm": 36.135305819129705,
+                "brake_torque_nm": 30.56954095735405,
+                "pumping_work_j": -17.763039792556317,
+                "wall_heat_j": 224.51749987288244,
+                "fuel_mass_kg": 2.587393215712937E-05,
+                "peak_pressure_pa": 8175025.3217482185,
+                "peak_temperature_k": 3180.091006766191,
+                "volumetric_efficiency": 0.8722746385529017,
+                "mass_residual_kg": 2.168404344971009E-19,
+                "energy_residual_j": -1.8189894035458565E-12,
+                "heat_released_j": 1056.9501285258193,
+                "gross_work_j": 471.85268497894987,
+                "friction_work_j": 69.94146400545048,
+                "net_work_j": 454.08964518639357
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403999999999999A;3F5EF73C0C1FC8F4",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 7012009.227815953,
+            "cylinder_pressure_pa-3000-365": 8583323.662346115,
+            "cylinder_pressure_pa-3000-330": 1080735.02893374,
+            "cylinder_pressure_pa-3000-374": 7354338.796722964,
+            "cylinder_pressure_pa-3000-430": 1174932.435446491,
+            "cylinder_pressure_pa-3000-400": 2896508.0785016743,
+            "cylinder_pressure_pa-3000-350": 3299204.5334479907,
+            "cylinder_pressure_pa-3000-385": 5056716.169586919
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 3.919860214711275E-09,
+              "workAttempts": 8799,
+              "elapsedMilliseconds": 122.8284,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11151.686646651733,
+                "brake_power_w": 9378.394215314891,
+                "indicated_torque_nm": 35.496921072530114,
+                "brake_torque_nm": 29.85235595263604,
+                "pumping_work_j": -17.71728105307488,
+                "wall_heat_j": 235.09064687672742,
+                "fuel_mass_kg": 2.5872111812736704E-05,
+                "peak_pressure_pa": 8585443.332781635,
+                "peak_temperature_k": 3235.9562242138904,
+                "volumetric_efficiency": 0.8722132702136206,
+                "mass_residual_kg": -4.336808689942018E-19,
+                "energy_residual_j": -8.526512829121202E-13,
+                "heat_released_j": 1056.875767443685,
+                "gross_work_j": 463.7847469191442,
+                "friction_work_j": 70.93169725347367,
+                "net_work_j": 446.0674658660693
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4035666666666666;3F6028A1DFB9389C",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4881291.984129997,
+            "cylinder_pressure_pa-3000-365": 7458528.191372384,
+            "cylinder_pressure_pa-3000-330": 1080645.2490135531,
+            "cylinder_pressure_pa-3000-374": 7341089.446277102,
+            "cylinder_pressure_pa-3000-430": 1186215.699755806,
+            "cylinder_pressure_pa-3000-400": 2924136.953072896,
+            "cylinder_pressure_pa-3000-350": 2307597.461963469,
+            "cylinder_pressure_pa-3000-385": 5105016.050889191
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.2020637904554556E-09,
+              "workAttempts": 8798,
+              "elapsedMilliseconds": 89.4774,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11417.405290924899,
+                "brake_power_w": 9687.008817211165,
+                "indicated_torque_nm": 36.34272978668514,
+                "brake_torque_nm": 30.834706740678623,
+                "pumping_work_j": -17.806619213655978,
+                "wall_heat_j": 219.47626786028445,
+                "fuel_mass_kg": 2.5875650498638308E-05,
+                "peak_pressure_pa": 7874286.697950609,
+                "peak_temperature_k": 3140.987680816099,
+                "volumetric_efficiency": 0.872332568121145,
+                "mass_residual_kg": 3.7947076036992655E-19,
+                "energy_residual_j": 5.115907697472721E-13,
+                "heat_released_j": 1057.0203227913883,
+                "gross_work_j": 474.5028308506519,
+                "friction_work_j": 69.21585894854941,
+                "net_work_j": 456.69621163699594
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4036333333333331;3F610F51AC9AFE1E",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4889946.424772381,
+            "cylinder_pressure_pa-3000-365": 7345869.363355246,
+            "cylinder_pressure_pa-3000-330": 1080639.414645733,
+            "cylinder_pressure_pa-3000-374": 7313808.709596724,
+            "cylinder_pressure_pa-3000-430": 1187633.638030601,
+            "cylinder_pressure_pa-3000-400": 2927622.2304081717,
+            "cylinder_pressure_pa-3000-350": 2365200.857205516,
+            "cylinder_pressure_pa-3000-385": 5111093.924830506
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 6.168112560070665E-07,
+              "workAttempts": 8827,
+              "elapsedMilliseconds": 63.4131,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11407.863483172268,
+                "brake_power_w": 9682.938979749657,
+                "indicated_torque_nm": 36.312357269287865,
+                "brake_torque_nm": 30.821752045687038,
+                "pumping_work_j": -17.817771052636665,
+                "wall_heat_j": 219.23409055428604,
+                "fuel_mass_kg": 2.58760876297091E-05,
+                "peak_pressure_pa": 7783568.872920974,
+                "peak_temperature_k": 3124.4251827421895,
+                "volumetric_efficiency": 0.8723473048973126,
+                "mass_residual_kg": -1.6263032587282567E-19,
+                "energy_residual_j": -6.252776074688882E-13,
+                "heat_released_j": 1057.0381795868523,
+                "gross_work_j": 474.1323103795274,
+                "friction_work_j": 68.99698013690443,
+                "net_work_j": 456.3145393268907
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4036199999999996;3F61D92B7FE08AF1",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4594962.829864716,
+            "cylinder_pressure_pa-3000-365": 7002728.4244595505,
+            "cylinder_pressure_pa-3000-330": 1080622.902338933,
+            "cylinder_pressure_pa-3000-374": 7252036.930895364,
+            "cylinder_pressure_pa-3000-430": 1191638.6816616962,
+            "cylinder_pressure_pa-3000-400": 2937432.299732279,
+            "cylinder_pressure_pa-3000-350": 2316655.808545824,
+            "cylinder_pressure_pa-3000-385": 5128246.9926193105
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.296655964320611E-09,
+              "workAttempts": 8818,
+              "elapsedMilliseconds": 79.2641,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11425.73930660265,
+                "brake_power_w": 9712.97218914321,
+                "indicated_torque_nm": 36.36925778250353,
+                "brake_torque_nm": 30.91735072032499,
+                "pumping_work_j": -17.849421620528954,
+                "wall_heat_j": 216.74566869762683,
+                "fuel_mass_kg": 2.587732380658317E-05,
+                "peak_pressure_pa": 7582015.948846579,
+                "peak_temperature_k": 3096.4081056704113,
+                "volumetric_efficiency": 0.8723889794958803,
+                "mass_residual_kg": -4.336808689942018E-19,
+                "energy_residual_j": -2.8421709430404007E-13,
+                "heat_released_j": 1057.0876288589523,
+                "gross_work_j": 474.878993884635,
+                "friction_work_j": 68.5106846983777,
+                "net_work_j": 457.02957226410604
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4034666666666665;3F60D5A5B9628CBE",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4262376.541027857,
+            "cylinder_pressure_pa-3000-365": 6842094.572260278,
+            "cylinder_pressure_pa-3000-330": 1080617.585803975,
+            "cylinder_pressure_pa-3000-374": 7264109.899884902,
+            "cylinder_pressure_pa-3000-430": 1192902.4811504611,
+            "cylinder_pressure_pa-3000-400": 2940477.412710107,
+            "cylinder_pressure_pa-3000-350": 2188193.5412401515,
+            "cylinder_pressure_pa-3000-385": 5133637.684287934
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.3287943670799306E-09,
+              "workAttempts": 8788,
+              "elapsedMilliseconds": 80.4419,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11460.849910856881,
+                "brake_power_w": 9749.587321904773,
+                "indicated_torque_nm": 36.48101830694361,
+                "brake_torque_nm": 31.033900307744368,
+                "pumping_work_j": -17.859647985702395,
+                "wall_heat_j": 214.7690669820202,
+                "fuel_mass_kg": 2.5877721477357732E-05,
+                "peak_pressure_pa": 7557072.912496081,
+                "peak_temperature_k": 3101.9376494676712,
+                "volumetric_efficiency": 0.8724023859672677,
+                "mass_residual_kg": -8.131516293641283E-19,
+                "energy_residual_j": -1.9895196601282805E-12,
+                "heat_released_j": 1057.1049222832908,
+                "gross_work_j": 476.2936444199776,
+                "friction_work_j": 68.45050355808436,
+                "net_work_j": 458.43399643427523
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4036800000000000;3F607F23CC8DE2AC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5220220.866984847,
+            "cylinder_pressure_pa-3000-365": 7650051.473820455,
+            "cylinder_pressure_pa-3000-330": 1080693.0101475385,
+            "cylinder_pressure_pa-3000-374": 7344774.544920156,
+            "cylinder_pressure_pa-3000-430": 1184327.8480242249,
+            "cylinder_pressure_pa-3000-400": 2919524.5825357325,
+            "cylinder_pressure_pa-3000-350": 2441015.341392449,
+            "cylinder_pressure_pa-3000-385": 5096938.469620615
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 2.425640661928229E-07,
+              "workAttempts": 10334,
+              "elapsedMilliseconds": 80.7398,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11381.20999856322,
+                "brake_power_w": 9645.698756887607,
+                "indicated_torque_nm": 36.227516592764786,
+                "brake_torque_nm": 30.703212734680257,
+                "pumping_work_j": -17.791633196947437,
+                "wall_heat_j": 221.75981086497833,
+                "fuel_mass_kg": 2.5875061369996902E-05,
+                "peak_pressure_pa": 7959082.594190268,
+                "peak_temperature_k": 3148.3837586008967,
+                "volumetric_efficiency": 0.8723127071286363,
+                "mass_residual_kg": -8.673617379884035E-19,
+                "energy_residual_j": 3.410605131648481E-13,
+                "heat_released_j": 1056.9941830453477,
+                "gross_work_j": 473.0400331394762,
+                "friction_work_j": 69.42044966702447,
+                "net_work_j": 455.24839994252875
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40374CCCCCCCCCCA;3F6165D3996FA82E",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5211333.890514256,
+            "cylinder_pressure_pa-3000-365": 7539787.330916014,
+            "cylinder_pressure_pa-3000-330": 1080647.3301336477,
+            "cylinder_pressure_pa-3000-374": 7322861.25729279,
+            "cylinder_pressure_pa-3000-430": 1185703.8459525341,
+            "cylinder_pressure_pa-3000-400": 2922867.426540319,
+            "cylinder_pressure_pa-3000-350": 2504575.4250364606,
+            "cylinder_pressure_pa-3000-385": 5102817.394778157
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.180191128192442E-09,
+              "workAttempts": 8823,
+              "elapsedMilliseconds": 66.511,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11372.029720897985,
+                "brake_power_w": 9641.866265327466,
+                "indicated_torque_nm": 36.19829486137722,
+                "brake_torque_nm": 30.69101353515717,
+                "pumping_work_j": -17.80264805370116,
+                "wall_heat_j": 221.51233721836695,
+                "fuel_mass_kg": 2.5875494534456865E-05,
+                "peak_pressure_pa": 7870423.574062786,
+                "peak_temperature_k": 3132.204340862079,
+                "volumetric_efficiency": 0.8723273101804823,
+                "mass_residual_kg": 2.710505431213761E-19,
+                "energy_residual_j": 1.1368683772161603E-13,
+                "heat_released_j": 1057.0129304584652,
+                "gross_work_j": 472.6838368896205,
+                "friction_work_j": 69.20653822282073,
+                "net_work_j": 454.8811888359194
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40383FFFFFFFFFFC;3F62046C764ADFF7",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5361870.708408566,
+            "cylinder_pressure_pa-3000-365": 7574274.306670754,
+            "cylinder_pressure_pa-3000-330": 1080647.9805514386,
+            "cylinder_pressure_pa-3000-374": 7313933.650594469,
+            "cylinder_pressure_pa-3000-430": 1185560.515914261,
+            "cylinder_pressure_pa-3000-400": 2922538.652613637,
+            "cylinder_pressure_pa-3000-350": 2615155.7156925113,
+            "cylinder_pressure_pa-3000-385": 5102214.971728061
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.140672172523142E-09,
+              "workAttempts": 8827,
+              "elapsedMilliseconds": 76.652,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11347.645366917213,
+                "brake_power_w": 9617.563481656185,
+                "indicated_torque_nm": 36.120677051974376,
+                "brake_torque_nm": 30.613655372113616,
+                "pumping_work_j": -17.801407463443546,
+                "wall_heat_j": 222.55630996776753,
+                "fuel_mass_kg": 2.587544578626279E-05,
+                "peak_pressure_pa": 7869071.249274789,
+                "peak_temperature_k": 3128.3104983985063,
+                "volumetric_efficiency": 0.8723256667575534,
+                "mass_residual_kg": 3.7947076036992655E-19,
+                "energy_residual_j": -1.5347723092418164E-12,
+                "heat_released_j": 1057.0101721421804,
+                "gross_work_j": 471.70722214013205,
+                "friction_work_j": 69.20327541044115,
+                "net_work_j": 453.9058146766885
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4037999999999999;3F60D5A5B9628CBC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5551399.501320674,
+            "cylinder_pressure_pa-3000-365": 7822977.732152899,
+            "cylinder_pressure_pa-3000-330": 1080705.6224483077,
+            "cylinder_pressure_pa-3000-374": 7347959.797355303,
+            "cylinder_pressure_pa-3000-430": 1182669.0122928421,
+            "cylinder_pressure_pa-3000-400": 2915442.8940769187,
+            "cylinder_pressure_pa-3000-350": 2602545.020139058,
+            "cylinder_pressure_pa-3000-385": 5089828.800964385
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.586633807231771E-09,
+              "workAttempts": 8850,
+              "elapsedMilliseconds": 63.0566,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11340.662287705827,
+                "brake_power_w": 9600.15532016314,
+                "indicated_torque_nm": 36.09844922048448,
+                "brake_torque_nm": 30.558243473078416,
+                "pumping_work_j": -17.778600779051423,
+                "wall_heat_j": 224.111079507694,
+                "fuel_mass_kg": 2.5874547485872925E-05,
+                "peak_pressure_pa": 8041904.934406604,
+                "peak_temperature_k": 3156.362291566651,
+                "volumetric_efficiency": 0.872295382816051,
+                "mass_residual_kg": -5.421010862427522E-19,
+                "energy_residual_j": 6.821210263296962E-13,
+                "heat_released_j": 1056.9744585653243,
+                "gross_work_j": 471.40509228728445,
+                "friction_work_j": 69.62027870170742,
+                "net_work_j": 453.626491508233
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40373FFFFFFFFFFF;3F60E410B630A914",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5382572.237392311,
+            "cylinder_pressure_pa-3000-365": 7711737.671475104,
+            "cylinder_pressure_pa-3000-330": 1080680.321472962,
+            "cylinder_pressure_pa-3000-374": 7342211.1501169605,
+            "cylinder_pressure_pa-3000-430": 1183815.8957335248,
+            "cylinder_pressure_pa-3000-400": 2918270.342103482,
+            "cylinder_pressure_pa-3000-350": 2534285.7376734694,
+            "cylinder_pressure_pa-3000-385": 5094746.420022528
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.142265300943274E-09,
+              "workAttempts": 8827,
+              "elapsedMilliseconds": 68.6406,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11359.325887051815,
+                "brake_power_w": 9622.657577532345,
+                "indicated_torque_nm": 36.1578573023205,
+                "brake_torque_nm": 30.629870382899117,
+                "pumping_work_j": -17.787585029932195,
+                "wall_heat_j": 222.86345658954045,
+                "fuel_mass_kg": 2.5874901838509497E-05,
+                "peak_pressure_pa": 7978265.205319704,
+                "peak_temperature_k": 3148.345834973817,
+                "volumetric_efficiency": 0.8723073289252126,
+                "mass_residual_kg": -1.1926223897340549E-18,
+                "energy_residual_j": 9.663381206337363E-13,
+                "heat_released_j": 1056.989740017318,
+                "gross_work_j": 472.16062051200475,
+                "friction_work_j": 69.46673238077877,
+                "net_work_j": 454.37303548207257
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40368CCCCCCCCCCB;3F6100E6AFCCE1C6",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5051298.108590891,
+            "cylinder_pressure_pa-3000-365": 7471288.455830573,
+            "cylinder_pressure_pa-3000-330": 1080644.9616322727,
+            "cylinder_pressure_pa-3000-374": 7324845.613521276,
+            "cylinder_pressure_pa-3000-430": 1186291.7074913306,
+            "cylinder_pressure_pa-3000-400": 2924334.017796717,
+            "cylinder_pressure_pa-3000-350": 2416497.001236746,
+            "cylinder_pressure_pa-3000-385": 5105346.802417667
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.19579819115661E-09,
+              "workAttempts": 8774,
+              "elapsedMilliseconds": 65.5928,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11392.923496960728,
+                "brake_power_w": 9664.00858258564,
+                "indicated_torque_nm": 36.264801816182036,
+                "brake_torque_nm": 30.761494720020114,
+                "pumping_work_j": -17.807167790608194,
+                "wall_heat_j": 220.42485980015803,
+                "fuel_mass_kg": 2.5875672034044884E-05,
+                "peak_pressure_pa": 7849724.4591766745,
+                "peak_temperature_k": 3132.4122212347943,
+                "volumetric_efficiency": 0.8723332941332901,
+                "mass_residual_kg": 0,
+                "energy_residual_j": -1.1937117960769683E-12,
+                "heat_released_j": 1057.021202484245,
+                "gross_work_j": 473.52410766903733,
+                "friction_work_j": 69.15659657500349,
+                "net_work_j": 455.7169398784291
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40351EDFCF9E3DC0;3F5A77ADA0383638",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 6071519.677535927,
+            "cylinder_pressure_pa-3000-365": 8449612.555355718,
+            "cylinder_pressure_pa-3000-330": 1080732.5961045928,
+            "cylinder_pressure_pa-3000-374": 7361744.689493934,
+            "cylinder_pressure_pa-3000-430": 1176110.152852191,
+            "cylinder_pressure_pa-3000-400": 2899385.1048758975,
+            "cylinder_pressure_pa-3000-350": 2445540.5531372093,
+            "cylinder_pressure_pa-3000-385": 5061752.233581922
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 3.9939652106892495E-09,
+              "workAttempts": 8804,
+              "elapsedMilliseconds": 63.0676,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11326.922220860512,
+                "brake_power_w": 9559.235717008147,
+                "indicated_torque_nm": 36.05471322934759,
+                "brake_torque_nm": 30.4279923308489,
+                "pumping_work_j": -17.72664562357514,
+                "wall_heat_j": 227.5596043736243,
+                "fuel_mass_kg": 2.5872485675241258E-05,
+                "peak_pressure_pa": 8492504.679680666,
+                "peak_temperature_k": 3231.404897923594,
+                "volumetric_efficiency": 0.8722258740489808,
+                "mass_residual_kg": 1.0842021724855044E-19,
+                "energy_residual_j": -9.663381206337363E-13,
+                "heat_released_j": 1056.8910395894077,
+                "gross_work_j": 470.8035344579956,
+                "friction_work_j": 70.70746015409456,
+                "net_work_j": 453.07688883442046
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4038521302D170F3;3F5A77ADA0383638",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 7620112.037785505,
+            "cylinder_pressure_pa-3000-365": 8817846.814407878,
+            "cylinder_pressure_pa-3000-330": 1080720.8542449565,
+            "cylinder_pressure_pa-3000-374": 7334225.965873821,
+            "cylinder_pressure_pa-3000-430": 1171716.6122474347,
+            "cylinder_pressure_pa-3000-400": 2888629.8116657664,
+            "cylinder_pressure_pa-3000-350": 3373892.5225993735,
+            "cylinder_pressure_pa-3000-385": 5042950.754160604
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 3.8189349173972205E-09,
+              "workAttempts": 8806,
+              "elapsedMilliseconds": 73.8852,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11101.708063081262,
+                "brake_power_w": 9312.470688374236,
+                "indicated_torque_nm": 35.33783430005068,
+                "brake_torque_nm": 29.642514849062902,
+                "pumping_work_j": -17.691809353210292,
+                "wall_heat_j": 238.50749063028346,
+                "fuel_mass_kg": 2.587109147681829E-05,
+                "peak_pressure_pa": 8849788.807228018,
+                "peak_temperature_k": 3282.9712550686945,
+                "volumetric_efficiency": 0.8721788721507738,
+                "mass_residual_kg": 4.87890977618477E-19,
+                "energy_residual_j": 1.1368683772161603E-12,
+                "heat_released_j": 1056.8340867060174,
+                "gross_work_j": 461.76013187646083,
+                "friction_work_j": 71.56949498828106,
+                "net_work_j": 444.0683225232505
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40351EDFCF9E3DC0;3F5E126CD3BF4C41",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5199042.025611207,
+            "cylinder_pressure_pa-3000-365": 7823696.76287303,
+            "cylinder_pressure_pa-3000-330": 1080700.2024229234,
+            "cylinder_pressure_pa-3000-374": 7369084.755789758,
+            "cylinder_pressure_pa-3000-430": 1182403.398047878,
+            "cylinder_pressure_pa-3000-400": 2914806.314691769,
+            "cylinder_pressure_pa-3000-350": 2327093.807104049,
+            "cylinder_pressure_pa-3000-385": 5088697.3599874545
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.128882519286512E-09,
+              "workAttempts": 8807,
+              "elapsedMilliseconds": 73.5792,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11397.978836303851,
+                "brake_power_w": 9654.23505765605,
+                "indicated_torque_nm": 36.280893461091345,
+                "brake_torque_nm": 30.73038462394059,
+                "pumping_work_j": -17.776431467653676,
+                "wall_heat_j": 221.9403781368228,
+                "fuel_mass_kg": 2.5874461874269567E-05,
+                "peak_pressure_pa": 8095566.860160148,
+                "peak_temperature_k": 3173.2700765910513,
+                "volumetric_efficiency": 0.8722924966358632,
+                "mass_residual_kg": 4.87890977618477E-19,
+                "energy_residual_j": 2.4442670110147446E-12,
+                "heat_released_j": 1056.9717673840723,
+                "gross_work_j": 473.69558491980774,
+                "friction_work_j": 69.74975114591209,
+                "net_work_j": 455.9191534521541
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4031EBAC9C6B0A8D;3F5E126CD3BF4C40",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 3828110.546211475,
+            "cylinder_pressure_pa-3000-365": 6706762.6452067355,
+            "cylinder_pressure_pa-3000-330": 1080615.017947279,
+            "cylinder_pressure_pa-3000-374": 7313325.101516867,
+            "cylinder_pressure_pa-3000-430": 1193558.3783511587,
+            "cylinder_pressure_pa-3000-400": 2942132.745510093,
+            "cylinder_pressure_pa-3000-350": 2083002.8359029698,
+            "cylinder_pressure_pa-3000-385": 5136468.85192424
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.351362787962453E-09,
+              "workAttempts": 8818,
+              "elapsedMilliseconds": 75.0269,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11502.094535330521,
+                "brake_power_w": 9787.718071818254,
+                "indicated_torque_nm": 36.61230402416259,
+                "brake_torque_nm": 31.155274254394993,
+                "pumping_work_j": -17.864593196904117,
+                "wall_heat_j": 212.841983223182,
+                "fuel_mass_kg": 2.5877913486534628E-05,
+                "peak_pressure_pa": 7608696.717539573,
+                "peak_temperature_k": 3122.3473988660203,
+                "volumetric_efficiency": 0.8724088590744228,
+                "mass_residual_kg": -1.6263032587282567E-19,
+                "energy_residual_j": 2.8421709430404007E-13,
+                "heat_released_j": 1057.112765741425,
+                "gross_work_j": 477.94837461012503,
+                "friction_work_j": 68.57505854049076,
+                "net_work_j": 460.0837814132209
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403385463604A426;3F5D2BBD06DD86BE",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4641948.201632765,
+            "cylinder_pressure_pa-3000-365": 7515729.518326618,
+            "cylinder_pressure_pa-3000-330": 1080648.5960557207,
+            "cylinder_pressure_pa-3000-374": 7371065.358976156,
+            "cylinder_pressure_pa-3000-430": 1185411.2632235799,
+            "cylinder_pressure_pa-3000-400": 2922171.7264819383,
+            "cylinder_pressure_pa-3000-350": 2171329.114321955,
+            "cylinder_pressure_pa-3000-385": 5101575.349251033
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.197914814687729E-09,
+              "workAttempts": 8801,
+              "elapsedMilliseconds": 75.4658,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11450.216328656488,
+                "brake_power_w": 9714.183663977736,
+                "indicated_torque_nm": 36.44717056354429,
+                "brake_torque_nm": 30.921206964491915,
+                "pumping_work_j": -17.80023369695225,
+                "wall_heat_j": 218.52088492768743,
+                "fuel_mass_kg": 2.5875399652898654E-05,
+                "peak_pressure_pa": 7967727.078397758,
+                "peak_temperature_k": 3162.092078993859,
+                "volumetric_efficiency": 0.8723241114870486,
+                "mass_residual_kg": 1.0842021724855044E-19,
+                "energy_residual_j": -1.1368683772161603E-12,
+                "heat_released_j": 1057.0100756139677,
+                "gross_work_j": 475.80888684321184,
+                "friction_work_j": 69.44130658715017,
+                "net_work_j": 458.0086531462596
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403385463604A426;3F60633E1D324E64",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4062200.8315595374,
+            "cylinder_pressure_pa-3000-365": 6713009.728298925,
+            "cylinder_pressure_pa-3000-330": 1080612.7875502408,
+            "cylinder_pressure_pa-3000-374": 7262477.141778869,
+            "cylinder_pressure_pa-3000-430": 1194071.4768203995,
+            "cylinder_pressure_pa-3000-400": 2943338.27345927,
+            "cylinder_pressure_pa-3000-350": 2138597.2042909362,
+            "cylinder_pressure_pa-3000-385": 5138643.544183148
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.353078669662888E-09,
+              "workAttempts": 8800,
+              "elapsedMilliseconds": 68.6632,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11477.839074265261,
+                "brake_power_w": 9768.413223910648,
+                "indicated_torque_nm": 36.535096493652404,
+                "brake_torque_nm": 31.09382501499234,
+                "pumping_work_j": -17.868892250412813,
+                "wall_heat_j": 213.56895458119254,
+                "fuel_mass_kg": 2.5878080313889357E-05,
+                "peak_pressure_pa": 7526622.284687829,
+                "peak_temperature_k": 3102.590737829315,
+                "volumetric_efficiency": 0.8724144832396894,
+                "mass_residual_kg": -5.963111948670274E-19,
+                "energy_residual_j": 0,
+                "heat_released_j": 1057.1174494918891,
+                "gross_work_j": 476.9824552210232,
+                "friction_work_j": 68.37703401418452,
+                "net_work_j": 459.1135629706104
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4034B8796937D75A;3F5C0B6146C34FDC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5460758.779008295,
+            "cylinder_pressure_pa-3000-365": 8103057.047486271,
+            "cylinder_pressure_pa-3000-330": 1080697.1715182518,
+            "cylinder_pressure_pa-3000-374": 7374822.584155852,
+            "cylinder_pressure_pa-3000-430": 1179652.7942771986,
+            "cylinder_pressure_pa-3000-400": 2908069.139839976,
+            "cylinder_pressure_pa-3000-350": 2325027.9784668335,
+            "cylinder_pressure_pa-3000-385": 5076920.282443727
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.077076190566111E-09,
+              "workAttempts": 8843,
+              "elapsedMilliseconds": 63.3923,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11381.938241742271,
+                "brake_power_w": 9627.772776921342,
+                "indicated_torque_nm": 36.22983466279917,
+                "brake_torque_nm": 30.646152568252305,
+                "pumping_work_j": -17.75466289770049,
+                "wall_heat_j": 223.7965230259843,
+                "fuel_mass_kg": 2.5873600007693718E-05,
+                "peak_pressure_pa": 8268344.24243158,
+                "peak_temperature_k": 3199.8843383233966,
+                "volumetric_efficiency": 0.8722634409688944,
+                "mass_residual_kg": 7.589415207398531E-19,
+                "energy_residual_j": 1.3642420526593924E-12,
+                "heat_released_j": 1056.93606122556,
+                "gross_work_j": 473.03219256739135,
+                "friction_work_j": 70.1666185928372,
+                "net_work_j": 455.27752966969086
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4036521302D170F4;3F5CF21113A5155E",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 6032478.628190098,
+            "cylinder_pressure_pa-3000-365": 8312294.191978726,
+            "cylinder_pressure_pa-3000-330": 1080713.1955478536,
+            "cylinder_pressure_pa-3000-374": 7366119.765503445,
+            "cylinder_pressure_pa-3000-430": 1177464.6789522858,
+            "cylinder_pressure_pa-3000-400": 2902682.7446460533,
+            "cylinder_pressure_pa-3000-350": 2574089.1760004894,
+            "cylinder_pressure_pa-3000-385": 5067543.2149383295
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 1.0083456093808014E-09,
+              "workAttempts": 16214,
+              "elapsedMilliseconds": 134.1438,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11314.638233752139,
+                "brake_power_w": 9553.458986980932,
+                "indicated_torque_nm": 36.0156120839641,
+                "brake_torque_nm": 30.40960442807413,
+                "pumping_work_j": -17.7374702650312,
+                "wall_heat_j": 227.44554441036806,
+                "fuel_mass_kg": 2.587291646887007E-05,
+                "peak_pressure_pa": 8384623.207760259,
+                "peak_temperature_k": 3211.6115825005736,
+                "volumetric_efficiency": 0.872240397174209,
+                "mass_residual_kg": 7.047314121155779E-19,
+                "energy_residual_j": -2.4442670110147446E-12,
+                "heat_released_j": 1056.9064525163571,
+                "gross_work_j": 470.32299961511677,
+                "friction_work_j": 70.44716987084827,
+                "net_work_j": 452.58552935008555
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403438796937D75A;3F5D1D520A0F6A66",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4978224.319568771,
+            "cylinder_pressure_pa-3000-365": 7752258.6587409265,
+            "cylinder_pressure_pa-3000-330": 1080681.044417534,
+            "cylinder_pressure_pa-3000-374": 7374181.048420991,
+            "cylinder_pressure_pa-3000-430": 1183093.0424487598,
+            "cylinder_pressure_pa-3000-400": 2916493.3393464102,
+            "cylinder_pressure_pa-3000-350": 2238078.2329845154,
+            "cylinder_pressure_pa-3000-385": 5091647.745012983
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.148735438718041E-09,
+              "workAttempts": 8814,
+              "elapsedMilliseconds": 72.8983,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11422.356967496975,
+                "brake_power_w": 9679.785790168216,
+                "indicated_torque_nm": 36.35849146274591,
+                "brake_torque_nm": 30.811715131519193,
+                "pumping_work_j": -17.781897668939344,
+                "wall_heat_j": 220.65994977582588,
+                "fuel_mass_kg": 2.5874677594339406E-05,
+                "peak_pressure_pa": 8076126.725139118,
+                "peak_temperature_k": 3174.4508966853255,
+                "volumetric_efficiency": 0.8722997690962222,
+                "mass_residual_kg": 3.7947076036992655E-19,
+                "energy_residual_j": -6.821210263296962E-13,
+                "heat_released_j": 1056.9805795116513,
+                "gross_work_j": 474.67617636881835,
+                "friction_work_j": 69.70284709315033,
+                "net_work_j": 456.894278699879
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40349EDFCF9E3DC0;3F5F245D970B66CC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4763382.83964283,
+            "cylinder_pressure_pa-3000-365": 7453632.528339068,
+            "cylinder_pressure_pa-3000-330": 1080645.5442545237,
+            "cylinder_pressure_pa-3000-374": 7351968.955693415,
+            "cylinder_pressure_pa-3000-430": 1186151.344001444,
+            "cylinder_pressure_pa-3000-400": 2923990.6803112533,
+            "cylinder_pressure_pa-3000-350": 2244606.2065731077,
+            "cylinder_pressure_pa-3000-385": 5104746.034314544
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.2055192882295735E-09,
+              "workAttempts": 8796,
+              "elapsedMilliseconds": 68.1125,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11432.887323082059,
+                "brake_power_w": 9701.132323256934,
+                "indicated_torque_nm": 36.39201062562354,
+                "brake_torque_nm": 30.879663256698077,
+                "pumping_work_j": -17.806055684186365,
+                "wall_heat_j": 218.88850169710963,
+                "fuel_mass_kg": 2.5875628373838432E-05,
+                "peak_pressure_pa": 7896809.213153444,
+                "peak_temperature_k": 3147.5830771950964,
+                "volumetric_efficiency": 0.872331822239085,
+                "mass_residual_kg": -4.336808689942018E-19,
+                "energy_residual_j": -9.094947017729282E-13,
+                "heat_released_j": 1057.0194189237202,
+                "gross_work_j": 475.1215486074688,
+                "friction_work_j": 69.27019999300504,
+                "net_work_j": 457.3154929232824
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4034A5463604A426;3F5E5E1E82F96110",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4921411.112290029,
+            "cylinder_pressure_pa-3000-365": 7624127.244779248,
+            "cylinder_pressure_pa-3000-330": 1080696.3673222328,
+            "cylinder_pressure_pa-3000-374": 7364416.298976903,
+            "cylinder_pressure_pa-3000-430": 1184397.744967072,
+            "cylinder_pressure_pa-3000-400": 2919682.4304304617,
+            "cylinder_pressure_pa-3000-350": 2261604.210770894,
+            "cylinder_pressure_pa-3000-385": 5097232.813139638
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.17187833390491E-09,
+              "workAttempts": 8836,
+              "elapsedMilliseconds": 72.8789,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11422.35417348246,
+                "brake_power_w": 9684.844686816805,
+                "indicated_torque_nm": 36.358482569121485,
+                "brake_torque_nm": 30.827818099683473,
+                "pumping_work_j": -17.792250850606194,
+                "wall_heat_j": 220.08159418821322,
+                "fuel_mass_kg": 2.587508561637761E-05,
+                "peak_pressure_pa": 7992210.778322947,
+                "peak_temperature_k": 3160.7257247257817,
+                "volumetric_efficiency": 0.8723135245344654,
+                "mass_residual_kg": 9.75781955236954E-19,
+                "energy_residual_j": 1.0800249583553523E-12,
+                "heat_released_j": 1056.9972472811235,
+                "gross_work_j": 474.68641778990457,
+                "friction_work_j": 69.50037946662614,
+                "net_work_j": 456.8941669392984
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40358BAC9C6B0A8C;3F5F53394CA942EA",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5134372.327844184,
+            "cylinder_pressure_pa-3000-365": 7700587.491641526,
+            "cylinder_pressure_pa-3000-330": 1080698.006913691,
+            "cylinder_pressure_pa-3000-374": 7359399.014114723,
+            "cylinder_pressure_pa-3000-430": 1183694.317177238,
+            "cylinder_pressure_pa-3000-400": 2917972.3574250676,
+            "cylinder_pressure_pa-3000-350": 2351998.7349618296,
+            "cylinder_pressure_pa-3000-385": 5094225.83148617
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.1521816785404606E-09,
+              "workAttempts": 8827,
+              "elapsedMilliseconds": 76.3368,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11398.341690808713,
+                "brake_power_w": 9659.701145127381,
+                "indicated_torque_nm": 36.28204846285278,
+                "brake_torque_nm": 30.747783720749293,
+                "pumping_work_j": -17.786624251469696,
+                "wall_heat_j": 221.3565062702001,
+                "fuel_mass_kg": 2.587486397431439E-05,
+                "peak_pressure_pa": 8010962.1984556215,
+                "peak_temperature_k": 3159.658580182226,
+                "volumetric_efficiency": 0.8723060524289729,
+                "mass_residual_kg": 4.336808689942018E-19,
+                "energy_residual_j": -1.7053025658242404E-13,
+                "heat_released_j": 1056.9881932193232,
+                "gross_work_j": 473.72029188381816,
+                "friction_work_j": 69.54562182725323,
+                "net_work_j": 455.9336676323485
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403635463604A425;3F60371676FB1796",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5205166.050183377,
+            "cylinder_pressure_pa-3000-365": 7676371.58429494,
+            "cylinder_pressure_pa-3000-330": 1080695.4124326385,
+            "cylinder_pressure_pa-3000-374": 7350615.223703879,
+            "cylinder_pressure_pa-3000-430": 1184021.4789077542,
+            "cylinder_pressure_pa-3000-400": 2918769.3647009283,
+            "cylinder_pressure_pa-3000-350": 2415044.33413737,
+            "cylinder_pressure_pa-3000-385": 5095625.201753988
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.154213656331472E-09,
+              "workAttempts": 8826,
+              "elapsedMilliseconds": 71.633,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11385.771303868658,
+                "brake_power_w": 9648.96475131412,
+                "indicated_torque_nm": 36.24203567849103,
+                "brake_torque_nm": 30.71360871782206,
+                "pumping_work_j": -17.789233271401162,
+                "wall_heat_j": 221.71354100941943,
+                "fuel_mass_kg": 2.5874966779055435E-05,
+                "peak_pressure_pa": 7980557.086817528,
+                "peak_temperature_k": 3152.8146020962404,
+                "volumetric_efficiency": 0.8723095182326164,
+                "mass_residual_kg": -3.7947076036992655E-19,
+                "energy_residual_j": 1.9326762412674725E-12,
+                "heat_released_j": 1056.9923928098997,
+                "gross_work_j": 473.2200854261475,
+                "friction_work_j": 69.47226210218149,
+                "net_work_j": 455.43085215474633
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4036AEDFCF9E3DBE;3F60113D9F5E0D2E",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5471735.799232632,
+            "cylinder_pressure_pa-3000-365": 7860270.318425995,
+            "cylinder_pressure_pa-3000-330": 1080680.0820901706,
+            "cylinder_pressure_pa-3000-374": 7358139.14214513,
+            "cylinder_pressure_pa-3000-430": 1182146.6420878093,
+            "cylinder_pressure_pa-3000-400": 2914173.387203545,
+            "cylinder_pressure_pa-3000-350": 2502309.2757619806,
+            "cylinder_pressure_pa-3000-385": 5087594.889561451
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.112871486524683E-09,
+              "workAttempts": 8808,
+              "elapsedMilliseconds": 68.5424,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11359.126742732828,
+                "brake_power_w": 9616.140545885291,
+                "indicated_torque_nm": 36.157223406265395,
+                "brake_torque_nm": 30.609126026880823,
+                "pumping_work_j": -17.77441898478897,
+                "wall_heat_j": 223.6068454691391,
+                "fuel_mass_kg": 2.5874382406039407E-05,
+                "peak_pressure_pa": 8083007.184294647,
+                "peak_temperature_k": 3165.7074800526484,
+                "volumetric_efficiency": 0.8722898175640731,
+                "mass_residual_kg": -1.6263032587282567E-19,
+                "energy_residual_j": -1.8758328224066645E-12,
+                "heat_released_j": 1056.9685211748001,
+                "gross_work_j": 472.13948869410206,
+                "friction_work_j": 69.71944787390143,
+                "net_work_j": 454.3650697093131
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "40362C796937D758;3F5FB1640FCB6C09",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5338448.630958093,
+            "cylinder_pressure_pa-3000-365": 7806216.390673472,
+            "cylinder_pressure_pa-3000-330": 1080705.8161880288,
+            "cylinder_pressure_pa-3000-374": 7359545.566505136,
+            "cylinder_pressure_pa-3000-430": 1182656.3569666126,
+            "cylinder_pressure_pa-3000-400": 2915427.2372198184,
+            "cylinder_pressure_pa-3000-350": 2433916.595065867,
+            "cylinder_pressure_pa-3000-385": 5089779.806548356
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.081698053142987E-09,
+              "workAttempts": 8809,
+              "elapsedMilliseconds": 74.442,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11375.893477884762,
+                "brake_power_w": 9634.233724966967,
+                "indicated_torque_nm": 36.21059358184425,
+                "brake_torque_nm": 30.666718404622735,
+                "pumping_work_j": -17.77842599199095,
+                "wall_heat_j": 222.7100302263078,
+                "fuel_mass_kg": 2.587454058600528E-05,
+                "peak_pressure_pa": 8061016.548028736,
+                "peak_temperature_k": 3164.449410949145,
+                "volumetric_efficiency": 0.8722951502043429,
+                "mass_residual_kg": 1.6263032587282567E-19,
+                "energy_residual_j": 2.5011104298755527E-12,
+                "heat_released_j": 1056.9726130453535,
+                "gross_work_j": 472.8141651073814,
+                "friction_work_j": 69.66639011671174,
+                "net_work_j": 455.03573911539047
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403742DFCF9E3DBC;3F6106921501277A",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5335039.561366977,
+            "cylinder_pressure_pa-3000-365": 7665755.339719088,
+            "cylinder_pressure_pa-3000-330": 1080697.0663165024,
+            "cylinder_pressure_pa-3000-374": 7337696.718061399,
+            "cylinder_pressure_pa-3000-430": 1184316.3267634218,
+            "cylinder_pressure_pa-3000-400": 2919496.3653086955,
+            "cylinder_pressure_pa-3000-350": 2526040.7527722013,
+            "cylinder_pressure_pa-3000-385": 5096889.067834388
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.1214530131327055E-09,
+              "workAttempts": 8826,
+              "elapsedMilliseconds": 82.212,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11362.9580087047,
+                "brake_power_w": 9628.056669694226,
+                "indicated_torque_nm": 36.16941870461986,
+                "brake_torque_nm": 30.64705622701456,
+                "pumping_work_j": -17.791541995779262,
+                "wall_heat_j": 222.49467878763485,
+                "fuel_mass_kg": 2.5875057706844815E-05,
+                "peak_pressure_pa": 7948971.237527596,
+                "peak_temperature_k": 3143.9678319538925,
+                "volumetric_efficiency": 0.872312583634664,
+                "mass_residual_kg": -3.7947076036992655E-19,
+                "energy_residual_j": 3.240074875066057E-12,
+                "heat_released_j": 1056.9937298724506,
+                "gross_work_j": 472.3098623439672,
+                "friction_work_j": 69.39605356041895,
+                "net_work_j": 454.51832034818796
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403C13D2271C27A4;3F611086B1F787DC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 7245803.555685496,
+            "cylinder_pressure_pa-3000-365": 8577672.742552677,
+            "cylinder_pressure_pa-3000-330": 1080734.389420818,
+            "cylinder_pressure_pa-3000-374": 7356742.874853653,
+            "cylinder_pressure_pa-3000-430": 1175825.1739506319,
+            "cylinder_pressure_pa-3000-400": 2898694.643985282,
+            "cylinder_pressure_pa-3000-350": 3748436.868903653,
+            "cylinder_pressure_pa-3000-385": 5060537.241767822
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 3.9091247197592484E-09,
+              "workAttempts": 8807,
+              "elapsedMilliseconds": 69.4232,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11061.49676889834,
+                "brake_power_w": 9288.65279458481,
+                "indicated_torque_nm": 35.20983777530399,
+                "brake_torque_nm": 29.5667001384504,
+                "pumping_work_j": -17.724352541583773,
+                "wall_heat_j": 238.30437113701944,
+                "fuel_mass_kg": 2.587239418804861E-05,
+                "peak_pressure_pa": 8578008.525279094,
+                "peak_temperature_k": 3230.487466393187,
+                "volumetric_efficiency": 0.8722227897880569,
+                "mass_residual_kg": -3.2526065174565133E-19,
+                "energy_residual_j": 1.5916157281026244E-12,
+                "heat_released_j": 1056.8873025155506,
+                "gross_work_j": 460.18422329751735,
+                "friction_work_j": 70.91375897254117,
+                "net_work_j": 442.4598707559336
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4038E09EF3E8F471;3F611086B1F787DC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5990092.059586844,
+            "cylinder_pressure_pa-3000-365": 8047482.54539891,
+            "cylinder_pressure_pa-3000-330": 1080714.6377432928,
+            "cylinder_pressure_pa-3000-374": 7352871.479907924,
+            "cylinder_pressure_pa-3000-430": 1180518.2682072672,
+            "cylinder_pressure_pa-3000-400": 2910186.8254912645,
+            "cylinder_pressure_pa-3000-350": 2841916.7573139546,
+            "cylinder_pressure_pa-3000-385": 5080624.341496997
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 3.588599427308571E-09,
+              "workAttempts": 8806,
+              "elapsedMilliseconds": 96.6977,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11281.372842251154,
+                "brake_power_w": 9533.126919725455,
+                "indicated_torque_nm": 35.909725054138725,
+                "brake_torque_nm": 30.34488544793441,
+                "pumping_work_j": -17.761523662264437,
+                "wall_heat_j": 227.43596838419896,
+                "fuel_mass_kg": 2.5873872099790422E-05,
+                "peak_pressure_pa": 8170206.282314124,
+                "peak_temperature_k": 3171.2749195568517,
+                "volumetric_efficiency": 0.8722726138705571,
+                "mass_residual_kg": 2.168404344971009E-19,
+                "energy_residual_j": 6.252776074688882E-13,
+                "heat_released_j": 1056.946801420573,
+                "gross_work_j": 469.0164373523106,
+                "friction_work_j": 69.92983690102795,
+                "net_work_j": 451.2549136900462
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403C13D2271C27A4;3F62DDE64BBB12E1",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 6495444.301888513,
+            "cylinder_pressure_pa-3000-365": 8166729.268769828,
+            "cylinder_pressure_pa-3000-330": 1080712.3921184093,
+            "cylinder_pressure_pa-3000-374": 7344736.994091376,
+            "cylinder_pressure_pa-3000-430": 1180197.1734949604,
+            "cylinder_pressure_pa-3000-400": 2909405.447787915,
+            "cylinder_pressure_pa-3000-350": 3367897.8802105263,
+            "cylinder_pressure_pa-3000-385": 5079252.307068279
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.6149020748518405E-09,
+              "workAttempts": 8868,
+              "elapsedMilliseconds": 63.531,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11166.732188019834,
+                "brake_power_w": 9415.14836825198,
+                "indicated_torque_nm": 35.54481251813465,
+                "brake_torque_nm": 29.969348055017903,
+                "pumping_work_j": -17.758957763229464,
+                "wall_heat_j": 232.16514718156537,
+                "fuel_mass_kg": 2.58737703984685E-05,
+                "peak_pressure_pa": 8225544.078733051,
+                "peak_temperature_k": 3170.989080997074,
+                "volumetric_efficiency": 0.8722691852659182,
+                "mass_residual_kg": 3.7947076036992655E-19,
+                "energy_residual_j": 1.8758328224066645E-12,
+                "heat_released_j": 1056.9430194956715,
+                "gross_work_j": 464.4282452840228,
+                "friction_work_j": 70.06335279071413,
+                "net_work_j": 446.6692875207933
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4038E09EF3E8F470;3F62DDE64BBB12E0",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5300723.371091435,
+            "cylinder_pressure_pa-3000-365": 7445716.758464276,
+            "cylinder_pressure_pa-3000-330": 1080640.8298135384,
+            "cylinder_pressure_pa-3000-374": 7284168.116547281,
+            "cylinder_pressure_pa-3000-430": 1187286.3178006813,
+            "cylinder_pressure_pa-3000-400": 2926764.226263744,
+            "cylinder_pressure_pa-3000-350": 2652257.698834737,
+            "cylinder_pressure_pa-3000-385": 5109602.878157113
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.196402648940631E-09,
+              "workAttempts": 8840,
+              "elapsedMilliseconds": 66.0419,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11343.5527201124,
+                "brake_power_w": 9619.445246976366,
+                "indicated_torque_nm": 36.107649752588074,
+                "brake_torque_nm": 30.619645217162535,
+                "pumping_work_j": -17.815060339321093,
+                "wall_heat_j": 221.95617430831174,
+                "fuel_mass_kg": 2.587598161528624E-05,
+                "peak_pressure_pa": 7770023.6220080145,
+                "peak_temperature_k": 3110.793048090193,
+                "volumetric_efficiency": 0.8723437308873082,
+                "mass_residual_kg": -1.1384122811097797E-18,
+                "energy_residual_j": -1.3642420526593924E-12,
+                "heat_released_j": 1057.031820757887,
+                "gross_work_j": 471.5571691438171,
+                "friction_work_j": 68.96429892544137,
+                "net_work_j": 453.742108804496
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403747055A4F5AD6;3F63C496189CD862",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4462482.64714786,
+            "cylinder_pressure_pa-3000-365": 6651412.687410709,
+            "cylinder_pressure_pa-3000-330": 1080601.2036046355,
+            "cylinder_pressure_pa-3000-374": 7113890.877909239,
+            "cylinder_pressure_pa-3000-430": 1196920.5691556858,
+            "cylinder_pressure_pa-3000-400": 2950342.350376573,
+            "cylinder_pressure_pa-3000-350": 2365229.9154077703,
+            "cylinder_pressure_pa-3000-385": 5149607.498751405
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.3821946296674844E-09,
+              "workAttempts": 8783,
+              "elapsedMilliseconds": 83.9953,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11414.026344201882,
+                "brake_power_w": 9717.394922420823,
+                "indicated_torque_nm": 36.33197426521689,
+                "brake_torque_nm": 30.931428717587178,
+                "pumping_work_j": -17.8912619801556,
+                "wall_heat_j": 214.86809071974236,
+                "fuel_mass_kg": 2.5878945534340537E-05,
+                "peak_pressure_pa": 7314508.060571436,
+                "peak_temperature_k": 3052.133901182064,
+                "volumetric_efficiency": 0.8724436519741414,
+                "mass_residual_kg": 8.131516293641283E-19,
+                "energy_residual_j": -5.684341886080801E-13,
+                "heat_released_j": 1057.15492502635,
+                "gross_work_j": 474.4523157482309,
+                "friction_work_j": 67.86525687124234,
+                "net_work_j": 456.5610537680753
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4035AD6BC0B5C13C;3F611086B1F787DB",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4681281.977016928,
+            "cylinder_pressure_pa-3000-365": 7179566.993856141,
+            "cylinder_pressure_pa-3000-330": 1080632.1516444876,
+            "cylinder_pressure_pa-3000-374": 7297576.571766684,
+            "cylinder_pressure_pa-3000-430": 1189387.7231123939,
+            "cylinder_pressure_pa-3000-400": 2931911.520005628,
+            "cylinder_pressure_pa-3000-350": 2301898.78368831,
+            "cylinder_pressure_pa-3000-385": 5118602.051214844
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.259175456937743E-09,
+              "workAttempts": 8776,
+              "elapsedMilliseconds": 61.4634,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11426.451686792787,
+                "brake_power_w": 9706.408456574536,
+                "indicated_torque_nm": 36.37152535907595,
+                "brake_torque_nm": 30.89645771065624,
+                "pumping_work_j": -17.831670142925418,
+                "wall_heat_j": 217.71259258258672,
+                "fuel_mass_kg": 2.587663156937998E-05,
+                "peak_pressure_pa": 7702644.002186014,
+                "peak_temperature_k": 3115.399562455656,
+                "volumetric_efficiency": 0.8723656424571751,
+                "mass_residual_kg": -3.7947076036992655E-19,
+                "energy_residual_j": -3.410605131648481E-13,
+                "heat_released_j": 1057.0603995203387,
+                "gross_work_j": 474.88973761463694,
+                "friction_work_j": 68.8017292087301,
+                "net_work_j": 457.0580674717115
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4035AD6BC0B5C13B;3F62DDE64BBB12E0",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 4167633.4021141324,
+            "cylinder_pressure_pa-3000-365": 6468031.8035005545,
+            "cylinder_pressure_pa-3000-330": 1080594.677519527,
+            "cylinder_pressure_pa-3000-374": 7109839.331399334,
+            "cylinder_pressure_pa-3000-430": 1198539.9047621859,
+            "cylinder_pressure_pa-3000-400": 2954338.1742327325,
+            "cylinder_pressure_pa-3000-350": 2240152.6656939886,
+            "cylinder_pressure_pa-3000-385": 5157254.597623605
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.414696546444837E-09,
+              "workAttempts": 8818,
+              "elapsedMilliseconds": 85.0116,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11445.491139635467,
+                "brake_power_w": 9751.452224262854,
+                "indicated_torque_nm": 36.432129819749505,
+                "brake_torque_nm": 31.039836476317817,
+                "pumping_work_j": -17.903901121942713,
+                "wall_heat_j": 212.89763606069883,
+                "fuel_mass_kg": 2.5879432814564737E-05,
+                "peak_pressure_pa": 7271527.830373361,
+                "peak_temperature_k": 3055.107932829077,
+                "volumetric_efficiency": 0.8724600794030631,
+                "mass_residual_kg": 5.421010862427522E-20,
+                "energy_residual_j": -3.410605131648481E-12,
+                "heat_released_j": 1057.172888300646,
+                "gross_work_j": 475.72354670736144,
+                "friction_work_j": 67.76155661490452,
+                "net_work_j": 457.8196455854187
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403813D2271C27A4;3F6183DE98686A9D",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5480944.3903159145,
+            "cylinder_pressure_pa-3000-365": 7705733.106845283,
+            "cylinder_pressure_pa-3000-330": 1080698.1998417536,
+            "cylinder_pressure_pa-3000-374": 7332296.00602128,
+            "cylinder_pressure_pa-3000-430": 1184040.5768902607,
+            "cylinder_pressure_pa-3000-400": 2918817.7208668604,
+            "cylinder_pressure_pa-3000-350": 2628342.8821102874,
+            "cylinder_pressure_pa-3000-385": 5095707.5579143055
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.140162653084028E-09,
+              "workAttempts": 8826,
+              "elapsedMilliseconds": 63.7313,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11340.222973157985,
+                "brake_power_w": 9604.810738541068,
+                "indicated_torque_nm": 36.09705083884727,
+                "brake_torque_nm": 30.573062130018577,
+                "pumping_work_j": -17.7893766695269,
+                "wall_heat_j": 223.5274609259149,
+                "fuel_mass_kg": 2.587497242815889E-05,
+                "peak_pressure_pa": 7957441.191816095,
+                "peak_temperature_k": 3141.862171788688,
+                "volumetric_efficiency": 0.8723097086779511,
+                "mass_residual_kg": -3.7947076036992655E-19,
+                "energy_residual_j": 2.2737367544323206E-13,
+                "heat_released_j": 1056.9926235860805,
+                "gross_work_j": 471.3982955958463,
+                "friction_work_j": 69.41648938467674,
+                "net_work_j": 453.6089189263194
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403B47055A4F5AD8;3F63513E322BF5A1",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 6028980.879624591,
+            "cylinder_pressure_pa-3000-365": 7880732.484658664,
+            "cylinder_pressure_pa-3000-330": 1080683.9601781634,
+            "cylinder_pressure_pa-3000-374": 7321449.62324543,
+            "cylinder_pressure_pa-3000-430": 1183033.9236752898,
+            "cylinder_pressure_pa-3000-400": 2916297.826371342,
+            "cylinder_pressure_pa-3000-350": 3094067.5696837967,
+            "cylinder_pressure_pa-3000-385": 5091373.252629483
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.0915013566975724E-09,
+              "workAttempts": 8813,
+              "elapsedMilliseconds": 71.0807,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11237.09949855158,
+                "brake_power_w": 9497.822080910564,
+                "indicated_torque_nm": 35.76879862419885,
+                "brake_torque_nm": 30.23250665568536,
+                "pumping_work_j": -17.781675296045226,
+                "wall_heat_j": 228.0797464697198,
+                "fuel_mass_kg": 2.5874668821368747E-05,
+                "peak_pressure_pa": 8021520.669341089,
+                "peak_temperature_k": 3140.269970828836,
+                "volumetric_efficiency": 0.8722994733375504,
+                "mass_residual_kg": -3.7947076036992655E-19,
+                "energy_residual_j": -1.9326762412674725E-12,
+                "heat_released_j": 1056.9772974692348,
+                "gross_work_j": 467.2656552381085,
+                "friction_work_j": 69.57109670564061,
+                "net_work_j": 449.48397994206323
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403713D2271C27A3;3F61A0B49204A34C",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5040680.032671447,
+            "cylinder_pressure_pa-3000-365": 7388795.424512292,
+            "cylinder_pressure_pa-3000-330": 1080640.522433246,
+            "cylinder_pressure_pa-3000-374": 7304631.364433177,
+            "cylinder_pressure_pa-3000-430": 1187364.03302813,
+            "cylinder_pressure_pa-3000-400": 2926960.8114543743,
+            "cylinder_pressure_pa-3000-350": 2454499.9036988267,
+            "cylinder_pressure_pa-3000-385": 5109939.572721867
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 3.3993844720754884E-07,
+              "workAttempts": 8845,
+              "elapsedMilliseconds": 71.9971,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11387.135181339569,
+                "brake_power_w": 9662.18812071787,
+                "indicated_torque_nm": 36.24637703531637,
+                "brake_torque_nm": 30.755700009920794,
+                "pumping_work_j": -17.815645105814344,
+                "wall_heat_j": 220.18179072673294,
+                "fuel_mass_kg": 2.5876004642862156E-05,
+                "peak_pressure_pa": 7783942.840601954,
+                "peak_temperature_k": 3120.5166898879033,
+                "volumetric_efficiency": 0.872344507204195,
+                "mass_residual_kg": -1.6263032587282567E-19,
+                "energy_residual_j": 2.2737367544323206E-13,
+                "heat_released_j": 1057.0343859748946,
+                "gross_work_j": 473.3010523593971,
+                "friction_work_j": 68.997882424868,
+                "net_work_j": 455.48540725358276
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403807055A4F5AD7;3F61E19603A422DA",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5324061.924083972,
+            "cylinder_pressure_pa-3000-365": 7562760.805640625,
+            "cylinder_pressure_pa-3000-330": 1080647.692174723,
+            "cylinder_pressure_pa-3000-374": 7315402.335006275,
+            "cylinder_pressure_pa-3000-430": 1185629.1952164716,
+            "cylinder_pressure_pa-3000-400": 2922705.341785509,
+            "cylinder_pressure_pa-3000-350": 2588149.087983614,
+            "cylinder_pressure_pa-3000-385": 5102506.924413913
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.172331653121259E-09,
+              "workAttempts": 8780,
+              "elapsedMilliseconds": 60.5141,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11353.735882643208,
+                "brake_power_w": 9623.79036620943,
+                "indicated_torque_nm": 36.1400637656498,
+                "brake_torque_nm": 30.63347616124785,
+                "pumping_work_j": -17.80195747339023,
+                "wall_heat_j": 222.28372499205736,
+                "fuel_mass_kg": 2.58754674000766E-05,
+                "peak_pressure_pa": 7866810.43959349,
+                "peak_temperature_k": 3128.880224863293,
+                "volumetric_efficiency": 0.8723263954130015,
+                "mass_residual_kg": -2.168404344971009E-19,
+                "energy_residual_j": 2.3305801732931286E-12,
+                "heat_released_j": 1057.0128432111273,
+                "gross_work_j": 471.9513927791186,
+                "friction_work_j": 69.19782065735114,
+                "net_work_j": 454.14943530572833
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4039D3D2271C27A5;3F631EC7BD5A926E",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5565906.502508811,
+            "cylinder_pressure_pa-3000-365": 7605632.3338406645,
+            "cylinder_pressure_pa-3000-330": 1080647.2897963526,
+            "cylinder_pressure_pa-3000-374": 7297601.332022629,
+            "cylinder_pressure_pa-3000-430": 1185702.6684795306,
+            "cylinder_pressure_pa-3000-400": 2922846.7850259547,
+            "cylinder_pressure_pa-3000-350": 2804295.2960393312,
+            "cylinder_pressure_pa-3000-385": 5102806.000482664
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.15959174700052E-09,
+              "workAttempts": 8851,
+              "elapsedMilliseconds": 62.7171,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11307.128535639902,
+                "brake_power_w": 9577.907644927698,
+                "indicated_torque_nm": 35.99170797245029,
+                "brake_torque_nm": 30.48742692335794,
+                "pumping_work_j": -17.802725002084543,
+                "wall_heat_j": 224.10464196232653,
+                "fuel_mass_kg": 2.5875497557631478E-05,
+                "peak_pressure_pa": 7854797.130689342,
+                "peak_temperature_k": 3119.641927566875,
+                "volumetric_efficiency": 0.8723274120992214,
+                "mass_residual_kg": 2.710505431213761E-19,
+                "energy_residual_j": -1.8189894035458565E-12,
+                "heat_released_j": 1057.013613741921,
+                "gross_work_j": 470.08786642768064,
+                "friction_work_j": 69.16883562848824,
+                "net_work_j": 452.2851414255961
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4037C3D2271C27A4;3F6200395CDA1F14",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5178579.199797023,
+            "cylinder_pressure_pa-3000-365": 7448066.3241589805,
+            "cylinder_pressure_pa-3000-330": 1080642.5056074834,
+            "cylinder_pressure_pa-3000-374": 7302568.715963745,
+            "cylinder_pressure_pa-3000-430": 1186885.721689145,
+            "cylinder_pressure_pa-3000-400": 2925790.3374560946,
+            "cylinder_pressure_pa-3000-350": 2534545.8049042723,
+            "cylinder_pressure_pa-3000-385": 5107891.264407988
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.189897787414677E-09,
+              "workAttempts": 8820,
+              "elapsedMilliseconds": 66.027,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11368.364178823766,
+                "brake_power_w": 9642.417505001591,
+                "indicated_torque_nm": 36.186627078572755,
+                "brake_torque_nm": 30.692768185536476,
+                "pumping_work_j": -17.811858042243426,
+                "wall_heat_j": 221.14325840703407,
+                "fuel_mass_kg": 2.5875856064314477E-05,
+                "peak_pressure_pa": 7800515.067897294,
+                "peak_temperature_k": 3120.2239325153682,
+                "volumetric_efficiency": 0.872339498251625,
+                "mass_residual_kg": 7.047314121155779E-19,
+                "energy_residual_j": -2.2737367544323206E-13,
+                "heat_released_j": 1057.0270863673388,
+                "gross_work_j": 472.54642519519405,
+                "friction_work_j": 69.03786695288694,
+                "net_work_j": 454.7345671529506
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4036EA388D828E0C;3F6103E914C32F0E",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5196284.595940693,
+            "cylinder_pressure_pa-3000-365": 7572824.237417641,
+            "cylinder_pressure_pa-3000-330": 1080649.2543543668,
+            "cylinder_pressure_pa-3000-374": 7331967.142761758,
+            "cylinder_pressure_pa-3000-430": 1185248.1409380569,
+            "cylinder_pressure_pa-3000-400": 2921764.9680714468,
+            "cylinder_pressure_pa-3000-350": 2469653.603923719,
+            "cylinder_pressure_pa-3000-385": 5100873.9045572225
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.173236880392527E-09,
+              "workAttempts": 8821,
+              "elapsedMilliseconds": 68.8606,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11378.013192766148,
+                "brake_power_w": 9645.99786979282,
+                "indicated_torque_nm": 36.21734084387061,
+                "brake_torque_nm": 30.704164840628398,
+                "pumping_work_j": -17.798978556619005,
+                "wall_heat_j": 221.4791808520636,
+                "fuel_mass_kg": 2.587535030994859E-05,
+                "peak_pressure_pa": 7901125.016886534,
+                "peak_temperature_k": 3138.3484318289607,
+                "volumetric_efficiency": 0.8723224480134153,
+                "mass_residual_kg": 2.710505431213761E-19,
+                "energy_residual_j": -1.9895196601282805E-12,
+                "heat_released_j": 1057.008060044926,
+                "gross_work_j": 472.91950626726486,
+                "friction_work_j": 69.28061291893313,
+                "net_work_j": 455.1205277106459
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403863055A4F5AD7;3F626766FDFD19EC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5276394.258143586,
+            "cylinder_pressure_pa-3000-365": 7474396.347936025,
+            "cylinder_pressure_pa-3000-330": 1080642.995808573,
+            "cylinder_pressure_pa-3000-374": 7296778.238160417,
+            "cylinder_pressure_pa-3000-430": 1186760.5034520524,
+            "cylinder_pressure_pa-3000-400": 2925472.4766987325,
+            "cylinder_pressure_pa-3000-350": 2606631.4173181313,
+            "cylinder_pressure_pa-3000-385": 5107349.46000454
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.191560817959263E-09,
+              "workAttempts": 8796,
+              "elapsedMilliseconds": 61.5864,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11352.484327596556,
+                "brake_power_w": 9626.419199748301,
+                "indicated_torque_nm": 36.13607994220528,
+                "brake_torque_nm": 30.641843998293393,
+                "pumping_work_j": -17.81092162435702,
+                "wall_heat_j": 221.8324676859134,
+                "fuel_mass_kg": 2.5875819335781925E-05,
+                "peak_pressure_pa": 7802478.87454105,
+                "peak_temperature_k": 3117.5683237365038,
+                "volumetric_efficiency": 0.8723382600413961,
+                "mass_residual_kg": -7.047314121155779E-19,
+                "energy_residual_j": 0,
+                "heat_released_j": 1057.0272197922475,
+                "gross_work_j": 471.9102947282193,
+                "friction_work_j": 69.04260511393022,
+                "net_work_j": 454.09937310386226
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "4038630FD6AA1F49;3F626766FDFD19EC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5276453.722358258,
+            "cylinder_pressure_pa-3000-365": 7474535.357163727,
+            "cylinder_pressure_pa-3000-330": 1080642.9977110927,
+            "cylinder_pressure_pa-3000-374": 7296819.27765444,
+            "cylinder_pressure_pa-3000-430": 1186736.095215033,
+            "cylinder_pressure_pa-3000-400": 2925373.5275112498,
+            "cylinder_pressure_pa-3000-350": 2606684.598688316,
+            "cylinder_pressure_pa-3000-385": 5107228.458298189
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.1915535836915705E-09,
+              "workAttempts": 8796,
+              "elapsedMilliseconds": 68.2047,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11352.477370750461,
+                "brake_power_w": 9626.418342233987,
+                "indicated_torque_nm": 36.13605779787639,
+                "brake_torque_nm": 30.641841268740553,
+                "pumping_work_j": -17.810917990300947,
+                "wall_heat_j": 221.83294923726817,
+                "fuel_mass_kg": 2.5875819193232538E-05,
+                "peak_pressure_pa": 7802377.7559158,
+                "peak_temperature_k": 3117.6038007606153,
+                "volumetric_efficiency": 0.8723382552357016,
+                "mass_residual_kg": -1.0842021724855044E-19,
+                "energy_residual_j": -4.547473508864641E-13,
+                "heat_released_j": 1057.0272139689434,
+                "gross_work_j": 471.9100128203194,
+                "friction_work_j": 69.042361140659,
+                "net_work_j": 454.0990948300185
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403862FADDF49665;3F626766FDFD19EC",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5276335.318982414,
+            "cylinder_pressure_pa-3000-365": 7474277.396417933,
+            "cylinder_pressure_pa-3000-330": 1080642.9939060165,
+            "cylinder_pressure_pa-3000-374": 7296744.194811395,
+            "cylinder_pressure_pa-3000-430": 1186766.5318972352,
+            "cylinder_pressure_pa-3000-400": 2925496.4559476846,
+            "cylinder_pressure_pa-3000-350": 2606574.8320412566,
+            "cylinder_pressure_pa-3000-385": 5107380.638491424
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.191567840199514E-09,
+              "workAttempts": 8824,
+              "elapsedMilliseconds": 74.1862,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11352.49128412947,
+                "brake_power_w": 9626.421143525602,
+                "indicated_torque_nm": 36.136102085537274,
+                "brake_torque_nm": 30.641850185528707,
+                "pumping_work_j": -17.810925263587816,
+                "wall_heat_j": 221.83198613929943,
+                "fuel_mass_kg": 2.5875819478333992E-05,
+                "peak_pressure_pa": 7802561.979211285,
+                "peak_temperature_k": 3117.529686009186,
+                "volumetric_efficiency": 0.872338264847181,
+                "mass_residual_kg": 5.963111948670274E-19,
+                "energy_residual_j": -1.5916157281026244E-12,
+                "heat_released_j": 1057.0272256159883,
+                "gross_work_j": 471.91057662876665,
+                "friction_work_j": 69.04280562415471,
+                "net_work_j": 454.09965136517883
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403863055A4F5AD7;3F62676CE5D131B9",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5276362.634431419,
+            "cylinder_pressure_pa-3000-365": 7474364.401267574,
+            "cylinder_pressure_pa-3000-330": 1080642.9943789323,
+            "cylinder_pressure_pa-3000-374": 7296772.968503206,
+            "cylinder_pressure_pa-3000-430": 1186751.706693913,
+            "cylinder_pressure_pa-3000-400": 2925435.911815338,
+            "cylinder_pressure_pa-3000-350": 2606623.866374289,
+            "cylinder_pressure_pa-3000-385": 5107305.213712804
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 1.9002338117894955E-08,
+              "workAttempts": 8813,
+              "elapsedMilliseconds": 53.8384,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11352.486762404937,
+                "brake_power_w": 9626.422844009152,
+                "indicated_torque_nm": 36.13608769244106,
+                "brake_torque_nm": 30.641855598335955,
+                "pumping_work_j": -17.810924589085303,
+                "wall_heat_j": 221.83220386836445,
+                "fuel_mass_kg": 2.5875819442899975E-05,
+                "peak_pressure_pa": 7802458.823464057,
+                "peak_temperature_k": 3117.5650719375576,
+                "volumetric_efficiency": 0.8723382636526121,
+                "mass_residual_kg": -1.6263032587282567E-19,
+                "energy_residual_j": -2.2737367544323206E-13,
+                "heat_released_j": 1057.0272241680173,
+                "gross_work_j": 471.91039508528274,
+                "friction_work_j": 69.0425567358314,
+                "net_work_j": 454.09947049619745
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "403863055A4F5AD7;3F6267611629021F",
+        "evaluation": {
+          "predictions": {
+            "cylinder_pressure_pa-3000-358": 5276425.870525023,
+            "cylinder_pressure_pa-3000-365": 7474428.264493576,
+            "cylinder_pressure_pa-3000-330": 1080643.0010019997,
+            "cylinder_pressure_pa-3000-374": 7296783.474196157,
+            "cylinder_pressure_pa-3000-430": 1186764.4352388035,
+            "cylinder_pressure_pa-3000-400": 2925490.6242600135,
+            "cylinder_pressure_pa-3000-350": 2606638.9734686012,
+            "cylinder_pressure_pa-3000-385": 5107370.374693297
+          },
+          "runs": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "Periodic",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": 4.210814038095488E-09,
+              "workAttempts": 8824,
+              "elapsedMilliseconds": 72.7472,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 11352.472488253432,
+                "brake_power_w": 9626.406153051694,
+                "indicated_torque_nm": 36.136042256405645,
+                "brake_torque_nm": 30.641802469368265,
+                "pumping_work_j": -17.810911704560038,
+                "wall_heat_j": 221.83255375533219,
+                "fuel_mass_kg": 2.587581894665607E-05,
+                "peak_pressure_pa": 7802498.890819696,
+                "peak_temperature_k": 3117.571504732553,
+                "volumetric_efficiency": 0.8723382469229953,
+                "mass_residual_kg": 5.421010862427522E-20,
+                "energy_residual_j": 0,
+                "heat_released_j": 1057.0262615107429,
+                "gross_work_j": 471.9098112346973,
+                "friction_work_j": 69.04265340806957,
+                "net_work_j": 454.09889953013726
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "cacheInvalidStates": {
+      "NonConverged": 1
+    },
+    "covariances": [],
+    "solverEvaluations": 52,
+    "searchSolverRuns": 48,
+    "diagnosticFit": {
+      "name": "C-4T",
+      "dataClass": "synthetic",
+      "evaluations": 48,
+      "starts": 3,
+      "seed": 16016,
+      "weightedObjective": 44.42559384808118,
+      "budgetExhausted": true,
+      "parameters": [
+        {
+          "name": "advance",
+          "value": 24.38680042683958,
+          "standardUncertainty95": 0.013816552477418967,
+          "inputClass": "estimated",
+          "status": "Identified",
+          "boundaryActive": false,
+          "correlations": {
+            "duration": 0.20115798624287495
+          }
+        },
+        {
+          "name": "duration",
+          "value": 0.00224657169011099,
+          "standardUncertainty95": 2.8000877194357588E-06,
+          "inputClass": "estimated",
+          "status": "Identified",
+          "boundaryActive": false,
+          "correlations": {
+            "advance": 0.20115798624287495
+          }
+        }
+      ],
+      "singularValuesRelative": [
+        1,
+        0.3305713828600143
+      ],
+      "jointCovariance": [
+        [
+          4.969208724522912E-05,
+          2.0257995221752308E-09
+        ],
+        [
+          2.0257995221752308E-09,
+          2.0409441994312136E-12
+        ]
+      ],
+      "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "alternativeSolutions": [],
+      "residuals": [
+        {
+          "condition": "cylinder_pressure_pa-3000-330",
+          "observable": "cylinder_pressure_pa",
+          "measured": 1081807.3860895208,
+          "predicted": 1080642.995808573,
+          "residual": -1164.3902809477877,
+          "whitenedResidual": -0.14554878511847347,
+          "state": "Evaluated"
+        },
+        {
+          "condition": "cylinder_pressure_pa-3000-350",
+          "observable": "cylinder_pressure_pa",
+          "measured": 2570329.888884068,
+          "predicted": 2606631.4173181313,
+          "residual": 36301.52843406331,
+          "whitenedResidual": 4.537691054257913,
+          "state": "Evaluated"
+        },
+        {
+          "condition": "cylinder_pressure_pa-3000-358",
+          "observable": "cylinder_pressure_pa",
+          "measured": 5256668.605153299,
+          "predicted": 5276394.258143586,
+          "residual": 19725.65299028717,
+          "whitenedResidual": 2.4657066237858962,
+          "state": "Evaluated"
+        },
+        {
+          "condition": "cylinder_pressure_pa-3000-365",
+          "observable": "cylinder_pressure_pa",
+          "measured": 7504122.152535001,
+          "predicted": 7474396.347936025,
+          "residual": -29725.804598975927,
+          "whitenedResidual": -3.715725574871991,
+          "state": "Evaluated"
+        },
+        {
+          "condition": "cylinder_pressure_pa-3000-374",
+          "observable": "cylinder_pressure_pa",
+          "measured": 7311096.346179374,
+          "predicted": 7296778.238160417,
+          "residual": -14318.108018956147,
+          "whitenedResidual": -1.7897635023695184,
+          "state": "Evaluated"
+        },
+        {
+          "condition": "cylinder_pressure_pa-3000-385",
+          "observable": "cylinder_pressure_pa",
+          "measured": 5101970.38381625,
+          "predicted": 5107349.46000454,
+          "residual": 5379.076188290492,
+          "whitenedResidual": 0.6723845235363115,
+          "state": "Evaluated"
+        },
+        {
+          "condition": "cylinder_pressure_pa-3000-400",
+          "observable": "cylinder_pressure_pa",
+          "measured": 2922787.683752698,
+          "predicted": 2925472.4766987325,
+          "residual": 2684.7929460345767,
+          "whitenedResidual": 0.3355991182543221,
+          "state": "Evaluated"
+        },
+        {
+          "condition": "cylinder_pressure_pa-3000-430",
+          "observable": "cylinder_pressure_pa",
+          "measured": 1183565.8831448809,
+          "predicted": 1186760.5034520524,
+          "residual": 3194.6203071714845,
+          "whitenedResidual": 0.39932753839643553,
+          "state": "Evaluated"
+        }
+      ],
+      "invalidEvaluationsByState": {
+        "NonConverged": 1
+      },
+      "failedEvaluations": [
+        {
+          "state": "NonConverged",
+          "parameterVector": {
+            "advance": 23.87742542683958,
+            "duration": 0.0023168255963609895
+          },
+          "run": {
+            "conditionId": "c4-3000",
+            "rpm": 3000,
+            "state": "NonConverged",
+            "modelId": "four-stroke-0d-air-v1",
+            "revision": "four-stroke-0d-air-v1-solver-v1",
+            "periodicError": null,
+            "workAttempts": null,
+            "elapsedMilliseconds": 726.7041,
+            "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+            "observables": {}
+          },
+          "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+          "completedRuns": [
+            {
+              "conditionId": "c4-3000",
+              "rpm": 3000,
+              "state": "NonConverged",
+              "modelId": "four-stroke-0d-air-v1",
+              "revision": "four-stroke-0d-air-v1-solver-v1",
+              "periodicError": null,
+              "workAttempts": null,
+              "elapsedMilliseconds": 726.7041,
+              "detail": "3000 RPM: no convergi\u00F3 en 60 ciclos (residual relativo 2,311E-006).",
+              "observables": {}
+            }
+          ]
+        }
+      ],
+      "inputSha256": "0B60750BE1170F9037EEFF6BFF6FF5C5C6521F2D186A1489397714C4708997C7",
+      "covarianceLogDeterminant": 0,
+      "covarianceDiagnostics": [],
+      "searchMethod": "simplex",
+      "sensitivityStepChecks": [],
+      "weakDirections": []
+    },
+    "finalEvaluation": null,
+    "finalInputPropagation": null
+  },
+  "continuationSha256": "DC9040167A97E0DAA3583735114431AFD680215FFA44E921660961B1FACF92D3"
+}

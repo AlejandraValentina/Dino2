@@ -1,0 +1,5 @@
+smoke-stage16-calibration.ps1: E:\dino2-stage16-sol\scripts\verify-stage16-portable.ps1:48
+Line |
+  48 |  & (Join-Path $PSScriptRoot 'smoke-stage16-calibration.ps1') -Applicat …
+     |  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Exception calling "FromHandle" with "1" argument(s): "Error no reconocido."

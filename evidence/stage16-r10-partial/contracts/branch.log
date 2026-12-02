@@ -1,0 +1,3 @@
+Synthetic solver campaign generated: ports-v4 instrumented branch phase; solver=two-stroke; observations=7; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=0 best=0
+Physical calibration complete: ports-v4 instrumented branch phase; solver=two-stroke; class=synthetic-solver-verification-only; objective=0; evals=1; solverRuns=6

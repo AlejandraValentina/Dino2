@@ -1,0 +1,8 @@
+{
+  "estimatedCd": 0.7949999999999999,
+  "truth": 0.7949999999999999,
+  "heldCd": 0.6113333333333333,
+  "conditionalStandardDeviation": 0.008,
+  "sourceSha256": "fe5d5199c7beaf24c713d5f74fd4003379a4f608f38535006c924e7c0a85ee2a",
+  "differentialStatus": "StableAcrossPerturbationSteps"
+}

@@ -1,0 +1,159 @@
+{
+  "format": "dino2-multicylinder-two-stroke-project-v1",
+  "model": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "project": {
+    "current": {
+      "cylinder": {
+        "geometry": {
+          "boreM": 0.02,
+          "strokeM": 0.02,
+          "rodLengthM": 0.04,
+          "compressionRatio": 4,
+          "displacementM3": 6.2831853071795875e-06
+        },
+        "crankcaseMinimumM3": 1.2e-05,
+        "intake": {
+          "pressurePa": 130000,
+          "temperatureK": 500
+        },
+        "tail": {
+          "pressurePa": 130000,
+          "temperatureK": 500
+        },
+        "reed": {
+          "throatM2": 5e-05,
+          "perimeterM": 0.11,
+          "limitM": 0.004,
+          "stiffnessNPerM": 850,
+          "openingPressurePa": 40,
+          "cd": 0.7
+        },
+        "transfer": {
+          "roofM": 0.01,
+          "heightM": 0.005,
+          "widthM": 0.008,
+          "throatM2": 4e-05,
+          "cd": 0.73,
+          "maximumGeometricAreaM2": 3.9999999999999996e-05
+        },
+        "exhaust": {
+          "roofM": 0.008,
+          "heightM": 0.006,
+          "widthM": 0.008,
+          "throatM2": 4e-05,
+          "cd": 0.1,
+          "maximumGeometricAreaM2": 4e-05
+        },
+        "intakeDuct": {
+          "lengthM": 0.14,
+          "reservoirDiameterM": 0.031,
+          "valveDiameterM": 0.031,
+          "cells": 12,
+          "wall": {
+            "roughnessM": 0,
+            "temperatureK": 320,
+            "thermalCapacity": {
+              "heatCapacityJPerMK": 0.22,
+              "ambientConductanceWPerMK": 18
+            }
+          }
+        },
+        "expansion": {
+          "inletDiameterM": 0.06,
+          "headerM": 0.12,
+          "diffuserM": 0.12,
+          "bellyDiameterM": 0.08,
+          "bellyM": 0.12,
+          "coneM": 0.12,
+          "stingerDiameterM": 0.06,
+          "stingerM": 0.12,
+          "cells": 20,
+          "wall": {
+            "roughnessM": 2e-05,
+            "temperatureK": 514
+          },
+          "lengthM": 0.6
+        },
+        "freshExtractionRatio": 1,
+        "combustion": {
+          "advanceDeg": 19,
+          "delayS": 0.00016,
+          "durationS": 0.0011,
+          "airFuelRatio": 15.033440717137054,
+          "burnFraction": 0,
+          "wiebeExponent": 2,
+          "productEquilibrium": true,
+          "durationDeg": null
+        },
+        "thermal": {
+          "wallTemperatureK": 500,
+          "hohenbergMultiplier": 0
+        },
+        "friction": {
+          "constantPa": 42000,
+          "peakPressureFactor": 0.004,
+          "speedPaPerMPerS": 4500,
+          "speedSquaredPaPerM2PerS2": 45
+        },
+        "speeds": {
+          "start": 4000,
+          "end": 4000,
+          "step": 1
+        },
+        "numerics": {
+          "maximumStepDeg": 0.1625,
+          "courant": 0.11,
+          "periodicTolerance": 2e-05,
+          "maximumCycles": 2000,
+          "scheme": 1,
+          "maximumStepAttempts": 12000000,
+          "radiationFlanged": true,
+          "traceSampleStepDeg": 0.25,
+          "exterior": 1,
+          "radiatingExhaust": true
+        },
+        "dryMotoring": true,
+        "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-cell-wall-v1-dry-motoring-v1",
+        "trappedCompressionRatio": 2.2000000000000033,
+        "primaryCompressionRatio": 1.523598775598299
+      },
+      "phases": {
+        "cylinder2Deg": 180,
+        "cylinder3Deg": null,
+        "cylinder4Deg": null,
+        "count": 2
+      },
+      "sharedIntake": {
+        "trunk": {
+          "lengthM": 0.26,
+          "reservoirDiameterM": 0.058,
+          "valveDiameterM": 0.058,
+          "cells": 8,
+          "wall": null
+        },
+        "volumeM3": 0.0012
+      },
+      "sharedExhaust": {
+        "primary": {
+          "lengthM": 0.24,
+          "reservoirDiameterM": 0.036,
+          "valveDiameterM": 0.035,
+          "cells": 12,
+          "wall": null
+        },
+        "junctionVolumeM3": 0.0015,
+        "radiation": {
+          "endCorrection": 0.8216,
+          "resistanceCoefficient": 0.5
+        }
+      },
+      "periodicVerificationCycles": 5,
+      "displacementM3": 1.2566370614359175e-05
+    },
+    "original": null,
+    "curve": null,
+    "baseline": null,
+    "contrast": null,
+    "study": null
+  }
+}

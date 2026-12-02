@@ -1,0 +1,14 @@
+profile=1 fixed=0 best=4680,0636
+profile=2 fixed=10 best=597,0632
+profile=3 fixed=16 best=24,789676
+profile=4 fixed=18 best=0
+profile=5 fixed=20 best=0
+profile=6 fixed=24 best=0
+profile=7 fixed=30 best=0
+profile=8 fixed=36 best=0
+profile=9 fixed=40 best=0
+profile=10 fixed=42 best=0
+profile=11 fixed=44 best=0
+profile=12 fixed=46 best=0
+Physical profile complete: advance; minimum=18; objective=0; lowerOpen=False; upperOpen=False
+Profile JSON SHA-256: 63DC0351D3C26D1E8FDAAB36E404D8EC2F0E36141614EBA0AA14662FD31A335A

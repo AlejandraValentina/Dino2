@@ -1,0 +1,55 @@
+{
+  "name": "C-4T",
+  "solverKind": "four-stroke",
+  "configurationSha256": "40473DB5D02649451CC92C740CD1F17E74DE6B3CB341145EAE63F7835DC3B853",
+  "modelId": "four-stroke-0d-air-v1",
+  "revision": "four-stroke-0d-air-v1-solver-v1",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "advance": 18,
+    "duration": 0.002
+  },
+  "solverPredictions": {
+    "cylinder_pressure_pa-3000-358": 3543505.431435725,
+    "cylinder_pressure_pa-3000-365": 6123910.589870672,
+    "cylinder_pressure_pa-3000-330": 1080585.8319273936,
+    "cylinder_pressure_pa-3000-374": 7160821.808091575,
+    "cylinder_pressure_pa-3000-430": 1200708.361702973,
+    "cylinder_pressure_pa-3000-400": 2959637.8601137684,
+    "cylinder_pressure_pa-3000-350": 2079610.0529027455,
+    "cylinder_pressure_pa-3000-385": 5167095.650177866
+  },
+  "solverRuns": [
+    {
+      "conditionId": "c4-3000",
+      "rpm": 3000,
+      "state": "Periodic",
+      "modelId": "four-stroke-0d-air-v1",
+      "revision": "four-stroke-0d-air-v1-solver-v1",
+      "periodicError": 4.462224932003219E-09,
+      "workAttempts": 8796,
+      "elapsedMilliseconds": 129.3003,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 11503.192629179082,
+        "brake_power_w": 9808.505425290528,
+        "indicated_torque_nm": 36.61579936544214,
+        "brake_torque_nm": 31.221442455573214,
+        "pumping_work_j": -17.921067097120144,
+        "wall_heat_j": 209.62664521803055,
+        "fuel_mass_kg": 2.588009204289505E-05,
+        "peak_pressure_pa": 7282275.572233982,
+        "peak_temperature_k": 3079.0161451163644,
+        "volumetric_efficiency": 0.8724823036305233,
+        "mass_residual_kg": 3.2526065174565133E-19,
+        "energy_residual_j": -8.526512829121202E-13,
+        "heat_released_j": 1057.2017598479645,
+        "gross_work_j": 478.0487722642835,
+        "friction_work_j": 67.78748815554222,
+        "net_work_j": 460.12770516716336
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

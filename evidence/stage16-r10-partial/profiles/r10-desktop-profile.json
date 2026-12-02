@@ -1,0 +1,151 @@
+{
+  "parameter": "friction_constant",
+  "bestValue": 60000,
+  "bestObjective": 0.1617035985074645,
+  "threshold": 3.841459,
+  "points": [
+    {
+      "fixedValue": 10000,
+      "objective": 109.31163259103535,
+      "deltaObjective": 109.14992899252789,
+      "reoptimizedParameters": {
+        "friction_constant": 10000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 20000,
+      "objective": 71.31128694178447,
+      "deltaObjective": 71.14958334327702,
+      "reoptimizedParameters": {
+        "friction_constant": 20000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 30000,
+      "objective": 41.3961212179067,
+      "deltaObjective": 41.23441761939924,
+      "reoptimizedParameters": {
+        "friction_constant": 30000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 40000,
+      "objective": 19.56613541940127,
+      "deltaObjective": 19.404431820893805,
+      "reoptimizedParameters": {
+        "friction_constant": 40000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 50000,
+      "objective": 5.821329546268196,
+      "deltaObjective": 5.659625947760732,
+      "reoptimizedParameters": {
+        "friction_constant": 50000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 60000,
+      "objective": 0.1617035985074645,
+      "deltaObjective": 0,
+      "reoptimizedParameters": {
+        "friction_constant": 60000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 70000,
+      "objective": 2.587257576119081,
+      "deltaObjective": 2.4255539776116164,
+      "reoptimizedParameters": {
+        "friction_constant": 70000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 80000,
+      "objective": 13.097991479103307,
+      "deltaObjective": 12.936287880595842,
+      "reoptimizedParameters": {
+        "friction_constant": 80000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    },
+    {
+      "fixedValue": 90000,
+      "objective": 31.69390530745976,
+      "deltaObjective": 31.532201708952297,
+      "reoptimizedParameters": {
+        "friction_constant": 90000
+      },
+      "budgetExhausted": false,
+      "invalidEvaluationsByState": {},
+      "anyNuisanceBoundActive": false,
+      "objectiveEvaluations": 2,
+      "searchSolverRuns": 1,
+      "diagnosticSolverRuns": 0,
+      "finalSolverRuns": 1
+    }
+  ],
+  "profileOpenAtLowerBound": false,
+  "profileOpenAtUpperBound": false,
+  "competingModes": [
+    {
+      "friction_constant": 60000
+    }
+  ],
+  "method": "physical conditional profile; every grid point reruns the active solver and reoptimizes nuisance parameters"
+}

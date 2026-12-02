@@ -1,0 +1,5 @@
+Synthetic solver campaign generated: 4T network cylinder-local compression phase; solver=multi-four-stroke; observations=4; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=0 best=0
+evaluations=2 objective=0 best=0
+evaluations=3 objective=0 best=0
+Physical calibration complete: 4T network cylinder-local compression phase; solver=multi-four-stroke; class=synthetic-solver-verification-only; objective=0; evals=3; solverRuns=8
