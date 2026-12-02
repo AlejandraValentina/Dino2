@@ -1,0 +1,23 @@
+{
+  "campaignPath": "E:\\dino2-stage16\\artifacts\\stage16-campaigns\\physical-multi-4t-adapter-campaign.json",
+  "configurationSha256": "7F8D0E1F24509AC3D8ED6D4D57452EAC40EC0CEF566D168C733B92F73803137D",
+  "version": 3,
+  "campaignContractSha256": "18D9D0D1D8FAA2998BD7EB37881D0C1D7F46B82F0E3781332BC6DC121FB68942",
+  "observationsSha256": "2BA4E988B871683B49FCA22BF9CFCD5B3EC43DE9185F2A7CB60D1D3FCE47E80B",
+  "bindingsSha256": "1B05567655FD7870691084F8F43BC5C875B0290C4C4D225DEFC7B2019FA225A7",
+  "controlsSha256": "58191EE491AD0150B130B4D9F1EDC6E5631BA2BC011C88D394ECF8A145B12F3F",
+  "resumeSemantics": "deterministic-replay-capable",
+  "solverKind": "multi-four-stroke",
+  "modelId": "four-stroke-inline-isooctane-manifolds-v1",
+  "revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+  "seed": 16016,
+  "completedEvaluations": 69,
+  "bestObjective": 1.0458209726951275E-12,
+  "bestParameters": {
+    "friction_constant": 61999.99809265137
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-02T11:25:32.2555982+00:00",
+  "maximumEvaluationsAtCheckpoint": 80,
+  "runtimeFingerprint": ".NET 10.0.15|Microsoft Windows 10.0.19045|X64"
+}

@@ -8,6 +8,7 @@ Base de código: `529ec898a86e5d3b25c26e453988b841709005be`; rama `stage16/calib
 - `core-tests.log`: 34/34 grupos, exit 0. La integración de Cd r2 0D/ports-v4 se conserva. El intento de añadir la covarianza nodal al likelihood se retiró porque rompía esa recuperación; por ello ese requisito sigue abierto.
 - `desktop-tests.log`: suite Desktop pasó (24/24 4T, estudios, multi y campañas/cancelación/checkpoint). Las nuevas acciones de instalación/refinamiento no se invocan en estos smoke tests.
 - `refine-campaign.json`, `refine-truth.json`, `refinement.json`, `refine-generate.log` y `refine-cli.log`: campaña sintética física 4T generada desde solver y refinamiento ejecutado por CLI. Temporal/periódico/conjunto pasaron; espacial fue `NotApplicable` porque la configuración no tiene malla espacial ajustable. Error temporal máximo: 0.0111752 W, frente a incertidumbre experimental sintética declarada de 50 W.
+- `full-regression.log` y `full-regression-exit-code.txt`: `scripts/verify-stage16.ps1` desde `80f6aad` terminó `STAGE16_REGRESSION=PASS`, exit 0. La campaña de fricción 4T ejecutó 69 evaluaciones del objetivo (`solverRuns=43`) con objetivo `1.47069e-13`. Los cuatro resultados y checkpoints sintéticos están copiados en `campaigns/`.
 
 El origen de cada campaña es sintético y no constituye identificación experimental. No se generó ZIP r3 ni se ejecutó extracción limpia: la continuación real, la covarianza nodal Cd, los operadores integrados L/T/A/J/C/F y el recorrido de las acciones nuevas en Desktop siguen siendo pendientes técnicos.
 

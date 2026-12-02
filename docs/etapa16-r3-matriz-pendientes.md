@@ -21,7 +21,8 @@ Base solicitada: `529ec898a86e5d3b25c26e453988b841709005be`, rama `stage16/calib
 - `dotnet run --project tests/Dino2.Tests -c Release --no-build`: PASS, 34/34 grupos, tras retirar el intento fallido de marginalización Cd. Incluye la recuperación de nodos Cd activa en 0D y ports-v4, geometría, covarianza PSD, perfiles, Eindhoven, bancos analíticos y térmico.
 - `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build`: PASS; 24/24 4T y smoke UI físicos, estudios, multicilindro y cancelación/checkpoint. No ejercita el nuevo botón de instalación/refinamiento.
 - CLI `--refine-physical` en campaña 4T sintética: PASS; temporal, periódico y conjunto evaluados; presupuesto por observable persistido. No se clasifica como aceptación experimental.
-- Regresión integral, suite Desktop, extracción portable, manifiesto r3 y SHA256: no ejecutados por la regresión Core bloqueante.
+- `scripts/verify-stage16.ps1` desde el commit limpio `80f6aad`: PASS (`STAGE16_REGRESSION=PASS`). Incluye solución Release; Core 34/34; 4T; reactivo 15/15; estudios 7/7; 2T; multicilindro; Desktop 24/24 y smoke/cancelación; reproducciones CLI y cuatro campañas físicas sintéticas (2T, 4T, multi-2T, multi-4T). Las campañas están en `evidence/stage16-final-r3/campaigns/`.
+- La regresión integral no fue equivalente a aceptación del portable: el portable r3 y la extracción limpia no se generaron porque faltan requisitos técnicos especificados arriba.
 
 ## Clasificación científica
 

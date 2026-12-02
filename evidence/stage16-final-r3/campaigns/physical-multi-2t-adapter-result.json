@@ -1,0 +1,82 @@
+{
+  "name": "adapter-smoke-multi-2t",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "4A23281F3EBF14C983A34492D03AA177642FFA05FC25843F73B50C630AB8F19E",
+  "configurationModelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+  "optimization": {
+    "name": "adapter-smoke-multi-2t",
+    "dataClass": "synthetic",
+    "evaluations": 2,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0.0029894240254606315,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "reed_cd",
+        "value": 0.7,
+        "standardUncertainty95": 0.6880143131282467,
+        "inputClass": "estimated",
+        "status": "PartiallyIdentified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        0.12322045373524913
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "multi-power-4000",
+        "observable": "indicated_power_w",
+        "measured": 5013.691034728624,
+        "predicted": 5008.22347217712,
+        "residual": -5.467562551503761,
+        "whitenedResidual": -0.05467562551503761,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "CED36C78DA7B36BABACE6C0FE82FBA1D93DF20A1696C66D90741EEB9CBC7CE4C",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+      "periodicError": 0.0001441605670040084,
+      "workAttempts": 53986,
+      "elapsedMilliseconds": 8304.3125,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 5008.22347217712,
+        "shaft_power_w": 3486.572345580479,
+        "indicated_torque_nm": 11.95625282558766,
+        "shaft_torque_nm": 8.32357834869956,
+        "imep_pa": 300933.8625385449,
+        "bmep_pa": 209500.97151305818,
+        "intake_junction_pressure_pa": 98619.62521159579,
+        "exhaust_junction_pressure_pa": 115744.50448105426
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16\\artifacts\\stage16-campaigns\\physical-multi-2t-adapter-result.json.calibrated.json",
+  "solverEvaluations": 5,
+  "evaluationCacheKey": "BAFAF806304FEE2BEF6FCCE33C2E675A88AE6A70E93C898AE094F553042455DA",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null
+}

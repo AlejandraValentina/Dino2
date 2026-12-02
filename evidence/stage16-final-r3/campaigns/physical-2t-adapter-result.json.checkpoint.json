@@ -1,0 +1,23 @@
+{
+  "campaignPath": "E:\\dino2-stage16\\artifacts\\stage16-campaigns\\physical-2t-adapter-campaign.json",
+  "configurationSha256": "45A2B19D951E04C636FE9CD997853939B00BF93E17FC5DD132847D3F9E2F97CF",
+  "version": 3,
+  "campaignContractSha256": "01D81975A5BAF4F851DA4996DE02D99F0CC1A2C965C4D766E9ECFC97DD2E900D",
+  "observationsSha256": "A173F7791BEEAE47E1D7187CBE49C47A755681974B38504EAAB7F82A242105F5",
+  "bindingsSha256": "A40EA758971432C7C51675924BF67813BB47F4139D41737BAD945E046A7FC162",
+  "controlsSha256": "F9A9F4C993962B44710CDF5A84B2F1C85914D0103AA1C32D3CB93B7C344616A8",
+  "resumeSemantics": "deterministic-replay-capable",
+  "solverKind": "two-stroke",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2",
+  "seed": 1601,
+  "completedEvaluations": 2,
+  "bestObjective": 0.0021967720730467896,
+  "bestParameters": {
+    "reed_cd": 0.7
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-02T11:21:57.2656279+00:00",
+  "maximumEvaluationsAtCheckpoint": 2,
+  "runtimeFingerprint": ".NET 10.0.15|Microsoft Windows 10.0.19045|X64"
+}
