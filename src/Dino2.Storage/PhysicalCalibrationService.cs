@@ -1329,15 +1329,13 @@ public static class PhysicalCalibrationService
             var angleProp = typeof(T).GetProperty("AngleDeg") ?? typeof(T).GetProperty("CrankAngleDeg");
             if (angleProp is null) throw new CalibrationEvaluationException("TraceUnavailable", $"{id}: trace has no phase coordinate.");
             double Angle(T sample) => (double)(angleProp.GetValue(sample) ?? throw new InvalidDataException("Null angle."));
-            double target = requestedAngle == period ? 0 : requestedAngle;
             var sorted = samples.OrderBy(Angle).ToArray();
-            int upper = Array.FindIndex(sorted, s => Angle(s) >= target);
-            if (upper == 0)
-            {
-                var left = sorted[^1]; var right = sorted[0];
-                double a = Angle(left) - period, b = Angle(right);
-                return Interpolate(left, right, a, b, target);
-            }
+            double start = Angle(sorted[0]);
+            double elapsed = (requestedAngle - start) % period;
+            double target = start + (elapsed < 0 ? elapsed + period : elapsed);
+            if (target >= start + period) target = start;
+            int upper = Array.FindIndex(sorted, sample => Angle(sample) >= target);
+            if (upper == 0) return Interpolate(sorted[0], sorted[0], start, start, target);
             if (upper < 0)
             {
                 var left = sorted[^1]; var right = sorted[0];
@@ -1349,7 +1347,10 @@ public static class PhysicalCalibrationService
             {
                 double y0 = getValue(left), y1 = getValue(right);
                 if (!double.IsFinite(y0) || !double.IsFinite(y1)) throw new CalibrationEvaluationException("ObservableUnavailable", $"{id}: trace does not contain the requested observable.");
-                return b == a ? y0 : y0 + (x - a) / (b - a) * (y1 - y0);
+                if (b == a) return y0;
+                if (b < a || x < a || x > b)
+                    throw new CalibrationEvaluationException("TraceUnavailable", $"{id}: the requested phase has no valid periodic interpolation bracket.");
+                return y0 + (x - a) / (b - a) * (y1 - y0);
             }
         }
 
@@ -1370,14 +1371,16 @@ public static class PhysicalCalibrationService
             double Angle(T s) => (double)(angleProperty.GetValue(s) ?? throw new InvalidDataException("Null trace phase."));
             var sorted = samples.OrderBy(Angle).ToArray();
             if (sorted.Length < 2) throw new CalibrationEvaluationException("TraceUnavailable", $"{observation.Id}: the sensor response requires a physical phase trace.");
-            if (Angle(sorted[^1]) >= phasePeriodDeg - 1e-10) sorted = sorted[..^1];
-            if (sorted.Length < 2 || Math.Abs(Angle(sorted[0])) > 1e-8) throw new CalibrationEvaluationException("TraceUnavailable", $"{observation.Id}: phase trace must span a full period from its declared zero.");
-            int cycles = Math.Clamp((int)Math.Ceiling(20 * response.TimeConstantS / periodSeconds) + 4, 8, 512);
+            double firstAngle = Angle(sorted[0]);
+            if (Angle(sorted[^1]) >= firstAngle + phasePeriodDeg - 1e-10) sorted = sorted[..^1];
+            if (sorted.Length < 2) throw new CalibrationEvaluationException("TraceUnavailable", $"{observation.Id}: insufficient samples in one phase period.");
+            int warmup = (int)Math.Ceiling((20 * response.TimeConstantS + response.DelayS) / periodSeconds);
+            int cycles = Math.Clamp(warmup + 4, 8, 512);
             int n = checked(cycles * sorted.Length); var time = new double[n]; var pressure = new double[n];
             for (int cycle = 0; cycle < cycles; cycle++) for (int i = 0; i < sorted.Length; i++)
             {
                 int k = cycle * sorted.Length + i;
-                time[k] = cycle * periodSeconds + Angle(sorted[i]) / phasePeriodDeg * periodSeconds;
+                time[k] = cycle * periodSeconds + (Angle(sorted[i]) - firstAngle) / phasePeriodDeg * periodSeconds;
                 pressure[k] = getValue(sorted[i]);
                 if (!double.IsFinite(pressure[k])) throw new CalibrationEvaluationException("ObservableUnavailable", $"{observation.Id}: transducer source channel is absent from the physical trace.");
             }

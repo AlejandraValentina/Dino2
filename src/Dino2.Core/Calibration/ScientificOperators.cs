@@ -95,12 +95,13 @@ public sealed record InstrumentResponse(double Gain, double TimeConstantS, doubl
             timeS.Any(t => !double.IsFinite(t)) || physicalSignal.Any(v => !double.IsFinite(v)) ||
             Enumerable.Range(1, timeS.Count - 1).Any(i => timeS[i] <= timeS[i - 1]))
             throw new ArgumentException("Instrument transient requires matched finite samples on strictly increasing time.");
+        double[] clock = timeS.ToArray();
         double SampleDelayed(double t)
         {
             double sourceT = t - DelayS;
             if (sourceT <= timeS[0]) return physicalSignal[0];
             if (sourceT >= timeS[^1]) return physicalSignal[^1];
-            int hi = Array.BinarySearch(timeS.ToArray(), sourceT); if (hi >= 0) return physicalSignal[hi]; hi = ~hi; int lo = hi - 1;
+            int hi = Array.BinarySearch(clock, sourceT); if (hi >= 0) return physicalSignal[hi]; hi = ~hi; int lo = hi - 1;
             double f = (sourceT - timeS[lo]) / (timeS[hi] - timeS[lo]); return physicalSignal[lo] * (1 - f) + physicalSignal[hi] * f;
         }
         var output = new double[timeS.Count]; output[0] = initialOutput;

@@ -315,6 +315,31 @@ Check("Experimental chamber pressure observer applies the registered sensor plan
     File.WriteAllText(invalidPath, JsonSerializer.Serialize(invalid, options));
     Reject(() => PhysicalCalibrationService.GenerateSynthetic(invalidPath, Path.Combine(temporary, "bad-pressure.json")));
 });
+Check("Mono 2T phase observers wrap an EVO-origin trace to the requested PMS angle", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    string designPath = Path.GetFullPath("examples/physical-2t-adapter-design.json");
+    var design = JsonSerializer.Deserialize<PhysicalSyntheticDesign>(File.ReadAllText(designPath), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(designPath)!, design.Campaign.ConfigurationFile));
+    var template = design.Campaign.Observations[0] with { Observable = "cylinder_pressure_pa", Unit = "Pa" };
+    var experiment = template with
+    {
+        Id = "transducer-10", AngleDeg = 10, Route = "two-stroke", Component = "cylinder", PositionM = 0,
+        Plane = "combustion-chamber-flush", OperatorId = "cylinder-pressure-transducer-v1:two-stroke",
+        SensorResponse = new InstrumentResponse(1, 0, 0)
+    };
+    var observations = new[] { template with { Id = "pms-0", AngleDeg = 0 }, template with { Id = "pms-360", AngleDeg = 360 },
+        template with { Id = "direct-10", AngleDeg = 10 }, experiment };
+    string input = Path.Combine(temporary, "phase-wrap-design.json");
+    File.WriteAllText(input, JsonSerializer.Serialize(design with { Campaign = design.Campaign with
+        { ConfigurationFile = config, Observations = observations } }, options));
+    var truth = PhysicalCalibrationService.GenerateSynthetic(input, Path.Combine(temporary, "phase-wrap-campaign.json"));
+    var predictions = truth.SolverPredictions;
+    Near(predictions["pms-0"], predictions["pms-360"], 0, 1e-7);
+    Near(predictions["direct-10"], predictions["transducer-10"], 0, 1e-8);
+    Assert(predictions.Values.All(value => value is > 10000 and < 20_000_000),
+        "A pre-EVO phase observation extrapolated beyond the physical periodic trace.");
+});
 Check("Network wall heat comes from integrated cylinder traces", () =>
 {
     var source = Path.GetFullPath("examples/physical-multi-4t-adapter-design.json");
