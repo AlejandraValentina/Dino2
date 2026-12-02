@@ -51,14 +51,14 @@ public sealed record CalibrationProblem(
         foreach (var block in CovarianceBlocks ?? [])
         {
             ValidateCovarianceShape(block, observationIds, observationById, usedCovarianceIds);
-            _ = CovarianceSubspace.Factor(ToMatrix(block));
+            _ = CovarianceSubspace.Factor(ToMatrix(block, observationById));
         }
         var parameterValues = Parameters.ToDictionary(p => p.Name, p => p.Initial, StringComparer.Ordinal);
         foreach (var model in CovarianceModels ?? [])
         {
             var block = model.Materialize(parameterValues);
             ValidateCovarianceShape(block, observationIds, observationById, usedCovarianceIds);
-            _ = CovarianceSubspace.Factor(ToMatrix(block));
+            _ = CovarianceSubspace.Factor(ToMatrix(block, observationById));
         }
     }
 
@@ -86,16 +86,17 @@ public sealed record CalibrationProblem(
             {
                 string id = block.ObservationIds[i].Condition + "\u001f" + block.ObservationIds[i].Observable;
                 double sigmaSquared = Math.Pow(observationById[id].StandardUncertainty, 2);
-                if (Math.Abs(block.Covariance[i][i] - sigmaSquared) > 1e-8 * Math.Max(1, sigmaSquared))
+                if (Math.Abs(block.Covariance[i][i] - sigmaSquared) > 1e-8 * sigmaSquared)
                     throw new ArgumentException($"Covariance block {block.Name} diagonal must match the declared standard uncertainties.");
             }
     }
 
-    private static double[,] ToMatrix(CalibrationCovarianceBlock block)
+    private static double[,] ToMatrix(CalibrationCovarianceBlock block, IReadOnlyDictionary<string, CalibrationObservation> observations)
     {
         int n = block.Covariance.Count;
+        var scales = block.ObservationIds.Select(key => observations[key.Condition + "\u001f" + key.Observable].StandardUncertainty).ToArray();
         var matrix = new double[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) matrix[i, j] = block.Covariance[i][j];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) matrix[i, j] = block.Covariance[i][j] / scales[i] / scales[j];
         return matrix;
     }
 }
@@ -142,6 +143,9 @@ public sealed record ParameterDiagnostic(string Name, double Value, double? Stan
 
 public sealed record CalibrationMode(double WeightedObjective, IReadOnlyDictionary<string, double> Parameters);
 
+public sealed record CalibrationSingularDirection(double RelativeSingularValue,
+    IReadOnlyDictionary<string, double> ScaledParameterComponents);
+
 public sealed record CalibrationResult(
     string Name, string DataClass, int Evaluations, int Starts, int Seed, double WeightedObjective,
     bool BudgetExhausted, IReadOnlyList<ParameterDiagnostic> Parameters,
@@ -152,6 +156,7 @@ public sealed record CalibrationResult(
     double CovarianceLogDeterminant = 0)
 {
     public IReadOnlyList<CovarianceBlockDiagnostic> CovarianceDiagnostics { get; init; } = [];
+    public IReadOnlyList<CalibrationSingularDirection> WeakDirections { get; init; } = [];
 }
 
 public sealed record ResidualDiagnostic(string Condition, string Observable, double Measured,
@@ -197,7 +202,11 @@ public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind,
     string ResumeMode = "approximate-restart",
     IReadOnlyList<CalibrationCovarianceModel>? CovarianceModels = null,
     IReadOnlyList<PhysicalMeasuredInput>? MeasuredInputs = null,
-    IReadOnlyList<IReadOnlyList<double>>? MeasuredInputCovariance = null);
+    IReadOnlyList<IReadOnlyList<double>>? MeasuredInputCovariance = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? MarginalizedCdMaps { get; init; }
+}
 
 public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string State, string ModelId,
     string Revision, double? PeriodicError, long? WorkAttempts, double ElapsedMilliseconds,

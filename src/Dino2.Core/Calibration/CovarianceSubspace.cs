@@ -35,7 +35,7 @@ public sealed class CovarianceSubspace
         {
             if (!double.IsFinite(a[i, j])) throw new ArgumentException("Covariance entries must be finite.");
             scale = Math.Max(scale, Math.Abs(a[i, j]));
-            if (Math.Abs(a[i, j] - a[j, i]) > 1e-12 * Math.Max(1, Math.Max(Math.Abs(a[i, j]), Math.Abs(a[j, i]))))
+            if (Math.Abs(a[i, j] - a[j, i]) > 1e-12 * Math.Max(Math.Abs(a[i, j]), Math.Abs(a[j, i])))
                 throw new ArgumentException("Covariance must be symmetric.");
         }
         if (!(scale > 0)) throw new ArgumentException("Covariance must contain a positive resolved mode.");
@@ -144,15 +144,24 @@ public sealed class CovarianceSubspace
     {
         if (derivative.GetLength(0) != Dimension || derivative.GetLength(1) != Dimension)
             throw new ArgumentException("Covariance derivative dimension does not match block.");
-        var result = new double[Rank, Rank];
-        for (int i = 0; i < Rank; i++) for (int j = 0; j < Rank; j++)
+        var left = WhitenRows(derivative);
+        var transposed = new double[Dimension, Rank];
+        for (int i = 0; i < Rank; i++)
+            for (int j = 0; j < Dimension; j++)
+                transposed[j, i] = left[i, j];
+        return WhitenRows(transposed);
+    }
+
+    public bool HasSameSupport(CovarianceSubspace other)
+    {
+        if (Dimension != other.Dimension || Rank != other.Rank) return false;
+        if (Rank == Dimension) return true;
+        foreach (int k in resolved)
         {
-            int ki = resolved[i], kj = resolved[j]; double sum = 0;
-            for (int r = 0; r < Dimension; r++) for (int c = 0; c < Dimension; c++)
-                sum += eigenvectors[r, ki] * derivative[r, c] * eigenvectors[c, kj];
-            result[i, j] = sum / Math.Sqrt(eigenvalues[ki] * eigenvalues[kj]);
+            var direction = Enumerable.Range(0, Dimension).Select(i => eigenvectors[i, k]).ToArray();
+            if (other.NullspaceNorm(direction) > 1e-8) return false;
         }
-        return result;
+        return true;
     }
 
     public IReadOnlyList<double> ProjectedEigenvalues => resolved.Select(i => eigenvalues[i]).ToArray();

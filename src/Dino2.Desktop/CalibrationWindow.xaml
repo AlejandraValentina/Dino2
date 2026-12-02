@@ -7,6 +7,7 @@
         <Button Content="Abrir campaña JSON…" Click="Open_Click"/>
         <Button Content="Abrir campaña física…" Click="OpenPhysical_Click"/>
         <Button x:Name="RunButton" Content="Ajustar" Click="Run_Click" IsEnabled="False" Background="#176B8C" Foreground="White"/>
+        <Button x:Name="ContinueButton" Content="Continuar desde checkpoint…" Click="Continue_Click" IsEnabled="False"/>
         <Button x:Name="CancelButton" Content="Cancelar" Click="Cancel_Click" IsEnabled="False"/>
         <Button x:Name="ProfileButton" Content="Perfil físico del parámetro seleccionado…" Click="Profile_Click" IsEnabled="False"/>
         <Button x:Name="RefineButton" Content="Refinar malla y periodicidad…" Click="Refine_Click" IsEnabled="False"/>

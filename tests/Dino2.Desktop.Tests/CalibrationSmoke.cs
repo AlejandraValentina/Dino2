@@ -49,6 +49,15 @@ internal static class CalibrationSmoke
             !((TextBlock)window.FindName("Status")).Text.Contains("cancelada", StringComparison.OrdinalIgnoreCase))
             throw new Exception("Desktop cancellation did not preserve a checkpoint and a visible cancelled state.");
         Console.WriteLine("PASS calibration Desktop cancels a running physical campaign and retains its checkpoint");
+        window.LoadPhysicalCampaign(campaignPath);
+        var continuation = (Button)window.FindName("ContinueButton");
+        if (!continuation.IsEnabled) throw new Exception("Desktop did not enable continuation for the loaded physical campaign.");
+        string continuedPath = Path.Combine(output, "calibration-continued-result.json");
+        var continued = await window.StartPhysicalCampaignAsync(continuedPath, resultPath + ".checkpoint.json");
+        if (continued is null || !File.Exists(continuedPath) || continued.Optimization.WeightedObjective != result.Optimization.WeightedObjective ||
+            continued.SolverEvaluations != result.SolverEvaluations)
+            throw new Exception("Desktop did not restore the completed search and reproduce its diagnostic tail.");
+        Console.WriteLine("PASS calibration Desktop restores a persisted physical search and publishes diagnostics");
         window.Close();
         Console.WriteLine("PASS calibration Desktop loads a physical campaign, displays classification/diagnostics and persists outputs");
     }

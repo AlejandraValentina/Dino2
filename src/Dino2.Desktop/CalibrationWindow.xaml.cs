@@ -30,6 +30,7 @@ public partial class CalibrationWindow : Window
             problem = problem with { Source = path };
             problem.Validate();
             physicalCampaign = null; physicalResult = null; physicalCampaignPath = null;
+            ContinueButton.IsEnabled = false;
             result = null;
             Parameters.ItemsSource = null;
             ExportButton.IsEnabled = false;
@@ -57,6 +58,7 @@ public partial class CalibrationWindow : Window
             ?? throw new InvalidDataException("El JSON no contiene una campaña física.");
         physicalResult = null; problem = null; result = null; Parameters.ItemsSource = null;
         ExportButton.IsEnabled = false; RunButton.IsEnabled = true; ProfileButton.IsEnabled = false;
+        ContinueButton.IsEnabled = true;
         CampaignInfo.Text = $"{physicalCampaign.Name} · solver: {physicalCampaign.SolverKind} · clase: {physicalCampaign.DataClass} · observaciones: {physicalCampaign.Observations.Count} · parámetros: {physicalCampaign.Parameters.Count} · fuente: {physicalCampaignPath}";
         Status.Text = "Campaña física cargada. El solver validará el proyecto, los bindings y los dominios al ejecutar.";
     }
@@ -93,20 +95,32 @@ public partial class CalibrationWindow : Window
         return physicalResult;
     }
 
-    internal async Task<PhysicalCalibrationResult?> StartPhysicalCampaignAsync(string resultPath)
+    private async void Continue_Click(object sender, RoutedEventArgs e)
     {
-        if (physicalCampaign is null || physicalCampaignPath is null)
-            throw new InvalidOperationException("Abra una campaña física antes de ejecutar.");
+        var open = new OpenFileDialog { Filter = "Checkpoint Dino2 (*.checkpoint.json)|*.checkpoint.json" };
+        if (open.ShowDialog(this) != true) return;
+        var save = new SaveFileDialog { Filter = "Diagnóstico físico (*.json)|*.json", FileName = "physical-calibration-result.json" };
+        if (save.ShowDialog(this) != true) return;
+        try { await StartPhysicalCampaignAsync(save.FileName, open.FileName); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "No se pudo continuar", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    internal async Task<PhysicalCalibrationResult?> StartPhysicalCampaignAsync(string resultPath, string? continuationCheckpoint = null)
+    {
+        if (physicalCampaign is null || physicalCampaignPath is null || physicalCancellation is not null)
+            throw new InvalidOperationException("La acción requiere una campaña física y el solver disponible.");
+        string campaignPath = physicalCampaignPath;
         physicalCancellation = new CancellationTokenSource();
         RunButton.IsEnabled = false;
+        ContinueButton.IsEnabled = false;
         CancelButton.IsEnabled = true;
         ExportButton.IsEnabled = false;
         Status.Text = "Ejecutando el solver físico…";
         try
         {
-            physicalResult = await Task.Run(() => PhysicalCalibrationService.Run(physicalCampaignPath, resultPath,
+            physicalResult = await Task.Run(() => PhysicalCalibrationService.Run(campaignPath, resultPath,
                 physicalCancellation.Token, progress => Dispatcher.BeginInvoke(() =>
-                    Status.Text = $"Evaluación {progress.Evaluations} · objetivo {progress.Objective:G6} · mejor {progress.BestObjective:G6}")));
+                    Status.Text = $"Evaluación {progress.Evaluations} · objetivo {progress.Objective:G6} · mejor {progress.BestObjective:G6}"), continuationCheckpoint));
             DisplayPhysicalResult(physicalResult);
             return physicalResult;
         }
@@ -120,6 +134,7 @@ public partial class CalibrationWindow : Window
             physicalCancellation.Dispose();
             physicalCancellation = null;
             RunButton.IsEnabled = true;
+            ContinueButton.IsEnabled = physicalCampaign is not null;
             CancelButton.IsEnabled = false;
         }
     }

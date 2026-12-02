@@ -231,13 +231,30 @@ Check("Singular covariance projects residuals onto an independently checked reso
     };
     var block = new CalibrationCovarianceBlock("shared-common-mode", [new("a", "power"), new("b", "power")],
         new double[][] { [1, 1], [1, 1] });
-    var fit = CalibrationEngine.Run(new("singular-projected-fit", "linear-feature", [parameter], observations,
-        "synthetic", "", null, [block]), seed: 1, starts: 1, maximumEvaluations: 80);
-    Near(fit.Parameters[0].Value, 2, 1e-6, 1e-6);
+    var problem = new CalibrationProblem("singular-supported-fit", "linear-feature", [parameter], observations,
+        "synthetic", "", null, [block]);
+    try
+    {
+        _ = CalibrationEngine.Run(problem, seed: 1, starts: 1, maximumEvaluations: 20);
+        throw new Exception("An incompatible null-space residual was silently discarded.");
+    }
+    catch (CalibrationEvaluationException ex) when (ex.State == "NoValidEvaluation") { }
+    var supported = problem with { Observations = [observations[0], observations[1] with { Measured = 1 }] };
+    var fit = CalibrationEngine.Run(supported, seed: 1, starts: 1, maximumEvaluations: 80);
+    Near(fit.Parameters[0].Value, 1, 0, 0);
     Near(fit.WeightedObjective, 0, 0, 1e-12);
-    Assert(fit.CovarianceDiagnostics.Single().ResolvedRank == 1 &&
-        Math.Abs(fit.CovarianceDiagnostics.Single().NullspaceResidualNorm - Math.Sqrt(2)) < 1e-9,
-        "Fit did not persist its resolved rank and excluded nullspace residual magnitude.");
+    Assert(fit.CovarianceDiagnostics.Single().ResolvedRank == 1, "Resolved rank was not persisted.");
+
+    const double small = 1e-12;
+    var scaledProblem = problem with {
+        Parameters = [parameter with { IsFixed = true }],
+        Observations = [observations[0] with { Measured = 2 }, observations[1] with
+            { Measured = 2 * small, StandardUncertainty = small, Features = new Dictionary<string, double> { ["gain"] = small } }],
+        CovarianceBlocks = [block with { Covariance = new double[][] { [1, 0], [0, small * small] } }]
+    };
+    var scaled = CalibrationEngine.Run(scaledProblem, starts: 1);
+    Near(scaled.WeightedObjective, 2, 1e-12, 1e-12);
+    Assert(scaled.CovarianceDiagnostics.Single().ResolvedRank == 2, "Unit scaling discarded an independent mode.");
 });
 Check("Physical observation contracts reject unsupported planes and never alias transfer pressure", () =>
 {
@@ -313,6 +330,38 @@ Check("Network wall heat comes from integrated cylinder traces", () =>
     Assert(truth.SolverPredictions.TryGetValue("wall-heat", out double heat) && Math.Abs(heat) > 1e-6,
         "Integrated multicylinder wall heat was zero or unavailable.");
 });
+Check("Physical 4T combustion observes phased heat and separates the work balance", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var reference = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(
+        File.ReadAllText("examples/physical-4t-friction-campaign.json"), options)!;
+    var measurement = reference.Observations[0];
+    PhysicalObservation Channel(string id, string observable, double? angle = null) => measurement with
+    { Id = id, Observable = observable, Channel = observable, Unit = "J", AngleDeg = angle, StandardUncertainty = 1 };
+    string basePath = Path.GetFullPath("examples/4t-400cc.json");
+    double initial = FourStrokeFiles.Load(basePath).Current.Combustion.HeatReleaseEfficiency;
+    const double target = .9;
+    var campaign = reference with
+    {
+        Name = "synthetic-phased-combustion", ConfigurationFile = basePath, MaximumEvaluations = 5,
+        Parameters = [new("release", initial, .8, 1)],
+        Bindings = [new("release", "C", "1", "combustion.heatReleaseEfficiency")],
+        Observations = [Channel("mid", "heat_released_j", 370), Channel("end", "heat_released_j"),
+            Channel("pumping", "pumping_work_j"), Channel("gross", "gross_work_j"),
+            Channel("net", "net_work_j"), Channel("friction", "friction_work_j")]
+    };
+    string designPath = Path.Combine(temporary, "phased-combustion-design.json");
+    string campaignPath = Path.Combine(temporary, "phased-combustion-campaign.json");
+    File.WriteAllText(designPath, JsonSerializer.Serialize(new PhysicalSyntheticDesign(campaign,
+        new Dictionary<string, double> { ["release"] = target }), options));
+    var truth = PhysicalCalibrationService.GenerateSynthetic(designPath, campaignPath);
+    var y = truth.SolverPredictions;
+    Assert(y["mid"] > 0 && y["mid"] < y["end"], "Phased heat must come from the combustion trace.");
+    Near(y["net"], y["gross"] + y["pumping"], 1e-10, 1e-10);
+    var fit = PhysicalCalibrationService.Run(campaignPath, Path.Combine(temporary, "phased-combustion-fit.json"));
+    Near(fit.Optimization.Parameters.Single().Value, target, 1e-10, 1e-10);
+    Near(fit.Optimization.WeightedObjective, 0, 0, 1e-10);
+});
 Check("Checkpoint refuses changed measurement uncertainty before resuming", () =>
 {
     var source = Path.GetFullPath("examples/physical-2t-adapter-design.json");
@@ -338,19 +387,21 @@ Check("Checkpoint refuses changed measurement uncertainty before resuming", () =
     catch (InvalidDataException ex) when (ex.Message.Contains("observations/sigmas", StringComparison.Ordinal)) { return; }
     throw new Exception("Checkpoint resumed after its measurement uncertainty had changed.");
 });
-Check("Exact checkpoint replay reproduces the uninterrupted optimizer sequence", () =>
+Check("Checkpoint continuation preserves sequence and solver counts, with exact replay still available", () =>
 {
     var source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
     var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
     var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
     string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
-    campaign = campaign with { ConfigurationFile = config, Starts = 1, MaximumEvaluations = 16, ResumeFrom = null, ResumeMode = "approximate-restart" };
+    campaign = campaign with { ConfigurationFile = config, Starts = 3, MaximumEvaluations = 16, ResumeFrom = null, ResumeMode = "approximate-restart" };
     string uninterruptedPath = Path.Combine(temporary, "exact-reference-campaign.json");
     string interruptedPath = Path.Combine(temporary, "exact-interrupted-campaign.json");
     string uninterruptedResult = Path.Combine(temporary, "exact-reference-result.json");
     string interruptedResult = Path.Combine(temporary, "exact-interrupted-result.json");
     File.WriteAllText(uninterruptedPath, JsonSerializer.Serialize(campaign, options));
-    var reference = PhysicalCalibrationService.Run(uninterruptedPath, uninterruptedResult).Optimization;
+    var proposals = new List<(int Index, double Objective)>();
+    var reference = PhysicalCalibrationService.Run(uninterruptedPath, uninterruptedResult,
+        progress: p => proposals.Add((p.Evaluations, p.Objective)));
     File.WriteAllText(interruptedPath, JsonSerializer.Serialize(campaign, options));
     using (var cancellation = new CancellationTokenSource())
     {
@@ -359,11 +410,22 @@ Check("Exact checkpoint replay reproduces the uninterrupted optimizer sequence",
     }
     string checkpoint = interruptedResult + ".checkpoint.json";
     Assert(File.Exists(checkpoint), "Interrupted execution did not checkpoint the optimizer state.");
+    var remaining = new List<(int Index, double Objective)>();
+    var continued = PhysicalCalibrationService.Run(interruptedPath, interruptedResult + ".continued",
+        progress: p => remaining.Add((p.Evaluations, p.Objective)), continuationCheckpoint: checkpoint);
+    Assert(remaining.SequenceEqual(proposals.Skip(3)), "Continuation evaluated a different proposal or replayed the committed prefix.");
+    Assert(continued.SolverEvaluations == reference.SolverEvaluations, "Continuation changed solver work accounting.");
+    CheckFit(continued.Optimization);
     File.WriteAllText(interruptedPath, JsonSerializer.Serialize(campaign with { ResumeFrom = Path.GetFileName(checkpoint), ResumeMode = "exact-replay" }, options));
-    var resumed = PhysicalCalibrationService.Run(interruptedPath, interruptedResult).Optimization;
-    Near(resumed.WeightedObjective, reference.WeightedObjective, 0, 0);
-    Assert(resumed.Evaluations == reference.Evaluations && resumed.Parameters.Select(p => p.Value).SequenceEqual(reference.Parameters.Select(p => p.Value)),
-        "Exact replay did not reproduce the uninterrupted evaluation count and parameter vector.");
+    CheckFit(PhysicalCalibrationService.Run(interruptedPath, interruptedResult + ".replayed").Optimization);
+
+    void CheckFit(CalibrationResult resumed)
+    {
+        Near(resumed.WeightedObjective, reference.Optimization.WeightedObjective, 0, 0);
+        Assert(resumed.Evaluations == reference.Optimization.Evaluations &&
+            resumed.Parameters.Select(p => p.Value).SequenceEqual(reference.Optimization.Parameters.Select(p => p.Value)),
+            "Resumed run did not reproduce the uninterrupted evaluation count and parameter vector.");
+    }
 });
 Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver", () =>
 {
@@ -444,6 +506,23 @@ Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through 
         }
         Assert(truth.SolverRuns.All(run => run.State == "Periodic"), "Map source campaign did not pass through a periodic solver state.");
         var fit = PhysicalCalibrationService.Run(generatedCampaignPath, Path.Combine(temporary, portsV4 ? "ports-v4-map-fit.json" : "0d-map-fit.json"));
+        if (!portsV4)
+        {
+            const string mapPath = "transfer.dischargeMap";
+            string mappedCampaignPath = Path.Combine(temporary, "0d-marginalized-cd-campaign.json");
+            var generated = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(generatedCampaignPath), options)!;
+            File.WriteAllText(mappedCampaignPath, JsonSerializer.Serialize(generated with { MarginalizedCdMaps = [mapPath] }, options));
+            var marginal = PhysicalCalibrationService.Run(mappedCampaignPath, Path.Combine(temporary, "0d-cd-marginal-result.json"));
+            var propagation = marginal.InputUncertaintyPropagation ?? throw new Exception("Cd input covariance was not propagated.");
+            Assert(propagation.InputNames.Count == 3 && !propagation.InputNames.Contains(bindingPath),
+                "The adjustable Cd node entered the input covariance or a fixed node was omitted.");
+            double variance = observations[0].StandardUncertainty * observations[0].StandardUncertainty +
+                propagation.PredictedObservableCovariance[0][0];
+            double residual = marginal.Optimization.Residuals.Single().Residual;
+            Near(marginal.Optimization.WeightedObjective, residual * residual / variance + Math.Log(variance), 1e-9, 1e-9);
+            Assert(variance > 10000 && Math.Abs(marginal.CalibratedMapNodes.Single().Cd - .795) < .001,
+                "The installed fixed-node covariance must reach the observable while recovering the free node in this campaign.");
+        }
         Assert(fit.Optimization.WeightedObjective < 1e-8,
             $"Physical solver did not recover the known Cd node (J={fit.Optimization.WeightedObjective:R}, Cd={fit.Optimization.Parameters.Single().Value:R}).");
         Assert(fit.CalibratedMapNodes.Count == 1 && fit.CalibratedMapNodes[0].PointIndex == 3,
