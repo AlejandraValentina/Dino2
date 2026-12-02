@@ -12,7 +12,7 @@ Base solicitada: `529ec898a86e5d3b25c26e453988b841709005be`, rama `stage16/calib
 | L/T/A/J/C/F ligados a solver y contrato experimental componente/plano/fase | Parcial | Parcial según canales ya existentes | No para los seis operadores | Parcial de componentes auxiliares | Pendiente de software; no afirmar integración completa con bancos auxiliares aislados. |
 | Desktop: instalación de mapa y exploración de refinamiento | Sí, handlers añadidos | Llama al instalador/campaña física | Build y suite Desktop preexistente pasan; las acciones nuevas no tienen smoke específico | N/A | Parcial; la ruta de código existe, pero el flujo interactivo no ha sido ejercitado. |
 | CLI: refinamiento físico | Sí, `--refine-physical` | Sí, llama al servicio solver-in-the-loop | Sí, campaña sintética 4T | N/A | Aceptado para la variante 4T ensayada; espacial `NotApplicable` al no existir malla espacial configurable. |
-| Portable r3 y extracción limpia | No | N/A | No | N/A | No generado: la suite Core y build pasan, pero faltan aceptación de refinamiento, continuación, Desktop extraído y requisitos físicos integrados. No se declara un portable técnicamente completo. |
+| Portable r3 y extracción limpia | Sí, como `r3-partial` | CLI physical/refine y Desktop audit en extracción limpia | Sí para esas rutas; el flujo de instalación Cd y controles UI nuevos no se verificaron | N/A | `artifacts/Dino2-stage16-r3-partial-win-x64.zip`; SHA en `evidence/stage16-final-r3/portable.sha256.txt`. No es un portable de cierre técnico completo. |
 
 ## Ejecuciones realizadas
 
@@ -22,7 +22,7 @@ Base solicitada: `529ec898a86e5d3b25c26e453988b841709005be`, rama `stage16/calib
 - `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build`: PASS; 24/24 4T y smoke UI físicos, estudios, multicilindro y cancelación/checkpoint. No ejercita el nuevo botón de instalación/refinamiento.
 - CLI `--refine-physical` en campaña 4T sintética: PASS; temporal, periódico y conjunto evaluados; presupuesto por observable persistido. No se clasifica como aceptación experimental.
 - `scripts/verify-stage16.ps1` desde el commit limpio `80f6aad`: PASS (`STAGE16_REGRESSION=PASS`). Incluye solución Release; Core 34/34; 4T; reactivo 15/15; estudios 7/7; 2T; multicilindro; Desktop 24/24 y smoke/cancelación; reproducciones CLI y cuatro campañas físicas sintéticas (2T, 4T, multi-2T, multi-4T). Las campañas están en `evidence/stage16-final-r3/campaigns/`.
-- La regresión integral no fue equivalente a aceptación del portable: el portable r3 y la extracción limpia no se generaron porque faltan requisitos técnicos especificados arriba.
+- Publicación parcial: se generó `Dino2-stage16-r3-partial-win-x64.zip`, se comprobó su manifiesto desde extracción limpia, se generó y refinó una campaña física 4T por CLI y el audit Desktop capturó 4T/2T/Otto. Esto no cierra los requisitos técnicos abiertos ni acepta el instalador Cd nuevo de Desktop.
 
 ## Clasificación científica
 

@@ -1,0 +1,1 @@
+portable-desktop-audit=PASS (audit script completed; UIA captured 4T, 2T, Otto)
