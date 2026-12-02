@@ -449,6 +449,28 @@ Check("Scaled simplex fits correlated bounded parameters and resumes its pending
     Assert(repeated.SequenceEqual(referenceSteps.Skip(13)), "Continuation repeated or skipped a committed simplex proposal.");
     Near(continued.WeightedObjective, reference.WeightedObjective, 0, 0);
 });
+Check("Likelihood profile counts competing minima and preserves inadmissible grid points", () =>
+{
+    var parameters = new[] { new CalibrationParameter("a", 0, -2, 2), new CalibrationParameter("b", 0, -2, 2) };
+    var observations = new[] { new CalibrationObservation("cycle", "magnitude", 1, .15, new Dictionary<string, double>()),
+        new CalibrationObservation("cycle", "sum", 0, 1, new Dictionary<string, double>()) };
+    var problem = new CalibrationProblem("two modes", "physical-solver", parameters, observations, "synthetic", "");
+    double Predict(double[] x, CalibrationObservation observation)
+    {
+        if (x[0] == 0) throw new CalibrationEvaluationException("OutsideDomain", "Synthetic exclusion.");
+        return observation.Observable == "magnitude" ? Math.Abs(x[0]) : x[0] + x[1];
+    }
+    var profile = LikelihoodProfiles.Calculate(problem, Predict, "a", [-2, -1.1, -1, -.9, 0, .9, 1, 1.1, 2],
+        startsPerPoint: 1, maximumEvaluationsPerPoint: 40);
+    Assert(profile.CompetingModes.Select(mode => mode["a"]).SequenceEqual([-1.0, 1.0]),
+        "Confidence-region samples were mistaken for distinct modes.");
+    Assert(!profile.ProfileOpenAtLowerBound && !profile.ProfileOpenAtUpperBound, "Profile unexpectedly open at a grid edge.");
+    var invalid = profile.Points.Single(point => point.FixedValue == 0);
+    Assert(double.IsPositiveInfinity(invalid.Objective) && invalid.ObjectiveEvaluations == invalid.InvalidEvaluationsByState["OutsideDomain"],
+        "Inadmissible profile point lost evaluation accounting.");
+    Assert(JsonSerializer.Serialize(profile).Contains("\"Infinity\"", StringComparison.Ordinal),
+        "Profile containing inadmissible points cannot be exported.");
+});
 Check("Mouth reflections recover complex Fourier components and reject out-of-band harmonics", () =>
 {
     var config = MultiTwoStrokeConfiguration.Example(exterior: ExteriorBoundary.PressureReservoir);

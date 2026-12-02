@@ -37,13 +37,18 @@ if (args.Length == 4 && args[0] == "--generate-physical-synthetic")
     }
     catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
 }
-if (args.Length == 5 && args[0] == "--profile-physical")
+if (args.Length is 5 or 7 && args[0] == "--profile-physical")
 {
+    using var cancellation = new CancellationTokenSource();
+    ConsoleCancelEventHandler handler = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
+    Console.CancelKeyPress += handler;
     try
     {
         var grid = args[3].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-        var profile = PhysicalCalibrationService.Profile(args[1], args[2], grid,
+        int starts = args.Length == 7 ? int.Parse(args[5], System.Globalization.CultureInfo.InvariantCulture) : 2;
+        int evaluations = args.Length == 7 ? int.Parse(args[6], System.Globalization.CultureInfo.InvariantCulture) : 1200;
+        var profile = PhysicalCalibrationService.Profile(args[1], args[2], grid, starts, evaluations, cancellation: cancellation.Token,
             progress: (i, value, best) => Console.WriteLine($"profile={i} fixed={value:G8} best={best:G8}"));
         File.WriteAllText(args[4], JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"Physical profile complete: {profile.Parameter}; minimum={profile.BestValue:G8}; objective={profile.BestObjective:G8}; lowerOpen={profile.ProfileOpenAtLowerBound}; upperOpen={profile.ProfileOpenAtUpperBound}");
@@ -51,6 +56,7 @@ if (args.Length == 5 && args[0] == "--profile-physical")
     }
     catch (OperationCanceledException) { Console.Error.WriteLine("Physical profile cancelled; completed points remain available only in progress output."); return 130; }
     catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+    finally { Console.CancelKeyPress -= handler; }
 }
 if (args.Length is 3 or 4 && args[0] == "--refine-physical")
 {
@@ -172,7 +178,7 @@ if (args.Length == 4 && args[0] == "--calibrate-csv")
 
 if (args.Length is < 2 or > 4)
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json [arranques evaluacionesPorPunto] | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try

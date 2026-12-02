@@ -38,13 +38,16 @@ public static class PhysicalCalibrationService
         if (index < 0 || campaign.Parameters[index].IsFixed) throw new ArgumentException("Profile parameter must exist and be free.");
         var original = campaign.Parameters[index];
         if (grid.Count < 3 || grid.Any(v => !double.IsFinite(v) || v < original.Lower || v > original.Upper) ||
-            grid.Distinct().Count() != grid.Count || startsPerPoint < 1 || maximumEvaluationsPerPoint < 1 || !(deltaObjectiveThreshold > 0))
+            grid.Distinct().Count() != grid.Count || startsPerPoint < 1 || maximumEvaluationsPerPoint < 1 ||
+            !double.IsFinite(deltaObjectiveThreshold) || !(deltaObjectiveThreshold > 0))
             throw new ArgumentException("Invalid physical profile grid or execution controls.");
 
         string configPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(full)!, campaign.ConfigurationFile));
         byte[] bytes = File.ReadAllBytes(configPath);
         var state = PhysicalModel.Load(campaign, configPath, bytes);
         ValidateCampaign(campaign, state);
+        string? radiationWarmStart = campaign.RadiationWarmStartFile is { } file
+            ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configPath)!, file)) : null;
         string scratch = Path.Combine(Path.GetTempPath(), "dino2-physical-profile-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
         var points = new List<LikelihoodProfilePoint>();
@@ -58,7 +61,8 @@ public static class PhysicalCalibrationService
                 parameters[index] = original with { Initial = value, IsFixed = true };
                 var pointCampaign = campaign with { Name = $"{campaign.Name}-profile-{parameterName}-{value:R}",
                     ConfigurationFile = "base.json", Parameters = parameters, Seed = unchecked(campaign.Seed + pointIndex),
-                    Starts = startsPerPoint, MaximumEvaluations = maximumEvaluationsPerPoint, ResumeFrom = null };
+                    Starts = startsPerPoint, MaximumEvaluations = maximumEvaluationsPerPoint, ResumeFrom = null,
+                    RadiationWarmStartFile = radiationWarmStart };
                 string basePath = Path.Combine(scratch, $"base-{pointIndex}.json");
                 var vector = parameters.Select(p => p.Initial).ToArray();
                 var configurationParameters = parameters.Select((p, i) => i == index ? p with { IsFixed = false } : p).ToArray();
@@ -68,19 +72,35 @@ public static class PhysicalCalibrationService
                 string pointCampaignPath = Path.Combine(scratch, $"campaign-{pointIndex}.json");
                 string pointResultPath = Path.Combine(scratch, $"fit-{pointIndex}.json");
                 File.WriteAllText(pointCampaignPath, JsonSerializer.Serialize(pointCampaign, CampaignJson));
-                var fit = Run(pointCampaignPath, pointResultPath, cancellation).Optimization;
-                best = Math.Min(best, fit.WeightedObjective);
-                var values = fit.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
-                bool nuisanceBoundary = fit.Parameters.Where(p => p.Name != parameterName).Any(p => p.BoundaryActive);
-                points.Add(new(value, fit.WeightedObjective, 0, values, fit.BudgetExhausted, fit.InvalidEvaluationsByState, nuisanceBoundary));
+                try
+                {
+                    var result = Run(pointCampaignPath, pointResultPath, cancellation);
+                    var fit = result.Optimization;
+                    best = Math.Min(best, fit.WeightedObjective);
+                    var values = fit.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+                    bool nuisanceBoundary = fit.Parameters.Where(p => p.Name != parameterName).Any(p => p.BoundaryActive);
+                    points.Add(new(value, fit.WeightedObjective, 0, values, fit.BudgetExhausted, fit.InvalidEvaluationsByState, nuisanceBoundary)
+                    {
+                        ObjectiveEvaluations = fit.Evaluations, SearchSolverRuns = result.SearchSolverRuns,
+                        DiagnosticSolverRuns = result.DiagnosticSolverRuns, FinalSolverRuns = result.FinalSolverRuns
+                    });
+                }
+                catch (CalibrationEvaluationException ex) when (ex.State == "NoValidEvaluation")
+                {
+                    var saved = JsonSerializer.Deserialize<PhysicalCheckpoint>(
+                        File.ReadAllText(pointResultPath + ".checkpoint.json"), CampaignJson)!;
+                    var snapshot = saved.ContinuationState!.Value.Deserialize<PhysicalContinuation>(CheckpointJson)!;
+                    points.Add(new(value, double.PositiveInfinity, double.PositiveInfinity,
+                        new Dictionary<string, double>(), saved.CompletedEvaluations >= maximumEvaluationsPerPoint,
+                        snapshot.Search.InvalidStates, false)
+                    {
+                        ObjectiveEvaluations = saved.CompletedEvaluations, SearchSolverRuns = snapshot.SearchSolverRuns,
+                        DiagnosticSolverRuns = 0, FinalSolverRuns = 0
+                    });
+                }
                 progress?.Invoke(++pointIndex, value, best);
             }
-            if (!double.IsFinite(best)) throw new CalibrationEvaluationException("ProfileInvalid", "Every physical profile point was invalid.");
-            var ordered = points.OrderBy(p => p.FixedValue).Select(p => p with { DeltaObjective = p.Objective - best }).ToArray();
-            double bestValue = ordered.OrderBy(p => p.Objective).First().FixedValue;
-            return new(parameterName, bestValue, best, deltaObjectiveThreshold, ordered,
-                ordered[0].DeltaObjective <= deltaObjectiveThreshold, ordered[^1].DeltaObjective <= deltaObjectiveThreshold,
-                ordered.Where(p => p.DeltaObjective <= deltaObjectiveThreshold).Select(p => p.ReoptimizedParameters).ToArray(),
+            return LikelihoodProfiles.Summarize(parameterName, points, deltaObjectiveThreshold,
                 "physical conditional profile; every grid point reruns the active solver and reoptimizes nuisance parameters");
         }
         finally { try { Directory.Delete(scratch, true); } catch (IOException) { } }
