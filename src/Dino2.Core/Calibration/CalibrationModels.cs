@@ -296,6 +296,7 @@ public sealed record PhysicalRefinementResult(string CampaignName, string Config
     public IReadOnlyList<string> ObservablesExceedingNumericalBudget { get; init; } = [];
     public string? NumericalIdentificationStatus { get; init; }
     public IReadOnlyList<string> ObservablesWithUnresolvedCd { get; init; } = [];
+    public string? BaselineCdFailure { get; init; }
     public IReadOnlyList<PhysicalSolverRunRecord> BaselinePerturbationSolverRuns { get; init; } = [];
     public int SolverEvaluations { get; init; }
     public PhysicalCalibrationResult? AuditedFit { get; init; }

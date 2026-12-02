@@ -455,7 +455,17 @@ public static class PhysicalCalibrationService
             });
         }
         var baselineProbes = new List<PhysicalSolverRunRecord>();
-        var baseDifferential = Differential(state, baseline, baselineProbes);
+        CdDifferentialPropagation.Result? baseDifferential = null;
+        string? baselineCdFailure = null;
+        try { baseDifferential = Differential(state, baseline, baselineProbes); }
+        catch (CalibrationEvaluationBatchException ex)
+        {
+            baselineCdFailure = string.Join(" | ", ex.Failures.Select(failure => $"{failure.State}: {failure.Message}"));
+        }
+        catch (CalibrationEvaluationException ex)
+        {
+            baselineCdFailure = $"{ex.State}: {ex.Message}";
+        }
         string scratch = Path.Combine(Path.GetTempPath(), "dino2-refinement-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
         try
@@ -465,18 +475,19 @@ public static class PhysicalCalibrationService
             foreach (string category in new[] { "spatial", "temporal", "periodic", "joint" })
             {
                 cancellation.ThrowIfCancellationRequested();
-                if (campaign.RadiationWarmStartFile is not null && available.Contains(category))
-                {
-                    categories.Add(new(category, "AtControlLimit",
-                        "This refinement requires a separately certified compatible radiation restart for the changed mesh or controls.", null, []));
-                    continue;
-                }
                 if (!suggested.TryGetValue(category, out var overrides) || overrides.Count == 0)
                 {
                     bool atLimit = category == "joint" ? available.Count > 0 : available.Contains(category);
                     categories.Add(new(category, atLimit ? "AtControlLimit" : "NotApplicable", atLimit
                         ? "No stricter setting exists within the validated solver limits."
                         : "The active configuration has no control for this refinement.", null, []));
+                    continue;
+                }
+                if (campaign.RadiationWarmStartFile is not null)
+                {
+                    categories.Add(new(category, "AtControlLimit",
+                        "This refinement requires a separately certified compatible radiation restart for the changed mesh or controls.", null, [])
+                    { EffectiveOverrides = overrides });
                     continue;
                 }
                 var probes = new List<PhysicalSolverRunRecord>();
@@ -489,7 +500,7 @@ public static class PhysicalCalibrationService
                     var variantState = PhysicalModel.Load(campaign, variantConfig, variantBytes);
                     var evaluation = variantState.Evaluate(campaign, vector, cancellation, centers);
                     nominalRuns = evaluation.Runs.Count;
-                    var variantDifferential = Differential(variantState, evaluation, probes);
+                    var variantDifferential = baseDifferential is null ? null : Differential(variantState, evaluation, probes);
                     var comparisons = new List<CdDifferentialRefinement>();
                     if (baseDifferential is not null && variantDifferential is not null)
                         for (int i = 0; i < campaign.Observations.Count; i++)
@@ -533,17 +544,20 @@ public static class PhysicalCalibrationService
                 .SelectMany(category => category.ErrorBudget!.Observables.Where(observable =>
                     observable.NumericalToExperimentalRatio > category.ErrorBudget.PerObservableBudgetSigma[observable.Observable]))
                 .Select(observable => observable.Observable).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-            string assessment = PhysicalRefinementResult.Assess(categories, budgetExceeded.Length > 0);
+            string assessment = baselineCdFailure is null ? PhysicalRefinementResult.Assess(categories, budgetExceeded.Length > 0)
+                : "NumericallyUnresolved";
             var result = new PhysicalRefinementResult(campaign.Name, configHash, campaign.SolverKind, vectorHash, categories,
                 "Automatic solver-in-the-loop variants: spatial mesh ×1.5 (capped at 256 cells), maximum crank step ÷2, periodic tolerance ÷2 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
                 campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-refinement")
             {
                 ObservablesExceedingNumericalBudget = budgetExceeded,
                 NumericalIdentificationStatus = assessment,
-                ObservablesWithUnresolvedCd = categories.SelectMany(category => category.CdDifferentials)
+                ObservablesWithUnresolvedCd = baselineCdFailure is not null ? campaign.Observations.Select(observation => observation.Id).ToArray() :
+                    categories.SelectMany(category => category.CdDifferentials)
                     .Where(differential => differential.Status is "NumericallyUnresolved" or "PerturbationSensitive")
                     .Select(differential => differential.ObservationId).Distinct(StringComparer.Ordinal).ToArray(),
                 BaselinePerturbationSolverRuns = baselineProbes,
+                BaselineCdFailure = baselineCdFailure,
                 SolverEvaluations = baseline.Runs.Count + baselineProbes.Count + categories.Sum(category =>
                     category.AdditionalNominalSolverRuns + category.PerturbationSolverRuns.Count),
                 AuditedFit = cdCovariance is not null ? fit?.WithNumericalAssessment(assessment) : null

@@ -67,6 +67,7 @@ def main():
     parser.add_argument("base", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--summary-only", action="store_true")
+    parser.add_argument("--first-order", action="store_true", help="Repeat the endpoint probes with first-order transport.")
     args = parser.parse_args()
     if args.summary_only:
         summarize(args.output)
@@ -82,6 +83,8 @@ def main():
         config["speeds"] = dict(start=5000, end=5000, step=1000)
         config["intakeDuct"]["cells"] = intake
         config["expansion"]["cells"] = exhaust
+        if args.first_order:
+            config["numerics"]["scheme"] = 0
         points = config["transfer"]["dischargeMap"]["points"]
         points[0]["cd"] += step * .0004
         points[2]["cd"] += step * .0007
@@ -95,6 +98,8 @@ def main():
     grids = [(27, 41), (41, 41), (27, 62), (41, 62)]
     jobs = [(i, e, h) for i, e in grids for h in (-.25, .25)]
     jobs += [(i, e, h) for i, e in (grids[0], grids[-1]) for h in (-.5, .5)]
+    if args.first_order:
+        jobs = [(i, e, h) for i, e in (grids[0], grids[-1]) for h in (-.25, .25)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
         list(executor.map(run, jobs))
     summarize(args.output)

@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$Application,
     [Parameter(Mandatory)][string]$CdFit,
     [Parameter(Mandatory)][string]$Destination,
-    [switch]$VerifyPhysicalProfile
+    [switch]$VerifyPhysicalProfile,
+    [string]$CdPhysicalCampaign
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -158,6 +159,26 @@ try {
     $nodal = $installed.metadata.nodeDiagnosticsJson | ConvertFrom-Json
     if ($installed.metadata.observedCoverageFraction -ne 1 -or $nodal.covariance.Count -ne 4) { throw 'Installed map lacks coverage or nodal covariance.' }
     'PASS Desktop installation persisted 4 Cd nodes, full coverage and nodal covariance.'
+
+    if ($CdPhysicalCampaign) {
+        Invoke-Control $calibration 'Abrir campaña física…'
+        Pick-File (Resolve-Path -LiteralPath $CdPhysicalCampaign).Path
+        Invoke-Control $calibration 'RunButton' -ById
+        $cdResult = Join-Path $out 'cd-physical-fit.json'
+        Pick-File $cdResult
+        $null = Wait-For {
+            (Test-Path -LiteralPath $cdResult) -and (Find-Control $calibration 'ExportButton' -ById).Current.IsEnabled
+        } 'physical Cd fit' 180
+        Invoke-Control $calibration 'Incertidumbre de nodos Cd…'
+        $fitDocument = Get-Content -LiteralPath $cdResult -Raw | ConvertFrom-Json
+        $nodeWindow = Window "Nodos Cd · $($fitDocument.numericalIdentificationStatus)"
+        $nodeType = [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::DataItem)
+        $node = $nodeWindow.FindFirst($tree, $nodeType)
+        if ($null -eq $node -or $fitDocument.calibratedMapNodes.Count -lt 1) { throw 'Desktop Cd node audit is empty.' }
+        'PASS Desktop inspected Cd node uncertainty, with the numerical assessment displayed on the window.'
+        $nodeWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    }
 }
 finally {
     if (!$process.HasExited) {
