@@ -57,9 +57,9 @@ def main():
     assert snapshot["continuationState"]["search"]["pending"] is not None
     assert proposals("".join(prefix)) == proposals(reference.stdout)[:8]
 
-    def resume(label, source, expected):
+    def resume(label, source, expected, input_case=case):
         target = output / f"{label}.json"
-        result = subprocess.run([cli, "--continue-physical", str(case), str(target), str(source)],
+        result = subprocess.run([cli, "--continue-physical", str(input_case), str(target), str(source)],
                                 capture_output=True, text=True, errors="replace")
         (output / f"{label}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
         assert result.returncode in expected, (label, result.returncode, result.stderr)
@@ -76,8 +76,9 @@ def main():
     truncated.write_bytes(checkpoint.read_bytes()[: len(checkpoint.read_bytes()) // 2])
     resume("truncated-rejected", truncated, (1,))
     campaign["observations"][0]["standardUncertainty"] *= 2
-    case.write_text(json.dumps(campaign, indent=2), encoding="utf-8")
-    rejected, _ = resume("incompatible-rejected", checkpoint, (1,))
+    incompatible = output / "incompatible-campaign.json"
+    incompatible.write_text(json.dumps(campaign, indent=2), encoding="utf-8")
+    rejected, _ = resume("incompatible-rejected", checkpoint, (1,), input_case=incompatible)
     assert "observations/sigmas" in rejected.stderr
     print(json.dumps({"committedBeforeKill": completed, "objectiveEvaluations": left["optimization"]["evaluations"],
                       "solverRuns": left["solverEvaluations"], "objective": left["optimization"]["weightedObjective"],
