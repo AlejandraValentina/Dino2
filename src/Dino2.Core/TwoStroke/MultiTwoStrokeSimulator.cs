@@ -42,6 +42,23 @@ public sealed partial class TwoStrokeSimulator
         }
     }
 
+    /// <summary>Starts a new radiating calibration from a certified default-load state.</summary>
+    public static MultiTwoStrokeRun ResumeRadiationCalibration(MultiTwoStrokeConfiguration configuration,
+        MultiTwoStrokeRestartState warmStart, CancellationToken cancellation = default)
+    {
+        if (!configuration.Cylinder.Numerics.RadiatingExhaust || configuration.SharedExhaust is not { Radiation: not null } exhaust)
+            throw new ArgumentException("A calibrated active shared exhaust is required.", nameof(configuration));
+        var defaultLoad = configuration with { SharedExhaust = exhaust with { Radiation = null } };
+        if (!warmStart.IsCompatible(defaultLoad, warmStart.Rpm) || !configuration.Cylinder.Speeds.Values().Contains(warmStart.Rpm))
+            throw new ArgumentException("Radiation warm start is incompatible with the default load, geometry, operating point or phases.", nameof(warmStart));
+        var initial = warmStart with
+        {
+            ConfigurationSha256 = MultiTwoStrokeConfiguration.RestartFingerprint(configuration),
+            CompletedCycles = 0, StepAttempts = 0, AcceptedSteps = 0, RejectedSteps = 0
+        };
+        return Resume(configuration, initial, cancellation: cancellation);
+    }
+
     // Controlled comparison on the same gas state at the same crank phase.
     // The only added physical state belongs to the new load.
     internal static (MultiTwoStrokeRun Control, MultiTwoStrokeRun? Radiating, MultiTwoStrokeRestartState? Checkpoint) CompareRadiation(

@@ -213,6 +213,8 @@ public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind,
     public IReadOnlyList<string>? MarginalizedCdMaps { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? SearchMethod { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? RadiationWarmStartFile { get; init; }
 }
 
 public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string State, string ModelId,

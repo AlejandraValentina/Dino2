@@ -446,6 +446,37 @@ Check("Scaled simplex fits correlated bounded parameters and resumes its pending
     Assert(repeated.SequenceEqual(referenceSteps.Skip(13)), "Continuation repeated or skipped a committed simplex proposal.");
     Near(continued.WeightedObjective, reference.WeightedObjective, 0, 0);
 });
+Check("Mouth reflections recover complex Fourier components and reject out-of-band harmonics", () =>
+{
+    var config = MultiTwoStrokeConfiguration.Example(exterior: ExteriorBoundary.PressureReservoir);
+    config = config with { Cylinder = config.Cylinder with
+        { Numerics = config.Cylinder.Numerics with { RadiatingExhaust = true } } };
+    const int rpm = 4000, order = 2;
+    const double real = -.95, imaginary = .13, amplitude = 50;
+    var samples = Enumerable.Range(0, 360).Select(angle =>
+    {
+        double phase = order * angle * Math.PI / 180;
+        double incident = amplitude * Math.Cos(phase);
+        double reflected = amplitude * (real * Math.Cos(phase) - imaginary * Math.Sin(phase));
+        return new MultiTwoStrokeSample(angle, null, null, null, null, 0)
+        {
+            IncidentAcousticPressurePa = incident,
+            ExhaustMouthPressurePa = config.Cylinder.Tail.PressurePa + incident + reflected
+        };
+    }).ToArray();
+    var point = new MultiTwoStrokePoint(rpm, 0, 0, 0, 0, 0, 0, null, [], samples, null!, 0, 0, 0);
+    var observation = new PhysicalObservation("reflection", rpm, "reflection_real", "1", 0, .001,
+        Plane: "mouth", Reduction: "reflected-over-incident-exp-iwt", OperatorId: "pressure-wave-ratio-v1",
+        Route: "multi-two-stroke", Component: "shared-exhaust", PositionM: 0, SensorResponse: new(1, 0, 0))
+        { HarmonicOrder = order };
+    AcousticMouthObservation.Validate(observation, "multi-two-stroke");
+    Near(AcousticMouthObservation.Predict(observation, config, point), real, 1e-10, 1e-10);
+    Near(AcousticMouthObservation.Predict(observation with { Observable = "reflection_imag" }, config, point),
+        imaginary, 1e-10, 1e-10);
+    try { _ = AcousticMouthObservation.Predict(observation with { HarmonicOrder = 200 }, config, point); }
+    catch (CalibrationEvaluationException ex) when (ex.State == "AcousticBandExceeded") { return; }
+    throw new Exception("An out-of-band harmonic reached the acoustic objective.");
+});
 Check("Checkpoint refuses changed measurement uncertainty before resuming", () =>
 {
     var source = Path.GetFullPath("examples/physical-2t-adapter-design.json");

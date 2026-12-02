@@ -149,6 +149,8 @@ public static class PhysicalCalibrationService
             campaign.MaximumParallelConditions, campaign.CacheCapacity });
         var state = PhysicalModel.Load(campaign, configPath, configBytes);
         ValidateCampaign(campaign, state);
+        if (state.RadiationWarmStartSha256 is { } initialHash)
+            controlsHash = HashJson(new { Controls = controlsHash, RadiationWarmStartSha256 = initialHash });
 
         var propagatedInputSources = InputSources(campaign, state);
         bool includesCd = ContainsCd(propagatedInputSources);
@@ -331,7 +333,6 @@ public static class PhysicalCalibrationService
             return predicted;
         }
 
-        cancellation.ThrowIfCancellationRequested();
         CalibrationResult? fit = continuation?.DiagnosticFit;
         if (fit is null)
         {
@@ -341,6 +342,7 @@ public static class PhysicalCalibrationService
                 searchMethod: campaign.SearchMethod ?? "coordinate");
             SaveCheckpoint(terminalSearch!, fit);
         }
+        cancellation.ThrowIfCancellationRequested();
         int diagnosticsEnd = solverEvaluations - (continuation?.FinalEvaluation?.Runs.Count ?? 0);
         var best = fit.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
         var vector = campaign.Parameters.Select(p => best[p.Name]).ToArray();
@@ -498,6 +500,8 @@ public static class PhysicalCalibrationService
     {
         if (string.IsNullOrWhiteSpace(c.Name) || c.SolverKind != state.Kind || c.DataClass is not ("synthetic" or "experimental-raw" or "experimental-digitized"))
             throw new InvalidDataException("Campaign identity, solver kind, or data class is invalid.");
+        if (c.RadiationWarmStartFile is not null && c.SolverKind != "multi-two-stroke")
+            throw new InvalidDataException("Radiation warm starts require a 2T network.");
         if (c.ResumeMode is not ("continue" or "exact-replay" or "approximate-restart"))
             throw new InvalidDataException("ResumeMode must be continue, exact-replay or approximate-restart.");
         if (c.Parameters.Count == 0 || c.Observations.Count == 0 || c.MaximumEvaluations < 1 || c.Starts < 1 ||
@@ -824,6 +828,8 @@ public static class PhysicalCalibrationService
         public string ModelId { get; }
         public string Revision { get; }
         public int CylinderCount { get; }
+        private MultiTwoStrokeRestartState? radiationWarmStart;
+        public string? RadiationWarmStartSha256 { get; private set; }
 
         private PhysicalModel(string kind, string path, byte[] bytes, object config, string prefix,
             string modelId, string revision, int cylinderCount)
@@ -846,7 +852,17 @@ public static class PhysicalCalibrationService
                 case "multi-two-stroke":
                 {
                     var p = TwoStrokeFiles.LoadMulti(path); var c = p.Current;
-                    return new(campaign.SolverKind, path, bytes, c, "cylinder.", MultiTwoStrokeConfiguration.ModelId, c.Revision, c.Phases.Count);
+                    var model = new PhysicalModel(campaign.SolverKind, path, bytes, c, "cylinder.",
+                        MultiTwoStrokeConfiguration.ModelId, c.Revision, c.Phases.Count);
+                    if (campaign.RadiationWarmStartFile is { } file)
+                    {
+                        string initialPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, file));
+                        byte[] initialBytes = File.ReadAllBytes(initialPath);
+                        model.radiationWarmStart = JsonSerializer.Deserialize<MultiTwoStrokeRestartState>(initialBytes, CampaignJson)
+                            ?? throw new InvalidDataException("Empty radiation warm start.");
+                        model.RadiationWarmStartSha256 = Convert.ToHexString(SHA256.HashData(initialBytes));
+                    }
+                    return model;
                 }
                 case "multi-four-stroke":
                 {
@@ -1270,7 +1286,9 @@ public static class PhysicalCalibrationService
             int rpm, IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation, Stopwatch timer)
         {
             var config = baseConfig with { Cylinder = baseConfig.Cylinder with { Speeds = new RpmRange(rpm, rpm, 1) } };
-            var run = TwoStrokeSimulator.Sweep(config, true, cancellation: cancellation).Runs.Single();
+            var run = radiationWarmStart is null
+                ? TwoStrokeSimulator.Sweep(config, true, cancellation: cancellation).Runs.Single()
+                : TwoStrokeSimulator.ResumeRadiationCalibration(config, radiationWarmStart, cancellation);
             if (run.Status != TwoStrokeRunStatus.Periodic || run.Point is null)
                 return Invalid(rpm, run.Status.ToString(), run.Failure, timer, MultiTwoStrokeConfiguration.ModelId, config.Revision,
                     run.Convergence?.Residual, run.Convergence is null ? null : (long)run.Convergence.AcceptedSteps + run.Convergence.RejectedSteps,
