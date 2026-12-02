@@ -539,12 +539,14 @@ public static class SinglePoleAcousticOperator
         double ka, double delta, double beta, double maximumKa = .25)
     {
         if (!(rhoKgM3 > 0) || !(soundSpeedMPerS > 0) || !(areaM2 > 0) || !double.IsFinite(rhoKgM3 + soundSpeedMPerS + areaM2) ||
-            !(delta > 0) || !(beta > 0) || !double.IsFinite(delta + beta) || ka < 0 || ka > maximumKa)
+            !(delta > 0) || !(beta > 0) || !double.IsFinite(delta + beta) ||
+            !double.IsFinite(ka) || !(maximumKa > 0 && maximumKa <= .25) || ka < 0 || ka > maximumKa)
             throw new ObservationDomainException("Acoustic load lies outside its positive-parameter or certified ka domain.");
-        double z0 = rhoKgM3 * soundSpeedMPerS / areaM2;
-        Complex normalized = Complex.ImaginaryOne * delta * ka / (1 + Complex.ImaginaryOne * beta * ka / delta);
-        Complex z = z0 * normalized;
-        Complex gamma = (z - z0) / (z + z0);
+        double radius = Math.Sqrt(areaM2 / Math.PI);
+        var load = new LowFrequencyRadiationLoad(radius, rhoKgM3, soundSpeedMPerS, delta, beta);
+        double z0 = load.CharacteristicImpedance;
+        Complex z = load.ImpedanceAtAngularFrequency(ka * soundSpeedMPerS / radius);
+        Complex gamma = AcousticModels.PressureReflectionCoefficient(z / z0);
         bool passive = z.Real >= -1e-12 * z0 && gamma.Magnitude <= 1 + 1e-12;
         return new(z0, z, gamma, ka, passive);
     }

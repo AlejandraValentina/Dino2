@@ -227,11 +227,18 @@ public sealed record PhysicalInputPropagationDiagnostic(IReadOnlyList<string> In
     string Method, string DoubleCountingPolicy);
 
 public sealed record PhysicalRefinementCategoryResult(string Category, string Status, string? Detail,
-    RefinementCampaignResult? ErrorBudget, IReadOnlyList<PhysicalSolverRunRecord> SolverRuns);
+    RefinementCampaignResult? ErrorBudget, IReadOnlyList<PhysicalSolverRunRecord> SolverRuns)
+{
+    public IReadOnlyDictionary<string, double>? EffectiveOverrides { get; init; }
+}
 
 public sealed record PhysicalRefinementResult(string CampaignName, string ConfigurationSha256,
     string SolverKind, string ParameterVectorSha256, IReadOnlyList<PhysicalRefinementCategoryResult> Categories,
-    string Method, string Classification);
+    string Method, string Classification)
+{
+    public IReadOnlyList<string> ObservablesExceedingNumericalBudget { get; init; } = [];
+    public string? NumericalIdentificationStatus { get; init; }
+}
 
 public sealed record PhysicalMapNodeDiagnostic(string Parameter, string JsonPath, int PointIndex,
     double Opening, double PressureRatio, double Cd, double? StandardUncertainty95,

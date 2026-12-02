@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Dino2.Core.GasDynamics;
 
 public readonly record struct RadiationState(double InertialVolumeFlowM3PerS);
@@ -19,15 +21,24 @@ public sealed class LowFrequencyRadiationLoad
     public double Inertance { get; }
 
     public LowFrequencyRadiationLoad(double radiusM, double densityKgPerM3, double soundSpeedMPerS, bool flanged)
+        : this(radiusM, densityKgPerM3, soundSpeedMPerS, flanged ? .8216 : .6133, flanged ? .5 : .25) { }
+
+    public LowFrequencyRadiationLoad(double radiusM, double densityKgPerM3, double soundSpeedMPerS,
+        double endCorrection, double resistanceCoefficient)
     {
-        if (!(radiusM > 0 && densityKgPerM3 > 0 && soundSpeedMPerS > 0) ||
-            !double.IsFinite(radiusM + densityKgPerM3 + soundSpeedMPerS))
-            throw new ArgumentOutOfRangeException(nameof(radiusM));
+        if (!(radiusM > 0 && densityKgPerM3 > 0 && soundSpeedMPerS > 0 && endCorrection > 0 && resistanceCoefficient > 0) ||
+            !double.IsFinite(radiusM + densityKgPerM3 + soundSpeedMPerS + endCorrection + resistanceCoefficient))
+            throw new ArgumentOutOfRangeException(nameof(radiusM), "The radiation geometry and passive load coefficients must be finite and positive.");
         CharacteristicImpedance = densityKgPerM3 * soundSpeedMPerS / (Math.PI * radiusM * radiusM);
-        double reactance = flanged ? .8216 : .6133;
-        double resistance = flanged ? .5 : .25;
-        Inertance = CharacteristicImpedance * reactance * radiusM / soundSpeedMPerS;
-        Resistance = CharacteristicImpedance * reactance * reactance / resistance;
+        Inertance = CharacteristicImpedance * endCorrection * radiusM / soundSpeedMPerS;
+        Resistance = CharacteristicImpedance * endCorrection * endCorrection / resistanceCoefficient;
+    }
+
+    // exp(i omega t) convention at the same geometric plane as the transient load.
+    internal Complex ImpedanceAtAngularFrequency(double angularFrequencyRadPerS)
+    {
+        Complex inertive = new(0, angularFrequencyRadPerS * Inertance);
+        return inertive / (Complex.One + inertive / Resistance);
     }
 
     /// <summary>Exact evolution under a constant outgoing incident plane-wave pressure.</summary>

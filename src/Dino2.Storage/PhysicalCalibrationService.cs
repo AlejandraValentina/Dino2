@@ -401,22 +401,34 @@ public static class PhysicalCalibrationService
                     var compared = RefinementCampaigns.Compare(runs, sigma,
                         campaign.Observations.ToDictionary(o => o.Id, _ => maximumNumericalBudgetSigma, StringComparer.Ordinal));
                     categories.Add(new(category, "Evaluated", "Variants were generated from the active solver configuration and executed through the physical solver.", compared,
-                        baseline.Runs.Concat(evaluation.Runs).ToArray()));
+                        baseline.Runs.Concat(evaluation.Runs).ToArray())
+                    { EffectiveOverrides = overrides });
                 }
                 catch (CalibrationEvaluationBatchException ex)
                 {
-                    categories.Add(new(category, "Failed", ex.Message, null, ex.CompletedRuns));
+                    categories.Add(new(category, "Failed", ex.Message, null, ex.CompletedRuns) { EffectiveOverrides = overrides });
                 }
                 catch (Exception ex) when (ex is CalibrationEvaluationException or ArgumentException or InvalidDataException)
                 {
-                    categories.Add(new(category, "Failed", ex.Message, null, ex is CalibrationEvaluationException { Run: { } run } ? [run] : []));
+                    categories.Add(new(category, "Failed", ex.Message, null, ex is CalibrationEvaluationException { Run: { } run } ? [run] : [])
+                    { EffectiveOverrides = overrides });
                 }
             }
             string vectorHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
                 string.Join("|", vector.Select(BitConverter.DoubleToInt64Bits)))));
+            string[] budgetExceeded = categories.Where(category => category.ErrorBudget is not null)
+                .SelectMany(category => category.ErrorBudget!.Observables.Where(observable =>
+                    observable.NumericalToExperimentalRatio > category.ErrorBudget.PerObservableBudgetSigma[observable.Observable]))
+                .Select(observable => observable.Observable).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
             var result = new PhysicalRefinementResult(campaign.Name, configHash, campaign.SolverKind, vectorHash, categories,
                 "Automatic solver-in-the-loop variants: spatial mesh ×1.5 (capped at 256 cells), maximum crank step ÷2, periodic tolerance ÷2 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
-                campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-refinement");
+                campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-refinement")
+            {
+                ObservablesExceedingNumericalBudget = budgetExceeded,
+                NumericalIdentificationStatus = budgetExceeded.Length > 0 ? "LimitedByNumericalSpread" :
+                    categories.Any(category => category.Status is "Failed" or "AtControlLimit") ||
+                    categories.All(category => category.Status != "Evaluated") ? "IncompleteRefinementEvidence" : "WithinNumericalBudget"
+            };
             WriteJsonAtomic(resultPath, result);
             return result;
         }
@@ -798,7 +810,9 @@ public static class PhysicalCalibrationService
                             else if (property.Key.Equals("maximumStepDeg", StringComparison.OrdinalIgnoreCase) && value > 0)
                             {
                                 available.Add("temporal");
-                                temporal[child] = value * .5;
+                                double lower = Kind.Contains("two-stroke", StringComparison.Ordinal) ? .02 : .025;
+                                double refined = Math.Max(lower, value * .5);
+                                if (refined < value) temporal[child] = refined;
                             }
                             else if (property.Key.Equals("periodicTolerance", StringComparison.OrdinalIgnoreCase))
                             {

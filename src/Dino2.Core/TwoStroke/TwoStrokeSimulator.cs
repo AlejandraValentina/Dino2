@@ -498,9 +498,13 @@ public sealed partial class TwoStrokeSimulator
         if (c.Reed.DynamicLeaf is not { } leaf) return false;
         double x0 = initial[ReedLiftIndex], x1 = candidate[ReedLiftIndex];
         double fraction = ReedDynamics.FirstContactFraction(leaf, x0, x1);
-        if (fraction >= 1 || fraction <= 0) return false;
-        step *= Math.Max(fraction, 1e-10);
-        if (step <= 0 || !double.IsFinite(step)) return false;
+        // Below the angular resolution of the integrator, handle the remaining
+        // penetration with the existing contact projection and energy correction.
+        const double minimumContactStepDeg = 1e-9;
+        if (fraction <= 0 || fraction >= 1 - 1e-8 || step <= minimumContactStepDeg) return false;
+        double shortened = Math.Max(minimumContactStepDeg, step * fraction);
+        if (shortened >= step) return false;
+        step = shortened;
         return true;
     }
 
