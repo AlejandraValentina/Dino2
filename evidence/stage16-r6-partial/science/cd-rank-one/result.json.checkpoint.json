@@ -1,0 +1,337 @@
+{
+  "campaignPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-sol-checks\\cd-r6-rank-one\\center-campaign.json",
+  "configurationSha256": "71BD6B93FCAB53038D3DD074FFF773AD1ED78ED3331D1DFBC9FB6EF7A298D77C",
+  "version": 4,
+  "campaignContractSha256": "468D2EB2F37AFF5F9B5D5AB592A58C1D9846CE987249CE8EC30784F8E680545A",
+  "observationsSha256": "00BE08D2303FF563B61D740578AB724F265A4A4ACB62450A67EAAC011D9367B7",
+  "bindingsSha256": "04C86A2ED7B08CFE453D15C1416C14A2A85C0B594ED7C62EA78AE2D847340927",
+  "controlsSha256": "F9A9F4C993962B44710CDF5A84B2F1C85914D0103AA1C32D3CB93B7C344616A8",
+  "resumeSemantics": "optimizer-continuation-capable",
+  "solverKind": "two-stroke",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+  "seed": 1601,
+  "completedEvaluations": 3,
+  "bestObjective": 9.210340838326239,
+  "bestParameters": {
+    "free_cd": 0.72
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-02T13:11:57.5035824+00:00",
+  "maximumEvaluationsAtCheckpoint": 3,
+  "runtimeFingerprint": ".NET 10.0.0|Microsoft Windows 10.0.19045|X64|8e7d2fb3-0d42-473a-aabb-56a971d5565a|8a53ed97-906a-4230-8a39-0bc00ae3d3cd",
+  "continuationState": {
+    "search": {
+      "initializations": [
+        [
+          0.62
+        ]
+      ],
+      "start": 1,
+      "startsExecuted": 1,
+      "evaluations": 3,
+      "startEvaluations": 3,
+      "reservation": 3,
+      "cursor": 0,
+      "improved": false,
+      "exhausted": true,
+      "trial": null,
+      "trialValue": 9.210340838326239,
+      "steps": [
+        0.05000000000000001
+      ],
+      "pending": null,
+      "bestObjective": 9.210340838326239,
+      "bestVector": [
+        0.72
+      ],
+      "modes": [
+        {
+          "objective": 9.210340838326239,
+          "parameters": [
+            0.72
+          ]
+        }
+      ],
+      "invalidStates": {},
+      "failures": []
+    },
+    "evaluations": [
+      {
+        "key": "3FE3D70A3D70A3D7",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 3129.388330382062
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+              "periodicError": 1.662261043630653E-05,
+              "workAttempts": 32390,
+              "elapsedMilliseconds": 2442.1999,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 3129.388330382062,
+                "shaft_power_w": 2079.7677517155394,
+                "indicated_torque_nm": 5.976691459612781,
+                "shaft_torque_nm": 3.9720638180237495,
+                "imep_pa": 300861.6282006409,
+                "bmep_pa": 199950.35642761854,
+                "cylinder_work_j": 40.80904474753338,
+                "crankcase_work_j": -3.2563847829486257,
+                "wall_heat_j": 30.285604783559403,
+                "fresh_delivered_kg": 6.808278972559152E-05,
+                "fresh_trapped_kg": 4.1697819422120236E-05,
+                "fresh_exhaust_out_kg": 2.3785678591165207E-05,
+                "residual_mass_kg": 2.8781851028369203E-05,
+                "fuel_mass_kg": 3.9206836937969085E-06,
+                "delivery_ratio": 0.4795781056175283,
+                "trapping_efficiency": 0.5897398510588303,
+                "scavenging_efficiency": 0.5916290350905106,
+                "charging_efficiency": 0.29372123744402656,
+                "peak_pressure_pa": 3580864.8182555893,
+                "peak_temperature_k": 2374.077541052844,
+                "fresh_marker_kg": -3.7269449679189215E-19,
+                "fresh_transfer_return_kg": 5.221948375075679E-06,
+                "fresh_exhaust_return_kg": 2.622656662769658E-06,
+                "fuel_burned_kg": 2.53811055922147E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE0A3D70A3D70A4",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 3144.434315101813
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+              "periodicError": 2.6110241340007633E-05,
+              "workAttempts": 31825,
+              "elapsedMilliseconds": 1643.1709,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 3144.434315101813,
+                "shaft_power_w": 2094.228304140737,
+                "indicated_torque_nm": 6.005427173714783,
+                "shaft_torque_nm": 3.9996814388034654,
+                "imep_pa": 302308.159913154,
+                "bmep_pa": 201340.60426138435,
+                "cylinder_work_j": 41.029522078067934,
+                "crankcase_work_j": -3.2963102968461793,
+                "wall_heat_j": 30.404844568992655,
+                "fresh_delivered_kg": 6.828871094605186E-05,
+                "fresh_trapped_kg": 4.191076418888873E-05,
+                "fresh_exhaust_out_kg": 2.4272665103263247E-05,
+                "residual_mass_kg": 2.879164731165543E-05,
+                "fuel_mass_kg": 3.958409453433934E-06,
+                "delivery_ratio": 0.48102862357093257,
+                "trapping_efficiency": 0.5902400808840147,
+                "scavenging_efficiency": 0.5927770114116427,
+                "charging_efficiency": 0.2952212295603839,
+                "peak_pressure_pa": 3594935.787942422,
+                "peak_temperature_k": 2375.946631365989,
+                "fresh_marker_kg": -4.811147140404426E-19,
+                "fresh_transfer_return_kg": 4.822870595375383E-06,
+                "fresh_exhaust_return_kg": 2.7175889414754523E-06,
+                "fuel_burned_kg": 2.5509531985696047E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE70A3D70A3D70A",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 3112.3594684033806
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+              "periodicError": 2.4479769218713046E-05,
+              "workAttempts": 32389,
+              "elapsedMilliseconds": 1598.2068,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 3112.3594684033806,
+                "shaft_power_w": 2063.43647490286,
+                "indicated_torque_nm": 5.94416872890314,
+                "shaft_torque_nm": 3.94087337684287,
+                "imep_pa": 299224.46125284804,
+                "bmep_pa": 198380.2558157018,
+                "cylinder_work_j": 40.562928807556425,
+                "crankcase_work_j": -3.2146151867158634,
+                "wall_heat_j": 30.151623297510334,
+                "fresh_delivered_kg": 6.781592050126825E-05,
+                "fresh_trapped_kg": 4.145968937634874E-05,
+                "fresh_exhaust_out_kg": 2.3344926356443402E-05,
+                "residual_mass_kg": 2.8743006636702763E-05,
+                "fuel_mass_kg": 3.881707833557857E-06,
+                "delivery_ratio": 0.4776982672976766,
+                "trapping_efficiency": 0.5890475426146916,
+                "scavenging_efficiency": 0.5905711850245879,
+                "charging_efficiency": 0.29204383913673043,
+                "peak_pressure_pa": 3564098.234286564,
+                "peak_temperature_k": 2372.241823020535,
+                "fresh_marker_kg": -8.809142651444724E-20,
+                "fresh_transfer_return_kg": 5.579668008237603E-06,
+                "fresh_exhaust_return_kg": 2.568363239761456E-06,
+                "fuel_burned_kg": 2.5237242593520655E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "cacheInvalidStates": {},
+    "covariances": [
+      {
+        "key": "3FE3D70A3D70A3D7",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.007340920807
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "fixed-0",
+            "fixed-2"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              -53.932975581608964,
+              -91.57997639145621
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.007340920807056521
+            ]
+          ],
+          "inputRank": 1,
+          "method": "first-order covariance propagation J\u03A3J\u1D40",
+          "doubleCountingPolicy": "Instrument covariance and propagated fixed geometry/Cd covariance contribute once to the joint observation block. Free Cd nodes and measurement priors are handled separately."
+        }
+      },
+      {
+        "key": "3FE0A3D70A3D70A4",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.015399686987
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "fixed-0",
+            "fixed-2"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              -49.38004433505828,
+              -149.06208221798445
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.015399686986610237
+            ]
+          ],
+          "inputRank": 1,
+          "method": "first-order covariance propagation J\u03A3J\u1D40",
+          "doubleCountingPolicy": "Instrument covariance and propagated fixed geometry/Cd covariance contribute once to the joint observation block. Free Cd nodes and measurement priors are handled separately."
+        }
+      },
+      {
+        "key": "3FE70A3D70A3D70A",
+        "block": {
+          "name": "physical-observation-plus-measured-inputs",
+          "observationIds": [
+            {
+              "condition": "power-5000",
+              "observable": "indicated_power_w"
+            }
+          ],
+          "covariance": [
+            [
+              10000.004663501637
+            ]
+          ]
+        },
+        "diagnostic": {
+          "inputNames": [
+            "fixed-0",
+            "fixed-2"
+          ],
+          "observationIds": [
+            "power-5000"
+          ],
+          "sensitivity": [
+            [
+              -67.41989794473119,
+              -59.03125193310345
+            ]
+          ],
+          "predictedObservableCovariance": [
+            [
+              0.0046635016368598925
+            ]
+          ],
+          "inputRank": 1,
+          "method": "first-order covariance propagation J\u03A3J\u1D40",
+          "doubleCountingPolicy": "Instrument covariance and propagated fixed geometry/Cd covariance contribute once to the joint observation block. Free Cd nodes and measurement priors are handled separately."
+        }
+      }
+    ],
+    "solverEvaluations": 15
+  },
+  "continuationSha256": "B4DB5BE7BBFE82F44F2055BAFF48018F5EAE33868316F62238521629C0148568"
+}

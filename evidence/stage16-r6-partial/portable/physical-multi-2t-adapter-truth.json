@@ -1,0 +1,39 @@
+{
+  "name": "adapter-smoke-multi-2t",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "4A23281F3EBF14C983A34492D03AA177642FFA05FC25843F73B50C630AB8F19E",
+  "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "reed_cd": 0.72
+  },
+  "solverPredictions": {
+    "multi-power-4000": 5013.691034728624
+  },
+  "solverRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+      "periodicError": 0.0001422124539822534,
+      "workAttempts": 53992,
+      "elapsedMilliseconds": 9181.1932,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 5013.691034728624,
+        "shaft_power_w": 3491.87933083645,
+        "indicated_torque_nm": 11.969305669688701,
+        "shaft_torque_nm": 8.336247842745612,
+        "imep_pa": 301262.39714296826,
+        "bmep_pa": 209819.85735758705,
+        "intake_junction_pressure_pa": 98619.44343638157,
+        "exhaust_junction_pressure_pa": 115761.13751367519
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

@@ -1,0 +1,72 @@
+{
+  "Campaign": {
+    "Name": "synthetic-2t-dynamic-expansion-wall",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "thermal-2t-project.json",
+    "Parameters": [
+      {
+        "Name": "ambient_conductance",
+        "Initial": 18,
+        "Lower": 10,
+        "Upper": 26
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "ambient_conductance",
+        "Block": "T",
+        "Unit": "W/(m*K)",
+        "JsonPath": "expansion.wall.thermalCapacity.ambientConductanceWPerMK"
+      }
+    ],
+    "Observations": [
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 0.5,
+        "Id": "wall-at-180",
+        "Measured": 0.0,
+        "Unit": "K",
+        "Observable": "expansion_wall_mean_temperature_k",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "wall-temperature-mean",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": 180
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 0.1,
+        "Id": "external-heat",
+        "Measured": 0.0,
+        "Unit": "J",
+        "Observable": "duct_wall_heat_j",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "duct-external-heat",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 4,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "ambient_conductance": 14
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

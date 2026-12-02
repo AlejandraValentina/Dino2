@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 109, in <module>
+    main()
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 73, in main
+    physical, _ = generate("center", design)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 70, in generate
+    call("--generate-physical-synthetic", design_file, campaign_file, truth_file)
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 32, in call
+    raise RuntimeError((command, result.returncode, result.stdout, result.stderr))
+RuntimeError: ('--generate-physical-synthetic', 1, '', '1 condition(s) failed (OutsideDomain); successful condition records were retained.\n')

@@ -1,0 +1,3 @@
+Synthetic solver campaign generated: J-2t-rank-check; solver=two-stroke; observations=1; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=0 best=0
+Physical calibration complete: J-2t-rank-check; solver=two-stroke; class=synthetic-solver-verification-only; objective=0; evals=1; solverRuns=6

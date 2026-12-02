@@ -1,0 +1,15 @@
+{
+  "inputRank": 1,
+  "optimizedCd": 0.72,
+  "targetCd": 0.72,
+  "propagatedVariance": 0.0046635016368598925,
+  "jointPerturbationVariance": 0.003976850444981592,
+  "objective": 9.210340838326239,
+  "referenceObjective": 9.210340838326237
+}
+Traceback (most recent call last):
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 118, in <module>
+    main()
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 113, in main
+    assert abs(predicted / sampled - 1) < .035
+AssertionError

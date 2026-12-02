@@ -1,0 +1,173 @@
+{
+  "CampaignName": "adapter-smoke-multi-4t",
+  "ConfigurationSha256": "7F8D0E1F24509AC3D8ED6D4D57452EAC40EC0CEF566D168C733B92F73803137D",
+  "SolverKind": "multi-four-stroke",
+  "ParameterVectorSha256": "46B7C5C71FA10DDC966CC337B3796ED457A605C8855BF07008D67059A269AC5C",
+  "Categories": [
+    {
+      "Category": "spatial",
+      "Status": "Failed",
+      "Detail": "Binding path cylinder.manifolds.intake.trunk.cells is missing.",
+      "ErrorBudget": null,
+      "SolverRuns": []
+    },
+    {
+      "Category": "temporal",
+      "Status": "Evaluated",
+      "Detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "ErrorBudget": {
+        "Observables": [
+          {
+            "Observable": "multi-brake-4000",
+            "ReferenceValue": 16586.416205803267,
+            "Deviations": {
+              "baseline": -0.04368133327443502,
+              "temporal": 0
+            },
+            "MaximumPairwiseNumericalDifference": 0.04368133327443502,
+            "ExperimentalStandardUncertainty": 50,
+            "NumericalToExperimentalRatio": 0.0008736266654887003
+          }
+        ],
+        "PerObservableBudgetSigma": {
+          "multi-brake-4000": 0.3
+        },
+        "Method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "SolverRuns": [
+        {
+          "ConditionId": "steady-4000-rpm",
+          "Rpm": 4000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-inline-isooctane-manifolds-v1",
+          "Revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+          "PeriodicError": 0.00024667510788309316,
+          "WorkAttempts": 38987,
+          "ElapsedMilliseconds": 4473.4848,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 21336.08581139164,
+            "brake_power_w": 16586.372524469993,
+            "indicated_torque_nm": 50.93615284673748,
+            "brake_torque_nm": 39.59704762849498,
+            "imep_pa": 795877.3882302729,
+            "bmep_pa": 618703.8691952338,
+            "volumetric_efficiency": 0.6829105239560982,
+            "intake_junction_pressure_pa": 97903.9559953504,
+            "exhaust_junction_pressure_pa": 121543.85075063426,
+            "intake_trunk_pressure_pa": 98838.96792244806,
+            "exhaust_trunk_pressure_pa": 116621.83342296527
+          }
+        },
+        {
+          "ConditionId": "steady-4000-rpm",
+          "Rpm": 4000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-inline-isooctane-manifolds-v1",
+          "Revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+          "PeriodicError": 0.00024662156202592464,
+          "WorkAttempts": 77974,
+          "ElapsedMilliseconds": 7768.3164,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 21336.13546974441,
+            "brake_power_w": 16586.416205803267,
+            "indicated_torque_nm": 50.93627139732212,
+            "brake_torque_nm": 39.59715190999664,
+            "imep_pa": 795879.240583158,
+            "bmep_pa": 618705.4985936974,
+            "volumetric_efficiency": 0.6829125305503058,
+            "intake_junction_pressure_pa": 97903.94456164326,
+            "exhaust_junction_pressure_pa": 121544.03640621652,
+            "intake_trunk_pressure_pa": 98838.96171888926,
+            "exhaust_trunk_pressure_pa": 116621.92530235341
+          }
+        }
+      ]
+    },
+    {
+      "Category": "periodic",
+      "Status": "Evaluated",
+      "Detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "ErrorBudget": {
+        "Observables": [
+          {
+            "Observable": "multi-brake-4000",
+            "ReferenceValue": 16585.663571445883,
+            "Deviations": {
+              "baseline": 0.7089530241100874,
+              "periodic": 0
+            },
+            "MaximumPairwiseNumericalDifference": 0.7089530241100874,
+            "ExperimentalStandardUncertainty": 50,
+            "NumericalToExperimentalRatio": 0.01417906048220175
+          }
+        ],
+        "PerObservableBudgetSigma": {
+          "multi-brake-4000": 0.3
+        },
+        "Method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "SolverRuns": [
+        {
+          "ConditionId": "steady-4000-rpm",
+          "Rpm": 4000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-inline-isooctane-manifolds-v1",
+          "Revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+          "PeriodicError": 0.00024667510788309316,
+          "WorkAttempts": 38987,
+          "ElapsedMilliseconds": 4473.4848,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 21336.08581139164,
+            "brake_power_w": 16586.372524469993,
+            "indicated_torque_nm": 50.93615284673748,
+            "brake_torque_nm": 39.59704762849498,
+            "imep_pa": 795877.3882302729,
+            "bmep_pa": 618703.8691952338,
+            "volumetric_efficiency": 0.6829105239560982,
+            "intake_junction_pressure_pa": 97903.9559953504,
+            "exhaust_junction_pressure_pa": 121543.85075063426,
+            "intake_trunk_pressure_pa": 98838.96792244806,
+            "exhaust_trunk_pressure_pa": 116621.83342296527
+          }
+        },
+        {
+          "ConditionId": "steady-4000-rpm",
+          "Rpm": 4000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-inline-isooctane-manifolds-v1",
+          "Revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+          "PeriodicError": 0.0001476609956584083,
+          "WorkAttempts": 41875,
+          "ElapsedMilliseconds": 6592.1506,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 21335.360091674676,
+            "brake_power_w": 16585.663571445883,
+            "indicated_torque_nm": 50.934420318533675,
+            "brake_torque_nm": 39.59535512782187,
+            "imep_pa": 795850.3174770885,
+            "bmep_pa": 618677.4238722166,
+            "volumetric_efficiency": 0.6828929087031649,
+            "intake_junction_pressure_pa": 97903.97500041973,
+            "exhaust_junction_pressure_pa": 121543.45827358628,
+            "intake_trunk_pressure_pa": 98838.97118219241,
+            "exhaust_trunk_pressure_pa": 116621.58898301194
+          }
+        }
+      ]
+    },
+    {
+      "Category": "joint",
+      "Status": "Failed",
+      "Detail": "Binding path cylinder.manifolds.intake.trunk.cells is missing.",
+      "ErrorBudget": null,
+      "SolverRuns": []
+    }
+  ],
+  "Method": "Automatic solver-in-the-loop variants: spatial mesh \u00D71.5 (capped at 256 cells), maximum crank step \u00F72, periodic tolerance \u00F72 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
+  "Classification": "synthetic-solver-verification-only"
+}
+Physical refinement complete: adapter-smoke-multi-4t; spatial=Failed, temporal=Evaluated, periodic=Evaluated, joint=Failed

@@ -1,0 +1,661 @@
+{
+  "Fit": {
+    "Name": "single-pole-acoustic-load",
+    "DataClass": "experimental-digitized",
+    "Evaluations": 2048,
+    "Starts": 8,
+    "Seed": 16016,
+    "WeightedObjective": 49.18606741392527,
+    "BudgetExhausted": false,
+    "Parameters": [
+      {
+        "Name": "beta",
+        "Value": 0.2732783110536677,
+        "StandardUncertainty95": 0.029094169545695537,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "delta": 0.03188092856940966,
+          "magnitudeBias": -0.2978809259160015
+        }
+      },
+      {
+        "Name": "delta",
+        "Value": 0.6464591039190284,
+        "StandardUncertainty95": 0.029324823567151714,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "beta": 0.03188092856940966,
+          "magnitudeBias": -0.004220832481926843
+        }
+      },
+      {
+        "Name": "magnitudeBias",
+        "Value": -0.002868874110920944,
+        "StandardUncertainty95": 0.0010061178881889368,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "beta": -0.2978809259160015,
+          "delta": -0.004220832481926843
+        }
+      }
+    ],
+    "SingularValuesRelative": [
+      1,
+      0.6681980899183351,
+      0.4817625156109487
+    ],
+    "JointCovariance": [
+      [
+        0.00022034326883425598,
+        7.080439116987064E-06,
+        -2.26978848437338E-06
+      ],
+      [
+        7.080439116987064E-06,
+        0.00022385081144434005,
+        -3.241680822480574E-08
+      ],
+      [
+        -2.26978848437338E-06,
+        -3.241680822480574E-08,
+        2.635030208594768E-07
+      ]
+    ],
+    "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "AlternativeSolutions": [],
+    "Residuals": [
+      {
+        "Condition": "point:0003",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.998080556337179,
+        "Predicted": 0.9963236491199666,
+        "Residual": -0.0017569072172123334,
+        "WhitenedResidual": -1.704450360229751,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0003",
+        "Observable": "endCorrection",
+        "Measured": 0.6312661707632601,
+        "Predicted": 0.6461553014601057,
+        "Residual": 0.01488913069684561,
+        "WhitenedResidual": 0.7222289239614202,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0004",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9970773869346734,
+        "Predicted": 0.9955504208976959,
+        "Residual": -0.0015269660369775506,
+        "WhitenedResidual": -0.7264792301544721,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0004",
+        "Observable": "endCorrection",
+        "Measured": 0.6345594179466452,
+        "Predicted": 0.6458642245983274,
+        "Residual": 0.011304806651682209,
+        "WhitenedResidual": 0.21621676065985887,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0005",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.996614939294042,
+        "Predicted": 0.9950681195276841,
+        "Residual": -0.0015468197663578431,
+        "WhitenedResidual": -0.5372881356711944,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0005",
+        "Observable": "endCorrection",
+        "Measured": 0.6094091019319376,
+        "Predicted": 0.6456825859675012,
+        "Residual": 0.03627348403556352,
+        "WhitenedResidual": 1.6362488114504148,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0006",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9927174584985601,
+        "Predicted": 0.9933294698078164,
+        "Residual": 0.0006120113092563662,
+        "WhitenedResidual": 2.2330149626170206,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0006",
+        "Observable": "endCorrection",
+        "Measured": 0.6521653483650028,
+        "Predicted": 0.6450272895804554,
+        "Residual": -0.00713805878454743,
+        "WhitenedResidual": -1.396177796990055,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0007",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9920190589636688,
+        "Predicted": 0.9926506286136626,
+        "Residual": 0.0006315696499937795,
+        "WhitenedResidual": 1.8477448982634281,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0007",
+        "Observable": "endCorrection",
+        "Measured": 0.6475022348823467,
+        "Predicted": 0.6447712189264503,
+        "Residual": -0.002731015955896421,
+        "WhitenedResidual": -0.8639946704941981,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0008",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9901449333638263,
+        "Predicted": 0.9918665309996219,
+        "Residual": 0.001721597635795602,
+        "WhitenedResidual": 2.9461990308463513,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0008",
+        "Observable": "endCorrection",
+        "Measured": 0.6349658860781868,
+        "Predicted": 0.6444752927210711,
+        "Residual": 0.009509406642884244,
+        "WhitenedResidual": 0.04718946269605234,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0009",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9900741660404483,
+        "Predicted": 0.9910209595171554,
+        "Residual": 0.0009467934767071196,
+        "WhitenedResidual": 0.7580773999266257,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0009",
+        "Observable": "endCorrection",
+        "Measured": 0.635035777588131,
+        "Predicted": 0.6441559840437022,
+        "Residual": 0.009120206455571211,
+        "WhitenedResidual": 0.015892727613012584,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0010",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9894544769085768,
+        "Predicted": 0.9901144200365771,
+        "Residual": 0.0006599431280003287,
+        "WhitenedResidual": 0.5415127590237389,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0010",
+        "Observable": "endCorrection",
+        "Measured": 0.636681057335454,
+        "Predicted": 0.6438134427148002,
+        "Residual": 0.00713238537934624,
+        "WhitenedResidual": -0.11454857894252506,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0011",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9893052563847996,
+        "Predicted": 0.9891474522357981,
+        "Residual": -0.00015780414900146145,
+        "WhitenedResidual": 0.11989927879331125,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0011",
+        "Observable": "endCorrection",
+        "Measured": 0.6399013435254796,
+        "Predicted": 0.6434478287488357,
+        "Residual": 0.0035464852233560995,
+        "WhitenedResidual": -0.33582265245587434,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0012",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.987194980947306,
+        "Predicted": 0.9881865475062067,
+        "Residual": 0.0009915665589007583,
+        "WhitenedResidual": 0.6232722196218116,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0012",
+        "Observable": "endCorrection",
+        "Measured": 0.6399664775136816,
+        "Predicted": 0.6430842620461837,
+        "Residual": 0.0031177845325021103,
+        "WhitenedResidual": -0.33180304196659827,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0013",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9862684226005686,
+        "Predicted": 0.9860361335987623,
+        "Residual": -0.000232289001806274,
+        "WhitenedResidual": 0.018505686833849656,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0013",
+        "Observable": "endCorrection",
+        "Measured": 0.6432508694796246,
+        "Predicted": 0.6422697466446505,
+        "Residual": -0.0009811228349740908,
+        "WhitenedResidual": -0.5721053150038389,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0014",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9858832874976747,
+        "Predicted": 0.9849171023506517,
+        "Residual": -0.0009661851470230687,
+        "WhitenedResidual": -0.31421859054974133,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0014",
+        "Observable": "endCorrection",
+        "Measured": 0.6464653092538941,
+        "Predicted": 0.6418454031564427,
+        "Residual": -0.004619906097451443,
+        "WhitenedResidual": -0.7660860193159627,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0015",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9836161515604024,
+        "Predicted": 0.9836678893419829,
+        "Residual": 5.173778158051867E-05,
+        "WhitenedResidual": 0.16989125147842882,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0015",
+        "Observable": "endCorrection",
+        "Measured": 0.649683553886685,
+        "Predicted": 0.6413712996975396,
+        "Residual": -0.008312254189145385,
+        "WhitenedResidual": -0.9533370667681079,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0016",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9846427682537767,
+        "Predicted": 0.9824452708575339,
+        "Residual": -0.0021974973962428646,
+        "WhitenedResidual": -0.862648272101062,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0016",
+        "Observable": "endCorrection",
+        "Measured": 0.6497479220602261,
+        "Predicted": 0.640906885935919,
+        "Residual": -0.008841036124307089,
+        "WhitenedResidual": -0.9225526595648441,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0017",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9833946780908707,
+        "Predicted": 0.981173458059811,
+        "Residual": -0.002221220031059623,
+        "WhitenedResidual": -0.8177240196995517,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0017",
+        "Observable": "endCorrection",
+        "Measured": 0.6372169068669009,
+        "Predicted": 0.6404233612117235,
+        "Residual": 0.0032064543448225846,
+        "WhitenedResidual": -0.06276122637241148,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0018",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9837938134998755,
+        "Predicted": 0.9798530840968105,
+        "Residual": -0.003940729403065002,
+        "WhitenedResidual": -1.5517840768313464,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0018",
+        "Observable": "endCorrection",
+        "Measured": 0.6372822088675618,
+        "Predicted": 0.6399209154202078,
+        "Residual": 0.002638706552645975,
+        "WhitenedResidual": -0.09673821863097837,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0019",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9824671504216513,
+        "Predicted": 0.9784848014183058,
+        "Residual": -0.003982349003345487,
+        "WhitenedResidual": -1.4820370863564407,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0019",
+        "Observable": "endCorrection",
+        "Measured": 0.640495867768595,
+        "Predicted": 0.639399744582602,
+        "Residual": -0.0010961231859930587,
+        "WhitenedResidual": -0.3401943164344312,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0020",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.980276987136291,
+        "Predicted": 0.9771651048746751,
+        "Residual": -0.0031118822616158504,
+        "WhitenedResidual": -1.0038488220257125,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0020",
+        "Observable": "endCorrection",
+        "Measured": 0.6468528646096099,
+        "Predicted": 0.6388966023665822,
+        "Residual": -0.0079562622430277,
+        "WhitenedResidual": -0.7798416253196411,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0021",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9791850015338426,
+        "Predicted": 0.9758048181246128,
+        "Residual": -0.0033801834092297423,
+        "WhitenedResidual": -1.0751846565310987,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0021",
+        "Observable": "endCorrection",
+        "Measured": 0.6484870804031762,
+        "Predicted": 0.6383774930535654,
+        "Residual": -0.01010958734961076,
+        "WhitenedResidual": -0.8837993336868478,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0022",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9751905431264914,
+        "Predicted": 0.9743029755321808,
+        "Residual": -0.0008875675943106343,
+        "WhitenedResidual": 0.12004659202664618,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0022",
+        "Observable": "endCorrection",
+        "Measured": 0.6485515105351567,
+        "Predicted": 0.6378037823203782,
+        "Residual": -0.01074772821477854,
+        "WhitenedResidual": -0.8833819519839148,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0023",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9708030628795594,
+        "Predicted": 0.9728604427016957,
+        "Residual": 0.002057379822136274,
+        "WhitenedResidual": 1.4661179980978745,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0023",
+        "Observable": "endCorrection",
+        "Measured": 0.6533328289324355,
+        "Predicted": 0.6372521525472828,
+        "Residual": -0.016080676385152648,
+        "WhitenedResidual": -1.1996976940539448,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0024",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9708095058468502,
+        "Predicted": 0.9712718369762967,
+        "Residual": 0.0004623311294464916,
+        "WhitenedResidual": 0.6680788723198345,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0024",
+        "Observable": "endCorrection",
+        "Measured": 0.650249659555152,
+        "Predicted": 0.6366440097703037,
+        "Residual": -0.01360564978484835,
+        "WhitenedResidual": -0.9802974192124908,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0025",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.970031310121091,
+        "Predicted": 0.9696394435319515,
+        "Residual": -0.0003918665891394779,
+        "WhitenedResidual": 0.24680406784445208,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0025",
+        "Observable": "endCorrection",
+        "Measured": 0.6503139420531054,
+        "Predicted": 0.6360183882457827,
+        "Residual": -0.014295553807322725,
+        "WhitenedResidual": -0.9848938782821068,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0026",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9698023238267692,
+        "Predicted": 0.9679640232104958,
+        "Residual": -0.001838300616273436,
+        "WhitenedResidual": -0.4290454069391825,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0026",
+        "Observable": "endCorrection",
+        "Measured": 0.6503782148260212,
+        "Predicted": 0.6353755196784059,
+        "Residual": -0.01500269514761532,
+        "WhitenedResidual": -0.9922064266160301,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0027",
+        "Observable": "reflectionMagnitude",
+        "Measured": 0.9683966962102997,
+        "Predicted": 0.9661303545702233,
+        "Residual": -0.0022663416400763303,
+        "WhitenedResidual": -0.6093920634199426,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "point:0027",
+        "Observable": "endCorrection",
+        "Measured": 0.6315678008834387,
+        "Predicted": 0.6346710491635974,
+        "Residual": 0.0031032482801587324,
+        "WhitenedResidual": 0.2646564556245882,
+        "State": "Evaluated"
+      }
+    ],
+    "InvalidEvaluationsByState": {},
+    "FailedEvaluations": [],
+    "InputSha256": "7627E163DB1348B1B552F97C47A442E7151E0F54225686FC53A66658A8CB3BF2",
+    "CovarianceLogDeterminant": 0,
+    "CovarianceDiagnostics": [
+      {
+        "Name": "acoustic-common-reflectionMagnitude",
+        "Dimension": 25,
+        "ResolvedRank": 25,
+        "RelativeEigenvalueTolerance": 1E-10,
+        "NullspaceResidualNorm": 1.5080764437323558E-15,
+        "PseudoLogDeterminant": -317.2158438107503,
+        "ResolvedEigenvalues": [
+          13,
+          0.5000000000000002,
+          0.5000000000000002,
+          0.5000000000000001,
+          0.5000000000000001,
+          0.5,
+          0.5,
+          0.49999999999999994,
+          0.4999999999999999,
+          0.4999999999999999,
+          0.4999999999999998,
+          0.4999999999999998,
+          0.4999999999999998,
+          0.4999999999999997,
+          0.49999999999999967,
+          0.49999999999999967,
+          0.49999999999999967,
+          0.4999999999999996,
+          0.49999999999999956,
+          0.49999999999999956,
+          0.49999999999999944,
+          0.49999999999999944,
+          0.49999999999999944,
+          0.49999999999999933,
+          0.49999999999999933
+        ],
+        "StandardizationScales": [
+          0.001030776406404415,
+          0.001030776406404415,
+          0.001030776406404415,
+          0.001030776406404415,
+          0.001030776406404415,
+          0.001030776406404415,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074,
+          0.003010398644698074
+        ]
+      },
+      {
+        "Name": "acoustic-common-endCorrection",
+        "Dimension": 25,
+        "ResolvedRank": 25,
+        "RelativeEigenvalueTolerance": 1E-10,
+        "NullspaceResidualNorm": 8.243277458805002E-16,
+        "PseudoLogDeterminant": -208.15611770197356,
+        "ResolvedEigenvalues": [
+          13,
+          0.5000000000000002,
+          0.5000000000000002,
+          0.5000000000000001,
+          0.5000000000000001,
+          0.5,
+          0.5,
+          0.49999999999999994,
+          0.4999999999999999,
+          0.4999999999999999,
+          0.4999999999999998,
+          0.4999999999999998,
+          0.4999999999999998,
+          0.4999999999999997,
+          0.49999999999999967,
+          0.49999999999999967,
+          0.49999999999999967,
+          0.4999999999999996,
+          0.49999999999999956,
+          0.49999999999999956,
+          0.49999999999999944,
+          0.49999999999999944,
+          0.49999999999999944,
+          0.49999999999999933,
+          0.49999999999999933
+        ],
+        "StandardizationScales": [
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305,
+          0.020615528128088305
+        ]
+      }
+    ],
+    "WeakDirections": []
+  },
+  "SourceSha256": "7627E163DB1348B1B552F97C47A442E7151E0F54225686FC53A66658A8CB3BF2",
+  "DataClass": "experimental-digitized",
+  "MaximumKa": 0.25,
+  "CommonCorrelation": 0.5,
+  "Convention": "Z/Z0=i*delta*ka/(1\u002Bi*beta*ka/delta); Gamma=(Z-Z0)/(Z\u002BZ0); fitted reflection magnitude and nondimensional end correction; low-k cutoff 0.03"
+}

@@ -1,0 +1,53 @@
+{
+  "Campaign": {
+    "Name": "rank-one-fixed-cd-0d",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "joint-1-1-project.json",
+    "Parameters": [
+      {
+        "Name": "free_cd",
+        "Initial": 0.62,
+        "Lower": 0.42,
+        "Upper": 0.8200000000000001
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "free_cd",
+        "Unit": "1",
+        "Block": "D",
+        "JsonPath": "transfer.dischargeMap.points[3].cd"
+      }
+    ],
+    "Observations": [
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 100.0,
+        "Id": "power-5000",
+        "Measured": 0.0,
+        "Unit": "W",
+        "Observable": "indicated_power_w",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "indicated_power_w",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 3,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "free_cd": 0.72
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

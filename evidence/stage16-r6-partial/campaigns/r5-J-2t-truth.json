@@ -1,0 +1,62 @@
+{
+  "name": "J-2t",
+  "solverKind": "two-stroke",
+  "configurationSha256": "5EAD37F0E76D4956E228777295CBD75E53A7E7AD4DEDA543A64F9A6A84FE602D",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1-scavenging-jet-bulk-v1-jet-exhaust-access-v1",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "mixing_time": 0.0005
+  },
+  "solverPredictions": {
+    "retained": 4.0170478679467825E-05,
+    "out": 3.0568021314400395E-05,
+    "return": 5.750228692121785E-06,
+    "jet": 7.373141181946883E-06,
+    "marker": 3.2363388404554635E-05
+  },
+  "solverRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1-scavenging-jet-bulk-v1-jet-exhaust-access-v1",
+      "periodicError": 8.042031651583903E-07,
+      "workAttempts": 81349,
+      "elapsedMilliseconds": 10969.7682,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 2950.8506862261793,
+        "shaft_power_w": 1918.5627884912049,
+        "indicated_torque_nm": 5.635709676468094,
+        "shaft_torque_nm": 3.664185017046549,
+        "imep_pa": 283696.89163076703,
+        "bmep_pa": 184451.99617656705,
+        "cylinder_work_j": 39.35186284289092,
+        "crankcase_work_j": -3.941654608176764,
+        "wall_heat_j": 27.920190369239297,
+        "fresh_delivered_kg": 6.49882713017465E-05,
+        "fresh_trapped_kg": 4.0170478679467825E-05,
+        "fresh_exhaust_out_kg": 3.0568021314400395E-05,
+        "residual_mass_kg": 1.9738222073288882E-05,
+        "fuel_mass_kg": 4.053295315524207E-06,
+        "delivery_ratio": 0.45778018444702884,
+        "trapping_efficiency": 0.5678729218593815,
+        "scavenging_efficiency": 0.6705282901268623,
+        "charging_efficiency": 0.282962583414925,
+        "peak_pressure_pa": 3164270.7385499943,
+        "peak_temperature_k": 2469.713826609699,
+        "fresh_marker_kg": 8.470329472543003E-19,
+        "fresh_transfer_return_kg": 0,
+        "fresh_exhaust_return_kg": 5.750228692121785E-06,
+        "fuel_burned_kg": 2.43732289803073E-06,
+        "duct_wall_heat_j": 0,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

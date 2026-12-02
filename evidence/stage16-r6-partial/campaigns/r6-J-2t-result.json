@@ -1,0 +1,138 @@
+{
+  "name": "J-2t",
+  "solverKind": "two-stroke",
+  "configurationSha256": "5EAD37F0E76D4956E228777295CBD75E53A7E7AD4DEDA543A64F9A6A84FE602D",
+  "configurationModelId": "two-stroke-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1-scavenging-jet-bulk-v1-jet-exhaust-access-v1",
+  "optimization": {
+    "name": "J-2t",
+    "dataClass": "synthetic",
+    "evaluations": 4,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "mixing_time",
+        "value": 0.0005,
+        "standardUncertainty95": 1.3152052391448094E-05,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        4.5027197549821825E-11
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "retained",
+        "observable": "fresh_trapped_kg",
+        "measured": 4.0170478679467825E-05,
+        "predicted": 4.0170478679467825E-05,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "out",
+        "observable": "fresh_exhaust_out_kg",
+        "measured": 3.0568021314400395E-05,
+        "predicted": 3.0568021314400395E-05,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "return",
+        "observable": "fresh_exhaust_return_kg",
+        "measured": 5.750228692121785E-06,
+        "predicted": 5.750228692121785E-06,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "jet",
+        "observable": "jet_mass_kg",
+        "measured": 7.373141181946883E-06,
+        "predicted": 7.373141181946883E-06,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "marker",
+        "observable": "fresh_cylinder_kg",
+        "measured": 3.2363388404554635E-05,
+        "predicted": 3.2363388404554635E-05,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "B1FA75CFBB9CF7885EC89345A85422CD1FDFA749F363E0C41B5F3AD95794F2D0",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-1d-faces-v2-branch-marker-v1-scavenging-jet-bulk-v1-jet-exhaust-access-v1",
+      "periodicError": 8.042031651583903E-07,
+      "workAttempts": 81349,
+      "elapsedMilliseconds": 8721.0569,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 2950.8506862261793,
+        "shaft_power_w": 1918.5627884912049,
+        "indicated_torque_nm": 5.635709676468094,
+        "shaft_torque_nm": 3.664185017046549,
+        "imep_pa": 283696.89163076703,
+        "bmep_pa": 184451.99617656705,
+        "cylinder_work_j": 39.35186284289092,
+        "crankcase_work_j": -3.941654608176764,
+        "wall_heat_j": 27.920190369239297,
+        "fresh_delivered_kg": 6.49882713017465E-05,
+        "fresh_trapped_kg": 4.0170478679467825E-05,
+        "fresh_exhaust_out_kg": 3.0568021314400395E-05,
+        "residual_mass_kg": 1.9738222073288882E-05,
+        "fuel_mass_kg": 4.053295315524207E-06,
+        "delivery_ratio": 0.45778018444702884,
+        "trapping_efficiency": 0.5678729218593815,
+        "scavenging_efficiency": 0.6705282901268623,
+        "charging_efficiency": 0.282962583414925,
+        "peak_pressure_pa": 3164270.7385499943,
+        "peak_temperature_k": 2469.713826609699,
+        "fresh_marker_kg": 8.470329472543003E-19,
+        "fresh_transfer_return_kg": 0,
+        "fresh_exhaust_return_kg": 5.750228692121785E-06,
+        "fuel_burned_kg": 2.43732289803073E-06,
+        "duct_wall_heat_j": 0,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-sol-checks\\r6-J-2t-result.json.calibrated.json",
+  "solverEvaluations": 6,
+  "evaluationCacheKey": "0D32E225DEA07B1DC5F48F500D5192712C2AF015A43DDF669018140E2D298398",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null
+}

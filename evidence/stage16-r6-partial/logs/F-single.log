@@ -1,0 +1,10 @@
+Synthetic solver campaign generated: F-single; solver=four-stroke; observations=1; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=5,82133 best=5,82133
+evaluations=2 objective=41,3961 best=5,82133
+evaluations=3 objective=2,58726 best=2,58726
+evaluations=4 objective=4,04259 best=2,58726
+evaluations=5 objective=10,349 best=2,58726
+evaluations=6 objective=5,82133 best=2,58726
+evaluations=7 objective=31,6939 best=2,58726
+evaluations=8 objective=4,04259 best=2,58726
+Physical calibration complete: F-single; solver=four-stroke; class=synthetic-solver-verification-only; objective=2,58726; evals=8; solverRuns=11

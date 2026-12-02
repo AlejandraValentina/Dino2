@@ -1,0 +1,81 @@
+{
+  "name": "J-2t-rank-check",
+  "solverKind": "two-stroke",
+  "configurationFile": "J-2t-project.json",
+  "parameters": [
+    {
+      "name": "mixing_time",
+      "initial": 0.00035,
+      "lower": 0.0002,
+      "upper": 0.0008,
+      "isFixed": false,
+      "measuredValue": null,
+      "measuredStandardUncertainty": null
+    },
+    {
+      "name": "access",
+      "initial": 0.6,
+      "lower": 0.1,
+      "upper": 1,
+      "isFixed": false,
+      "measuredValue": null,
+      "measuredStandardUncertainty": null
+    }
+  ],
+  "bindings": [
+    {
+      "parameter": "mixing_time",
+      "block": "J",
+      "unit": "s",
+      "jsonPath": "scavenging.jetMixingTimeS"
+    },
+    {
+      "parameter": "access",
+      "block": "J",
+      "unit": "1",
+      "jsonPath": "scavenging.exhaustJetAccess"
+    }
+  ],
+  "observations": [
+    {
+      "id": "retained",
+      "rpm": 5000,
+      "observable": "fresh_trapped_kg",
+      "unit": "kg",
+      "measured": 3.994218570963612E-05,
+      "standardUncertainty": 1E-07,
+      "angleDeg": null,
+      "cylinder": null,
+      "channel": "fresh_trapped_kg",
+      "plane": "solver-derived",
+      "specimenId": "synthetic-specimen",
+      "installationId": "synthetic-installation",
+      "sessionId": "synthetic-session-16016",
+      "conditionId": "steady-5000-rpm",
+      "clockReference": "solver-crank-clock",
+      "pmsReference": "solver-PMS",
+      "cycle": "periodic-cycle",
+      "reduction": "solver-cycle-observable",
+      "branch": null,
+      "face": null,
+      "direction": null,
+      "operatorId": null,
+      "route": null,
+      "component": null,
+      "positionM": null,
+      "sensorResponse": null
+    }
+  ],
+  "dataClass": "synthetic",
+  "seed": 1601,
+  "starts": 1,
+  "maximumEvaluations": 1,
+  "maximumParallelConditions": 1,
+  "cacheCapacity": 8,
+  "resumeFrom": null,
+  "covarianceBlocks": null,
+  "resumeMode": "approximate-restart",
+  "covarianceModels": null,
+  "measuredInputs": null,
+  "measuredInputCovariance": null
+}

@@ -109,12 +109,14 @@ def main():
 
     local_variance = joint_variance(.01)
     full_scale_variance = joint_variance(1)
-    print(json.dumps(dict(inputRank=propagation["inputRank"], optimizedCd=parameter, targetCd=initial+step,
-                          propagatedVariance=predicted, jointLocalVariance=local_variance,
-                          jointFullSigmaVariance=full_scale_variance,
-                          localRelativeDifference=abs(predicted / local_variance - 1),
-                          fullSigmaRelativeDifference=abs(predicted / full_scale_variance - 1),
-                          objective=objective["weightedObjective"], referenceObjective=reference_objective), indent=2))
+    comparison = dict(inputRank=propagation["inputRank"], optimizedCd=parameter, targetCd=initial+step,
+                      propagatedVariance=predicted, jointLocalVariance=local_variance,
+                      jointFullSigmaVariance=full_scale_variance,
+                      localRelativeDifference=abs(predicted / local_variance - 1),
+                      fullSigmaRelativeDifference=abs(predicted / full_scale_variance - 1),
+                      objective=objective["weightedObjective"], referenceObjective=reference_objective)
+    write(output / "comparison.json", comparison)
+    print(json.dumps(comparison, indent=2), flush=True)
     assert propagation["inputRank"] == 1
     assert abs(parameter - initial - step) < 1e-9
     assert abs(predicted / local_variance - 1) < .035

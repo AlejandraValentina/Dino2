@@ -1,0 +1,18 @@
+{
+  "inputRank": 1,
+  "optimizedCd": 0.72,
+  "targetCd": 0.72,
+  "propagatedVariance": 0.0046635016368598925,
+Traceback (most recent call last):
+  "jointLocalVariance": 0.003273482090425193,
+  "jointFullSigmaVariance": 0.003976850444981592,
+  "localRelativeDifference": 0.4246302585556989,
+  "fullSigmaRelativeDifference": 0.17266206043649168,
+  "objective": 9.210340838326239,
+  "referenceObjective": 9.210340838326237
+}
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 125, in <module>
+    main()
+  File "E:\dino2-stage16-sol\scripts\reference-stage16-fixed-cd.py", line 120, in main
+    assert abs(predicted / local_variance - 1) < .035
+AssertionError

@@ -1,0 +1,146 @@
+{
+  "format": "dino2-two-stroke-project-v2",
+  "model": "two-stroke-reed-expansion-isooctane-v1",
+  "project": {
+    "current": {
+      "geometry": {
+        "boreM": 0.054,
+        "strokeM": 0.0545,
+        "rodLengthM": 0.11,
+        "compressionRatio": 11,
+        "displacementM3": 0.00012481704692344928
+      },
+      "crankcaseMinimumM3": 0.00018,
+      "intake": {
+        "pressurePa": 100000,
+        "temperatureK": 320
+      },
+      "tail": {
+        "pressurePa": 100000,
+        "temperatureK": 300
+      },
+      "reed": {
+        "throatM2": 0.00049,
+        "perimeterM": 0.11,
+        "limitM": 0.004,
+        "stiffnessNPerM": 850,
+        "openingPressurePa": 40,
+        "cd": 0.7
+      },
+      "transfer": {
+        "roofM": 0.043,
+        "heightM": 0.011,
+        "widthM": 0.052,
+        "throatM2": 0.0008,
+        "cd": 0.73,
+        "dischargeMap": {
+          "metadata": {
+            "referenceArea": "port_open_area",
+            "pressureConvention": "upstream_stagnation_to_downstream_static",
+            "direction": "forward",
+            "units": "opening_fraction,pressure_ratio,dimensionless",
+            "source": "stage16 Cd map calibration",
+            "compatibleModel": "two-stroke-0d-isentropic-nozzle",
+            "dataKind": "synthetic",
+            "dataSha256": "5C92D5F188F3E6036467E626F7CFDC26742E0EBE1BB4F3FCD6A53E28250B4BA7",
+            "observedCoverageFraction": 1,
+            "nodeDiagnosticsJson": "{\u0022format\u0022:\u0022cd-node-covariance-v1\u0022,\u0022dataClass\u0022:\u0022synthetic\u0022,\u0022source\u0022:\u00225C92D5F188F3E6036467E626F7CFDC26742E0EBE1BB4F3FCD6A53E28250B4BA7\u0022,\u0022face\u0022:\u0022transfer\u0022,\u0022direction\u0022:\u0022forward\u0022,\u0022points\u0022:[{\u0022ApertureM\u0022:0.001,\u0022SolverOpeningFraction\u0022:0,\u0022PressureRatio\u0022:0.05,\u0022Cd\u0022:0.6008333333333333,\u0022StandardUncertainty\u0022:0.009999999999999998,\u0022Observed\u0022:true},{\u0022ApertureM\u0022:0.001,\u0022SolverOpeningFraction\u0022:0,\u0022PressureRatio\u0022:1,\u0022Cd\u0022:0.5533333333333333,\u0022StandardUncertainty\u0022:0.01,\u0022Observed\u0022:true},{\u0022ApertureM\u0022:0.003,\u0022SolverOpeningFraction\u0022:1,\u0022PressureRatio\u0022:0.05,\u0022Cd\u0022:0.6675,\u0022StandardUncertainty\u0022:0.01,\u0022Observed\u0022:true},{\u0022ApertureM\u0022:0.003,\u0022SolverOpeningFraction\u0022:1,\u0022PressureRatio\u0022:1,\u0022Cd\u0022:0.62,\u0022StandardUncertainty\u0022:0.01,\u0022Observed\u0022:true}],\u0022covariance\u0022:[[9.999999999999998E-05,0,0,0],[0,9.999999999999999E-05,0,0],[0,0,9.999999999999999E-05,0],[0,0,0,9.999999999999999E-05]],\u0022parameterNames\u0022:[\u0022node_0000\u0022,\u0022node_0001\u0022,\u0022node_0002\u0022,\u0022node_0003\u0022]}"
+          },
+          "points": [
+            {
+              "opening": 0,
+              "pressureRatio": 0.05,
+              "cd": 0.6008333333333333
+            },
+            {
+              "opening": 0,
+              "pressureRatio": 1,
+              "cd": 0.5533333333333333
+            },
+            {
+              "opening": 1,
+              "pressureRatio": 0.05,
+              "cd": 0.6675
+            },
+            {
+              "opening": 1,
+              "pressureRatio": 1,
+              "cd": 0.62
+            }
+          ]
+        },
+        "maximumGeometricAreaM2": 0.0005719999999999998
+      },
+      "exhaust": {
+        "roofM": 0.031,
+        "heightM": 0.022,
+        "widthM": 0.036,
+        "throatM2": 0.0008,
+        "cd": 0.74,
+        "maximumGeometricAreaM2": 0.0007919999999999998
+      },
+      "intakeDuct": {
+        "lengthM": 0.14,
+        "reservoirDiameterM": 0.031,
+        "valveDiameterM": 0.031,
+        "cells": 12,
+        "wall": null
+      },
+      "expansion": {
+        "inletDiameterM": 0.035,
+        "headerM": 0.17,
+        "diffuserM": 0.27,
+        "bellyDiameterM": 0.085,
+        "bellyM": 0.13,
+        "coneM": 0.2,
+        "stingerDiameterM": 0.018,
+        "stingerM": 0.13,
+        "cells": 32,
+        "wall": null,
+        "lengthM": 0.9
+      },
+      "freshExtractionRatio": 1,
+      "combustion": {
+        "advanceDeg": 19,
+        "delayS": 0.00016,
+        "durationS": 0.0011,
+        "airFuelRatio": 15.033440717137054,
+        "burnFraction": 0.96,
+        "wiebeExponent": 2,
+        "productEquilibrium": true,
+        "durationDeg": null
+      },
+      "thermal": {
+        "wallTemperatureK": 440,
+        "hohenbergMultiplier": 1
+      },
+      "friction": {
+        "constantPa": 42000,
+        "peakPressureFactor": 0.004,
+        "speedPaPerMPerS": 4500,
+        "speedSquaredPaPerM2PerS2": 45
+      },
+      "speeds": {
+        "start": 4000,
+        "end": 6000,
+        "step": 1000
+      },
+      "numerics": {
+        "maximumStepDeg": 0.65,
+        "courant": 0.44,
+        "periodicTolerance": 5E-05,
+        "maximumCycles": 100,
+        "scheme": 1,
+        "exterior": 2
+      },
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+      "trappedCompressionRatio": 6.688073394495415,
+      "primaryCompressionRatio": 1.693428038463607
+    },
+    "original": null,
+    "currentResult": null,
+    "originalResult": null,
+    "resolution": null
+  },
+  "integrity": "3B5BC7772684BDB622C96BEA872336B095CE9C4BF617E595260A7E3857B770A4"
+}

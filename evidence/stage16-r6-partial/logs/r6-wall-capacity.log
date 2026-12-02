@@ -1,0 +1,6 @@
+Synthetic solver campaign generated: synthetic-2t-dynamic-wall-capacity; solver=two-stroke; observations=5; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=18,1403 best=18,1403
+evaluations=2 objective=132,285 best=18,1403
+evaluations=3 objective=0 best=0
+evaluations=4 objective=18,1403 best=0
+Physical calibration complete: synthetic-2t-dynamic-wall-capacity; solver=two-stroke; class=synthetic-solver-verification-only; objective=0; evals=4; solverRuns=7

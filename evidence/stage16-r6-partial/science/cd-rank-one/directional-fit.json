@@ -1,0 +1,417 @@
+{
+  "Map": {
+    "Nodes": [
+      {
+        "ApertureM": 0.001,
+        "PressureRatio": 0.05,
+        "Direction": "forward",
+        "Face": "transfer",
+        "Cd": 0.6008333333333333,
+        "StandardUncertainty": 0.01,
+        "Observed": true
+      },
+      {
+        "ApertureM": 0.001,
+        "PressureRatio": 1,
+        "Direction": "forward",
+        "Face": "transfer",
+        "Cd": 0.5533333333333333,
+        "StandardUncertainty": 0.01,
+        "Observed": true
+      },
+      {
+        "ApertureM": 0.003,
+        "PressureRatio": 0.05,
+        "Direction": "forward",
+        "Face": "transfer",
+        "Cd": 0.6675,
+        "StandardUncertainty": 0.009999999999999998,
+        "Observed": true
+      },
+      {
+        "ApertureM": 0.003,
+        "PressureRatio": 1,
+        "Direction": "forward",
+        "Face": "transfer",
+        "Cd": 0.62,
+        "StandardUncertainty": 0.009999999999999998,
+        "Observed": true
+      },
+      {
+        "ApertureM": 0.001,
+        "PressureRatio": 0.05,
+        "Direction": "reverse",
+        "Face": "transfer",
+        "Cd": 0.5608333333333333,
+        "StandardUncertainty": 0.010000000000000002,
+        "Observed": true
+      },
+      {
+        "ApertureM": 0.001,
+        "PressureRatio": 1,
+        "Direction": "reverse",
+        "Face": "transfer",
+        "Cd": 0.5133333333333333,
+        "StandardUncertainty": 0.01,
+        "Observed": true
+      },
+      {
+        "ApertureM": 0.003,
+        "PressureRatio": 0.05,
+        "Direction": "reverse",
+        "Face": "transfer",
+        "Cd": 0.6275,
+        "StandardUncertainty": 0.010000000000000002,
+        "Observed": true
+      },
+      {
+        "ApertureM": 0.003,
+        "PressureRatio": 1,
+        "Direction": "reverse",
+        "Face": "transfer",
+        "Cd": 0.58,
+        "StandardUncertainty": 0.010000000000000004,
+        "Observed": true
+      }
+    ]
+  },
+  "Fit": {
+    "Name": "directional-cd-map",
+    "DataClass": "synthetic",
+    "Evaluations": 353,
+    "Starts": 1,
+    "Seed": 16016,
+    "WeightedObjective": 0,
+    "BudgetExhausted": false,
+    "Parameters": [
+      {
+        "Name": "node_0000",
+        "Value": -0.5094376984911426,
+        "StandardUncertainty95": 0.03262135922330097,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0001": 0,
+          "node_0002": 0,
+          "node_0003": 0,
+          "node_0004": 0,
+          "node_0005": 0,
+          "node_0006": 0,
+          "node_0007": 0
+        }
+      },
+      {
+        "Name": "node_0001",
+        "Value": -0.5917946862996578,
+        "StandardUncertainty95": 0.03542168674698795,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0000": 0,
+          "node_0002": 0,
+          "node_0003": 0,
+          "node_0004": 0,
+          "node_0005": 0,
+          "node_0006": 0,
+          "node_0007": 0
+        }
+      },
+      {
+        "Name": "node_0002",
+        "Value": -0.4042158887077325,
+        "StandardUncertainty95": 0.029363295880149808,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0000": 0,
+          "node_0001": 0,
+          "node_0003": 0,
+          "node_0004": 0,
+          "node_0005": 0,
+          "node_0006": 0,
+          "node_0007": 0
+        }
+      },
+      {
+        "Name": "node_0003",
+        "Value": -0.4780358009429998,
+        "StandardUncertainty95": 0.03161290322580645,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0000": 0,
+          "node_0001": 0,
+          "node_0002": 0,
+          "node_0004": 0,
+          "node_0005": 0,
+          "node_0006": 0,
+          "node_0007": 0
+        }
+      },
+      {
+        "Name": "node_0004",
+        "Value": -0.578331506131364,
+        "StandardUncertainty95": 0.0349479940564636,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0000": 0,
+          "node_0001": 0,
+          "node_0002": 0,
+          "node_0003": 0,
+          "node_0005": 0,
+          "node_0006": 0,
+          "node_0007": 0
+        }
+      },
+      {
+        "Name": "node_0005",
+        "Value": -0.666829872242572,
+        "StandardUncertainty95": 0.038181818181818185,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0000": 0,
+          "node_0001": 0,
+          "node_0002": 0,
+          "node_0003": 0,
+          "node_0004": 0,
+          "node_0006": 0,
+          "node_0007": 0
+        }
+      },
+      {
+        "Name": "node_0006",
+        "Value": -0.46601160797619817,
+        "StandardUncertainty95": 0.031235059760956183,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0000": 0,
+          "node_0001": 0,
+          "node_0002": 0,
+          "node_0003": 0,
+          "node_0004": 0,
+          "node_0005": 0,
+          "node_0007": 0
+        }
+      },
+      {
+        "Name": "node_0007",
+        "Value": -0.5447271754416722,
+        "StandardUncertainty95": 0.03379310344827587,
+        "InputClass": "estimated",
+        "Status": 1,
+        "BoundaryActive": false,
+        "Correlations": {
+          "node_0000": 0,
+          "node_0001": 0,
+          "node_0002": 0,
+          "node_0003": 0,
+          "node_0004": 0,
+          "node_0005": 0,
+          "node_0006": 0
+        }
+      }
+    ],
+    "SingularValuesRelative": [
+      1,
+      0.9400749063670409,
+      0.9288389513108614,
+      0.9001248439450688,
+      0.8689138576779024,
+      0.8401997503121098,
+      0.8289637952559301,
+      0.7690387016229712
+    ],
+    "JointCovariance": [
+      [
+        0.00027700777737808287,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0.00032660763536071995,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0.00022443855293242994,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.0002601456815816857,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0.00031793062488822755,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.0003794906392308991,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.00025396422279011456,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.00029726516052318687
+      ]
+    ],
+    "UncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "AlternativeSolutions": [],
+    "Residuals": [
+      {
+        "Condition": "transfer-forward-0.001-0.05",
+        "Observable": "log_cd",
+        "Measured": -0.5094376984911426,
+        "Predicted": -0.5094376984911426,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "transfer-forward-0.001-1",
+        "Observable": "log_cd",
+        "Measured": -0.5917946862996578,
+        "Predicted": -0.5917946862996578,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "transfer-forward-0.003-0.05",
+        "Observable": "log_cd",
+        "Measured": -0.4042158887077325,
+        "Predicted": -0.4042158887077325,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "transfer-forward-0.003-1",
+        "Observable": "log_cd",
+        "Measured": -0.4780358009429998,
+        "Predicted": -0.4780358009429998,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "transfer-reverse-0.001-0.05",
+        "Observable": "log_cd",
+        "Measured": -0.578331506131364,
+        "Predicted": -0.578331506131364,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "transfer-reverse-0.001-1",
+        "Observable": "log_cd",
+        "Measured": -0.666829872242572,
+        "Predicted": -0.666829872242572,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "transfer-reverse-0.003-0.05",
+        "Observable": "log_cd",
+        "Measured": -0.46601160797619817,
+        "Predicted": -0.46601160797619817,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      },
+      {
+        "Condition": "transfer-reverse-0.003-1",
+        "Observable": "log_cd",
+        "Measured": -0.5447271754416722,
+        "Predicted": -0.5447271754416722,
+        "Residual": 0,
+        "WhitenedResidual": 0,
+        "State": "Evaluated"
+      }
+    ],
+    "InvalidEvaluationsByState": {},
+    "FailedEvaluations": [],
+    "InputSha256": "5C92D5F188F3E6036467E626F7CFDC26742E0EBE1BB4F3FCD6A53E28250B4BA7",
+    "CovarianceLogDeterminant": 0,
+    "CovarianceDiagnostics": [],
+    "WeakDirections": []
+  },
+  "CoverageByFaceDirection": {
+    "transfer/forward": 1,
+    "transfer/reverse": 1
+  },
+  "DataClass": "synthetic",
+  "SourceSha256": "5C92D5F188F3E6036467E626F7CFDC26742E0EBE1BB4F3FCD6A53E28250B4BA7",
+  "SmoothnessPriorObjective": 0,
+  "Parameterization": "log(Cd) node values with weighted least squares; optional adjacent-node smoothness is an explicit Gaussian prior and is reported separately from observed-node coverage",
+  "SolverOpeningTransform": [
+    {
+      "ApertureM": 0.001,
+      "SolverOpeningFraction": 0
+    },
+    {
+      "ApertureM": 0.003,
+      "SolverOpeningFraction": 1
+    }
+  ]
+}

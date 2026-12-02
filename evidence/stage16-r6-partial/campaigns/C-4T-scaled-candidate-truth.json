@@ -1,0 +1,55 @@
+{
+  "name": "C-4T",
+  "solverKind": "four-stroke",
+  "configurationSha256": "3C294C5DFCC4A6FFE2FFD7215D3BBF32C86158E4394FD03BE5BE9C0292217C04",
+  "modelId": "four-stroke-0d-air-v1",
+  "revision": "four-stroke-0d-air-v1-solver-v1",
+  "noiseSeed": 271828,
+  "noiseStandardDeviations": 0.5,
+  "knownParameters": {
+    "advance": 23.976768978582463,
+    "duration": 0.0021985329776899654
+  },
+  "solverPredictions": {
+    "cylinder_pressure_pa-3000-358": 5257624.393140732,
+    "cylinder_pressure_pa-3000-365": 7503760.525361486,
+    "cylinder_pressure_pa-3000-330": 1080644.9008136964,
+    "cylinder_pressure_pa-3000-374": 7307898.219885132,
+    "cylinder_pressure_pa-3000-430": 1186285.304747281,
+    "cylinder_pressure_pa-3000-400": 2924283.7884160453,
+    "cylinder_pressure_pa-3000-350": 2568669.2044617063,
+    "cylinder_pressure_pa-3000-385": 5105303.952507147
+  },
+  "solverRuns": [
+    {
+      "conditionId": "c4-3000",
+      "rpm": 3000,
+      "state": "Periodic",
+      "modelId": "four-stroke-0d-air-v1",
+      "revision": "four-stroke-0d-air-v1-solver-v1",
+      "periodicError": 4.153195246676979E-09,
+      "workAttempts": 8802,
+      "elapsedMilliseconds": 134.4677,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 11359.579527196674,
+        "brake_power_w": 9631.831782658399,
+        "indicated_torque_nm": 36.15866466397692,
+        "brake_torque_nm": 30.659072784794123,
+        "pumping_work_j": -17.80728389169239,
+        "wall_heat_j": 221.75045380965796,
+        "fuel_mass_kg": 2.587567659153779E-05,
+        "peak_pressure_pa": 7830374.37074372,
+        "peak_temperature_k": 3123.6468464117943,
+        "volumetric_efficiency": 0.872333447777717,
+        "mass_residual_kg": 8.131516293641283E-19,
+        "energy_residual_j": -7.389644451905042E-13,
+        "heat_released_j": 1057.0197170630597,
+        "gross_work_j": 472.19046497955935,
+        "friction_work_j": 69.10990978153102,
+        "net_work_j": 454.38318108786694
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

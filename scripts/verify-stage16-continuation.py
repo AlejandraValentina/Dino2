@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 import json
 from pathlib import Path
+import signal
 import subprocess
 
 
@@ -80,9 +81,25 @@ def main():
     incompatible.write_text(json.dumps(campaign, indent=2), encoding="utf-8")
     rejected, _ = resume("incompatible-rejected", checkpoint, (1,), input_case=incompatible)
     assert "observations/sigmas" in rejected.stderr
+    cancel_path = output / "cancelled.json"
+    with subprocess.Popen([cli, "--calibrate-physical", str(case), str(cancel_path)],
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                          creationflags=subprocess.CREATE_NEW_PROCESS_GROUP) as process:
+        messages = []
+        for line in process.stdout:
+            messages.append(line)
+            if line.startswith("evaluations=5 "):
+                process.send_signal(signal.CTRL_BREAK_EVENT)
+                break
+        messages.append(process.communicate(timeout=30)[0])
+        assert process.returncode == 130
+    (output / "cancelled.log").write_text("".join(messages), encoding="utf-8")
+    cancelled = read(Path(str(cancel_path) + ".checkpoint.json"))
+    assert cancelled["completedEvaluations"] >= 5 and not cancel_path.exists()
     print(json.dumps({"committedBeforeKill": completed, "objectiveEvaluations": left["optimization"]["evaluations"],
                       "solverRuns": left["solverEvaluations"], "objective": left["optimization"]["weightedObjective"],
-                      "continuedSequenceMatches": True, "truncatedAndIncompatibleRejected": True}, indent=2))
+                      "continuedSequenceMatches": True, "truncatedAndIncompatibleRejected": True,
+                      "committedAtCancellation": cancelled["completedEvaluations"]}, indent=2))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+Synthetic solver campaign generated: L-2t; solver=two-stroke; observations=8; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=53,0182 best=53,0182
+evaluations=2 objective=0 best=0
+evaluations=3 objective=53,0182 best=0
+evaluations=4 objective=57,8054 best=0
+Physical calibration complete: L-2t; solver=two-stroke; class=synthetic-solver-verification-only; objective=0; evals=4; solverRuns=6

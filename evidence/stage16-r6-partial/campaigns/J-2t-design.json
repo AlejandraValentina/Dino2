@@ -1,0 +1,130 @@
+{
+  "Campaign": {
+    "Name": "J-2t",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "J-2t-project.json",
+    "Parameters": [
+      {
+        "Name": "mixing_time",
+        "Initial": 0.00035,
+        "Lower": 0.0002,
+        "Upper": 0.0008
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "mixing_time",
+        "Block": "J",
+        "Unit": "s",
+        "JsonPath": "scavenging.jetMixingTimeS"
+      }
+    ],
+    "Observations": [
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 1e-07,
+        "Id": "retained",
+        "Measured": 0.0,
+        "Unit": "kg",
+        "Observable": "fresh_trapped_kg",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "fresh_trapped_kg",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": null
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 1e-07,
+        "Id": "out",
+        "Measured": 0.0,
+        "Unit": "kg",
+        "Observable": "fresh_exhaust_out_kg",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "fresh_exhaust_out_kg",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": null
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 1e-07,
+        "Id": "return",
+        "Measured": 0.0,
+        "Unit": "kg",
+        "Observable": "fresh_exhaust_return_kg",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "fresh_exhaust_return_kg",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": null
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 1e-07,
+        "Id": "jet",
+        "Measured": 0.0,
+        "Unit": "kg",
+        "Observable": "jet_mass_kg",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "jet_mass_kg",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": 180
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 1e-07,
+        "Id": "marker",
+        "Measured": 0.0,
+        "Unit": "kg",
+        "Observable": "fresh_cylinder_kg",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "fresh_cylinder_kg",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": 180
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 4,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "mixing_time": 0.0005
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

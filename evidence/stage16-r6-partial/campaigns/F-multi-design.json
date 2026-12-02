@@ -1,0 +1,85 @@
+{
+  "Campaign": {
+    "Name": "F-multi",
+    "SolverKind": "four-stroke",
+    "ConfigurationFile": "E:\\dino2-stage16-sol\\examples\\4t-400cc.json",
+    "Parameters": [
+      {
+        "Lower": 10000,
+        "Initial": 50000,
+        "Upper": 90000,
+        "Name": "friction_constant"
+      },
+      {
+        "Name": "friction_speed",
+        "Initial": 9000,
+        "Lower": 1000,
+        "Upper": 10000
+      }
+    ],
+    "Bindings": [
+      {
+        "Unit": "Pa",
+        "JsonPath": "friction.constantPa",
+        "Parameter": "friction_constant",
+        "Block": "F"
+      },
+      {
+        "Parameter": "friction_speed",
+        "Block": "F",
+        "Unit": "Pa/(m/s)",
+        "JsonPath": "friction.speedPaPerMPerS"
+      }
+    ],
+    "Observations": [
+      {
+        "Measured": 1.0,
+        "Unit": "W",
+        "Rpm": 3000,
+        "StandardUncertainty": 50.0,
+        "Observable": "brake_power_w",
+        "Id": "brake-3000",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-3000-rpm",
+        "channel": "brake_power_w",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived"
+      },
+      {
+        "Measured": 1.0,
+        "Unit": "W",
+        "Rpm": 4500,
+        "StandardUncertainty": 50.0,
+        "Observable": "brake_power_w",
+        "Id": "brake-4500",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-4500-rpm",
+        "channel": "brake_power_w",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Seed": 16016,
+    "Starts": 1,
+    "MaximumEvaluations": 240,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 128
+  },
+  "KnownParameters": {
+    "friction_constant": 62000,
+    "friction_speed": 9000
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

@@ -1,0 +1,138 @@
+{
+  "name": "synthetic-2t-dynamic-wall-capacity",
+  "solverKind": "two-stroke",
+  "configurationSha256": "A9A2DEF771DA8538831FED29A32FAF94B38BBFE2CEDE9C45EADFD5FFB710AAE9",
+  "configurationModelId": "two-stroke-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-wall-cell-wall-v1",
+  "optimization": {
+    "name": "synthetic-2t-dynamic-wall-capacity",
+    "dataClass": "synthetic",
+    "evaluations": 4,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "wall_capacity",
+        "value": 0.28,
+        "standardUncertainty95": 0.03477299963209791,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        0.00031475466040552924
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "wall-at-10",
+        "observable": "expansion_wall_mean_temperature_k",
+        "measured": 589.1691157851707,
+        "predicted": 589.1691157851707,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "wall-at-90",
+        "observable": "expansion_wall_mean_temperature_k",
+        "measured": 583.968717781246,
+        "predicted": 583.968717781246,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "wall-at-180",
+        "observable": "expansion_wall_mean_temperature_k",
+        "measured": 593.8009115256573,
+        "predicted": 593.8009115256573,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "wall-at-270",
+        "observable": "expansion_wall_mean_temperature_k",
+        "measured": 593.2083453057224,
+        "predicted": 593.2083453057224,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "external-heat",
+        "observable": "duct_wall_heat_j",
+        "measured": -13.721541552254132,
+        "predicted": -13.721541552254132,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "2845C2B37C1AD3BA76A6DB968F0C5E49687591451FBF9E070D3E220B0C12749B",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-wall-cell-wall-v1",
+      "periodicError": 2.5666671208222396E-05,
+      "workAttempts": 32946,
+      "elapsedMilliseconds": 1704.5957,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 3304.068365783076,
+        "shaft_power_w": 2254.157240012892,
+        "indicated_torque_nm": 6.310305752735245,
+        "shaft_torque_nm": 4.305123207053228,
+        "imep_pa": 317655.4915108164,
+        "bmep_pa": 216716.28633182205,
+        "cylinder_work_j": 42.95833312739442,
+        "crankcase_work_j": -3.3095127379975087,
+        "wall_heat_j": 30.02978982212275,
+        "fresh_delivered_kg": 7.237414240665705E-05,
+        "fresh_trapped_kg": 4.354705638463155E-05,
+        "fresh_exhaust_out_kg": 2.3953736885591147E-05,
+        "residual_mass_kg": 2.6014741300966248E-05,
+        "fuel_mass_kg": 4.083338021117819E-06,
+        "delivery_ratio": 0.5098065788868678,
+        "trapping_efficiency": 0.585267401095112,
+        "scavenging_efficiency": 0.6260197095746939,
+        "charging_efficiency": 0.30674734232153766,
+        "peak_pressure_pa": 3587848.16974858,
+        "peak_temperature_k": 2412.3875932384854,
+        "fresh_marker_kg": 1.8973538018496328E-19,
+        "fresh_transfer_return_kg": 6.904608949599058E-06,
+        "fresh_exhaust_return_kg": 2.0312598131646926E-06,
+        "fuel_burned_kg": 2.646970330143337E-06,
+        "duct_wall_heat_j": -13.721541552254132,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-sol-checks\\r6-wall-capacity-result.json.calibrated.json",
+  "solverEvaluations": 7,
+  "evaluationCacheKey": "21ADAD53E67595FC81229394EC71FEE4BA3CFE204CBC66CC06615C2845C0352C",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null
+}

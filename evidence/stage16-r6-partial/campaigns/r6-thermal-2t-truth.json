@@ -1,0 +1,59 @@
+{
+  "name": "synthetic-2t-dynamic-expansion-wall",
+  "solverKind": "two-stroke",
+  "configurationSha256": "A9A2DEF771DA8538831FED29A32FAF94B38BBFE2CEDE9C45EADFD5FFB710AAE9",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-wall-cell-wall-v1",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "ambient_conductance": 14
+  },
+  "solverPredictions": {
+    "wall-at-180": 610.269792036137,
+    "external-heat": -13.054225068152652
+  },
+  "solverRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-wall-cell-wall-v1",
+      "periodicError": 2.884766668465454E-05,
+      "workAttempts": 32947,
+      "elapsedMilliseconds": 1911.2138,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 3291.358542639553,
+        "shaft_power_w": 2241.6145260575577,
+        "indicated_torque_nm": 6.286031778585859,
+        "shaft_torque_nm": 4.281168387943879,
+        "imep_pa": 316433.5600400629,
+        "bmep_pa": 215510.42085772284,
+        "cylinder_work_j": 42.793131726649285,
+        "crankcase_work_j": -3.296829214974649,
+        "wall_heat_j": 30.01440786839961,
+        "fresh_delivered_kg": 7.205879054084106E-05,
+        "fresh_trapped_kg": 4.3397859565687736E-05,
+        "fresh_exhaust_out_kg": 2.3805642169869777E-05,
+        "residual_mass_kg": 2.6151025254643897E-05,
+        "fuel_mass_kg": 4.064096904029221E-06,
+        "delivery_ratio": 0.5075852267504389,
+        "trapping_efficiency": 0.585655403923144,
+        "scavenging_efficiency": 0.6239907322424958,
+        "charging_efficiency": 0.30569639349758926,
+        "peak_pressure_pa": 3583831.6705850177,
+        "peak_temperature_k": 2410.0134440878473,
+        "fresh_marker_kg": -1.5585406229479126E-19,
+        "fresh_transfer_return_kg": 6.897854240973127E-06,
+        "fresh_exhaust_return_kg": 2.0425654356895926E-06,
+        "fuel_burned_kg": 2.6381188764526913E-06,
+        "duct_wall_heat_j": -13.054225068152652,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

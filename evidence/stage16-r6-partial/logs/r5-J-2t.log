@@ -1,0 +1,6 @@
+Synthetic solver campaign generated: J-2t; solver=two-stroke; observations=5; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=546,729 best=546,729
+evaluations=2 objective=2215,01 best=546,729
+evaluations=3 objective=0 best=0
+evaluations=4 objective=546,729 best=0
+Physical calibration complete: J-2t; solver=two-stroke; class=synthetic-solver-verification-only; objective=0; evals=4; solverRuns=6

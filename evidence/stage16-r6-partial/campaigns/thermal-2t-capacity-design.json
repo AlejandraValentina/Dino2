@@ -1,0 +1,129 @@
+{
+  "Campaign": {
+    "Name": "synthetic-2t-dynamic-wall-capacity",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "thermal-2t-project.json",
+    "Parameters": [
+      {
+        "Name": "wall_capacity",
+        "Initial": 0.22,
+        "Lower": 0.1,
+        "Upper": 0.34
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "wall_capacity",
+        "Block": "T",
+        "Unit": "J/(m*K)",
+        "JsonPath": "expansion.wall.thermalCapacity.heatCapacityJPerMK"
+      }
+    ],
+    "Observations": [
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 0.5,
+        "Id": "wall-at-10",
+        "Measured": 0.0,
+        "Unit": "K",
+        "Observable": "expansion_wall_mean_temperature_k",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "wall-temperature-mean",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": 10
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 0.5,
+        "Id": "wall-at-90",
+        "Measured": 0.0,
+        "Unit": "K",
+        "Observable": "expansion_wall_mean_temperature_k",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "wall-temperature-mean",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": 90
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 0.5,
+        "Id": "wall-at-180",
+        "Measured": 0.0,
+        "Unit": "K",
+        "Observable": "expansion_wall_mean_temperature_k",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "wall-temperature-mean",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": 180
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 0.5,
+        "Id": "wall-at-270",
+        "Measured": 0.0,
+        "Unit": "K",
+        "Observable": "expansion_wall_mean_temperature_k",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "wall-temperature-mean",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": 270
+      },
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 0.1,
+        "Id": "external-heat",
+        "Measured": 0.0,
+        "Unit": "J",
+        "Observable": "duct_wall_heat_j",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "duct-external-heat",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 4,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "wall_capacity": 0.28
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

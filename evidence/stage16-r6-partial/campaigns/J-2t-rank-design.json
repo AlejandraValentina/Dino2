@@ -1,0 +1,67 @@
+{
+  "Campaign": {
+    "Name": "J-2t-rank-check",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "J-2t-project.json",
+    "Parameters": [
+      {
+        "Name": "mixing_time",
+        "Initial": 0.00035,
+        "Lower": 0.0002,
+        "Upper": 0.0008
+      },
+      {
+        "Name": "access",
+        "Initial": 0.6,
+        "Lower": 0.1,
+        "Upper": 1
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "mixing_time",
+        "Block": "J",
+        "Unit": "s",
+        "JsonPath": "scavenging.jetMixingTimeS"
+      },
+      {
+        "Parameter": "access",
+        "Block": "J",
+        "Unit": "1",
+        "JsonPath": "scavenging.exhaustJetAccess"
+      }
+    ],
+    "Observations": [
+      {
+        "Rpm": 5000,
+        "StandardUncertainty": 1e-07,
+        "Id": "retained",
+        "Measured": 0.0,
+        "Unit": "kg",
+        "Observable": "fresh_trapped_kg",
+        "specimenId": "synthetic-specimen",
+        "installationId": "synthetic-installation",
+        "sessionId": "synthetic-session-16016",
+        "conditionId": "steady-5000-rpm",
+        "channel": "fresh_trapped_kg",
+        "clockReference": "solver-crank-clock",
+        "pmsReference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "solver-derived",
+        "AngleDeg": null
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 1,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "access": 0.6,
+    "mixing_time": 0.00035
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

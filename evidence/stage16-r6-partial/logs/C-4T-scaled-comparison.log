@@ -1,0 +1,12 @@
+Synthetic solver campaign generated: C-4T; solver=four-stroke; observations=8; classification=synthetic-solver-data-not-experiment
+{
+  "scaledCandidate": {
+    "advance": 23.976768978582463,
+    "duration": 0.0021985329776899654
+  },
+  "recomputedObjective": 0.5644972606697669,
+  "archivedScaledObjective": 0.5556128150104502,
+  "productionObjective": 92.61892698453937,
+  "productionEvaluations": 210,
+  "auxiliarySolverCalls": 1993
+}

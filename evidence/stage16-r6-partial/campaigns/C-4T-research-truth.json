@@ -1,0 +1,55 @@
+{
+  "name": "C-4T",
+  "solverKind": "four-stroke",
+  "configurationSha256": "3C294C5DFCC4A6FFE2FFD7215D3BBF32C86158E4394FD03BE5BE9C0292217C04",
+  "modelId": "four-stroke-0d-air-v1",
+  "revision": "four-stroke-0d-air-v1-solver-v1",
+  "noiseSeed": 271828,
+  "noiseStandardDeviations": 0.5,
+  "knownParameters": {
+    "advance": 24,
+    "duration": 0.0022
+  },
+  "solverPredictions": {
+    "cylinder_pressure_pa-3000-358": 5262367.947218169,
+    "cylinder_pressure_pa-3000-365": 7505270.4944885885,
+    "cylinder_pressure_pa-3000-330": 1080644.970243723,
+    "cylinder_pressure_pa-3000-374": 7307647.36619107,
+    "cylinder_pressure_pa-3000-430": 1186259.2579554825,
+    "cylinder_pressure_pa-3000-400": 2924204.824341869,
+    "cylinder_pressure_pa-3000-350": 2571753.477306609,
+    "cylinder_pressure_pa-3000-385": 5105186.279251008
+  },
+  "solverRuns": [
+    {
+      "conditionId": "c4-3000",
+      "rpm": 3000,
+      "state": "Periodic",
+      "modelId": "four-stroke-0d-air-v1",
+      "revision": "four-stroke-0d-air-v1-solver-v1",
+      "periodicError": 4.178786625237877E-09,
+      "workAttempts": 8822,
+      "elapsedMilliseconds": 114.6686,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 11358.900703766381,
+        "brake_power_w": 9631.060084345578,
+        "indicated_torque_nm": 36.15650390188857,
+        "brake_torque_nm": 30.656616392772904,
+        "pumping_work_j": -17.807151351386906,
+        "wall_heat_j": 221.785172367378,
+        "fuel_mass_kg": 2.5875671388737014E-05,
+        "peak_pressure_pa": 7831914.109977417,
+        "peak_temperature_k": 3123.4950548730553,
+        "volumetric_efficiency": 0.8723332723783559,
+        "mass_residual_kg": 2.710505431213761E-19,
+        "energy_residual_j": 3.979039320256561E-13,
+        "heat_released_j": 1057.0196575683847,
+        "gross_work_j": 472.16317950204217,
+        "friction_work_j": 69.11362477683217,
+        "net_work_j": 454.3560281506553
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

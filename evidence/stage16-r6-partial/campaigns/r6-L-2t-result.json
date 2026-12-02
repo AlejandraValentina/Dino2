@@ -1,0 +1,165 @@
+{
+  "name": "L-2t",
+  "solverKind": "two-stroke",
+  "configurationSha256": "6886E5D6E7A48829F9993C2D6E0F57431B132688E10DCCCB24C707E2C9108997",
+  "configurationModelId": "two-stroke-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-reed-modal-contact-v3",
+  "optimization": {
+    "name": "L-2t",
+    "dataClass": "synthetic",
+    "evaluations": 4,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "modulus",
+        "value": 1750000000,
+        "standardUncertainty95": 37959125.89123942,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        375076852984944.56
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "lift-0",
+        "observable": "reed_lift_m",
+        "measured": 0.0016883067033518389,
+        "predicted": 0.0016883067033518389,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "lift-90",
+        "observable": "reed_lift_m",
+        "measured": 0,
+        "predicted": 0,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "lift-180",
+        "observable": "reed_lift_m",
+        "measured": 0,
+        "predicted": 0,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "lift-270",
+        "observable": "reed_lift_m",
+        "measured": 9.695482314128257E-06,
+        "predicted": 9.695482314128257E-06,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "pressure",
+        "observable": "reed_differential_pressure_pa",
+        "measured": 2151.202355040381,
+        "predicted": 2151.202355040381,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "force",
+        "observable": "reed_pressure_force_n",
+        "measured": 0.4302404710080762,
+        "predicted": 0.4302404710080762,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "seat",
+        "observable": "reed_seat_impulse_ns",
+        "measured": 0.00016168265691751283,
+        "predicted": 0.00016168265691751283,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "stop",
+        "observable": "reed_stop_impulse_ns",
+        "measured": 0,
+        "predicted": 0,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "D4FB68E99E34C8B43DD7A394AD22E29C249FDB0A309A32B835467B2F77FF63F0",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-reed-modal-contact-v3",
+      "periodicError": 1.834799161949195E-05,
+      "workAttempts": 37011,
+      "elapsedMilliseconds": 1579.789,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 2788.6419563425075,
+        "shaft_power_w": 1749.775776389613,
+        "indicated_torque_nm": 5.325913822384361,
+        "shaft_torque_nm": 3.3418255693783903,
+        "imep_pa": 268102.02853648266,
+        "bmep_pa": 168224.69233351658,
+        "cylinder_work_j": 36.36510114518793,
+        "crankcase_work_j": -2.9013976690778365,
+        "wall_heat_j": 28.542790124531546,
+        "fresh_delivered_kg": 6.063756133419852E-05,
+        "fresh_trapped_kg": 3.744503804185357E-05,
+        "fresh_exhaust_out_kg": 1.9602245950524144E-05,
+        "residual_mass_kg": 2.9004701470040104E-05,
+        "fuel_mass_kg": 3.4119129025824126E-06,
+        "delivery_ratio": 0.42713359589303973,
+        "trapping_efficiency": 0.5945454868355512,
+        "scavenging_efficiency": 0.5635091772654937,
+        "charging_efficiency": 0.2637644620801765,
+        "peak_pressure_pa": 3322380.9257415133,
+        "peak_temperature_k": 2334.5589107032692,
+        "fresh_marker_kg": -4.54009659728305E-19,
+        "fresh_transfer_return_kg": 5.9336634220136806E-06,
+        "fresh_exhaust_return_kg": 2.343386080192851E-06,
+        "fuel_burned_kg": 2.281856441325725E-06,
+        "duct_wall_heat_j": 0,
+        "reed_seat_impulse_ns": 0.00016168265691751283,
+        "reed_stop_impulse_ns": 0
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-sol-checks\\r6-L-2t-result.json.calibrated.json",
+  "solverEvaluations": 6,
+  "evaluationCacheKey": "9E465EA2EAE4957D39FDEC287E79BA3CF3FA5A3932661FB74960A29C20424538",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null
+}

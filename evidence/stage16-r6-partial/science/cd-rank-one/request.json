@@ -1,0 +1,88 @@
+{
+  "observations": [
+    {
+      "id": "transfer-forward-0.001-0.05",
+      "apertureM": 0.001,
+      "pressureRatio": 0.05,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.6008333333333333,
+      "standardUncertainty": 0.01
+    },
+    {
+      "id": "transfer-forward-0.001-1",
+      "apertureM": 0.001,
+      "pressureRatio": 1,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.5533333333333333,
+      "standardUncertainty": 0.01
+    },
+    {
+      "id": "transfer-forward-0.003-0.05",
+      "apertureM": 0.003,
+      "pressureRatio": 0.05,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.6675,
+      "standardUncertainty": 0.01
+    },
+    {
+      "id": "transfer-forward-0.003-1",
+      "apertureM": 0.003,
+      "pressureRatio": 1,
+      "direction": "forward",
+      "face": "transfer",
+      "measuredCd": 0.62,
+      "standardUncertainty": 0.01
+    },
+    {
+      "id": "transfer-reverse-0.001-0.05",
+      "apertureM": 0.001,
+      "pressureRatio": 0.05,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.5608333333333333,
+      "standardUncertainty": 0.01
+    },
+    {
+      "id": "transfer-reverse-0.001-1",
+      "apertureM": 0.001,
+      "pressureRatio": 1,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.5133333333333333,
+      "standardUncertainty": 0.01
+    },
+    {
+      "id": "transfer-reverse-0.003-0.05",
+      "apertureM": 0.003,
+      "pressureRatio": 0.05,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.6275,
+      "standardUncertainty": 0.01
+    },
+    {
+      "id": "transfer-reverse-0.003-1",
+      "apertureM": 0.003,
+      "pressureRatio": 1,
+      "direction": "reverse",
+      "face": "transfer",
+      "measuredCd": 0.58,
+      "standardUncertainty": 0.01
+    }
+  ],
+  "dataClass": "synthetic",
+  "maximumEvaluations": 400,
+  "solverOpeningTransform": [
+    {
+      "apertureM": 0.001,
+      "solverOpeningFraction": 0
+    },
+    {
+      "apertureM": 0.003,
+      "solverOpeningFraction": 1
+    }
+  ]
+}

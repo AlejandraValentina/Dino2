@@ -1,0 +1,94 @@
+[
+  {
+    "route": "four-stroke",
+    "numericalIdentificationStatus": "WithinNumericalBudget",
+    "maximumRatioSigma": 0.00022350382885633736,
+    "categories": [
+      {
+        "category": "spatial",
+        "status": "NotApplicable"
+      },
+      {
+        "category": "temporal",
+        "status": "Evaluated"
+      },
+      {
+        "category": "periodic",
+        "status": "Evaluated"
+      },
+      {
+        "category": "joint",
+        "status": "Evaluated"
+      }
+    ]
+  },
+  {
+    "route": "multi-four-stroke",
+    "numericalIdentificationStatus": "WithinNumericalBudget",
+    "maximumRatioSigma": 0.18651612857778674,
+    "categories": [
+      {
+        "category": "spatial",
+        "status": "Evaluated"
+      },
+      {
+        "category": "temporal",
+        "status": "Evaluated"
+      },
+      {
+        "category": "periodic",
+        "status": "Evaluated"
+      },
+      {
+        "category": "joint",
+        "status": "Evaluated"
+      }
+    ]
+  },
+  {
+    "route": "two-stroke",
+    "numericalIdentificationStatus": "LimitedByNumericalSpread",
+    "maximumRatioSigma": 0.31857687307963717,
+    "categories": [
+      {
+        "category": "spatial",
+        "status": "Evaluated"
+      },
+      {
+        "category": "temporal",
+        "status": "Evaluated"
+      },
+      {
+        "category": "periodic",
+        "status": "Evaluated"
+      },
+      {
+        "category": "joint",
+        "status": "Evaluated"
+      }
+    ]
+  },
+  {
+    "route": "multi-two-stroke",
+    "numericalIdentificationStatus": "WithinNumericalBudget",
+    "maximumRatioSigma": 0.06879531954511549,
+    "categories": [
+      {
+        "category": "spatial",
+        "status": "Evaluated"
+      },
+      {
+        "category": "temporal",
+        "status": "Evaluated"
+      },
+      {
+        "category": "periodic",
+        "status": "Evaluated"
+      },
+      {
+        "category": "joint",
+        "status": "Evaluated"
+      }
+    ]
+  }
+]

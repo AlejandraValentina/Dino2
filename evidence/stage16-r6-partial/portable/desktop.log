@@ -1,0 +1,8 @@
+startup_ms=1905; working_set_bytes=116617216
+4t_ui_elapsed_ms=2215
+capture=4t-curvas; pixels=1350x840; dpi=96
+capture=4t-compacto; pixels=1030x650; dpi=96
+2t_ui_elapsed_ms=9524; working_set_bytes=162222080
+capture=2t-curvas; pixels=1260x840; dpi=96
+capture=2t-ciclo; pixels=1260x840; dpi=96
+capture=otto-curvas; pixels=1200x840; dpi=96
