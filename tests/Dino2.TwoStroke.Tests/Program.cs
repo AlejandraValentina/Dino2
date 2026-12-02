@@ -10,6 +10,22 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--stage16-periodic-seeds", var projectPath])
+{
+    var project = TwoStrokeFiles.LoadMulti(projectPath).Current;
+    var configuration = project with { Cylinder = project.Cylinder with { Speeds = new(4000, 4000, 1) } };
+    var reference = TwoStrokeSimulator.Sweep(configuration).Runs.Single();
+    var coldSeed = TwoStrokeSimulator.SweepFromThermalSeed(configuration, .98).Runs.Single();
+    var warmSeed = TwoStrokeSimulator.SweepFromThermalSeed(configuration, 1.02).Runs.Single();
+    foreach (var run in new[] { reference, coldSeed, warmSeed })
+        Console.WriteLine($"status={run.Status}; power_w={run.Point?.IndicatedPowerW:R}; " +
+            $"cycle_residual={run.Convergence?.Residual:E8}; cycles={run.Convergence?.Cycles}; {run.Failure}");
+    if (reference.Point is not { } nominal || coldSeed.Point is not { } colder || warmSeed.Point is not { } warmer ||
+        new[] { colder, warmer }.Any(result => Math.Abs(result.IndicatedPowerW / nominal.IndicatedPowerW - 1) > .002))
+        throw new InvalidOperationException("The accepted network did not reproduce periodic power across seed temperatures.");
+    Console.WriteLine("STAGE16_PERIODIC_SEEDS=PASS");
+    return;
+}
 if (args.Contains("--stage15-final-factorial"))
 {
     Stage15BPhysicalCampaign.RunFinalFactorial(Option("--output") ?? "evidence/stage15-final/campaigns/factorial-access-mix-wall.csv",
