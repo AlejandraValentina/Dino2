@@ -4,6 +4,7 @@ using System.Text.Json;
 using Dino2.Core;
 using Dino2.Core.Calibration;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Thermochemistry;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
