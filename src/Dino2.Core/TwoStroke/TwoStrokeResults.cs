@@ -13,6 +13,10 @@ public sealed record TwoStrokeCdExposure(string Face, double PreperiodDeficitKg,
     double CycleQueriedSeconds, double PreperiodUncertifiedSeconds, double CycleUncertifiedSeconds,
     double PreperiodMeanPhaseDeg, double CycleMeanPhaseDeg);
 
+public readonly record struct TransferBranchSample(double CrankcaseFacePressurePa, double CylinderFacePressurePa,
+    double CrankcaseMassKgPerS, double CylinderMassKgPerS, double CrankcaseFreshKgPerS, double CylinderFreshKgPerS,
+    double? MeanWallTemperatureK);
+
 public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPressurePa, double CylinderTemperatureK,
     double CrankcasePressurePa, double CrankcaseTemperatureK, double ReedKgPerS, double TransferKgPerS,
     double ExhaustOutKgPerS, double CylinderVolumeM3, double CrankcaseVolumeM3, double FreshCylinderKg,
@@ -20,6 +24,10 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedLiftM { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SpeciesMasses? CylinderSpeciesKg { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TransferBranchSample>? TransferBranches { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? IntakeWallMeanTemperatureK { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

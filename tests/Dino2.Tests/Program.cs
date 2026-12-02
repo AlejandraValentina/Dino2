@@ -419,8 +419,10 @@ Check("Scaled simplex fits correlated bounded parameters and resumes its pending
     }
     var referenceSteps = new List<double>();
     var reference = CalibrationEngine.Run(problem, Predict, starts: 1, maximumEvaluations: 160,
-        searchMethod: "simplex", progress: step => referenceSteps.Add(step.Objective));
+        searchMethod: "simplex", progress: step => referenceSteps.Add(step.Objective), verifySensitivitySteps: true);
     Assert(reference.WeightedObjective < 1e-8, "Scaled simplex did not resolve the bounded valley.");
+    Assert(reference.SensitivityStepChecks.Count == 2 && reference.SensitivityStepChecks.All(check => check.FineStep == check.CoarseStep / 2),
+        "Expected a second sensitivity step for every free parameter.");
     var options = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
     string? durable = null;
     using var cancellation = new CancellationTokenSource();
@@ -476,6 +478,27 @@ Check("Mouth reflections recover complex Fourier components and reject out-of-ba
     try { _ = AcousticMouthObservation.Predict(observation with { HarmonicOrder = 200 }, config, point); }
     catch (CalibrationEvaluationException ex) when (ex.State == "AcousticBandExceeded") { return; }
     throw new Exception("An out-of-band harmonic reached the acoustic objective.");
+});
+Check("Transfer branch operators preserve the selected face, signed flux and missing wall limits", () =>
+{
+    var samples = new TwoStrokeSample
+    {
+        TransferBranches = [new(101000, 114000, .03, .04, .02, .01, null),
+            new(120000, 125000, .1, .09, .04, .03, 400)]
+    };
+    var pressure = new PhysicalObservation("tap", 5000, "transfer_branch_pressure_pa", "Pa", 0, 1, AngleDeg: 100,
+        Plane: "transfer-duct-interface", Branch: "2", Face: "cylinder", OperatorId: "transfer-interface-v1",
+        Route: "two-stroke", Component: "transfer", PositionM: 0, SensorResponse: new(1, 0, 0));
+    PhysicalTraceObservations.Validate(pressure, "two-stroke");
+    Near(PhysicalTraceObservations.Branch(pressure, samples), 125000, 0, 0);
+    var flux = pressure with { Observable = "transfer_branch_fresh_flow_kg_s", Unit = "kg/s", Direction = "reverse" };
+    Near(PhysicalTraceObservations.Branch(flux, samples), -.03, 0, 0);
+    Assert(double.IsNaN(PhysicalTraceObservations.Branch(pressure with { Branch = "3" }, samples)),
+        "A missing transfer branch must remain unavailable.");
+    Assert(double.IsNaN(PhysicalTraceObservations.Branch(pressure with { Branch = "1", Observable = "transfer_branch_wall_mean_temperature_k" }, samples)),
+        "A nonexistent wall state must remain unavailable.");
+    Near(PhysicalTraceObservations.Species("cylinder_o2_mole_fraction", new(0,
+        SpeciesThermodynamics.MolecularWeight(1), SpeciesThermodynamics.MolecularWeight(2) * 3, 0, 0)), .25, 0, 1e-15);
 });
 Check("Checkpoint refuses changed measurement uncertainty before resuming", () =>
 {

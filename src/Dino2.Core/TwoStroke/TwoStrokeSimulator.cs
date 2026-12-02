@@ -414,6 +414,7 @@ public sealed partial class TwoStrokeSimulator
         sample = new(angle, pc, tc, pk, tk, inletMass, transfer, -exhaustMass, vc, vk, fresh, mc,
             pReed, pExhaust)
         {
+            CylinderSpeciesKg = c.Numerics.TraceCalibrationChannels ? SpeciesMasses.From(masses) : null,
             ReedLiftM = c.Reed.DynamicLeaf is null ? 0 : y[ReedLiftIndex],
             SupportReactionForceN = intakeSupportReaction + exhaustSupportReaction + transferSupportReaction,
             RadiatedAcousticPowerW = radiatedPower,

@@ -339,7 +339,7 @@ public static class PhysicalCalibrationService
             fit = CalibrationEngine.Run(problem, Predict, campaign.Seed, campaign.Starts, campaign.MaximumEvaluations,
                 cancellation: cancellation, progress: progress, covarianceProvider: covarianceProvider,
                 continuation: continuation?.Search, checkpoint: search => SaveCheckpoint(search),
-                searchMethod: campaign.SearchMethod ?? "coordinate");
+                searchMethod: campaign.SearchMethod ?? "coordinate", verifySensitivitySteps: campaign.VerifySensitivitySteps);
             SaveCheckpoint(terminalSearch!, fit);
         }
         cancellation.ThrowIfCancellationRequested();
@@ -520,6 +520,8 @@ public static class PhysicalCalibrationService
                 throw new InvalidDataException($"{o.Id}: an explicit sensor/derived-observable plane is required.");
             if (AcousticMouthObservation.IsReflection(o.Observable))
                 AcousticMouthObservation.Validate(o, c.SolverKind);
+            else if (PhysicalTraceObservations.IsSpecialized(o.Observable))
+                PhysicalTraceObservations.Validate(o, c.SolverKind);
             else if (o.Plane == "solver-derived")
             {
                 if (o.OperatorId is not null || o.SensorResponse is not null)
@@ -680,7 +682,10 @@ public static class PhysicalCalibrationService
 
     private static string ObservableUnit(string kind, string name) => name switch
     {
-        "reflection_real" or "reflection_imag" => "1",
+        "reflection_real" or "reflection_imag" or "cylinder_o2_mole_fraction" or "cylinder_co2_mole_fraction" or "cylinder_co_mole_fraction" => "1",
+        "transfer_branch_pressure_pa" => "Pa",
+        "transfer_branch_mass_flow_kg_s" or "transfer_branch_fresh_flow_kg_s" => "kg/s",
+        "transfer_branch_wall_mean_temperature_k" => "K",
         "indicated_power_w" or "shaft_power_w" or "brake_power_w" => "W",
         "indicated_torque_nm" or "shaft_torque_nm" or "brake_torque_nm" or "gas_torque_nm" => "N*m",
         "imep_pa" or "bmep_pa" or "cylinder_pressure_pa" or "crankcase_pressure_pa" or "intake_pressure_pa" or "exhaust_pressure_pa" or "transfer_pressure_pa" or "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa" or "intake_trunk_pressure_pa" or "exhaust_trunk_pressure_pa" or "pressure_pa" => "Pa",
@@ -1218,7 +1223,11 @@ public static class PhysicalCalibrationService
         private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) RunTwoStroke(TwoStrokeConfiguration baseConfig,
             int rpm, IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation, Stopwatch timer)
         {
-            var config = baseConfig with { Speeds = new RpmRange(rpm, rpm, 1) };
+            var config = baseConfig with
+            {
+                Speeds = new RpmRange(rpm, rpm, 1),
+                Numerics = baseConfig.Numerics with { TraceCalibrationChannels = observations.Any(o => PhysicalTraceObservations.IsSpecialized(o.Observable)) }
+            };
             config.Validate();
             var run = TwoStrokeSimulator.Sweep(config, true, cancellation: cancellation).Runs.Single();
             if (run.Status != TwoStrokeRunStatus.Periodic || run.Point is null)
@@ -1285,7 +1294,12 @@ public static class PhysicalCalibrationService
         private (PhysicalSolverRunRecord, IReadOnlyDictionary<string, double>) RunMultiTwoStroke(MultiTwoStrokeConfiguration baseConfig,
             int rpm, IReadOnlyList<PhysicalObservation> observations, CancellationToken cancellation, Stopwatch timer)
         {
-            var config = baseConfig with { Cylinder = baseConfig.Cylinder with { Speeds = new RpmRange(rpm, rpm, 1) } };
+            var config = baseConfig with { Cylinder = baseConfig.Cylinder with
+            {
+                Speeds = new RpmRange(rpm, rpm, 1),
+                Numerics = baseConfig.Cylinder.Numerics with
+                    { TraceCalibrationChannels = observations.Any(o => PhysicalTraceObservations.IsSpecialized(o.Observable)) }
+            } };
             var run = radiationWarmStart is null
                 ? TwoStrokeSimulator.Sweep(config, true, cancellation: cancellation).Runs.Single()
                 : TwoStrokeSimulator.ResumeRadiationCalibration(config, radiationWarmStart, cancellation);
@@ -1366,6 +1380,8 @@ public static class PhysicalCalibrationService
                 // The current 0D cylinder adapter has no branch-resolved transfer tap.
                 // Never substitute cylinder pressure for that missing measurement.
                 "transfer_pressure_pa" => double.NaN, "cylinder_temperature_k" or "temperature_k" => s.CylinderTemperatureK,
+                _ when PhysicalTraceObservations.IsSpecies(o.Observable) => PhysicalTraceObservations.Species(o.Observable, s.CylinderSpeciesKg),
+                _ when PhysicalTraceObservations.IsBranch(o.Observable) => PhysicalTraceObservations.Branch(o, s),
                 "reed_flow_kg_s" => s.ReedKgPerS, "transfer_flow_kg_s" => s.TransferKgPerS,
                 "exhaust_flow_kg_s" => s.ExhaustOutKgPerS, "reed_lift_m" when leaf is not null => s.ReedLiftM,
                 "reed_differential_pressure_pa" => s.IntakeValvePressurePa - s.CrankcasePressurePa,
@@ -1392,6 +1408,7 @@ public static class PhysicalCalibrationService
                 "intake_lift_m" => s.IntakeLiftM, "exhaust_lift_m" => s.ExhaustLiftM,
                 "intake_flow_kg_s" => s.IntakeFlowKgPerS, "exhaust_flow_kg_s" => s.ExhaustFlowKgPerS,
                 "heat_released_j" => s.HeatReleasedJ, "wall_heat_j" => s.WallHeatJ,
+                _ when PhysicalTraceObservations.IsSpecies(o.Observable) => PhysicalTraceObservations.Species(o.Observable, s.Composition),
                 _ => double.NaN
             };
             return Observe(o, 720, p.Rpm, p.Trace, get);
@@ -1430,7 +1447,7 @@ public static class PhysicalCalibrationService
 
         private static double ExtractMultiFourStroke(PhysicalObservation o, MultiPoint p, IReadOnlyDictionary<string, double?> m)
         {
-            if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
+            if (o.Cylinder is null && o.AngleDeg is null && m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
             if (o.AngleDeg is null)
             {
                 if (o.Cylinder is int c)
@@ -1464,9 +1481,11 @@ public static class PhysicalCalibrationService
                     "cylinder_pressure_pa" => s.PressurePa, "cylinder_temperature_k" or "temperature_k" => s.TemperatureK,
                     "intake_pressure_pa" => s.IntakePortPressurePa, "exhaust_pressure_pa" => s.ExhaustPortPressurePa,
                     "intake_lift_m" => s.IntakeLiftM, "exhaust_lift_m" => s.ExhaustLiftM,
+                    "heat_released_j" => s.HeatReleasedJ, "wall_heat_j" => s.WallHeatJ,
+                    _ when PhysicalTraceObservations.IsSpecies(o.Observable) => PhysicalTraceObservations.Species(o.Observable, s.Composition),
                     _ => double.NaN
                 };
-                return Observe(o, 720, p.Rpm, member.Trace, get);
+                return Observe(o with { AngleDeg = o.AngleDeg + member.FiringOffsetDeg }, 720, p.Rpm, member.Trace, get);
             }
             throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: angle-resolved multicylinder observation requires cylinder or manifold channel.");
         }

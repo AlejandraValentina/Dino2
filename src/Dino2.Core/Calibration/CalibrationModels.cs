@@ -146,6 +146,9 @@ public sealed record CalibrationMode(double WeightedObjective, IReadOnlyDictiona
 public sealed record CalibrationSingularDirection(double RelativeSingularValue,
     IReadOnlyDictionary<string, double> ScaledParameterComponents);
 
+public sealed record CalibrationSensitivityStepDiagnostic(string Parameter, double CoarseStep, double FineStep,
+    double RelativeDisagreement, string Status);
+
 public sealed record CalibrationResult(
     string Name, string DataClass, int Evaluations, int Starts, int Seed, double WeightedObjective,
     bool BudgetExhausted, IReadOnlyList<ParameterDiagnostic> Parameters,
@@ -157,6 +160,7 @@ public sealed record CalibrationResult(
 {
     public IReadOnlyList<CovarianceBlockDiagnostic> CovarianceDiagnostics { get; init; } = [];
     public string SearchMethod { get; init; } = "coordinate";
+    public IReadOnlyList<CalibrationSensitivityStepDiagnostic> SensitivityStepChecks { get; init; } = [];
     public IReadOnlyList<CalibrationSingularDirection> WeakDirections { get; init; } = [];
 }
 
@@ -215,6 +219,8 @@ public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind,
     public string? SearchMethod { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? RadiationWarmStartFile { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool VerifySensitivitySteps { get; init; }
 }
 
 public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string State, string ModelId,

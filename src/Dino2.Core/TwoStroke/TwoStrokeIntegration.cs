@@ -5,11 +5,12 @@ namespace Dino2.Core.TwoStroke;
 
 public sealed partial class TwoStrokeSimulator
 {
-    private TwoStrokeSample WithWallTemperatures(TwoStrokeSample sample, ReadOnlySpan<double> state) =>
+    private TwoStrokeSample WithPhysicalTrace(TwoStrokeSample sample, ReadOnlySpan<double> state) =>
         sample with
         {
             IntakeWallMeanTemperatureK = inlet.MeanWallTemperature(state.Slice(IntakeOffset, inlet.Size)),
-            ExpansionWallMeanTemperatureK = outlet.MeanWallTemperature(state.Slice(outletOffset, outlet.Size))
+            ExpansionWallMeanTemperatureK = outlet.MeanWallTemperature(state.Slice(outletOffset, outlet.Size)),
+            TransferBranches = c.Numerics.TraceCalibrationChannels ? transferDucts?.ObserveBranches(state[transferOffset..]) : null
         };
 
     private TwoStrokePoint Run(bool trace, CancellationToken token, double[]? seed,
@@ -87,7 +88,7 @@ public sealed partial class TwoStrokeSimulator
                     double limit = Evaluate(angle, state, k1, out var first);
                     if (record && angle >= nextSample - 1e-9)
                     {
-                        samples.Add(WithWallTemperatures(first, state));
+                        samples.Add(WithPhysicalTrace(first, state));
                         nextSample = angle + 1;
                     }
 
@@ -225,7 +226,7 @@ public sealed partial class TwoStrokeSimulator
                 Evaluate(angle, state, k1, out var sample);
                 if (record)
                 {
-                    if (samples.Count == 0 || samples[^1].AngleDeg != angle) samples.Add(WithWallTemperatures(sample, state));
+                    if (samples.Count == 0 || samples[^1].AngleDeg != angle) samples.Add(WithPhysicalTrace(sample, state));
                     nextSample = angle + 1;
                 }
             }

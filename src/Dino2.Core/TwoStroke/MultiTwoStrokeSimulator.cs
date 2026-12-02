@@ -556,6 +556,8 @@ public sealed partial class TwoStrokeSimulator
                 var s = states[i];
                 torque += (s.CylinderPressurePa - s.CrankcasePressurePa) *
                     SliderCrank.At(c.Geometry, s.AngleDeg).VolumeDerivativeM3PerDeg * 180 / Math.PI;
+                if (c.Numerics.TraceCalibrationChannels)
+                    s = members[i].Cylinder.WithPhysicalTrace(s, members[i].State(y));
                 members[i].Trace.Add(s with { AngleDeg = angle });
             }
             var a = intake?.Pressures(Intake(y));

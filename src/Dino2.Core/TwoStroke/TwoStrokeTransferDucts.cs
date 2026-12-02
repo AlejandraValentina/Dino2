@@ -1,5 +1,6 @@
 using Dino2.Core.GasDynamics;
 using Dino2.Core.FourStroke;
+using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -7,7 +8,11 @@ namespace Dino2.Core.TwoStroke;
 internal sealed class TransferDuctMeshSet
 {
     private sealed record Path(TransferDuctPath Definition, DuctMesh Mesh, int Offset,
-        double[] LeftFlux, double[] RightFlux);
+        double[] LeftFlux, double[] RightFlux)
+    {
+        public double LeftPressurePa { get; set; }
+        public double RightPressurePa { get; set; }
+    }
     private readonly GasEquation gas;
     private readonly Path[] paths;
     private readonly CylinderGeometry engineGeometry;
@@ -118,6 +123,8 @@ internal sealed class TransferDuctMeshSet
             path.Mesh.Prepare(tube);
             var leftPipe = path.Mesh.BoundaryState(tube, false, leftEdge);
             var rightPipe = path.Mesh.BoundaryState(tube, true, rightEdge);
+            path.LeftPressurePa = leftPipe.Pressure;
+            path.RightPressurePa = rightPipe.Pressure;
             double leftTravel = TwoStrokeGeometry.Travel(engineGeometry, angleDeg + path.Definition.CrankcasePhaseDeg);
             double rightTravel = TwoStrokeGeometry.Travel(engineGeometry, angleDeg + path.Definition.CylinderPhaseDeg);
             var leftFace = path.Definition.CrankcaseFace;
@@ -180,6 +187,28 @@ internal sealed class TransferDuctMeshSet
         }
         LastMapDiagnostics = mapDiagnostics;
         return stableTime;
+    }
+
+    internal IReadOnlyList<TransferBranchSample> ObserveBranches(ReadOnlySpan<double> state)
+    {
+        var result = new TransferBranchSample[paths.Length];
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var path = paths[i];
+            double? wall = null;
+            if (path.Mesh.Size > path.Mesh.GasSize)
+            {
+                var temperatures = state.Slice(path.Offset - paths[0].Offset + path.Mesh.GasSize, path.Mesh.Cells);
+                double sum = 0;
+                foreach (double temperature in temperatures) sum += temperature;
+                wall = sum / temperatures.Length;
+            }
+            result[i] = new(path.LeftPressurePa, path.RightPressurePa,
+                SpeciesThermodynamics.TotalMass(path.LeftFlux.AsSpan(0, gas.SpeciesCount)),
+                SpeciesThermodynamics.TotalMass(path.RightFlux.AsSpan(0, gas.SpeciesCount)),
+                path.LeftFlux[gas.Tag], path.RightFlux[gas.Tag], wall);
+        }
+        return result;
     }
 
     internal void Validate(ReadOnlySpan<double> state)

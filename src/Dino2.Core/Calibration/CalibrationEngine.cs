@@ -19,7 +19,7 @@ public static class CalibrationEngine
         CancellationToken cancellation = default, Action<CalibrationProgress>? progress = null,
         Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider = null,
         CalibrationSearchState? continuation = null, Action<CalibrationSearchState>? checkpoint = null,
-        string searchMethod = "coordinate")
+        string searchMethod = "coordinate", bool verifySensitivitySteps = false)
     {
         problem.Validate();
         ArgumentNullException.ThrowIfNull(prediction);
@@ -210,6 +210,24 @@ public static class CalibrationEngine
             throw new CalibrationEvaluationException("NoValidEvaluation", $"All attempted parameter vectors were inadmissible ({reasons}).");
         }
         var jac = Jacobian(problem, bestX, prediction, invalidStates, covarianceProvider);
+        var stepChecks = new List<CalibrationSensitivityStepDiagnostic>();
+        if (verifySensitivitySteps && free.Length > 0)
+        {
+            var fine = Jacobian(problem, bestX, prediction, invalidStates, covarianceProvider, .5);
+            for (int k = 0; k < free.Length; k++)
+            {
+                double delta = 0, norm = 0;
+                for (int r = 0; r < jac.GetLength(0); r++)
+                {
+                    delta += Math.Pow(jac[r, k] - fine[r, k], 2);
+                    norm += Math.Pow(fine[r, k], 2);
+                }
+                double relative = Math.Sqrt(delta) / Math.Max(Math.Sqrt(norm), 1e-15);
+                double step = SensitivityStep(free[k].p, bestX[free[k].i]);
+                stepChecks.Add(new(free[k].p.Name, step, step / 2, relative,
+                    relative > .1 ? "PerturbationSensitive" : norm == 0 ? "VanishingDifferential" : "StableAcrossPerturbationSteps"));
+            }
+        }
         var parameterScales = free.Select(q => q.p.MeasuredStandardUncertainty ?? (q.p.Upper - q.p.Lower)).ToArray();
         for (int r = 0; r < jac.GetLength(0); r++) for (int k = 0; k < free.Length; k++) jac[r, k] *= parameterScales[k];
         if (covarianceProvider is not null && free.Length > 0)
@@ -226,10 +244,11 @@ public static class CalibrationEngine
             var p = problem.Parameters[i];
             if (p.IsFixed) { diagnostics.Add(new(p.Name, bestX[i], 0, p.MeasuredValue is null ? "fixed" : "measured-and-fixed", ParameterStatus.Fixed, false, new Dictionary<string, double>())); continue; }
             int fi = Array.FindIndex(free, f => f.i == i);
-            double se = covariance is null ? double.PositiveInfinity : Math.Sqrt(Math.Max(0, covariance[fi, fi]));
+            bool unstable = stepChecks.Any(check => check.Parameter == p.Name && check.Status == "PerturbationSensitive");
+            double se = covariance is null || unstable ? double.PositiveInfinity : Math.Sqrt(Math.Max(0, covariance[fi, fi]));
             double range = p.Upper - p.Lower;
             bool boundaryActive = bestX[i] <= p.Lower + 1e-6 * range || bestX[i] >= p.Upper - 1e-6 * range;
-            var status = boundaryActive ? ParameterStatus.Indeterminate : singular.Count == 0 || singular[^1] < 1e-3
+            var status = boundaryActive || unstable ? ParameterStatus.Indeterminate : singular.Count == 0 || singular[^1] < 1e-3
                 ? (double.IsFinite(se) && 3.92 * se < .8 * range ? ParameterStatus.PartiallyIdentified : ParameterStatus.Indeterminate)
                 : (double.IsFinite(se) && 3.92 * se < .5 * range ? ParameterStatus.Identified : ParameterStatus.PartiallyIdentified);
             var cor = new Dictionary<string, double>();
@@ -294,7 +313,7 @@ public static class CalibrationEngine
         return new CalibrationResult(problem.Name, problem.DataClass, search.Evaluations, search.StartsExecuted, seed, best, search.Exhausted, diagnostics, singular, fullCovariance,
             uncertaintyMethod, alternatives, residuals,
             new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash, covarianceLogDeterminant)
-        { CovarianceDiagnostics = covarianceDiagnostics, WeakDirections = weakDirections, SearchMethod = searchMethod };
+        { CovarianceDiagnostics = covarianceDiagnostics, WeakDirections = weakDirections, SearchMethod = searchMethod, SensitivityStepChecks = stepChecks };
     }
 
     private static double Predict(CalibrationProblem problem, double[] x, CalibrationObservation o)
@@ -360,7 +379,7 @@ public static class CalibrationEngine
 
     private static double[,] Jacobian(CalibrationProblem problem, double[] x,
         Func<double[], CalibrationObservation, double> prediction, ConcurrentDictionary<string, int> invalidStates,
-        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider)
+        Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider, double stepScale = 1)
     {
         var free = problem.Parameters.Select((p, i) => (p, i)).Where(v => !v.p.IsFixed).ToArray();
         var covarianceBlocks = covarianceProvider?.Invoke(x) ?? problem.CovarianceBlocks ?? [];
@@ -368,13 +387,15 @@ public static class CalibrationEngine
         var j = new double[problem.Observations.Count + problem.Parameters.Count + covarianceRows, free.Length];
         for (int k = 0; k < free.Length; k++)
         {
-            var (p, i) = free[k]; double h = Math.Max((p.Upper - p.Lower) * 1e-5, 1e-8 * Math.Max(1, Math.Abs(x[i])));
+            var (p, i) = free[k];
+            double h = stepScale * SensitivityStep(p, x[i]);
             var xp = (double[])x.Clone(); var xm = (double[])x.Clone(); xp[i] = Math.Min(p.Upper, x[i] + h); xm[i] = Math.Max(p.Lower, x[i] - h);
             for (int r = 0; r < problem.Observations.Count; r++)
             {
                 var o = problem.Observations[r];
                 double baseValue = prediction(x, o);
-                double? plus = TryPredict(xp, o), minus = TryPredict(xm, o);
+                double? plus = xp[i] > x[i] ? TryPredict(xp, o) : null;
+                double? minus = xm[i] < x[i] ? TryPredict(xm, o) : null;
                 j[r, k] = plus is double pv && minus is double mv ? (pv - mv) / (xp[i] - xm[i]) :
                     plus is double onlyPlus ? (onlyPlus - baseValue) / (xp[i] - x[i]) :
                     minus is double onlyMinus ? (baseValue - onlyMinus) / (x[i] - xm[i]) :
@@ -418,6 +439,9 @@ public static class CalibrationEngine
         }
         return j;
     }
+
+    private static double SensitivityStep(CalibrationParameter parameter, double center) =>
+        Math.Max((parameter.Upper - parameter.Lower) * 1e-5, 1e-8 * Math.Max(1, Math.Abs(center)));
 
     private static string ObservationKey(string condition, string observable) => condition + "\u001f" + observable;
 

@@ -204,6 +204,8 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     public CdMapPolicy CdPolicy { get; init; } = CdMapPolicy.Exploratory;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RadiatingExhaust { get; init; }
+    [JsonIgnore]
+    public bool TraceCalibrationChannels { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RadiationFlanged { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
