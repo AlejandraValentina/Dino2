@@ -2,6 +2,16 @@ using System.Numerics;
 
 namespace Dino2.Core.GasDynamics;
 
+public sealed record RadiationCoefficients(double EndCorrection, double ResistanceCoefficient)
+{
+    public void Validate()
+    {
+        if (!(EndCorrection > 0) || !(ResistanceCoefficient > 0) ||
+            !double.IsFinite(EndCorrection + ResistanceCoefficient))
+            throw new ArgumentException("Radiation coefficients must be finite and positive.");
+    }
+}
+
 public readonly record struct RadiationState(double InertialVolumeFlowM3PerS);
 public readonly record struct RadiationStep(RadiationState State, double MeanReflectedPressurePa,
     double IncidentEnergyJ, double ReflectedEnergyJ, double StorageChangeJ, double RadiatedEnergyJ)

@@ -218,7 +218,7 @@ public sealed partial class TwoStrokeSimulator
                 exhaust = new(TwoStrokeDuct.ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), e.JunctionVolumeM3,
                     gas, c.Tail, TwoStrokeDuct.TailMixture(c), 0,
                     Area(e.Primary.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior,
-                    radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged);
+                    radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged, coefficients: e.Radiation);
                 size += exhaust.Dimension;
             }
             y = new double[size]; candidate = new double[size]; before = new double[size];

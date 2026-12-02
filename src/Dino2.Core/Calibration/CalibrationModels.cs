@@ -156,6 +156,7 @@ public sealed record CalibrationResult(
     double CovarianceLogDeterminant = 0)
 {
     public IReadOnlyList<CovarianceBlockDiagnostic> CovarianceDiagnostics { get; init; } = [];
+    public string SearchMethod { get; init; } = "coordinate";
     public IReadOnlyList<CalibrationSingularDirection> WeakDirections { get; init; } = [];
 }
 
@@ -186,7 +187,11 @@ public sealed record PhysicalObservation(string Id, int Rpm, string Observable, 
     string? PmsReference = null, string? Cycle = null, string? Reduction = null,
     string? Branch = null, string? Face = null, string? Direction = null,
     string? OperatorId = null, string? Route = null, string? Component = null, double? PositionM = null,
-    InstrumentResponse? SensorResponse = null);
+    InstrumentResponse? SensorResponse = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? HarmonicOrder { get; init; }
+}
 
 public sealed record PhysicalParameterBinding(string Parameter, string Block, string Unit, string JsonPath);
 
@@ -206,6 +211,8 @@ public sealed record PhysicalCalibrationCampaign(string Name, string SolverKind,
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? MarginalizedCdMaps { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SearchMethod { get; init; }
 }
 
 public sealed record PhysicalSolverRunRecord(string ConditionId, int Rpm, string State, string ModelId,
@@ -219,12 +226,20 @@ public sealed record PhysicalCalibrationResult(string Name, string SolverKind, s
 {
     public IReadOnlyList<PhysicalMapNodeDiagnostic> CalibratedMapNodes { get; init; } = [];
     public PhysicalInputPropagationDiagnostic? InputUncertaintyPropagation { get; init; }
+    public int SearchSolverRuns { get; init; }
+    public int DiagnosticSolverRuns { get; init; }
+    public int FinalSolverRuns { get; init; }
 }
 
 public sealed record PhysicalInputPropagationDiagnostic(IReadOnlyList<string> InputNames,
     IReadOnlyList<string> ObservationIds, IReadOnlyList<IReadOnlyList<double>> Sensitivity,
     IReadOnlyList<IReadOnlyList<double>> PredictedObservableCovariance, int InputRank,
-    string Method, string DoubleCountingPolicy);
+    string Method, string DoubleCountingPolicy)
+{
+    public IReadOnlyList<double[]>? InputModes { get; init; }
+    public IReadOnlyList<double>? RelativeDifferentialDisagreement { get; init; }
+    public string? ResolutionStatus { get; init; }
+}
 
 public sealed record PhysicalRefinementCategoryResult(string Category, string Status, string? Detail,
     RefinementCampaignResult? ErrorBudget, IReadOnlyList<PhysicalSolverRunRecord> SolverRuns)

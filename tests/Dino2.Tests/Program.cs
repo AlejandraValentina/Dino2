@@ -387,6 +387,65 @@ Check("Physical 4T combustion observes phased heat and separates the work balanc
     Near(fit.Optimization.Parameters.Single().Value, target, 1e-10, 1e-10);
     Near(fit.Optimization.WeightedObjective, 0, 0, 1e-10);
 });
+Check("Cd propagation follows covariance modes and conditions correlated held coefficients", () =>
+{
+    var conditional = CdDifferentialPropagation.Condition(new double[,] { { 4, 3 }, { 3, 9 } }, [1], [0]);
+    Near(conditional.Covariance[0, 0], 6.75, 1e-12, 1e-12);
+    Near(conditional.Means([10], [2])[0], 11.5, 1e-12, 1e-12);
+    var singular = CdDifferentialPropagation.Condition(new double[,] { { 1, 2 }, { 2, 4 } }, [1], [0]);
+    Near(singular.Covariance[0, 0], 0, 0, 1e-12);
+    Near(singular.Means([2], [1])[0], 4, 1e-12, 1e-12);
+
+    var propagated = CdDifferentialPropagation.Evaluate([10, 20], new double[,] { { 1, 2 }, { 2, 4 } },
+        x => [2*x[0] + x[1], x[0] - x[1]]);
+    Assert(propagated.Modes.Count == 1 && propagated.Status == "StableAcrossPerturbationSteps", "Rank-one mode failed.");
+    Near(propagated.Covariance[0][0], 16, 1e-12, 1e-12);
+    Near(propagated.Covariance[0][1], -4, 1e-12, 1e-12);
+    var nonlinear = CdDifferentialPropagation.Evaluate([0], new double[,] { { 1 } }, x => [Math.Pow(x[0], 3)]);
+    Assert(nonlinear.Status == "PerturbationSensitive", "Unstable finite differences were accepted.");
+});
+Check("Scaled simplex fits correlated bounded parameters and resumes its pending transition", () =>
+{
+    var parameters = new[] { new CalibrationParameter("shift", -1, -2, 2),
+        new CalibrationParameter("duration", .0009, .0005, .0015) };
+    var rows = new[] { new CalibrationObservation("cycle", "pressure", 0, 1, new Dictionary<string, double>()),
+        new CalibrationObservation("cycle", "wall", 0, 1, new Dictionary<string, double>()) };
+    var problem = new CalibrationProblem("solver valley", "physical-solver", parameters, rows, "synthetic", "");
+    double Predict(double[] x, CalibrationObservation o)
+    {
+        double shift = x[0] - .5;
+        double duration = (x[1] - .0011) * 1000;
+        return o.Observable == "pressure" ? 100 * (shift + 8 * duration) : Math.Abs(duration);
+    }
+    var referenceSteps = new List<double>();
+    var reference = CalibrationEngine.Run(problem, Predict, starts: 1, maximumEvaluations: 160,
+        searchMethod: "simplex", progress: step => referenceSteps.Add(step.Objective));
+    Assert(reference.WeightedObjective < 1e-8, "Scaled simplex did not resolve the bounded valley.");
+    var options = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
+    string? durable = null;
+    using var cancellation = new CancellationTokenSource();
+    try
+    {
+        _ = CalibrationEngine.Run(problem, Predict, starts: 1, maximumEvaluations: 160,
+            searchMethod: "simplex", cancellation: cancellation.Token,
+            checkpoint: state =>
+            {
+                if (state.Evaluations == 13)
+                {
+                    durable = JsonSerializer.Serialize(state, options);
+                    cancellation.Cancel();
+                }
+            });
+    }
+    catch (OperationCanceledException) { }
+    var resume = JsonSerializer.Deserialize<CalibrationSearchState>(durable!, options)!;
+    Assert(resume.Pending is not null && resume.Simplex is not null, "Pending simplex state was not stored.");
+    var repeated = new List<double>();
+    var continued = CalibrationEngine.Run(problem, Predict, starts: 1, maximumEvaluations: 160, searchMethod: "simplex",
+        continuation: resume, progress: step => repeated.Add(step.Objective));
+    Assert(repeated.SequenceEqual(referenceSteps.Skip(13)), "Continuation repeated or skipped a committed simplex proposal.");
+    Near(continued.WeightedObjective, reference.WeightedObjective, 0, 0);
+});
 Check("Checkpoint refuses changed measurement uncertainty before resuming", () =>
 {
     var source = Path.GetFullPath("examples/physical-2t-adapter-design.json");

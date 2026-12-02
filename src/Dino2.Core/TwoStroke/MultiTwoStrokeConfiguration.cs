@@ -7,7 +7,11 @@ using System.Text.Json;
 
 namespace Dino2.Core.TwoStroke;
 
-public sealed record TwoStrokeSharedExhaust(DuctGeometry Primary, double JunctionVolumeM3);
+public sealed record TwoStrokeSharedExhaust(DuctGeometry Primary, double JunctionVolumeM3)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RadiationCoefficients? Radiation { get; init; }
+}
 
 public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder, FiringPhases Phases,
     ManifoldSide? SharedIntake = null, TwoStrokeSharedExhaust? SharedExhaust = null)
@@ -73,6 +77,11 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
             if (e.Primary is null || !double.IsFinite(e.JunctionVolumeM3) || e.JunctionVolumeM3 is < .0001 or > .03)
                 throw new ArgumentException("Escape compartido: primario y volumen de unión de 0,1–30 L.");
             e.Primary.Validate();
+            if (e.Radiation is { } radiation)
+            {
+                if (!Cylinder.Numerics.RadiatingExhaust) throw new ArgumentException("Custom mouth radiation requires the active radiation boundary.");
+                radiation.Validate();
+            }
         }
     }
 }

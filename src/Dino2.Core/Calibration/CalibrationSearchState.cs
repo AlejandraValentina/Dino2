@@ -9,6 +9,8 @@ public sealed record CalibrationSearchMode(double Objective, double[] Parameters
 [JsonNumberHandling(JsonNumberHandling.AllowNamedFloatingPointLiterals)]
 public sealed class CalibrationSearchState
 {
+    public string Method { get; init; } = "coordinate";
+    public CalibrationSimplexState? Simplex { get; set; }
     public List<double[]> Initializations { get; init; } = [];
     public int Start { get; set; }
     public int StartsExecuted { get; set; }

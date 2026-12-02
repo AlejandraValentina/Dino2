@@ -18,7 +18,7 @@ namespace Dino2.Storage;
 /// <summary>Runs calibration evaluations through the certified physical solvers and their existing guards.</summary>
 public static class PhysicalCalibrationService
 {
-    private sealed record PropagatedInputSource(string Name, IReadOnlyList<PhysicalMeasuredInput> Inputs, double[,] Covariance);
+    private sealed record PropagatedInputSource(string Name, IReadOnlyList<PhysicalMeasuredInput> Inputs, double[,] Covariance, Func<double[], double[]>? Center = null);
 
     private static readonly JsonSerializerOptions CampaignJson = new(JsonSerializerDefaults.Web)
     { PropertyNameCaseInsensitive = true, WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
@@ -111,7 +111,9 @@ public static class PhysicalCalibrationService
             throw new InvalidDataException("Synthetic noise scale must be finite and nonnegative.");
         var outputConfigurationPath = Path.GetRelativePath(Path.GetDirectoryName(Path.GetFullPath(campaignOutputPath))!, sourceConfiguration);
         var outputCampaign = design.Campaign with { ConfigurationFile = outputConfigurationPath, DataClass = "synthetic", ResumeFrom = null };
-        var generated = state.Evaluate(outputCampaign, outputCampaign.Parameters.Select(p => known[p.Name]).ToArray(), cancellation);
+        var truthVector = outputCampaign.Parameters.Select(p => known[p.Name]).ToArray();
+        var generated = state.Evaluate(outputCampaign, truthVector, cancellation,
+            ConditionalCenters(state.CdInputSources(outputCampaign).ToArray(), state, truthVector));
         var rng = new Random(design.NoiseSeed);
         double Normal() { double u1 = 1 - rng.NextDouble(), u2 = 1 - rng.NextDouble(); return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2); }
         var observations = outputCampaign.Observations.Select(o => o with
@@ -157,6 +159,8 @@ public static class PhysicalCalibrationService
             propagatedInputSources.Add(new("measured-geometry", campaign.MeasuredInputs, covariance));
         }
 
+        bool includesCd = propagatedInputSources.Any(source => source.Name != "measured-geometry" ||
+            source.Inputs.Any(input => IsCdMapNodePath(input.JsonPath)));
         PhysicalCheckpoint? resumed = null;
         PhysicalContinuation? continuation = null;
         if (!string.IsNullOrWhiteSpace(campaign.ResumeFrom))
@@ -211,7 +215,7 @@ public static class PhysicalCalibrationService
         {
             try
             {
-                var evaluation = state.Evaluate(campaign, vector, cancellation, overrides);
+                var evaluation = state.Evaluate(campaign, vector, cancellation, overrides ?? ConditionalCenters(propagatedInputSources, state, vector));
                 solverEvaluations += evaluation.Runs.Count;
                 return evaluation;
             }
@@ -269,29 +273,45 @@ public static class PhysicalCalibrationService
                 }
 
                 var inputs = allInputs;
+                double[] centers = propagatedInputSources.SelectMany(source => source.Center?.Invoke(vector) ??
+                    source.Inputs.Select(input => input.Value).ToArray()).ToArray();
                 double[] Map(double[] geometry)
                 {
                     var overrides = inputs.Select((input, i) => (input, i)).ToDictionary(
                         x => state.NormalizeBinding(x.input.JsonPath), x => geometry[x.i], StringComparer.Ordinal);
-                    bool atMean = inputs.Select((input, i) => input.Value == geometry[i]).All(equal => equal);
+                    bool atMean = centers.SequenceEqual(geometry);
                     var evaluation = atMean ? baseResult : Evaluate(vector, overrides);
                     return observationIds.Select(id => evaluation.Predictions.TryGetValue(id, out double value)
                         ? value : throw new CalibrationEvaluationException("GeometryObservableUnavailable", $"Geometry propagation has no solver prediction for {id}." )).ToArray();
                 }
-                GeometryUncertaintyResult propagated;
-                try { propagated = GeometryUncertaintyPropagation.Linearize(inputs.Select(i => new GeometryMeasurement(i.Name, i.Value, i.Unit)).ToArray(),
-                    combinedInputCovariance, Map, observationIds); }
+                var inputMeasurements = inputs.Select((input, i) => new GeometryMeasurement(input.Name, centers[i], input.Unit)).ToArray();
+                GeometryUncertaintyResult? geometryPropagated = null;
+                CdDifferentialPropagation.Result? cdPropagated = null;
+                try
+                {
+                    if (includesCd)
+                        cdPropagated = CdDifferentialPropagation.Evaluate(centers, combinedInputCovariance, Map);
+                    else
+                        geometryPropagated = GeometryUncertaintyPropagation.Linearize(inputMeasurements, combinedInputCovariance, Map, observationIds);
+                }
                 catch (Exception ex) when (ex is ArgumentException or ArithmeticException or InvalidOperationException)
                 { throw new CalibrationEvaluationException("InputUncertaintyPropagationFailed", ex.Message); }
 
-                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) total[i, j] += propagated.Covariance[i][j];
+                var propagated = cdPropagated?.Covariance ?? geometryPropagated!.Covariance;
+                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) total[i, j] += propagated[i][j];
                 var combined = Enumerable.Range(0, n).Select(i => (IReadOnlyList<double>)Enumerable.Range(0, n).Select(j => total[i, j]).ToArray()).ToArray();
                 var resultBlock = new CalibrationCovarianceBlock("physical-observation-plus-measured-inputs",
                     campaign.Observations.Select(o => new CalibrationCovarianceKey(o.Id, o.Observable)).ToArray(), combined);
-                var inputFactor = CovarianceSubspace.Factor(combinedInputCovariance);
-                inputPropagation = new(inputs.Select(i => i.Name).ToArray(), propagated.OutputNames, propagated.Sensitivity,
-                    propagated.Covariance, inputFactor.Rank, propagated.Method,
-                    "Instrument covariance and propagated fixed geometry/Cd covariance contribute once to the joint observation block. Free Cd nodes and measurement priors are handled separately.");
+                inputPropagation = new(inputs.Select(i => i.Name).ToArray(), observationIds,
+                    cdPropagated?.Responses ?? geometryPropagated!.Sensitivity, propagated,
+                    cdPropagated?.Modes.Count ?? CovarianceSubspace.Factor(combinedInputCovariance).Rank,
+                    includesCd ? "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma" : geometryPropagated!.Method,
+                    "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.")
+                {
+                    InputModes = cdPropagated?.Modes,
+                    RelativeDifferentialDisagreement = cdPropagated?.Disagreement,
+                    ResolutionStatus = cdPropagated?.Status
+                };
                 covarianceCache[vectorKey] = new(vectorKey, resultBlock, inputPropagation);
                 covarianceOrder.Enqueue(vectorKey);
                 while (covarianceCache.Count > 12 && covarianceOrder.TryDequeue(out string? oldest))
@@ -300,10 +320,15 @@ public static class PhysicalCalibrationService
             };
         }
         string checkpointOutput = Path.GetFullPath(resultPath) + ".checkpoint.json";
-        void SaveCheckpoint(CalibrationSearchState search)
+        CalibrationSearchState? terminalSearch = continuation?.Search;
+        int lastSearchRuns = continuation?.SearchSolverRuns ?? solverEvaluations;
+        void SaveCheckpoint(CalibrationSearchState search, CalibrationResult? diagnosticFit = null, PhysicalEvaluation? finalEvaluation = null)
         {
+            terminalSearch = search;
+            if (diagnosticFit is null) lastSearchRuns = solverEvaluations;
             var snapshot = new PhysicalContinuation(search, cache.Snapshot(), cache.InvalidStateCounts,
-                covarianceOrder.Select(key => covarianceCache[key]).ToArray(), solverEvaluations);
+                covarianceOrder.Select(key => covarianceCache[key]).ToArray(), solverEvaluations,
+                lastSearchRuns, diagnosticFit, finalEvaluation, inputPropagation);
             var payload = JsonSerializer.SerializeToElement(snapshot, CheckpointJson);
             var bestParameters = campaign.Parameters.Select((p, i) => (p.Name, search.BestVector[i]))
                 .ToDictionary(p => p.Name, p => p.Item2, StringComparer.Ordinal);
@@ -324,19 +349,40 @@ public static class PhysicalCalibrationService
             return predicted;
         }
 
-        var fit = CalibrationEngine.Run(problem, Predict, campaign.Seed, campaign.Starts, campaign.MaximumEvaluations,
-            cancellation: cancellation, progress: progress, covarianceProvider: covarianceProvider,
-            continuation: continuation?.Search, checkpoint: SaveCheckpoint);
+        cancellation.ThrowIfCancellationRequested();
+        CalibrationResult? fit = continuation?.DiagnosticFit;
+        if (fit is null)
+        {
+            fit = CalibrationEngine.Run(problem, Predict, campaign.Seed, campaign.Starts, campaign.MaximumEvaluations,
+                cancellation: cancellation, progress: progress, covarianceProvider: covarianceProvider,
+                continuation: continuation?.Search, checkpoint: search => SaveCheckpoint(search),
+                searchMethod: campaign.SearchMethod ?? "coordinate");
+            SaveCheckpoint(terminalSearch!, fit);
+        }
+        int diagnosticsEnd = solverEvaluations - (continuation?.FinalEvaluation?.Runs.Count ?? 0);
         var best = fit.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
-        _ = covarianceProvider?.Invoke(campaign.Parameters.Select(p => best[p.Name]).ToArray());
-        var final = Evaluate(campaign.Parameters.Select(p => best[p.Name]).ToArray());
+        var vector = campaign.Parameters.Select(p => best[p.Name]).ToArray();
+        PhysicalEvaluation? final = continuation?.FinalEvaluation;
+        if (final is null)
+        {
+            _ = covarianceProvider?.Invoke(vector);
+            diagnosticsEnd = solverEvaluations;
+            final = Evaluate(vector);
+            SaveCheckpoint(terminalSearch!, fit, final);
+        }
+        else inputPropagation = continuation!.FinalInputPropagation;
         var calibratedPath = Path.GetFullPath(resultPath) + ".calibrated.json";
-        state.Save(calibratedPath, campaign, best);
-        string key = MakeCacheKey(configHash, campaign.Parameters.Select(p => best[p.Name]).ToArray(), state.ModelId, state.Revision);
+        state.Save(calibratedPath, campaign, best, ConditionalCenters(propagatedInputSources, state, vector));
+        string key = MakeCacheKey(configHash, vector, state.ModelId, state.Revision);
         var result = new PhysicalCalibrationResult(campaign.Name, campaign.SolverKind, configHash, state.ModelId,
             state.Revision, fit, final.Runs, calibratedPath, solverEvaluations, key,
             campaign.DataClass == "synthetic" ? "synthetic-solver-verification-only" : "experimental-development-calibration")
-        { CalibratedMapNodes = state.MapNodeDiagnostics(campaign, best, fit), InputUncertaintyPropagation = inputPropagation };
+        {
+            CalibratedMapNodes = state.MapNodeDiagnostics(campaign, best, fit), InputUncertaintyPropagation = inputPropagation,
+            SearchSolverRuns = lastSearchRuns,
+            DiagnosticSolverRuns = diagnosticsEnd - lastSearchRuns,
+            FinalSolverRuns = solverEvaluations - diagnosticsEnd
+        };
         WriteJsonAtomic(resultPath, result);
         return result;
     }
@@ -455,7 +501,9 @@ public static class PhysicalCalibrationService
             if (o.Unit != expected) throw new InvalidDataException($"{o.Id}: {o.Observable} requires units {expected}, not {o.Unit}.");
             if (string.IsNullOrWhiteSpace(o.Plane))
                 throw new InvalidDataException($"{o.Id}: an explicit sensor/derived-observable plane is required.");
-            if (o.Plane == "solver-derived")
+            if (AcousticMouthObservation.IsReflection(o.Observable))
+                AcousticMouthObservation.Validate(o, c.SolverKind);
+            else if (o.Plane == "solver-derived")
             {
                 if (o.OperatorId is not null || o.SensorResponse is not null)
                     throw new InvalidDataException($"{o.Id}: solver-derived observations cannot carry an unrelated experimental operator or sensor response.");
@@ -556,13 +604,14 @@ public static class PhysicalCalibrationService
 
     private static void ValidateBinding(string kind, PhysicalParameterBinding b)
     {
-        if (b.Block is "G" or "A" || b.JsonPath.Contains("numerics", StringComparison.OrdinalIgnoreCase) ||
+        if (b.Block == "G" || b.JsonPath.Contains("numerics", StringComparison.OrdinalIgnoreCase) ||
             b.JsonPath.StartsWith("geometry.", StringComparison.OrdinalIgnoreCase) ||
             b.JsonPath.Contains("solver", StringComparison.OrdinalIgnoreCase) || b.JsonPath.StartsWith("speeds.", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Parameter binding {b.JsonPath} is measured geometry, unsupported physics, or a numerical control and cannot be optimized.");
         string path = kind is "multi-two-stroke" or "multi-four-stroke" ? b.JsonPath.Replace("cylinder.", "", StringComparison.Ordinal) : b.JsonPath;
         bool allowed = b.Block switch
         {
+            "A" => kind == "multi-two-stroke" && path is "sharedExhaust.radiation.endCorrection" or "sharedExhaust.radiation.resistanceCoefficient",
             "D" => kind.Contains("two-stroke", StringComparison.Ordinal)
                 ? path is "reed.cd" or "transfer.cd" or "exhaust.cd" || IsCdMapNodePath(path)
                 : path is "intakeValve.dischargeCoefficient" or "exhaustValve.dischargeCoefficient",
@@ -589,6 +638,7 @@ public static class PhysicalCalibrationService
         "reed.dynamicLeaf.dampingRatio" or "scavenging.exhaustJetAccess" or "combustion.burnFraction" or
         "combustion.heatReleaseEfficiency" or "combustion.wiebeExponent" or "thermal.hohenbergMultiplier" or
         "friction.peakPressureFactor" => "1",
+        "sharedExhaust.radiation.endCorrection" or "sharedExhaust.radiation.resistanceCoefficient" => "1",
         _ when IsCdMapNodePath(path) => "1",
         "reed.stiffnessNPerM" => "N/m",
         "reed.dynamicLeaf.densityKgM3" => "kg/m^3",
@@ -613,6 +663,7 @@ public static class PhysicalCalibrationService
 
     private static string ObservableUnit(string kind, string name) => name switch
     {
+        "reflection_real" or "reflection_imag" => "1",
         "indicated_power_w" or "shaft_power_w" or "brake_power_w" => "W",
         "indicated_torque_nm" or "shaft_torque_nm" or "brake_torque_nm" or "gas_torque_nm" => "N*m",
         "imep_pa" or "bmep_pa" or "cylinder_pressure_pa" or "crankcase_pressure_pa" or "intake_pressure_pa" or "exhaust_pressure_pa" or "transfer_pressure_pa" or "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa" or "intake_trunk_pressure_pa" or "exhaust_trunk_pressure_pa" or "pressure_pa" => "Pa",
@@ -667,7 +718,17 @@ public static class PhysicalCalibrationService
     private sealed record CovarianceCacheEntry(string Key, CalibrationCovarianceBlock Block, PhysicalInputPropagationDiagnostic Diagnostic);
     private sealed record CachedEvaluation(string Key, PhysicalEvaluation Evaluation);
     private sealed record PhysicalContinuation(CalibrationSearchState Search, IReadOnlyList<CachedEvaluation> Evaluations,
-        IReadOnlyDictionary<string, int> CacheInvalidStates, IReadOnlyList<CovarianceCacheEntry> Covariances, int SolverEvaluations);
+        IReadOnlyDictionary<string, int> CacheInvalidStates, IReadOnlyList<CovarianceCacheEntry> Covariances, int SolverEvaluations,
+        int SearchSolverRuns, CalibrationResult? DiagnosticFit, PhysicalEvaluation? FinalEvaluation,
+        PhysicalInputPropagationDiagnostic? FinalInputPropagation);
+
+    private static Dictionary<string, double>? ConditionalCenters(IReadOnlyList<PropagatedInputSource> sources, PhysicalModel model, double[] vector)
+    {
+        if (!sources.Any(source => source.Center is not null)) return null;
+        return sources.Where(source => source.Center is not null).SelectMany(source =>
+                source.Inputs.Zip(source.Center!(vector), (input, value) => (model.NormalizeBinding(input.JsonPath), value)))
+            .ToDictionary(entry => entry.Item1, entry => entry.value, StringComparer.Ordinal);
+    }
 
     private sealed record PhysicalEvaluation(IReadOnlyDictionary<string, double> Predictions,
         IReadOnlyList<PhysicalSolverRunRecord> Runs);
@@ -751,13 +812,16 @@ public static class PhysicalCalibrationService
             }
         }
 
-        public string NormalizeBinding(string path) => rootPrefix.Length == 0 ? path : path.StartsWith(rootPrefix, StringComparison.Ordinal) ? path : rootPrefix + path;
+        public string NormalizeBinding(string path) => rootPrefix.Length == 0 || path.StartsWith(rootPrefix, StringComparison.Ordinal) ||
+            (Kind == "multi-two-stroke" && path.StartsWith("sharedExhaust.", StringComparison.Ordinal)) ? path : rootPrefix + path;
 
-        public void Save(string path, PhysicalCalibrationCampaign campaign, IReadOnlyDictionary<string, double> values)
+        public void Save(string path, PhysicalCalibrationCampaign campaign, IReadOnlyDictionary<string, double> values,
+            IReadOnlyDictionary<string, double>? conditionalCenters = null)
         {
             var vector = campaign.Parameters.Select(p => values[p.Name]).ToArray();
             var bindings = campaign.Bindings.ToDictionary(b => b.Parameter, b => NormalizeBinding(b.JsonPath), StringComparer.Ordinal);
             var measured = (campaign.MeasuredInputs ?? []).ToDictionary(input => NormalizeBinding(input.JsonPath), input => input.Value, StringComparer.Ordinal);
+            if (conditionalCenters is not null) foreach (var (field, value) in conditionalCenters) measured[field] = value;
             var config = PatchConfiguration(vector, campaign.Parameters, bindings, measured);
             switch (config)
             {
@@ -918,17 +982,31 @@ public static class PhysicalCalibrationService
                     }
                 }
                 if (matrix.Cast<double>().Any(value => value != 0)) _ = CovarianceSubspace.Factor(matrix);
-                foreach (int fixedIndex in fixedIndices)
-                    foreach (int freeIndex in freeIndices)
-                        if (Math.Abs(matrix[fixedIndex, freeIndex]) > 1e-12 *
-                            Math.Sqrt(matrix[fixedIndex, fixedIndex]) * Math.Sqrt(Math.Max(0, matrix[freeIndex, freeIndex])))
-                            throw new InvalidDataException($"Cd map {path} correlates fitted and fixed nodes. Specify an independent fixed-node uncertainty model or fit the correlated nodes jointly.");
                 if (inputs.Count == 0) continue;
                 var covariance = new double[inputs.Count, inputs.Count];
                 for (int i = 0; i < inputs.Count; i++)
                     for (int j = 0; j < inputs.Count; j++)
                         covariance[i, j] = matrix[fixedIndices[i], fixedIndices[j]];
-                yield return new(path, inputs, covariance);
+
+                bool correlated = fixedIndices.Any(f => freeIndices.Any(a => matrix[f, a] != 0));
+                if (!correlated)
+                {
+                    yield return new(path, inputs, covariance);
+                    continue;
+                }
+                var controlled = freeIndices.Where(index => matrix[index, index] > 0).ToArray();
+                var controlledPositions = controlled.Select(index =>
+                {
+                    string field = $"{path}.points[{index}].cd";
+                    string name = campaign.Bindings.Single(binding => NormalizeBinding(binding.JsonPath) == field).Parameter;
+                    return Array.FindIndex(campaign.Parameters.ToArray(), parameter => parameter.Name == name);
+                }).ToArray();
+                var conditioning = CdDifferentialPropagation.Condition(matrix, fixedIndices, controlled);
+                yield return new(path, inputs, conditioning.Covariance, vector =>
+                {
+                    var adjustment = controlled.Select((index, j) => vector[controlledPositions[j]] - meta.Points[index].Cd).ToArray();
+                    return conditioning.Means(inputs.Select(input => input.Value).ToArray(), adjustment);
+                });
             }
         }
 
@@ -1160,7 +1238,9 @@ public static class PhysicalCalibrationService
                 ["intake_junction_pressure_pa"] = p.Cycle.FirstOrDefault().IntakeJunctionPa,
                 ["exhaust_junction_pressure_pa"] = p.Cycle.FirstOrDefault().ExhaustJunctionPa
             };
-            var values = observations.ToDictionary(o => o.Id, o => ExtractMultiTwoStroke(o, p, metrics, config.Cylinder.Reed.DynamicLeaf), StringComparer.Ordinal);
+            var values = observations.ToDictionary(o => o.Id, o => AcousticMouthObservation.IsReflection(o.Observable)
+                ? AcousticMouthObservation.Predict(o, config, p)
+                : ExtractMultiTwoStroke(o, p, metrics, config.Cylinder), StringComparer.Ordinal);
             return (new(ConditionIdentifier(rpm, observations), rpm, "Periodic", MultiTwoStrokeConfiguration.ModelId, config.Revision,
                 run.Convergence?.Residual, run.Convergence is null ? null : (long)run.Convergence.AcceptedSteps + run.Convergence.RejectedSteps,
                 timer.Elapsed.TotalMilliseconds, null, ToReadOnly(metrics)), values);
@@ -1253,9 +1333,9 @@ public static class PhysicalCalibrationService
             return Observe(o, 720, p.Rpm, p.Trace, get);
         }
 
-        private static double ExtractMultiTwoStroke(PhysicalObservation o, MultiTwoStrokePoint p, IReadOnlyDictionary<string, double?> m, ReedLeaf? leaf)
+        private static double ExtractMultiTwoStroke(PhysicalObservation o, MultiTwoStrokePoint p, IReadOnlyDictionary<string, double?> m, TwoStrokeConfiguration config)
         {
-            if (m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
+            if (o.Cylinder is null && o.AngleDeg is null && m.TryGetValue(o.Observable, out var value) && value.HasValue) return value.Value;
             if (o.AngleDeg is null)
             {
                 if (o.Cylinder is int c)
@@ -1275,8 +1355,12 @@ public static class PhysicalCalibrationService
             if (o.Observable is "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa")
                 return Trace(o.AngleDeg.Value, 360, p.Cycle, s => o.Observable == "intake_junction_pressure_pa" ? s.IntakeJunctionPa ?? double.NaN : s.ExhaustJunctionPa ?? double.NaN, o.Id);
             if (o.Cylinder is int cylinder)
-                return ExtractTwoStroke(o, p.Cylinders.Single(x => x.Number == cylinder).Point,
-                    new Dictionary<string, double?>(), leaf);
+            {
+                var member = p.Cylinders.Single(x => x.Number == cylinder);
+                double localToNetwork = member.PhaseDeg - config.Exhaust.Opening(config.Geometry);
+                return ExtractTwoStroke(o with { AngleDeg = o.AngleDeg + localToNetwork }, member.Point,
+                    new Dictionary<string, double?>(), config.Reed.DynamicLeaf);
+            }
             throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: angle-resolved multi-2T observation requires a cylinder or a junction channel.");
         }
 

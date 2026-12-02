@@ -40,7 +40,8 @@ internal sealed class ManifoldVolume
 
     internal ManifoldVolume(DuctMesh mesh, double volumeM3, GasEquation gas, Reservoir reservoir,
         double[] mixture, double tag, double runnerArea, int cylinders, double degreesPerSecond,
-        ExteriorBoundary boundaryMode = ExteriorBoundary.HistoricalRiemann, bool radiating = false, bool radiationFlanged = false)
+        ExteriorBoundary boundaryMode = ExteriorBoundary.HistoricalRiemann, bool radiating = false, bool radiationFlanged = false,
+        RadiationCoefficients? coefficients = null)
     {
         this.gas = gas;
         this.boundaryMode = boundaryMode;
@@ -52,7 +53,7 @@ internal sealed class ManifoldVolume
         exterior.State = gas.Encode(exterior.Values, mixture, reservoir.PressurePa, reservoir.TemperatureK, 0, tag);
         if (radiating)
             radiation = new(gas, trunk.ReservoirArea, mixture, reservoir.PressurePa, reservoir.TemperatureK,
-                exterior.State.Density, exterior.State.SoundSpeed, radiationFlanged);
+                exterior.State.Density, exterior.State.SoundSpeed, radiationFlanged, coefficients);
         Junction = new(new double[gas.Size], boundaryMode);
     }
 

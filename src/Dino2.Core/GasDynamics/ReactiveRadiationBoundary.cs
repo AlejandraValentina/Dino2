@@ -16,7 +16,7 @@ internal sealed class ReactiveRadiationBoundary
     private readonly double[] baseFractions;
 
     internal ReactiveRadiationBoundary(GasEquation gas, double area, ReadOnlySpan<double> baseFractions,
-        double basePressure, double baseTemperature, double baseDensity, double baseSoundSpeed, bool flanged)
+        double basePressure, double baseTemperature, double baseDensity, double baseSoundSpeed, bool flanged, RadiationCoefficients? coefficients = null)
     {
         this.gas = gas;
         this.area = area;
@@ -28,7 +28,9 @@ internal sealed class ReactiveRadiationBoundary
         Span<double> baseState = stackalloc double[gas.Size];
         var thermodynamicBase = gas.Encode(baseState, baseFractions, basePressure, baseTemperature, 0, 0);
         baseEnthalpy = (thermodynamicBase.Energy + thermodynamicBase.Pressure) / thermodynamicBase.Density;
-        load = new(Math.Sqrt(area / Math.PI), baseDensity, baseSoundSpeed, flanged);
+        double radius = Math.Sqrt(area / Math.PI);
+        load = coefficients is null ? new(radius, baseDensity, baseSoundSpeed, flanged) :
+            new(radius, baseDensity, baseSoundSpeed, coefficients.EndCorrection, coefficients.ResistanceCoefficient);
         resistanceEffective = load.Resistance * load.CharacteristicImpedance /
             (load.Resistance + load.CharacteristicImpedance);
     }

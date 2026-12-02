@@ -18,7 +18,8 @@ public static class CalibrationEngine
         int maximumEvaluations = 20000, double stoppingFraction = 1e-7,
         CancellationToken cancellation = default, Action<CalibrationProgress>? progress = null,
         Func<double[], IReadOnlyList<CalibrationCovarianceBlock>>? covarianceProvider = null,
-        CalibrationSearchState? continuation = null, Action<CalibrationSearchState>? checkpoint = null)
+        CalibrationSearchState? continuation = null, Action<CalibrationSearchState>? checkpoint = null,
+        string searchMethod = "coordinate")
     {
         problem.Validate();
         ArgumentNullException.ThrowIfNull(prediction);
@@ -33,7 +34,11 @@ public static class CalibrationEngine
         var free = problem.Parameters.Select((p, i) => (p, i)).Where(x => !x.p.IsFixed).ToArray();
         var x = problem.Parameters.Select(p => Math.Clamp(p.Initial, p.Lower, p.Upper)).ToArray();
         int actualStarts = Math.Min(starts, maximumEvaluations);
-        var search = continuation ?? new CalibrationSearchState { BestVector = x };
+        if (searchMethod is not ("coordinate" or "simplex")) throw new ArgumentException("Unknown calibration search method.", nameof(searchMethod));
+        var search = continuation ?? new CalibrationSearchState { BestVector = x, Method = searchMethod };
+        if (search.Method != searchMethod) throw new ArgumentException("The checkpoint uses a different search method.", nameof(continuation));
+        var simplex = searchMethod == "simplex" && free.Length > 0
+            ? new CalibrationSimplexSearch(search, free, actualStarts, maximumEvaluations, stoppingFraction) : null;
         if (continuation is null)
         {
             // Materialize all draws once, preserving the historical System.Random sequence.
@@ -76,6 +81,11 @@ public static class CalibrationEngine
         }
         void PrepareNext()
         {
+            if (simplex is not null)
+            {
+                simplex.Prepare();
+                return;
+            }
             while (search.Pending is null && search.Start < actualStarts && !search.Exhausted)
             {
                 if (search.Trial is null)
@@ -132,7 +142,9 @@ public static class CalibrationEngine
                 search.BestObjective = objective;
                 search.BestVector = candidate;
             }
-            if (search.Trial is null)
+            if (simplex is not null)
+                simplex.Accept(candidate, objective);
+            else if (search.Trial is null)
             {
                 search.StartsExecuted++;
                 search.Trial = candidate;
@@ -251,7 +263,7 @@ public static class CalibrationEngine
         return new CalibrationResult(problem.Name, problem.DataClass, search.Evaluations, search.StartsExecuted, seed, best, search.Exhausted, diagnostics, singular, fullCovariance,
             uncertaintyMethod, alternatives, residuals,
             new Dictionary<string, int>(invalidStates), failedEvaluations.AsReadOnly(), hash, covarianceLogDeterminant)
-        { CovarianceDiagnostics = covarianceDiagnostics, WeakDirections = weakDirections };
+        { CovarianceDiagnostics = covarianceDiagnostics, WeakDirections = weakDirections, SearchMethod = searchMethod };
     }
 
     private static double Predict(CalibrationProblem problem, double[] x, CalibrationObservation o)
