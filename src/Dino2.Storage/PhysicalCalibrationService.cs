@@ -150,17 +150,8 @@ public static class PhysicalCalibrationService
         var state = PhysicalModel.Load(campaign, configPath, configBytes);
         ValidateCampaign(campaign, state);
 
-        var propagatedInputSources = state.CdInputSources(campaign).ToList();
-        if (campaign.MeasuredInputs is { Count: > 0 })
-        {
-            var covariance = new double[campaign.MeasuredInputs.Count, campaign.MeasuredInputs.Count];
-            for (int i = 0; i < covariance.GetLength(0); i++) for (int j = 0; j < covariance.GetLength(1); j++)
-                covariance[i, j] = campaign.MeasuredInputCovariance![i][j];
-            propagatedInputSources.Add(new("measured-geometry", campaign.MeasuredInputs, covariance));
-        }
-
-        bool includesCd = propagatedInputSources.Any(source => source.Name != "measured-geometry" ||
-            source.Inputs.Any(input => IsCdMapNodePath(input.JsonPath)));
+        var propagatedInputSources = InputSources(campaign, state);
+        bool includesCd = ContainsCd(propagatedInputSources);
         PhysicalCheckpoint? resumed = null;
         PhysicalContinuation? continuation = null;
         if (!string.IsNullOrWhiteSpace(campaign.ResumeFrom))
@@ -238,16 +229,7 @@ public static class PhysicalCalibrationService
         {
             string[] observationIds = campaign.Observations.Select(o => o.Id).ToArray();
             var allInputs = propagatedInputSources.SelectMany(source => source.Inputs).ToArray();
-            if (allInputs.Select(input => state.NormalizeBinding(input.JsonPath)).Distinct(StringComparer.Ordinal).Count() != allInputs.Length)
-                throw new InvalidDataException("A fixed input appears in multiple uncertainty sources.");
-            var combinedInputCovariance = new double[allInputs.Length, allInputs.Length];
-            int sourceOffset = 0;
-            foreach (var source in propagatedInputSources)
-            {
-                for (int i = 0; i < source.Inputs.Count; i++) for (int j = 0; j < source.Inputs.Count; j++)
-                    combinedInputCovariance[sourceOffset + i, sourceOffset + j] = source.Covariance[i, j];
-                sourceOffset += source.Inputs.Count;
-            }
+            var combinedInputCovariance = CombineInputCovariance(propagatedInputSources);
             covarianceProvider = vector =>
             {
                 string vectorKey = VectorKey(vector);
@@ -413,7 +395,25 @@ public static class PhysicalCalibrationService
             vector = campaign.Parameters.Select(p => fitted.TryGetValue(p.Name, out double value) ? value : p.Initial).ToArray();
         }
 
-        var baseline = state.Evaluate(campaign, vector, cancellation);
+        var sources = InputSources(campaign, state);
+        var centers = ConditionalCenters(sources, state, vector);
+        var baseline = state.Evaluate(campaign, vector, cancellation, centers);
+        var cdInputs = ContainsCd(sources) ? sources.SelectMany(source => source.Inputs).ToArray() : [];
+        var cdCovariance = cdInputs.Length == 0 ? null : CombineInputCovariance(sources);
+
+        CdDifferentialPropagation.Result? Differential(PhysicalModel model, PhysicalEvaluation nominal)
+        {
+            if (cdCovariance is null) return null;
+            double[] mean = cdInputs.Select(input => centers?.GetValueOrDefault(model.NormalizeBinding(input.JsonPath), input.Value) ?? input.Value).ToArray();
+            return CdDifferentialPropagation.Evaluate(mean, cdCovariance, values =>
+            {
+                var perturbed = mean.SequenceEqual(values) ? nominal : model.Evaluate(campaign, vector, cancellation,
+                    cdInputs.Select((input, i) => (model.NormalizeBinding(input.JsonPath), values[i]))
+                        .ToDictionary(pair => pair.Item1, pair => pair.Item2, StringComparer.Ordinal));
+                return campaign.Observations.Select(observation => perturbed.Predictions[observation.Id]).ToArray();
+            });
+        }
+        var baseDifferential = Differential(state, baseline);
         string scratch = Path.Combine(Path.GetTempPath(), "dino2-refinement-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
         try
@@ -437,7 +437,20 @@ public static class PhysicalCalibrationService
                     state.SaveRefinementVariant(variantConfig, campaign, vector, overrides);
                     byte[] variantBytes = File.ReadAllBytes(variantConfig);
                     var variantState = PhysicalModel.Load(campaign, variantConfig, variantBytes);
-                    var evaluation = variantState.Evaluate(campaign, vector, cancellation);
+                    var evaluation = variantState.Evaluate(campaign, vector, cancellation, centers);
+                    var variantDifferential = Differential(variantState, evaluation);
+                    var comparisons = new List<CdDifferentialRefinement>();
+                    if (baseDifferential is not null && variantDifferential is not null)
+                        for (int i = 0; i < campaign.Observations.Count; i++)
+                        {
+                            var reference = baseDifferential.Responses[i];
+                            var refined = variantDifferential.Responses[i];
+                            double norm = Math.Sqrt(refined.Sum(value => value * value));
+                            double change = Math.Sqrt(reference.Zip(refined, (a, b) => (a - b) * (a - b)).Sum()) / Math.Max(norm, 1e-15);
+                            string resolution = baseDifferential.Disagreement[i] > .1 || variantDifferential.Disagreement[i] > .1
+                                ? "PerturbationSensitive" : change > .1 ? "NumericallyUnresolved" : norm == 0 ? "VanishingDifferential" : "AgreesWithBaseline";
+                            comparisons.Add(new(campaign.Observations[i].Id, norm, change, resolution));
+                        }
                     var runs = new[] { baseline }.Concat([evaluation]).Select((run, i) => new RefinementRun(
                         i == 0 ? "baseline" : category, i == 0 ? "base" : string.Join(";", overrides.Where(p => p.Key.EndsWith(".cells", StringComparison.Ordinal)).Select(p => p.Key + "=" + p.Value.ToString("G", System.Globalization.CultureInfo.InvariantCulture))),
                         i == 0 ? "base" : string.Join(";", overrides.Where(p => p.Key.EndsWith("maximumStepDeg", StringComparison.Ordinal)).Select(p => p.Key + "=" + p.Value.ToString("G", System.Globalization.CultureInfo.InvariantCulture))),
@@ -448,7 +461,7 @@ public static class PhysicalCalibrationService
                         campaign.Observations.ToDictionary(o => o.Id, _ => maximumNumericalBudgetSigma, StringComparer.Ordinal));
                     categories.Add(new(category, "Evaluated", "Variants were generated from the active solver configuration and executed through the physical solver.", compared,
                         baseline.Runs.Concat(evaluation.Runs).ToArray())
-                    { EffectiveOverrides = overrides });
+                    { EffectiveOverrides = overrides, CdDifferentials = comparisons });
                 }
                 catch (CalibrationEvaluationBatchException ex)
                 {
@@ -721,6 +734,39 @@ public static class PhysicalCalibrationService
         IReadOnlyDictionary<string, int> CacheInvalidStates, IReadOnlyList<CovarianceCacheEntry> Covariances, int SolverEvaluations,
         int SearchSolverRuns, CalibrationResult? DiagnosticFit, PhysicalEvaluation? FinalEvaluation,
         PhysicalInputPropagationDiagnostic? FinalInputPropagation);
+
+    private static List<PropagatedInputSource> InputSources(PhysicalCalibrationCampaign campaign, PhysicalModel model)
+    {
+        var sources = model.CdInputSources(campaign).ToList();
+        if (campaign.MeasuredInputs is { Count: > 0 } inputs)
+        {
+            var covariance = new double[inputs.Count, inputs.Count];
+            for (int i = 0; i < inputs.Count; i++)
+                for (int j = 0; j < inputs.Count; j++) covariance[i,j] = campaign.MeasuredInputCovariance![i][j];
+            sources.Add(new("measured-geometry", inputs, covariance));
+        }
+        if (sources.SelectMany(source => source.Inputs).Select(input => model.NormalizeBinding(input.JsonPath))
+            .GroupBy(path => path, StringComparer.Ordinal).Any(group => group.Count() > 1))
+            throw new InvalidDataException("A fixed input appears in multiple uncertainty sources.");
+        return sources;
+    }
+
+    private static bool ContainsCd(IEnumerable<PropagatedInputSource> sources) =>
+        sources.Any(source => source.Inputs.Any(input => IsCdMapNodePath(input.JsonPath)));
+
+    private static double[,] CombineInputCovariance(IReadOnlyList<PropagatedInputSource> sources)
+    {
+        int count = sources.Sum(source => source.Inputs.Count);
+        var covariance = new double[count, count];
+        int offset = 0;
+        foreach (var source in sources)
+        {
+            for (int i = 0; i < source.Inputs.Count; i++)
+                for (int j = 0; j < source.Inputs.Count; j++) covariance[offset+i,offset+j] = source.Covariance[i,j];
+            offset += source.Inputs.Count;
+        }
+        return covariance;
+    }
 
     private static Dictionary<string, double>? ConditionalCenters(IReadOnlyList<PropagatedInputSource> sources, PhysicalModel model, double[] vector)
     {

@@ -11,6 +11,7 @@ public sealed class CalibrationSearchState
 {
     public string Method { get; init; } = "coordinate";
     public CalibrationSimplexState? Simplex { get; set; }
+    public IReadOnlyList<CalibrationCovarianceBlock>? CovarianceReference { get; set; }
     public List<double[]> Initializations { get; init; } = [];
     public int Start { get; set; }
     public int StartsExecuted { get; set; }

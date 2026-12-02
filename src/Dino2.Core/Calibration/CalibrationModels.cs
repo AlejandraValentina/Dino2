@@ -241,10 +241,14 @@ public sealed record PhysicalInputPropagationDiagnostic(IReadOnlyList<string> In
     public string? ResolutionStatus { get; init; }
 }
 
+public sealed record CdDifferentialRefinement(string ObservationId, double PropagatedStandardDeviation,
+    double RelativeDifferentialChange, string Status);
+
 public sealed record PhysicalRefinementCategoryResult(string Category, string Status, string? Detail,
     RefinementCampaignResult? ErrorBudget, IReadOnlyList<PhysicalSolverRunRecord> SolverRuns)
 {
     public IReadOnlyDictionary<string, double>? EffectiveOverrides { get; init; }
+    public IReadOnlyList<CdDifferentialRefinement> CdDifferentials { get; init; } = [];
 }
 
 public sealed record PhysicalRefinementResult(string CampaignName, string ConfigurationSha256,

@@ -55,11 +55,42 @@ public static class CalibrationEngine
         if (search.Initializations.Count != actualStarts || search.Evaluations > maximumEvaluations ||
             search.BestVector.Length != x.Length)
             throw new ArgumentException("Optimizer state does not match the search dimensions or budget.");
+        if (covarianceProvider is { } provider)
+            covarianceProvider = vector =>
+            {
+                var current = provider(vector);
+                if (search.CovarianceReference is null)
+                {
+                    foreach (var block in current) _ = Factor(block, ObservationScales(problem, block));
+                    search.CovarianceReference = current;
+                    return current;
+                }
+                var reference = search.CovarianceReference;
+                if (reference.Count != current.Count)
+                    throw new CalibrationEvaluationException("CovarianceSupportChanges", "The number of active covariance blocks changed.");
+                for (int i = 0; i < reference.Count; i++)
+                {
+                    var expected = reference[i];
+                    var block = current[i];
+                    var scales = ObservationScales(problem, expected);
+                    if (expected.Name != block.Name || !expected.ObservationIds.SequenceEqual(block.ObservationIds) ||
+                        !Factor(expected, scales).HasSameSupport(Factor(block, scales)))
+                        throw new CalibrationEvaluationException("CovarianceSupportChanges", $"Covariance block {expected.Name} changed statistical support.");
+                }
+                return current;
+            };
         var invalidStates = new ConcurrentDictionary<string, int>(search.InvalidStates, StringComparer.Ordinal);
         var failedEvaluations = search.Failures;
         double EvaluateObjective(double[] values)
         {
             try { return Objective(problem, values, prediction, covarianceProvider); }
+            catch (ArgumentException ex) when (covarianceProvider is not null)
+            {
+                invalidStates.AddOrUpdate("CovarianceInvalid", 1, (_, count) => count + 1);
+                failedEvaluations.Add(new("CovarianceInvalid", problem.Parameters.Select((p, i) => (p.Name, values[i]))
+                    .ToDictionary(v => v.Name, v => v.Item2, StringComparer.Ordinal), null, ex.Message));
+                return double.PositiveInfinity;
+            }
             catch (CalibrationEvaluationBatchException ex)
             {
                 var vector = problem.Parameters.Select((p, i) => (p.Name, values[i]))
