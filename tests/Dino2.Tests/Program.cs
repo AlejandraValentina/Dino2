@@ -616,7 +616,7 @@ Check("Measured geometry is propagated through the physical solver into joint ca
         "Geometry uncertainty did not reach the solver observable with traceable rank and covariance.");
     var block = result.Optimization.CovarianceDiagnostics.Single(d => d.Name == "physical-observation-plus-measured-inputs");
     Assert(block.ResolvedRank == 1 && Math.Abs(block.ResolvedEigenvalues[0] -
-        campaign.Observations[0].StandardUncertainty * campaign.Observations[0].StandardUncertainty - propagated.PredictedObservableCovariance[0][0]) < 1e-7,
+        (1 + propagated.PredictedObservableCovariance[0][0] / Math.Pow(block.StandardizationScales[0], 2))) < 1e-7,
         "Instrument and propagated geometry covariance were not combined once in the physical objective.");
 
     var doubleBound = campaign with { Parameters = [campaign.Parameters[0] with { Initial = bore, Lower = bore * .99, Upper = bore * 1.01 }],

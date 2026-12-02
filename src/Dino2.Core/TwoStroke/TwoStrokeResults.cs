@@ -21,6 +21,10 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedLiftM { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? IntakeWallMeanTemperatureK { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExpansionWallMeanTemperatureK { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ExhaustMapCd { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ExhaustMapMassResidualKgPerS { get; init; }

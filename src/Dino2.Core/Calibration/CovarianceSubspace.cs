@@ -94,6 +94,16 @@ public sealed class CovarianceSubspace
         return result;
     }
 
+    public double[] WhitenInInputCoordinates(IReadOnlyList<double> vector)
+    {
+        double[] whitened = Whiten(vector);
+        var result = new double[Dimension];
+        for (int r = 0; r < Rank; r++)
+            for (int i = 0; i < Dimension; i++)
+                result[i] += eigenvectors[i, resolved[r]] * whitened[r];
+        return result;
+    }
+
     public double[] ProjectResolved(IReadOnlyList<double> vector)
     {
         if (vector.Count != Dimension) throw new ArgumentException("Vector dimension does not match covariance.");
@@ -169,4 +179,7 @@ public sealed class CovarianceSubspace
 
 public sealed record CovarianceBlockDiagnostic(string Name, int Dimension, int ResolvedRank,
     double RelativeEigenvalueTolerance, double NullspaceResidualNorm, double PseudoLogDeterminant,
-    IReadOnlyList<double> ResolvedEigenvalues);
+    IReadOnlyList<double> ResolvedEigenvalues)
+{
+    public IReadOnlyList<double> StandardizationScales { get; init; } = [];
+}

@@ -160,7 +160,12 @@ public static class CalibrationEngine
         cancellation.ThrowIfCancellationRequested();
         double best = search.BestObjective;
         double[] bestX = search.BestVector;
-        if (!double.IsFinite(best)) throw new CalibrationEvaluationException("NoValidEvaluation", "All attempted parameter vectors produced invalid or inadmissible solver states.");
+        if (!double.IsFinite(best))
+        {
+            string reasons = string.Join(", ", invalidStates.OrderBy(state => state.Key, StringComparer.Ordinal)
+                .Select(state => $"{state.Key}={state.Value}"));
+            throw new CalibrationEvaluationException("NoValidEvaluation", $"All attempted parameter vectors were inadmissible ({reasons}).");
+        }
         var jac = Jacobian(problem, bestX, prediction, invalidStates, covarianceProvider);
         var parameterScales = free.Select(q => q.p.MeasuredStandardUncertainty ?? (q.p.Upper - q.p.Lower)).ToArray();
         for (int r = 0; r < jac.GetLength(0); r++) for (int k = 0; k < free.Length; k++) jac[r, k] *= parameterScales[k];
@@ -208,19 +213,19 @@ public static class CalibrationEngine
             var factor = Factor(block, scales);
             double logDeterminant = LogDeterminant(factor, scales);
             if (covarianceProvider is not null) covarianceLogDeterminant += logDeterminant;
-            var projected = factor.ProjectResolved(normalized);
             double[] whitenedBlock;
             if (factor.Rank == factor.Dimension)
                 whitenedBlock = ForwardSolve(Cholesky(block), raw);
             else
-                whitenedBlock = projected.Select((value, i) => value * scales[i] / Math.Sqrt(block.Covariance[i][i])).ToArray();
+                whitenedBlock = factor.WhitenInInputCoordinates(normalized);
             for (int i = 0; i < whitenedBlock.Length; i++)
             {
                 var key = block.ObservationIds[i];
                 whitened[ObservationKey(key.Condition, key.Observable)] = whitenedBlock[i];
             }
             covarianceDiagnostics.Add(new(block.Name, factor.Dimension, factor.Rank, factor.RelativeEigenvalueTolerance,
-                factor.NullspaceNorm(normalized), logDeterminant, factor.ProjectedEigenvalues));
+                factor.NullspaceNorm(normalized), logDeterminant, factor.ProjectedEigenvalues)
+            { StandardizationScales = scales });
         }
         var residuals = problem.Observations.Select(o =>
         {

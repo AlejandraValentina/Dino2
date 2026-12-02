@@ -11,6 +11,15 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     internal int GasSize => mesh.GasSize;
     internal double StoredWallEnergy(ReadOnlySpan<double> tube) => mesh.StoredWallEnergy(tube);
     internal int Cells => mesh.Cells;
+
+    internal double? MeanWallTemperature(ReadOnlySpan<double> tube)
+    {
+        if (Size == GasSize) return null;
+        double sum = 0;
+        foreach (double temperature in tube.Slice(GasSize, Cells)) sum += temperature;
+        return sum / Cells;
+    }
+
     private bool RequireMapCertificate { get; } = requireMapCertificate;
     internal ReactiveRadiationBoundary? Radiation { get; } = radiation;
     internal double Volume(int cell) => mesh.Volume(cell);

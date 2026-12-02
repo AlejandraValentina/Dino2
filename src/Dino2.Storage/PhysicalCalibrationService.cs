@@ -372,16 +372,17 @@ public static class PhysicalCalibrationService
         Directory.CreateDirectory(scratch);
         try
         {
-            var suggested = state.SuggestRefinementControls();
+            var (suggested, available) = state.SuggestRefinementControls();
             var categories = new List<PhysicalRefinementCategoryResult>();
             foreach (string category in new[] { "spatial", "temporal", "periodic", "joint" })
             {
                 cancellation.ThrowIfCancellationRequested();
                 if (!suggested.TryGetValue(category, out var overrides) || overrides.Count == 0)
                 {
-                    categories.Add(new(category, "NotApplicable", category == "spatial"
-                        ? "The active physical configuration has no spatial mesh to refine (for example, a 0D solver)."
-                        : "No strictly tighter setting exists within the validated solver limits.", null, []));
+                    bool atLimit = category == "joint" ? available.Count > 0 : available.Contains(category);
+                    categories.Add(new(category, atLimit ? "AtControlLimit" : "NotApplicable", atLimit
+                        ? "No stricter setting exists within the validated solver limits."
+                        : "The active configuration has no control for this refinement.", null, []));
                     continue;
                 }
                 try
@@ -482,6 +483,8 @@ public static class PhysicalCalibrationService
         var bindingMap = c.Bindings.ToDictionary(b => b.Parameter, StringComparer.Ordinal);
         if (bindingMap.Count != c.Bindings.Count || c.Parameters.Any(p => !bindingMap.ContainsKey(p.Name)))
             throw new InvalidDataException("Every physical parameter must have exactly one configuration binding.");
+        if (c.Bindings.Select(b => state.NormalizeBinding(b.JsonPath)).Distinct(StringComparer.Ordinal).Count() != c.Bindings.Count)
+            throw new InvalidDataException("A physical configuration field may have only one calibration parameter.");
         foreach (var p in c.Parameters)
         {
             p.Validate();
@@ -554,7 +557,9 @@ public static class PhysicalCalibrationService
             "L" => kind.Contains("two-stroke", StringComparison.Ordinal) && path is "reed.stiffnessNPerM" or "reed.openingPressurePa" or "reed.dynamicLeaf.youngModulusPa" or "reed.dynamicLeaf.dampingRatio"
                 or "reed.dynamicLeaf.densityKgM3",
             "F" => path is "friction.constantPa" or "friction.peakPressureFactor" or "friction.speedPaPerMPerS" or "friction.speedSquaredPaPerM2PerS2",
-            "T" => path == "thermal.hohenbergMultiplier",
+            "T" => path == "thermal.hohenbergMultiplier" || kind == "two-stroke" &&
+                (path is "intakeDuct.wall.thermalCapacity.heatCapacityJPerMK" or "expansion.wall.thermalCapacity.heatCapacityJPerMK"
+                    or "intakeDuct.wall.thermalCapacity.ambientConductanceWPerMK" or "expansion.wall.thermalCapacity.ambientConductanceWPerMK"),
             "J" => kind.Contains("two-stroke", StringComparison.Ordinal) && path is "scavenging.jetMixingTimeS" or "scavenging.exhaustJetAccess",
             "C" => kind.Contains("two-stroke", StringComparison.Ordinal)
                 ? path is "combustion.advanceDeg" or "combustion.delayS" or "combustion.durationS" or "combustion.durationDeg" or "combustion.burnFraction" or "combustion.wiebeExponent"
@@ -575,6 +580,8 @@ public static class PhysicalCalibrationService
         _ when IsCdMapNodePath(path) => "1",
         "reed.stiffnessNPerM" => "N/m",
         "reed.dynamicLeaf.densityKgM3" => "kg/m^3",
+        "intakeDuct.wall.thermalCapacity.heatCapacityJPerMK" or "expansion.wall.thermalCapacity.heatCapacityJPerMK" => "J/(m*K)",
+        "intakeDuct.wall.thermalCapacity.ambientConductanceWPerMK" or "expansion.wall.thermalCapacity.ambientConductanceWPerMK" => "W/(m*K)",
         "reed.openingPressurePa" or "friction.constantPa" or "reed.dynamicLeaf.youngModulusPa" => "Pa",
         "friction.speedPaPerMPerS" => "Pa/(m/s)",
         "friction.speedSquaredPaPerM2PerS2" => "Pa/(m/s)^2",
@@ -597,7 +604,7 @@ public static class PhysicalCalibrationService
         "indicated_power_w" or "shaft_power_w" or "brake_power_w" => "W",
         "indicated_torque_nm" or "shaft_torque_nm" or "brake_torque_nm" or "gas_torque_nm" => "N*m",
         "imep_pa" or "bmep_pa" or "cylinder_pressure_pa" or "crankcase_pressure_pa" or "intake_pressure_pa" or "exhaust_pressure_pa" or "transfer_pressure_pa" or "intake_junction_pressure_pa" or "exhaust_junction_pressure_pa" or "intake_trunk_pressure_pa" or "exhaust_trunk_pressure_pa" or "pressure_pa" => "Pa",
-        "temperature_k" or "cylinder_temperature_k" => "K",
+        "temperature_k" or "cylinder_temperature_k" or "intake_wall_mean_temperature_k" or "expansion_wall_mean_temperature_k" => "K",
         "cylinder_work_j" or "crankcase_work_j" or "pumping_work_j" or "wall_heat_j" or "heat_released_j"
             or "gross_work_j" or "friction_work_j" or "net_work_j" or "duct_wall_heat_j" => "J",
         "peak_pressure_pa" => "Pa",
@@ -756,7 +763,7 @@ public static class PhysicalCalibrationService
             var config = PatchConfiguration(values, campaign.Parameters,
                 campaign.Bindings.ToDictionary(b => b.Parameter, b => NormalizeBinding(b.JsonPath), StringComparer.Ordinal),
                 (campaign.MeasuredInputs ?? []).ToDictionary(i => NormalizeBinding(i.JsonPath), i => i.Value, StringComparer.Ordinal),
-                numericalOverrides.ToDictionary(p => NormalizeBinding(p.Key), p => p.Value, StringComparer.Ordinal));
+                numericalOverrides);
             switch (config)
             {
                 case TwoStrokeConfiguration c: TwoStrokeFiles.Save(path, new TwoStrokeProject(c, null)); break;
@@ -767,9 +774,11 @@ public static class PhysicalCalibrationService
             }
         }
 
-        public IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> SuggestRefinementControls()
+        public (IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> Overrides, HashSet<string> Available)
+            SuggestRefinementControls()
         {
             var root = JsonSerializer.SerializeToNode(baseConfiguration, ConfigJson) ?? throw new InvalidDataException("Cannot serialize refinement base configuration.");
+            var available = new HashSet<string>(StringComparer.Ordinal);
             var spatial = new Dictionary<string, double>(StringComparer.Ordinal);
             var temporal = new Dictionary<string, double>(StringComparer.Ordinal);
             var periodic = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -781,12 +790,19 @@ public static class PhysicalCalibrationService
                         string child = path.Length == 0 ? property.Key : path + "." + property.Key;
                         if (property.Value is JsonValue scalar && scalar.TryGetValue<double>(out double value))
                         {
-                            if (property.Key.Equals("cells", StringComparison.OrdinalIgnoreCase) && value < 256)
-                                spatial[child] = Math.Min(256, Math.Max(value + 1, Math.Ceiling(value * 1.5)));
+                            if (property.Key.Equals("cells", StringComparison.OrdinalIgnoreCase))
+                            {
+                                available.Add("spatial");
+                                if (value < 256) spatial[child] = Math.Min(256, Math.Max(value + 1, Math.Ceiling(value * 1.5)));
+                            }
                             else if (property.Key.Equals("maximumStepDeg", StringComparison.OrdinalIgnoreCase) && value > 0)
+                            {
+                                available.Add("temporal");
                                 temporal[child] = value * .5;
+                            }
                             else if (property.Key.Equals("periodicTolerance", StringComparison.OrdinalIgnoreCase))
                             {
+                                available.Add("periodic");
                                 double lower = Kind.Contains("two-stroke", StringComparison.Ordinal) ? 1e-8 : 1e-9;
                                 double refined = Math.Max(lower, value * .5);
                                 if (refined < value) periodic[child] = refined;
@@ -801,10 +817,10 @@ public static class PhysicalCalibrationService
             var joint = new Dictionary<string, double>(spatial, StringComparer.Ordinal);
             foreach (var p in temporal) joint[p.Key] = p.Value;
             foreach (var p in periodic) joint[p.Key] = p.Value;
-            return new Dictionary<string, IReadOnlyDictionary<string, double>>(StringComparer.Ordinal)
+            return (new Dictionary<string, IReadOnlyDictionary<string, double>>(StringComparer.Ordinal)
             {
                 ["spatial"] = spatial, ["temporal"] = temporal, ["periodic"] = periodic, ["joint"] = joint
-            };
+            }, available);
         }
 
         public IReadOnlyList<PhysicalMapNodeDiagnostic> MapNodeDiagnostics(PhysicalCalibrationCampaign campaign,
@@ -848,8 +864,9 @@ public static class PhysicalCalibrationService
             if (!Kind.Contains("two-stroke", StringComparison.Ordinal) || selected.Distinct(StringComparer.Ordinal).Count() != selected.Length)
                 throw new InvalidDataException("Marginalized Cd maps must select distinct native 2T map paths.");
             var root = JsonSerializer.SerializeToNode(baseConfiguration, ConfigJson)!;
-            var adjustable = campaign.Bindings.Where(b => campaign.Parameters.Single(p => p.Name == b.Parameter) is { IsFixed: false })
-                .Select(b => NormalizeBinding(b.JsonPath)).ToHashSet(StringComparer.Ordinal);
+            // A profile point can pin an originally fitted node. Its measured map prior
+            // still must stay out of propagated uncertainty for the conditional fit.
+            var controlledNodes = campaign.Bindings.Select(b => NormalizeBinding(b.JsonPath)).ToHashSet(StringComparer.Ordinal);
             foreach (string path in selected)
             {
                 if (!IsCdMapNodePath(path + ".points[0].cd") || !IsCdMapActive(path))
@@ -877,7 +894,7 @@ public static class PhysicalCalibrationService
                         metadataPoint.PressureRatio != point.PressureRatio)
                         throw new InvalidDataException($"Cd covariance node {nodePath} is uncovered or out of order.");
                     for (int j = 0; j < n; j++) matrix[i, j] = meta.Covariance[i][j];
-                    if (adjustable.Contains(nodePath)) freeIndices.Add(i);
+                    if (controlledNodes.Contains(nodePath)) freeIndices.Add(i);
                     else if (matrix[i, i] > 0)
                     {
                         if (metadataPoint.Cd != point.Cd)
@@ -1196,6 +1213,8 @@ public static class PhysicalCalibrationService
                 "reed_differential_pressure_pa" => s.IntakeValvePressurePa - s.CrankcasePressurePa,
                 "reed_pressure_force_n" when leaf is not null =>
                     (s.IntakeValvePressurePa - s.CrankcasePressurePa) * leaf.EffectivePressureAreaM2,
+                "intake_wall_mean_temperature_k" => s.IntakeWallMeanTemperatureK ?? double.NaN,
+                "expansion_wall_mean_temperature_k" => s.ExpansionWallMeanTemperatureK ?? double.NaN,
                 "fresh_cylinder_kg" => s.FreshCylinderKg, "jet_mass_kg" => s.JetMassKg ?? double.NaN,
                 "jet_fresh_exhaust_kg_s" => s.JetFreshExhaustKgPerS ?? double.NaN,
                 _ => double.NaN
