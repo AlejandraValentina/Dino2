@@ -165,6 +165,20 @@ try {
             $null = Until { Lookup $main $document.Id } $document.Name
             Capture $main $document.Shot
         }
+    } else {
+        $calibrationButton = Lookup $otto 'Calibración…' -Label
+        if ($null -ne $calibrationButton) {
+            $calibrationButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $calibration = Until { WindowByTitle 'Dino2 · Calibración experimental' } 'Calibración anterior'
+            Capture $calibration 'calibracion'
+            $calibration.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+            $otto.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        }
+        if ($null -ne (Lookup $main 'MultiTwoStrokeButton')) {
+            Click $main 'MultiTwoStrokeButton'
+            $multi = Until { WindowByTitle 'Dino2 · Multicilíndrico 2T' } 'Multicilíndrico 2T anterior'
+            Capture $multi 'multi-2t'
+        }
     }
 }
 finally {

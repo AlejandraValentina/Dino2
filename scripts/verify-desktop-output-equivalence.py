@@ -7,7 +7,9 @@ from pathlib import Path
 
 def payload(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
-        return list(csv.reader(line for line in stream if not line.startswith("#")))
+        header, *rows = csv.reader(line for line in stream if not line.startswith("#"))
+    columns = [index for index, name in enumerate(header) if name != "elapsed_ms"]
+    return [[row[index] for index in columns] for row in [header, *rows]]
 
 
 def physical(path):

@@ -39,7 +39,9 @@ try {
     if(!$modelStatus.Contains('four-stroke-isooctane-equilibrium-v3')) { throw "Published default thermochemical model missing: $modelStatus" }
     Write-Output "PASS published 4T app opens and calculates: $summary"
     $fourWindow = $root
-    $hosted = $null -ne (Find-Control 'EngineNav')
+    $shellNavigation = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'EngineNav')
+    $hosted = $null -ne $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $shellNavigation)
     if ($hosted) {
         Select-DinoDocument $root 'Otto ideal'
         $ottoWindow = $root
