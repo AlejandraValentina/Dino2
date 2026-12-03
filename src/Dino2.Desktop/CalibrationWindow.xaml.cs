@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -11,6 +12,9 @@ namespace Dino2.Desktop;
 
 public partial class CalibrationWindow : EngineDocument
 {
+    private static readonly JsonSerializerOptions PhysicalExportJson = new(JsonSerializerDefaults.Web)
+    { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+
     private CalibrationProblem? problem;
     private CalibrationResult? result;
     private PhysicalCalibrationCampaign? physicalCampaign;
@@ -348,7 +352,7 @@ public partial class CalibrationWindow : EngineDocument
                 if (!Path.GetFullPath(physicalResult.CalibratedConfigurationPath).Equals(calibratedCopy, StringComparison.OrdinalIgnoreCase))
                     File.Copy(physicalResult.CalibratedConfigurationPath, calibratedCopy, true);
                 var exported = physicalResult with { CalibratedConfigurationPath = calibratedCopy };
-                File.WriteAllText(physicalDialog.FileName, JsonSerializer.Serialize(exported, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+                File.WriteAllText(physicalDialog.FileName, JsonSerializer.Serialize(exported, PhysicalExportJson));
                 Status.Text = "Diagnóstico y configuración calibrada exportados: " + physicalDialog.FileName;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

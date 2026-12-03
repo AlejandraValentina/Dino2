@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$CdFit,
     [Parameter(Mandatory)][string]$Destination,
     [switch]$VerifyPhysicalProfile,
-    [string]$CdPhysicalCampaign
+    [string]$CdPhysicalCampaign,
+    [switch]$ExpectUnresolvedCd
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -212,6 +213,30 @@ try {
         }
         if ($null -eq $node -or $fitDocument.calibratedMapNodes.Count -lt 1) { throw 'Desktop Cd node audit is empty.' }
         'PASS Desktop inspected Cd node uncertainty and the numerical assessment.'
+        if ($ExpectUnresolvedCd) {
+            if (!$hosted) { throw 'The unresolved display check requires the integrated calibration document.' }
+            Invoke-Control $calibration 'RefineButton' -ById
+            Pick-File $cdResult
+            $cdAudit = Join-Path $out 'cd-unresolved-audit.json'
+            Pick-File $cdAudit
+            $null = Wait-For {
+                $state = Find-Control $calibration 'Status' -ById
+                (Test-Path -LiteralPath $cdAudit) -and $state.Current.Name.Contains('NumericallyUnresolved') -and
+                    $null -ne (Find-Control $calibration 'RefinementObservables' -ById)
+            } 'diagnóstico diferencial Cd visible' 420
+            Invoke-Control $calibration 'ExportButton' -ById
+            $auditedExport = Join-Path $out 'cd-unresolved-export.json'
+            Pick-File $auditedExport
+            $null = Wait-For {
+                (Test-Path -LiteralPath $auditedExport) -and (Find-Control $calibration 'Status' -ById).Current.Name.StartsWith('Diagnóstico y configuración')
+            } 'diagnóstico Cd exportado'
+            $audited = Get-Content -LiteralPath $auditedExport -Raw | ConvertFrom-Json
+            if ($audited.numericalIdentificationStatus -cne 'NumericallyUnresolved' -or $null -ne $audited.optimization.jointCovariance -or
+                @($audited.optimization.parameters | Where-Object status -ne 'Indeterminate').Count -ne 0) {
+                throw 'Desktop export published uncertainty from a numerically unresolved calibration.'
+            }
+            'PASS Desktop displays NumericallyUnresolved and exports the assessed fit without parameter covariance.'
+        }
     }
 }
 finally {

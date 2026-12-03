@@ -91,6 +91,7 @@ function File-Dialog([string]$control, [string]$path, [switch]$Label) {
     $confirm = [DialogWindows]::Child($dialog, 'Button', 1)
     if ($confirm -eq [IntPtr]::Zero) { throw 'Dialog has no acceptance button.' }
     [DialogWindows]::Confirm($dialog, $confirm)
+    $null = Wait-For { [DialogWindows]::Child($dialog, 'Edit', 1001) -eq [IntPtr]::Zero } "closed file picker $control"
 }
 
 try {
@@ -147,6 +148,7 @@ try {
     if ([Math]::Abs($delta) -gt 1e-9) { throw "Equivalent current configurations produced an A/B delta: $delta W" }
     $savedProject=Join-Path $output 'historical-preserved.dino2.json'
     File-Dialog 'SaveTwoStroke' $savedProject
+    "save_status=$(Status 'Proyecto 2T guardado' 60)"
     $null=Wait-For { Test-Path -LiteralPath $savedProject } 'saved project with historical archive'
     $document=Get-Content -LiteralPath $savedProject -Raw | ConvertFrom-Json
     $history=@($document.project.historicalResults)
