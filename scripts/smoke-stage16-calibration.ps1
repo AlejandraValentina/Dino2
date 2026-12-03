@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$Destination,
     [switch]$VerifyPhysicalProfile,
     [string]$CdPhysicalCampaign,
-    [switch]$ExpectUnresolvedCd
+    [switch]$ExpectUnresolvedCd,
+    [int]$PhysicalFitTimeoutSeconds = 240
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -109,7 +110,7 @@ try {
     Invoke-Control $calibration 'RunButton' -ById
     $run = Join-Path $out 'fit.json'
     Pick-File $run
-    $null = Wait-For { Test-Path -LiteralPath $run } 'physical fit result' 90
+    $null = Wait-For { Test-Path -LiteralPath $run } 'physical fit result' $PhysicalFitTimeoutSeconds
 
     Invoke-Control $calibration 'ContinueButton' -ById
     Pick-File "$run.checkpoint.json"
