@@ -1,0 +1,12 @@
+startup_ms=7317; working_set_bytes=200019968
+4t_ui_elapsed_ms=5134
+capture=4t-curvas; pixels=1420x840; dpi=96
+capture=4t-compacto; pixels=1030x650; dpi=96
+2t_ui_elapsed_ms=13054; working_set_bytes=209829888
+capture=2t-curvas; pixels=1030x650; dpi=96
+capture=2t-ciclo; pixels=1030x650; dpi=96
+PASS 4T/2T navigation retains calculated work
+capture=otto-curvas; pixels=1030x650; dpi=96
+capture=multi-4t; pixels=1440x850; dpi=96
+capture=multi-2t; pixels=1440x850; dpi=96
+capture=calibracion; pixels=1440x850; dpi=96

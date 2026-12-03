@@ -1,0 +1,2 @@
+# Retain exact campaign and result bytes for recorded provenance.
+*.json -text whitespace=cr-at-eol

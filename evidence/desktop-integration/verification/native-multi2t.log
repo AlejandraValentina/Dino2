@@ -1,0 +1,26 @@
+Configurá y simulá el motor.
+Proyecto 2T multicilíndrico abierto.
+Proyecto 2T multicilíndrico abierto.
+norm=3.476296E-002, field=celda 1 / especie 2, index=12, q0=0.000000E+000, q1=0.000000E+000, junctionP=98719.1566/99019.6655, junctionT=887.1811/887.2238, mouthP=99205.1118, mouthT=804.6373, mouthU=-4.35940E+001, gasDeltaJ=7.876106E+000, boundaryJ=2.460105E+002, boundaryKg=-3.351142E-004, radiatedJ=0.000000E+000
+norm=1.009973E-004, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=98927.3583/98926.7077, junctionT=885.6622/885.6601, mouthP=99221.4917, mouthT=860.8966, mouthU=-4.32342E+001, gasDeltaJ=1.353045E-002, boundaryJ=2.356958E+002, boundaryKg=-2.879225E-004, radiatedJ=0.000000E+000
+Cálculo terminado · 1/1 RPM periódicas.
+Configuración conservada como A.
+Configuración editada. A se conserva.
+norm=3.880303E-002, field=celda 1 / especie 2, index=12, q0=0.000000E+000, q1=0.000000E+000, junctionP=98098.2305/98297.8548, junctionT=881.6096/882.3429, mouthP=99322.8015, mouthT=760.2192, mouthU=-4.75868E+001, gasDeltaJ=-9.172069E-001, boundaryJ=2.479552E+002, boundaryKg=-3.742765E-004, radiatedJ=0.000000E+000
+norm=2.754276E-004, field=celda 1 / energía, index=18, q0=0.000000E+000, q1=0.000000E+000, junctionP=98253.3258/98252.3737, junctionT=879.7265/879.7237, mouthP=99391.1007, mouthT=859.4135, mouthU=-4.67479E+001, gasDeltaJ=1.207863E-001, boundaryJ=2.454442E+002, boundaryKg=-3.006931E-004, radiatedJ=0.000000E+000
+5000 RPM · Periódico
+Cálculo terminado · 1/1 RPM periódicas.
+CSV exportado.
+CSV exportado.
+Estudio · 2/3 casos
+Estudio terminado · 3 casos.
+Proyecto 2T multicilíndrico guardado.
+Proyecto 2T multicilíndrico abierto. Compilación 1.0.0+83158d4c08859573d247804302a30ae35ce1df2f · árbol clean · two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-network-recovery-v1 · 2026-12-03 10:40:25Z.
+CSV exportado.
+Caso 2 aplicado como B.
+Cancelado. Se conservan los resultados anteriores.
+PASS Cálculo terminado · 1/1 RPM periódicas.
+PASS Cálculo terminado · 1/1 RPM periódicas.
+PASS Estudio terminado · 3 casos.
+PASS portable: barrido, archivos, A/B, estudio, aplicar B, cancelar y runtime incluido (E:\dino2-stage16-desktop\artifacts\desktop-r2-portable-check\extracted\coreclr.dll)
+Evidencia: E:\dino2-stage16-desktop\artifacts\desktop-integration\native-multi2t

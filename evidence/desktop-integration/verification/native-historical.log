@@ -1,0 +1,10 @@
+opened_status=Proyecto 2T recuperado. Compilación 1.0.0+df850ec893b2a937fa4980dfe990540bd49b5100 · árbol clean · two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4 · 2026-11-30 13:13:37Z. Calculado con otra compilación. Resultado de otra revisión. Recalculá antes de interpretarlo.
+recalculate_a_status=Curva A recalculada con la revisión vigente. El resultado anterior queda en el historial.
+recalculated_b_status=Curva 2T: 1/1 regímenes periódicos · 7,65 s.
+Get-Content: E:\dino2-stage16-desktop\scripts\smoke-historical-two-stroke.ps1:151
+Line |
+ 151 |      $document=Get-Content -LiteralPath $savedProject -Raw | ConvertFr …
+     |                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Cannot find path
+     | 'E:\dino2-stage16-desktop\artifacts\desktop-integration\native-historical\historical-preserved.dino2.json'
+     | because it does not exist.

@@ -1,0 +1,6 @@
+PASS Desktop continuation persisted 69 evaluations and 43 solver runs.
+PASS Desktop exported the diagnosis and the calibrated configuration with its classification.
+PASS Desktop refinement executed the solver and wrote the error budget.
+PASS Desktop exported nine physical profile points and the per-point solver counts.
+PASS Desktop installation persisted 4 Cd nodes, full coverage and nodal covariance.
+PASS Desktop inspected Cd node uncertainty and the numerical assessment.

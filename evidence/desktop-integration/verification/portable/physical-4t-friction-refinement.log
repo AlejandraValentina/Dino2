@@ -1,0 +1,300 @@
+{
+  "CampaignName": "synthetic-4t-friction",
+  "ConfigurationSha256": "D7201C2DAEA32D46F1D3105167FD9F5210974EDA85E17F584D817036789BC24C",
+  "SolverKind": "four-stroke",
+  "ParameterVectorSha256": "BC19272F5FDE849EB25F499FD149894AED882BDD2990681FEF3F061F69AE42B3",
+  "Categories": [
+    {
+      "Category": "spatial",
+      "Status": "NotApplicable",
+      "Detail": "The active configuration has no control for this refinement.",
+      "ErrorBudget": null,
+      "SolverRuns": [],
+      "EffectiveOverrides": null,
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 0,
+      "PerturbationSolverRuns": []
+    },
+    {
+      "Category": "temporal",
+      "Status": "Evaluated",
+      "Detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "ErrorBudget": {
+        "Observables": [
+          {
+            "Observable": "brake-3000",
+            "ReferenceValue": 9631.47007329675,
+            "Deviations": {
+              "baseline": -0.011175191442816867,
+              "temporal": 0
+            },
+            "MaximumPairwiseNumericalDifference": 0.011175191442816867,
+            "ExperimentalStandardUncertainty": 50,
+            "NumericalToExperimentalRatio": 0.00022350382885633736
+          }
+        ],
+        "PerObservableBudgetSigma": {
+          "brake-3000": 0.3
+        },
+        "Method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "SolverRuns": [
+        {
+          "ConditionId": "steady-3000-rpm",
+          "Rpm": 3000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-0d-air-v1",
+          "Revision": "four-stroke-0d-air-v1-solver-v1",
+          "PeriodicError": 4.318186825321289E-09,
+          "WorkAttempts": 8782,
+          "ElapsedMilliseconds": 120.8294,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 11466.250286187016,
+            "brake_power_w": 9631.458898105308,
+            "indicated_torque_nm": 36.49820823551047,
+            "brake_torque_nm": 30.657885856397584,
+            "pumping_work_j": -17.853813642820704,
+            "wall_heat_j": 214.88012341467504,
+            "fuel_mass_kg": 2.5877494698271232E-05,
+            "peak_pressure_pa": 7605012.709104354,
+            "peak_temperature_k": 3110.3836012753386,
+            "volumetric_efficiency": 0.8723947406799374,
+            "mass_residual_kg": -9.215718466126788E-19,
+            "energy_residual_j": 1.0231815394945443E-12,
+            "heat_released_j": 1057.0956582949837,
+            "gross_work_j": 476.50382509030135,
+            "friction_work_j": 73.39165552326835,
+            "net_work_j": 458.65001144748067
+          }
+        },
+        {
+          "ConditionId": "steady-3000-rpm",
+          "Rpm": 3000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-0d-air-v1",
+          "Revision": "four-stroke-0d-air-v1-solver-v1",
+          "PeriodicError": 4.317560800552701E-09,
+          "WorkAttempts": 17419,
+          "ElapsedMilliseconds": 156.3694,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 11466.25012039401,
+            "brake_power_w": 9631.47007329675,
+            "indicated_torque_nm": 36.49820770777493,
+            "brake_torque_nm": 30.65792142813675,
+            "pumping_work_j": -17.853812640414674,
+            "wall_heat_j": 214.88012405774552,
+            "fuel_mass_kg": 2.587749435327949E-05,
+            "peak_pressure_pa": 7604824.691006971,
+            "peak_temperature_k": 3110.4355358612247,
+            "volumetric_efficiency": 0.8723947290494073,
+            "mass_residual_kg": -5.421010862427522E-19,
+            "energy_residual_j": -3.069544618483633E-12,
+            "heat_released_j": 1057.0956443254781,
+            "gross_work_j": 476.50381745617506,
+            "friction_work_j": 73.39120188389033,
+            "net_work_j": 458.6500048157604
+          }
+        }
+      ],
+      "EffectiveOverrides": {
+        "solver.maximumStepDeg": 0.25
+      },
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 1,
+      "PerturbationSolverRuns": []
+    },
+    {
+      "Category": "periodic",
+      "Status": "Evaluated",
+      "Detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "ErrorBudget": {
+        "Observables": [
+          {
+            "Observable": "brake-3000",
+            "ReferenceValue": 9631.458898105308,
+            "Deviations": {
+              "baseline": 0,
+              "periodic": 0
+            },
+            "MaximumPairwiseNumericalDifference": 0,
+            "ExperimentalStandardUncertainty": 50,
+            "NumericalToExperimentalRatio": 0
+          }
+        ],
+        "PerObservableBudgetSigma": {
+          "brake-3000": 0.3
+        },
+        "Method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "SolverRuns": [
+        {
+          "ConditionId": "steady-3000-rpm",
+          "Rpm": 3000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-0d-air-v1",
+          "Revision": "four-stroke-0d-air-v1-solver-v1",
+          "PeriodicError": 4.318186825321289E-09,
+          "WorkAttempts": 8782,
+          "ElapsedMilliseconds": 120.8294,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 11466.250286187016,
+            "brake_power_w": 9631.458898105308,
+            "indicated_torque_nm": 36.49820823551047,
+            "brake_torque_nm": 30.657885856397584,
+            "pumping_work_j": -17.853813642820704,
+            "wall_heat_j": 214.88012341467504,
+            "fuel_mass_kg": 2.5877494698271232E-05,
+            "peak_pressure_pa": 7605012.709104354,
+            "peak_temperature_k": 3110.3836012753386,
+            "volumetric_efficiency": 0.8723947406799374,
+            "mass_residual_kg": -9.215718466126788E-19,
+            "energy_residual_j": 1.0231815394945443E-12,
+            "heat_released_j": 1057.0956582949837,
+            "gross_work_j": 476.50382509030135,
+            "friction_work_j": 73.39165552326835,
+            "net_work_j": 458.65001144748067
+          }
+        },
+        {
+          "ConditionId": "steady-3000-rpm",
+          "Rpm": 3000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-0d-air-v1",
+          "Revision": "four-stroke-0d-air-v1-solver-v1",
+          "PeriodicError": 4.318186825321289E-09,
+          "WorkAttempts": 8782,
+          "ElapsedMilliseconds": 56.1537,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 11466.250286187016,
+            "brake_power_w": 9631.458898105308,
+            "indicated_torque_nm": 36.49820823551047,
+            "brake_torque_nm": 30.657885856397584,
+            "pumping_work_j": -17.853813642820704,
+            "wall_heat_j": 214.88012341467504,
+            "fuel_mass_kg": 2.5877494698271232E-05,
+            "peak_pressure_pa": 7605012.709104354,
+            "peak_temperature_k": 3110.3836012753386,
+            "volumetric_efficiency": 0.8723947406799374,
+            "mass_residual_kg": -9.215718466126788E-19,
+            "energy_residual_j": 1.0231815394945443E-12,
+            "heat_released_j": 1057.0956582949837,
+            "gross_work_j": 476.50382509030135,
+            "friction_work_j": 73.39165552326835,
+            "net_work_j": 458.65001144748067
+          }
+        }
+      ],
+      "EffectiveOverrides": {
+        "solver.periodicTolerance": 5E-07
+      },
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 1,
+      "PerturbationSolverRuns": []
+    },
+    {
+      "Category": "joint",
+      "Status": "Evaluated",
+      "Detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "ErrorBudget": {
+        "Observables": [
+          {
+            "Observable": "brake-3000",
+            "ReferenceValue": 9631.47007329675,
+            "Deviations": {
+              "baseline": -0.011175191442816867,
+              "joint": 0
+            },
+            "MaximumPairwiseNumericalDifference": 0.011175191442816867,
+            "ExperimentalStandardUncertainty": 50,
+            "NumericalToExperimentalRatio": 0.00022350382885633736
+          }
+        ],
+        "PerObservableBudgetSigma": {
+          "brake-3000": 0.3
+        },
+        "Method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "SolverRuns": [
+        {
+          "ConditionId": "steady-3000-rpm",
+          "Rpm": 3000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-0d-air-v1",
+          "Revision": "four-stroke-0d-air-v1-solver-v1",
+          "PeriodicError": 4.318186825321289E-09,
+          "WorkAttempts": 8782,
+          "ElapsedMilliseconds": 120.8294,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 11466.250286187016,
+            "brake_power_w": 9631.458898105308,
+            "indicated_torque_nm": 36.49820823551047,
+            "brake_torque_nm": 30.657885856397584,
+            "pumping_work_j": -17.853813642820704,
+            "wall_heat_j": 214.88012341467504,
+            "fuel_mass_kg": 2.5877494698271232E-05,
+            "peak_pressure_pa": 7605012.709104354,
+            "peak_temperature_k": 3110.3836012753386,
+            "volumetric_efficiency": 0.8723947406799374,
+            "mass_residual_kg": -9.215718466126788E-19,
+            "energy_residual_j": 1.0231815394945443E-12,
+            "heat_released_j": 1057.0956582949837,
+            "gross_work_j": 476.50382509030135,
+            "friction_work_j": 73.39165552326835,
+            "net_work_j": 458.65001144748067
+          }
+        },
+        {
+          "ConditionId": "steady-3000-rpm",
+          "Rpm": 3000,
+          "State": "Periodic",
+          "ModelId": "four-stroke-0d-air-v1",
+          "Revision": "four-stroke-0d-air-v1-solver-v1",
+          "PeriodicError": 4.317560800552701E-09,
+          "WorkAttempts": 17419,
+          "ElapsedMilliseconds": 119.2499,
+          "Detail": null,
+          "Observables": {
+            "indicated_power_w": 11466.25012039401,
+            "brake_power_w": 9631.47007329675,
+            "indicated_torque_nm": 36.49820770777493,
+            "brake_torque_nm": 30.65792142813675,
+            "pumping_work_j": -17.853812640414674,
+            "wall_heat_j": 214.88012405774552,
+            "fuel_mass_kg": 2.587749435327949E-05,
+            "peak_pressure_pa": 7604824.691006971,
+            "peak_temperature_k": 3110.4355358612247,
+            "volumetric_efficiency": 0.8723947290494073,
+            "mass_residual_kg": -5.421010862427522E-19,
+            "energy_residual_j": -3.069544618483633E-12,
+            "heat_released_j": 1057.0956443254781,
+            "gross_work_j": 476.50381745617506,
+            "friction_work_j": 73.39120188389033,
+            "net_work_j": 458.6500048157604
+          }
+        }
+      ],
+      "EffectiveOverrides": {
+        "solver.maximumStepDeg": 0.25,
+        "solver.periodicTolerance": 5E-07
+      },
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 1,
+      "PerturbationSolverRuns": []
+    }
+  ],
+  "Method": "Automatic solver-in-the-loop variants: spatial mesh \u00D71.5 (capped at 256 cells), maximum crank step \u00F72, periodic tolerance \u00F72 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
+  "Classification": "synthetic-solver-verification-only",
+  "ObservablesExceedingNumericalBudget": [],
+  "NumericalIdentificationStatus": "WithinNumericalBudget",
+  "ObservablesWithUnresolvedCd": [],
+  "BaselineCdFailure": null,
+  "BaselinePerturbationSolverRuns": [],
+  "SolverEvaluations": 4,
+  "AuditedFit": null
+}
+Physical refinement complete: synthetic-4t-friction; spatial=NotApplicable, temporal=Evaluated, periodic=Evaluated, joint=Evaluated

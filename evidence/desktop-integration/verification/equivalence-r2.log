@@ -1,0 +1,58 @@
+{
+  "ui-results.csv": {
+    "rows": 11,
+    "exact": true
+  },
+  "4t-ui.csv": {
+    "rows": 3,
+    "exact": true
+  },
+  "4t-ui.comparison.csv": {
+    "rows": 3,
+    "exact": true
+  },
+  "muscl.trace.csv": {
+    "rows": 1443,
+    "exact": true
+  },
+  "audit-export.csv": {
+    "rows": 3,
+    "exact": true
+  },
+  "audit-export.trace.csv": {
+    "rows": 1471,
+    "exact": true
+  },
+  "multi-ui-cycle.csv": {
+    "rows": 1450,
+    "exact": true
+  },
+  "multi2t-ui-cycle.csv": {
+    "rows": 608,
+    "exact": true
+  },
+  "calibration-physical-ui.json": {
+    "objective": 0.0021967720730467896,
+    "solverRuns": 5
+  },
+  "physical-2t-adapter": {
+    "truth": "exact",
+    "result": "exact",
+    "refinement": "exact"
+  },
+  "physical-4t-friction": {
+    "truth": "exact",
+    "result": "exact",
+    "refinement": "exact"
+  },
+  "physical-multi-2t-adapter": {
+    "truth": "exact",
+    "result": "exact",
+    "refinement": "exact"
+  },
+  "physical-multi-4t-adapter": {
+    "truth": "exact",
+    "result": "exact",
+    "refinement": "exact"
+  }
+}

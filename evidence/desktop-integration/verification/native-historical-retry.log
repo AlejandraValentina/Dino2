@@ -1,0 +1,5 @@
+opened_status=Proyecto 2T recuperado. Compilación 1.0.0+df850ec893b2a937fa4980dfe990540bd49b5100 · árbol clean · two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4 · 2026-11-30 13:13:37Z. Calculado con otra compilación. Resultado de otra revisión. Recalculá antes de interpretarlo.
+recalculate_a_status=Curva A recalculada con la revisión vigente. El resultado anterior queda en el historial.
+recalculated_b_status=Curva 2T: 1/1 regímenes periódicos · 6,18 s.
+save_status=Proyecto 2T guardado.
+PASS stale result inspectable but excluded; explicit A recalc; history/provenance preserved; save/reopen; current one-point A/B delta=0 W; evidence=E:\dino2-stage16-desktop\artifacts\desktop-integration\native-historical-retry

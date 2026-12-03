@@ -1,0 +1,1 @@
+83158d4 and f038d7e differ in Desktop production only in CalibrationWindow.xaml.cs (canonical JSON parameter status names).

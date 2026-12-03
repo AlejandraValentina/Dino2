@@ -1,0 +1,169 @@
+{
+  "name": "rank-one-fixed-cd-0d",
+  "solverKind": "two-stroke",
+  "configurationSha256": "6F0C447FE370A43517F1E4E36134F83A90976915EA72D794434FC1EE41F8B0E5",
+  "configurationModelId": "two-stroke-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+  "optimization": {
+    "name": "rank-one-fixed-cd-0d",
+    "dataClass": "synthetic",
+    "evaluations": 1,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 9.285409848446994,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "free_cd",
+        "value": 0.72,
+        "standardUncertainty95": null,
+        "inputClass": "estimated",
+        "status": "Indeterminate",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": null,
+    "uncertaintyMethod": "expected Gaussian Fisher information includes the mean Jacobian and covariance derivatives; objective includes Gaussian log determinant; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "power-5000",
+        "observable": "indicated_power_w",
+        "measured": 3112.3594684033806,
+        "predicted": 3139.7582014617055,
+        "residual": 27.39873305832498,
+        "whitenedResidual": 0.2739872685018801,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "75FF0C080C41CF1CFE2324CBD2B5BEDD1436F623D230C0492321F36CCE26BAB7",
+    "covarianceLogDeterminant": 9.210340825145872,
+    "covarianceDiagnostics": [
+      {
+        "name": "physical-observation-plus-measured-inputs",
+        "dimension": 1,
+        "resolvedRank": 1,
+        "relativeEigenvalueTolerance": 1E-10,
+        "nullspaceResidualNorm": 0,
+        "pseudoLogDeterminant": 9.210340825145872,
+        "resolvedEigenvalues": [
+          1.000000453169792
+        ],
+        "standardizationScales": [
+          100
+        ]
+      }
+    ],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+      "periodicError": 2.2297600097139366E-05,
+      "workAttempts": 60048,
+      "elapsedMilliseconds": 4852.7907,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 3139.7582014617055,
+        "shaft_power_w": 2089.2307565654714,
+        "indicated_torque_nm": 5.996496454511393,
+        "shaft_torque_nm": 3.990136826004181,
+        "imep_pa": 301858.59500944574,
+        "bmep_pa": 200860.13646967348,
+        "cylinder_work_j": 40.93565160463398,
+        "crankcase_work_j": -3.258553187093516,
+        "wall_heat_j": 30.401453943591072,
+        "fresh_delivered_kg": 6.957508414010863E-05,
+        "fresh_trapped_kg": 4.182889235290967E-05,
+        "fresh_exhaust_out_kg": 2.4198374936462873E-05,
+        "residual_mass_kg": 2.9163406455279988E-05,
+        "fuel_mass_kg": 3.946155372285623E-06,
+        "delivery_ratio": 0.4900898918005307,
+        "trapping_efficiency": 0.5782939054871784,
+        "scavenging_efficiency": 0.589203238310749,
+        "charging_efficiency": 0.29464452081856357,
+        "peak_pressure_pa": 3602661.509943071,
+        "peak_temperature_k": 2371.400482761565,
+        "fresh_marker_kg": 4.811147140404426E-19,
+        "fresh_transfer_return_kg": 6.304278929623657E-06,
+        "fresh_exhaust_return_kg": 2.7564620788875818E-06,
+        "fuel_burned_kg": 2.5463402997812823E-06,
+        "duct_wall_heat_j": 0,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-desktop\\artifacts\\desktop-integration\\native-unresolved-r3\\cd-unresolved-export.json.calibrated.json",
+  "solverEvaluations": 18,
+  "evaluationCacheKey": "6E1AD8298E7B0CD5EEF1B3BDA5F9D13BC9DA35C41826DD28CF057E4055C3EB2C",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [
+    {
+      "parameter": "free_cd",
+      "jsonPath": "transfer.dischargeMap.points[3].cd",
+      "pointIndex": 3,
+      "opening": 1,
+      "pressureRatio": 1,
+      "cd": 0.72,
+      "standardUncertainty95": null,
+      "correlations": {},
+      "direction": "forward",
+      "face": "aggregate",
+      "compatibleModel": "two-stroke-0d-isentropic-nozzle",
+      "referenceArea": "port_open_area",
+      "pressureConvention": "upstream_stagnation_to_downstream_static",
+      "dataKind": "synthetic",
+      "source": "stage16 Cd map calibration",
+      "sourceSha256": "5C92D5F188F3E6036467E626F7CFDC26742E0EBE1BB4F3FCD6A53E28250B4BA7"
+    }
+  ],
+  "inputUncertaintyPropagation": {
+    "inputNames": [
+      "fixed-0",
+      "fixed-2"
+    ],
+    "observationIds": [
+      "power-5000"
+    ],
+    "sensitivity": [
+      [
+        -0.06731788707475062
+      ]
+    ],
+    "predictedObservableCovariance": [
+      [
+        0.004531697920208876
+      ]
+    ],
+    "inputRank": 1,
+    "method": "central differences along standardized covariance modes at 0.25 and 0.5 mode sigma",
+    "doubleCountingPolicy": "Map conditioning describes fixed inputs given the controlled nodes. Parameter priors are specified independently by the campaign.",
+    "inputModes": [
+      [
+        0.00040000000000000013,
+        0.0007000000000000001
+      ]
+    ],
+    "relativeDifferentialDisagreement": [
+      0.0008731473510439729
+    ],
+    "resolutionStatus": "StableAcrossPerturbationSteps"
+  },
+  "searchSolverRuns": 5,
+  "diagnosticSolverRuns": 12,
+  "finalSolverRuns": 1,
+  "numericalIdentificationStatus": "NumericallyUnresolved"
+}

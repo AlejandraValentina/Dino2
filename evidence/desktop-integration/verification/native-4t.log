@@ -1,0 +1,4 @@
+PASS published 4T app opens and calculates: 402.12 cm³ · 11 RPM · 4184 ms · Tmáx 2852 K. Extrapolación de combustión: 7/11 RPM. Ver diagnósticos.
+PASS independent Otto reference: 402.12 cm³  ·  η ideal 60.19 %  ·  Trabajo 249.875 J/ciclo  ·  IMEP 6.214 bar
+PASS bundled runtime: E:\dino2-stage16-desktop\artifacts\desktop-r2-portable-check\extracted\coreclr.dll
+PASS published 1D calculation: 11/11 RPM · 154656 ms · four-stroke-isooctane-ducts-v4-muscl-pressure-boundary-wall-ports-v4. Ver diagnósticos. CFL 0,2 · paso máximo 0,15° · tolerancia periódica 1E-06.
