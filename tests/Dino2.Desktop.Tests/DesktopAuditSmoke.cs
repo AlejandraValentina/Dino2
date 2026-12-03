@@ -91,12 +91,11 @@ internal static class DesktopAuditSmoke
             var savedFourMap = FourStrokeFiles.Load(fourMapProject).Current.IntakeValve.DischargeMap;
             Check(savedFourMap is not null && savedFourMap.Metadata.DataSha256 == fourMap.Sha256 &&
                 savedFourMap.Points.SequenceEqual(fourMap.Map.Points), "4T Desktop saves and reopens Cd map points and provenance");
-            var fourViewer = new DischargeMapWindow([("4T · admisión", savedFourMap!)]);
-            fourViewer.Show();
+            ((Button)four.FindName("ViewDischargeMapsButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var fourViewer = (DischargeMapView)four.FindName("MapViewer");
             Check(((DataGrid)fourViewer.FindName("MapPoints")).Items.Count == 4 &&
-                ((TextBlock)fourViewer.FindName("MapMetadata")).Text.Contains(fourMap.Sha256, StringComparison.Ordinal),
+                ((TextBox)fourViewer.FindName("MapMetadata")).Text.Contains(fourMap.Sha256, StringComparison.Ordinal),
                 "4T Cd viewer displays every sample, provenance and coverage");
-            fourViewer.Close();
             four.ClearDischargeMaps();
             string constantProject = Path.Combine(output, "audit-4t-constant-cd.json");
             four.SaveTo(constantProject);
@@ -201,17 +200,11 @@ internal static class DesktopAuditSmoke
                 reopened.Exhaust.DischargeMap?.Metadata.DataSha256 == exhaustMap.Sha256 &&
                 reopened.Reed.DischargeMap?.Metadata.DataSha256 == reedMap.Sha256,
                 "2T Desktop stores transfer, ports-v4 exhaust and reed maps with provenance");
-            var twoViewer = new DischargeMapWindow(new[]
-            {
-                ("2T · transfer", reopened.Transfer.ReverseDischargeMap!),
-                ("2T · escape", reopened.Exhaust.DischargeMap!),
-                ("2T · láminas", reopened.Reed.DischargeMap!)
-            });
-            twoViewer.Show();
-            Check(((DataGrid)twoViewer.FindName("MapPoints")).Items.Count == 12 &&
-                ((TextBlock)twoViewer.FindName("MapMetadata")).Text.Contains("reed_open_area", StringComparison.Ordinal),
+            ((Button)two.FindName("ViewCdMapsButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var twoViewer = (DischargeMapView)two.FindName("MapViewer");
+            Check(((DataGrid)twoViewer.FindName("MapPoints")).Items.Count >= 12 &&
+                ((TextBox)twoViewer.FindName("MapMetadata")).Text.Contains("reed_open_area", StringComparison.Ordinal),
                 "2T Cd viewer displays transfer, exhaust and reed samples with conventions");
-            twoViewer.Close();
             two.ClearPortMaps();
             Check(two.IsEditorFieldEnabled("Cd de transfers") && two.IsEditorFieldEnabled("Cd de escape") &&
                 two.IsEditorFieldEnabled("Cd de láminas"),

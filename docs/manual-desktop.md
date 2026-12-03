@@ -1,5 +1,23 @@
 # Manual de Dino2 Desktop
 
+## Espacio de trabajo
+
+El panel lateral abre Motor 4T, Motor 2T, Multicilíndrico 4T, Multicilíndrico 2T, Otto ideal y Calibración. Cada documento conserva sus entradas, resultados y pestaña al cambiar de sección. El punto junto al nombre indica cambios sin guardar. En tamaños compactos, el texto se recoge y cada ícono conserva su nombre accesible.
+
+La barra del documento reúne los archivos y las acciones de cálculo. Los editores y el área de análisis se pueden ampliar con el separador. Los gráficos científicos admiten inspección con el cursor, zoom, desplazamiento, ajuste de vista y exportación PNG. Los avisos del modelo y los resultados incompletos permanecen junto a sus datos.
+
+En **Mapas Cd**, consultá puntos, dominio, clase de datos, procedencia y la covarianza nodal disponible en el archivo. La edición de transferencias por cara conserva los contratos del motor activo. Al abrir una configuración histórica, consultá su aviso antes de comparar resultados.
+
+### Campañas de calibración
+
+1. Abrí **Calibración** en el panel lateral. **Abrir campaña física** conserva la ruta y clase de datos declaradas y resuelve la configuración con el adaptador de etapa 16. **Abrir campaña JSON** carga un problema de ajuste algebraico.
+2. Seleccioná **Ajustar** y el destino del diagnóstico. El avance muestra evaluaciones y objetivo. **Cancelar** conserva el checkpoint confirmado de una campaña física. Para reanudarla, abrí la misma campaña y utilizá **Continuar desde checkpoint**.
+3. Consultá **Parámetros**, **Residuos y covarianza** y **Nodos Cd**. El detalle conserva soporte, direcciones débiles, sensibilidad, rechazos y procedencia. Los intervalos vacíos permanecen vacíos. La resolución numérica de Cd se muestra en la tabla y en el diagnóstico exportado.
+4. Seleccioná un parámetro libre y ejecutá **Perfil del parámetro**. La vista incluye el gráfico de ΔJ, umbral, puntos y contabilidad. **Refinar malla y periodicidad** muestra desviaciones absolutas, diferenciales Cd y estados por control. Al auditar un ajuste compatible, el resultado actualizado queda disponible para exportación.
+5. **Bancos y mapas** agrupa la acústica digitizada, la identificación térmica, el ajuste Cd y su instalación en un proyecto 2T. Cada banco conserva su clase y alcance.
+
+`NumericallyUnresolved`, `NotApplicable` y `ObservableUnavailable` se conservan en los diagnósticos. El resultado de simulación, el ajuste sintético y la evidencia experimental mantienen sus clases de origen.
+
 ## Proyectos de etapa 12
 
 Abrí `4t-physical-stage12.json` para el escape corto de 0,25 m o `2t-physical-stage12.json` para el monocilíndrico de 125 cm³. Los archivos `multi-4t-physical-stage12.json` y `multi-2t-physical-stage12.json` se abren desde su ventana multicilíndrica. Son ejemplos sintéticos con extremos de presión y acoplamiento `ports-v1`.
@@ -22,7 +40,7 @@ Los resultados se interpretan dentro del [dominio verificado de la etapa 11](eta
 
 ## Inicio y proyectos
 
-Extraé el contenido completo del portable y ejecutá **Dino2.Desktop.exe**. La ventana inicial es **Motor 4T** y carga un ejemplo sintético. **Motor 2T** y **Otto de referencia** abren sus espacios de trabajo. Desde 2T, **Volver a 4T** conserva el proyecto, las curvas y el estudio de la sesión. Para continuar en otro momento, guardá los archivos antes de cerrar Dino2. La aplicación inicia con el ejemplo y cada proyecto guardado se recupera con **Abrir**.
+Extraé el contenido completo del portable y ejecutá **Dino2.Desktop.exe**. El documento inicial es **Motor 4T** y carga un ejemplo sintético. Para cambiar de motor durante la sesión, usá el panel lateral. Para continuar en otra sesión, guardá los proyectos y estudios antes de cerrar Dino2 y recuperalos con **Abrir** en el documento correspondiente.
 
 1. **4T.** Elegí **Ejemplo** para iniciar un proyecto o **Abrir…** para usar uno de **examples**. Elegí el modelo físico. El formulario habilita los parámetros pertinentes. Las cifras de **Evidencia** pueden registrarse junto a procedencia y dominio de identificación. Esa declaración depende del respaldo aportado por el usuario.
 2. **2T.** Elegí **Motor 2T** y **Ejemplo 2T** o **Abrir proyecto 2T…**. El selector izquierdo organiza motor y RPM, combustión y pérdidas, cárter y admisión, lumbreras y transfers, escape de expansión y resolución numérica. El resumen muestra cilindrada y relaciones de compresión geométrica, atrapada y primaria.

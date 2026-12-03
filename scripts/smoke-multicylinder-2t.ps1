@@ -11,6 +11,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 . (Join-Path $PSScriptRoot 'native-file-dialog.ps1')
+. (Join-Path $PSScriptRoot 'desktop-shell-automation.ps1')
 $exe = (Resolve-Path -LiteralPath $Application).Path
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 $output = (Resolve-Path -LiteralPath $Destination).Path
@@ -101,15 +102,20 @@ $case | ConvertTo-Json -Depth 35 | Set-Content -LiteralPath $fixture -Encoding u
 try {
     $main = Wait-For { $process.Refresh(); if ($process.MainWindowHandle -ne 0) { $process.MainWindowHandle } } 'inicio 4T'
     $root = $type::FromHandle($main)
-    Click 'MultiTwoStrokeButton'
-    $root = Wait-For {
-        foreach ($thread in $process.Threads) {
-            foreach ($handle in [DialogWindows]::Find([uint32]$thread.Id, 'HwndWrapper')) {
-                $candidate = $type::FromHandle($handle)
-                if ($null -ne $candidate -and $candidate.Current.Name -like 'Dino2*Multicilíndrico 2T') { return $candidate }
+    if ($null -ne ($root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'EngineNav')))) {
+        Select-DinoDocument $root 'Multicilíndrico 2T'
+    } else {
+        Click 'MultiTwoStrokeButton'
+        $root = Wait-For {
+            foreach ($thread in $process.Threads) {
+                foreach ($handle in [DialogWindows]::Find([uint32]$thread.Id, 'HwndWrapper')) {
+                    $candidate = $type::FromHandle($handle)
+                    if ($null -ne $candidate -and $candidate.Current.Name -like 'Dino2*Multicilíndrico 2T') { return $candidate }
+                }
             }
-        }
-    } 'ventana multicilíndrica 2T'
+        } 'ventana multicilíndrica 2T'
+    }
     if ($RadiatingProject) {
         $radiatingCurve = Join-Path $output 'radiating-curve.csv'
         $radiatingTrace = Join-Path $output 'radiating-trace.csv'

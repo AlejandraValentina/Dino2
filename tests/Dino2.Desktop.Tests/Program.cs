@@ -113,6 +113,8 @@ internal static class Program
                 await MultiDesktopSmoke.Run(output);
                 await MultiTwoStrokeSmoke.Run(output);
                 await CalibrationSmoke.Run(output);
+                await ShellSmoke.Run(output);
+                UiPolishSmoke.Run();
                 Console.WriteLine("Desktop smoke checks passed; images in " + output);
                 exit = 0;
             }

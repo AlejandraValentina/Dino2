@@ -14,7 +14,7 @@ using Microsoft.Win32;
 
 namespace Dino2.Desktop;
 
-public partial class TwoStrokeWindow : Window
+public partial class TwoStrokeWindow : EngineDocument
 {
     private TwoStrokeConfiguration template = TwoStrokeConfiguration.RecoveryExample;
     private TwoStrokeConfiguration? original;
@@ -35,16 +35,21 @@ public partial class TwoStrokeWindow : Window
     {
         InitializeComponent();
         DesktopLayout.Fit(this);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.F5, System.Windows.Input.ModifierKeys.None, CalculateButton);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.O, System.Windows.Input.ModifierKeys.Control, OpenTwoStroke);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control, SaveTwoStroke);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Control, ExportButton);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, CancelButton);
         DesktopLayout.FormatGrid(ResultGrid);
         DesktopLayout.FormatGrid(ComparisonGrid);
         BuildEditor();
         Populate(template);
         studies = new(this);
         StudyHost.Content = studies;
-        Closing += (_, e) => e.Cancel = !CanCloseFromOwner();
+        Closing += (_, e) => e.Cancel = !CanCloseDocument();
     }
 
-    internal bool CanCloseFromOwner()
+    internal override bool CanCloseDocument()
     {
         if (operation is not null)
         {
@@ -56,7 +61,7 @@ public partial class TwoStrokeWindow : Window
     }
 
     private bool CanDiscard() => !dirty ||
-        MessageBox.Show(this, "¿Descartar los cambios del proyecto 2T?", "Dino2", MessageBoxButton.YesNo,
+        MessageBox.Show(DialogOwner, "¿Descartar los cambios del proyecto 2T?", "Dino2", MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     internal bool IsEditorFieldEnabled(string label) => inputs.Single(item => item.Key.Label == label).Value.IsEnabled;
@@ -174,7 +179,7 @@ public partial class TwoStrokeWindow : Window
         try
         {
             var configuration = CurrentConfiguration();
-            var editor = new TransferFaceEditorWindow(configuration) { Owner = this };
+            var editor = new TransferFaceEditorWindow(configuration) { Owner = DialogOwner };
             if (editor.ShowDialog() != true || editor.Result is not { } transfers) return;
             template = configuration with { IndependentTransfers = transfers };
             Populate(template);
@@ -207,29 +212,16 @@ public partial class TwoStrokeWindow : Window
     private void ImportTransferMap_Click(object sender, RoutedEventArgs e) => ImportPortMap(true);
     private void ImportExhaustMap_Click(object sender, RoutedEventArgs e) => ImportPortMap(false);
     private void ImportReedMap_Click(object sender, RoutedEventArgs e) => ImportReedMap();
-    private void ViewMaps_Click(object sender, RoutedEventArgs e) => ViewDischargeMaps();
-
-    internal void ViewDischargeMaps()
+    private void ViewMaps_Click(object sender, RoutedEventArgs e)
     {
-        var config = CurrentConfiguration();
-        var maps = new List<(string Component, DischargeMap Map)>();
-        if (config.Transfer.DischargeMap is { } transfer) maps.Add(("2T · transfer agregado", transfer));
-        if (config.Transfer.ReverseDischargeMap is { } transferReverse) maps.Add(("2T · transfer inverso", transferReverse));
-        if (config.Exhaust.DischargeMap is { } exhaust) maps.Add(("2T · escape 1D", exhaust));
-        if (config.Exhaust.ReverseDischargeMap is { } exhaustReverse) maps.Add(("2T · escape inverso", exhaustReverse));
-        if (config.Reed.DischargeMap is { } reed) maps.Add(("2T · láminas", reed));
-        if (config.Reed.ReverseDischargeMap is { } reedReverse) maps.Add(("2T · láminas inverso", reedReverse));
-        if (config.IndependentTransfers is { } topology)
-            for (int i = 0; i < topology.Paths.Count; i++)
-            {
-                var path = topology.Paths[i];
-                if (path.CrankcaseFace?.PortsV4DischargeMap is { } caseForward) maps.Add(($"2T · transfer {i + 1} cara cárter", caseForward));
-                if (path.CrankcaseFace?.PortsV4ReverseDischargeMap is { } caseReverse) maps.Add(($"2T · transfer {i + 1} cárter inverso", caseReverse));
-                if (path.CylinderFace?.PortsV4DischargeMap is { } cylinderForward) maps.Add(($"2T · transfer {i + 1} cara cilindro", cylinderForward));
-                if (path.CylinderFace?.PortsV4ReverseDischargeMap is { } cylinderReverse) maps.Add(($"2T · transfer {i + 1} cilindro inverso", cylinderReverse));
-            }
-        if (maps.Count == 0) { ShowStatus("No hay mapas Cd cargados."); return; }
-        new DischargeMapWindow(maps) { Owner = this }.ShowDialog();
+        MapViewer.ShowMaps(DischargeMapView.TwoStrokeMaps(template));
+        Analysis.SelectedItem = MapTab;
+    }
+
+    private void MapViewer_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource == MapViewer)
+            MapViewer.ShowMaps(DischargeMapView.TwoStrokeMaps(template));
     }
 
     private void ImportReedMap()
@@ -372,13 +364,6 @@ public partial class TwoStrokeWindow : Window
         dirty = true;
         Render();
         ShowStatus(TwoStrokeFiles.IsScientificallyCurrent(curve) ? "Curva original A conservada." : "Referencia A histórica conservada para inspección. Recalculá A antes de comparar.");
-    }
-
-    private void Return_Click(object sender, RoutedEventArgs e)
-    {
-        if (Owner is null) { Close(); return; }
-        Hide();
-        Owner.Activate();
     }
 
     private void RemoveOriginal_Click(object sender, RoutedEventArgs e)
@@ -589,7 +574,7 @@ public partial class TwoStrokeWindow : Window
         FileDialog dialog = save ? new SaveFileDialog() : new OpenFileDialog();
         dialog.Filter = filter;
         if (save) dialog.FileName = name;
-        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        return dialog.ShowDialog(DialogOwner) == true ? dialog.FileName : null;
     }
 
     private void Render()

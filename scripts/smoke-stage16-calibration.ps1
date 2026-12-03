@@ -10,6 +10,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 . (Join-Path $PSScriptRoot 'native-file-dialog.ps1')
+. (Join-Path $PSScriptRoot 'desktop-shell-automation.ps1')
 $app = (Resolve-Path -LiteralPath $Application).Path
 $fit = (Resolve-Path -LiteralPath $CdFit).Path
 $examples = Join-Path (Split-Path -Parent $app) 'examples'
@@ -92,10 +93,16 @@ try {
     $main = Wait-For {
         if ($process.MainWindowHandle -ne 0) { $element::FromHandle($process.MainWindowHandle) }
     } 'main window'
-    Invoke-Control $main 'OttoReferenceButton' -ById
-    $otto = Window 'Dino2'
-    Invoke-Control $otto 'Calibración…'
-    $calibration = Window 'Dino2 · Calibración experimental'
+    $hosted = $null -ne (Find-Control $main 'EngineNav' -ById)
+    if ($hosted) {
+        Select-DinoDocument $main 'Calibración'
+        $calibration = $main
+    } else {
+        Invoke-Control $main 'OttoReferenceButton' -ById
+        $otto = Window 'Dino2'
+        Invoke-Control $otto 'Calibración…'
+        $calibration = Window 'Dino2 · Calibración experimental'
+    }
     Invoke-Control $calibration 'Abrir campaña física…'
     Pick-File (Join-Path $examples 'physical-4t-friction-campaign.json')
     Invoke-Control $calibration 'RunButton' -ById
@@ -126,6 +133,7 @@ try {
     'PASS Desktop refinement executed the solver and wrote the error budget.'
 
     if ($VerifyPhysicalProfile) {
+        if ($hosted) { Select-DinoTab $calibration 'Parámetros' }
         $grid = Find-Control $calibration 'Parameters' -ById
         $rowType = [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::DataItem)
@@ -145,6 +153,7 @@ try {
         'PASS Desktop exported nine physical profile points and the per-point solver counts.'
     }
 
+    if ($hosted) { Select-DinoTab $calibration 'Bancos y mapas' }
     Invoke-Control $calibration 'Instalar ajuste Cd en proyecto 2T…'
     Pick-File $fit
     Pick-File (Join-Path $examples '2t-125cc.json')
@@ -171,13 +180,20 @@ try {
         } 'physical Cd fit' 180
         Invoke-Control $calibration 'Incertidumbre de nodos Cd…'
         $fitDocument = Get-Content -LiteralPath $cdResult -Raw | ConvertFrom-Json
-        $nodeWindow = Window "Nodos Cd · $($fitDocument.numericalIdentificationStatus)"
         $nodeType = [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::DataItem)
-        $node = $nodeWindow.FindFirst($tree, $nodeType)
+        if ($hosted) {
+            $nodeGrid = Wait-For { Find-Control $calibration 'NodeRows' -ById } 'tabla nodal en el documento'
+            $node = Wait-For { $nodeGrid.FindFirst($tree, $nodeType) } 'nodo Cd visible'
+            $summary = Find-Control $calibration 'NodeSummary' -ById
+            if ($summary.Current.Name -notlike "*$($fitDocument.numericalIdentificationStatus)*") { throw 'Missing numerical assessment on the nodal page.' }
+        } else {
+            $nodeWindow = Window "Nodos Cd · $($fitDocument.numericalIdentificationStatus)"
+            $node = $nodeWindow.FindFirst($tree, $nodeType)
+            $nodeWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        }
         if ($null -eq $node -or $fitDocument.calibratedMapNodes.Count -lt 1) { throw 'Desktop Cd node audit is empty.' }
-        'PASS Desktop inspected Cd node uncertainty, with the numerical assessment displayed on the window.'
-        $nodeWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        'PASS Desktop inspected Cd node uncertainty and the numerical assessment.'
     }
 }
 finally {

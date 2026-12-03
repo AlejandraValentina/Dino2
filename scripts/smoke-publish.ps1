@@ -5,6 +5,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 . (Join-Path $PSScriptRoot 'native-file-dialog.ps1')
+. (Join-Path $PSScriptRoot 'desktop-shell-automation.ps1')
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $applicationPath = if ([System.IO.Path]::IsPathRooted($Application)) { $Application }
     else { [System.IO.Path]::GetFullPath((Join-Path $repoRoot $Application)) }
@@ -37,45 +38,52 @@ try {
     $modelStatus=(Find-Control 'Status').Current.Name
     if(!$modelStatus.Contains('four-stroke-isooctane-equilibrium-v3')) { throw "Published default thermochemical model missing: $modelStatus" }
     Write-Output "PASS published 4T app opens and calculates: $summary"
-    $reference = Find-Control 'OttoReferenceButton'
-    $reference.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $fourWindow = $root
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    $ottoWindow = $null
-    do {
-        Start-Sleep -Milliseconds 100
-        $applicationProcess.Refresh()
-        foreach ($thread in $applicationProcess.Threads) {
-            foreach ($handle in [DialogWindows]::Find([uint32]$thread.Id, 'HwndWrapper')) {
-                $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-                if ($null -ne $window -and $window.Current.Name -eq 'Dino2' -and !$window.Current.IsOffscreen) {
-                    $ottoWindow = $window
-                    break
+    $hosted = $null -ne (Find-Control 'EngineNav')
+    if ($hosted) {
+        Select-DinoDocument $root 'Otto ideal'
+        $ottoWindow = $root
+    } else {
+        $reference = Find-Control 'OttoReferenceButton'
+        $reference.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        $ottoWindow = $null
+        do {
+            Start-Sleep -Milliseconds 100
+            $applicationProcess.Refresh()
+            foreach ($thread in $applicationProcess.Threads) {
+                foreach ($handle in [DialogWindows]::Find([uint32]$thread.Id, 'HwndWrapper')) {
+                    $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+                    if ($null -ne $window -and $window.Current.Name -eq 'Dino2' -and !$window.Current.IsOffscreen) {
+                        $ottoWindow = $window
+                        break
+                    }
                 }
             }
-        }
-    } while ($null -eq $ottoWindow -and [DateTime]::UtcNow -lt $deadline)
-    if ($null -eq $ottoWindow) { throw 'Independent Otto reference did not open' }
+        } while ($null -eq $ottoWindow -and [DateTime]::UtcNow -lt $deadline)
+        if ($null -eq $ottoWindow) { throw 'Independent Otto reference did not open' }
+    }
     $root = $ottoWindow
     (Find-Control 'CalculateButton').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 200
     $ottoSummary = (Find-Control 'Summary').Current.Name
     if (!$ottoSummary.Contains('249.875')) { throw "Published Otto reference failed: $ottoSummary" }
     Write-Output "PASS independent Otto reference: $ottoSummary"
-    $ottoWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    if ($hosted) { Select-DinoDocument $root 'Motor 4T' }
+    else { $ottoWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
     $runtimePath = ($applicationProcess.Modules | Where-Object ModuleName -eq 'coreclr.dll' | Select-Object -First 1).FileName
     if (!$runtimePath.StartsWith((Split-Path -Parent $applicationPath), [StringComparison]::OrdinalIgnoreCase)) {
         throw "Runtime was not loaded from the distribution: $runtimePath"
     }
     Write-Output "PASS bundled runtime: $runtimePath"
     $root = $fourWindow
-    $models = Find-Control 'PhysicsModel'
+    $models = Find-Control $(if ($hosted) { 'ModelFamily' } else { 'PhysicsModel' })
     $dropdown = $models.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     $dropdown.Expand()
     $ductModel = $models.FindAll([System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.Condition]::TrueCondition) |
         Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
-            $_.Current.Name.Contains('MUSCL') -and $_.Current.Name.EndsWith('Wiebe prescrita') } | Select-Object -First 1
+            $_.Current.Name.Contains('MUSCL') -and ($hosted -or $_.Current.Name.EndsWith('Wiebe prescrita')) } | Select-Object -First 1
     if ($null -eq $ductModel) { throw 'Published v4 model not found' }
     $ductModel.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $dropdown.Collapse()

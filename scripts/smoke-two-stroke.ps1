@@ -6,6 +6,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 . (Join-Path $PSScriptRoot 'native-file-dialog.ps1')
+. (Join-Path $PSScriptRoot 'desktop-shell-automation.ps1')
 $repo = Split-Path -Parent $PSScriptRoot
 $exe = if ([IO.Path]::IsPathRooted($Application)) { $Application } else { Join-Path $repo $Application }
 $output = Join-Path $repo ('artifacts/stage6-native/' + [Guid]::NewGuid().ToString('N'))
@@ -97,17 +98,22 @@ try {
         if ($process.MainWindowHandle -ne 0) { $process.MainWindowHandle }
     } '4T main window'
     $root = $elementType::FromHandle($main)
-    Click 'TwoStrokeButton'
-    $root = Wait-For {
-        $process.Refresh()
-        if ($process.HasExited) { throw 'Portable exited after selecting 2T.' }
-        foreach ($thread in $process.Threads) {
-            foreach ($window in [DialogWindows]::Find([uint32]$thread.Id, 'HwndWrapper')) {
-                $candidate = $elementType::FromHandle($window)
-                if ($null -ne $candidate -and $candidate.Current.Name -like 'Dino2*2T') { return $candidate }
+    if ($null -ne ($root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'EngineNav')))) {
+        Select-DinoDocument $root 'Motor 2T'
+    } else {
+        Click 'TwoStrokeButton'
+        $root = Wait-For {
+            $process.Refresh()
+            if ($process.HasExited) { throw 'Portable exited after selecting 2T.' }
+            foreach ($thread in $process.Threads) {
+                foreach ($window in [DialogWindows]::Find([uint32]$thread.Id, 'HwndWrapper')) {
+                    $candidate = $elementType::FromHandle($window)
+                    if ($null -ne $candidate -and $candidate.Current.Name -like 'Dino2*2T') { return $candidate }
+                }
             }
-        }
-    } '2T window'
+        } '2T window'
+    }
     Edit 'RPM inicio' '5000'
     Edit 'RPM fin' '5000'
     Click 'CalculateButton'

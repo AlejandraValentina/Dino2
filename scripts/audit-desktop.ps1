@@ -8,6 +8,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Drawing
+. (Join-Path $PSScriptRoot 'desktop-shell-automation.ps1')
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -106,8 +107,14 @@ try {
     Start-Sleep -Milliseconds 250
     Capture $main '4t-compacto'
 
-    Click $main 'TwoStrokeButton'
-    $two = Until {WindowByTitle 'Dino2 · Simulación 2T'} 'Ventana 2T'
+    $hosted = $null -ne (Lookup $main 'EngineNav')
+    if ($hosted) {
+        Select-DinoDocument $main 'Motor 2T'
+        $two = $main
+    } else {
+        Click $main 'TwoStrokeButton'
+        $two = Until {WindowByTitle 'Dino2 · Simulación 2T'} 'Ventana 2T'
+    }
     $timer.Restart()
     Click $two 'CalculateButton'
     $null = Until {if ((Lookup $two 'Status').Current.Name -match '^Curva 2T') {1}} 'Curva 2T' 80
@@ -123,7 +130,13 @@ try {
     Start-Sleep -Milliseconds 300
     Capture $two '2t-ciclo'
 
-    if ($Consolidated) {
+    if ($hosted) {
+        Select-DinoDocument $main 'Motor 4T'
+        $null = Until {if ((Lookup $main 'Status').Current.Name -match '^\d+(?:/\d+)? RPM') {1}} '4T conservado'
+        Select-DinoDocument $main 'Motor 2T'
+        $null = Until {if ((Lookup $two 'Status').Current.Name -match '^Curva 2T') {1}} '2T conservado'
+        'PASS 4T/2T navigation retains calculated work'
+    } elseif ($Consolidated) {
         Click $two 'BackToFourStroke'
         $null = Until {if ($two.Current.IsOffscreen) {1}} '2T oculto'
         Click $main 'TwoStrokeButton'
@@ -131,11 +144,28 @@ try {
         if ((Lookup $two 'Status').Current.Name -notmatch '^Curva 2T') {throw 'Se perdió el resultado al cambiar de familia.'}
         'PASS 4T/2T navigation retains calculated work'
     }
-    Click $main 'OttoReferenceButton'
-    $otto = Until {WindowByTitle 'Dino2'} 'Otto'
+    if ($hosted) {
+        Select-DinoDocument $main 'Otto ideal'
+        $otto = $main
+    } else {
+        Click $main 'OttoReferenceButton'
+        $otto = Until {WindowByTitle 'Dino2'} 'Otto'
+    }
     Click $otto 'CalculateButton'
     $null = Until {if ((Lookup $otto 'Status').Current.Name -match 'regímenes calculados') {1}} 'Ciclo Otto'
     Capture $otto 'otto-curvas'
+    if ($hosted) {
+        [void][DinoAuditWindow]::SetWindowPos($windowHandle,[IntPtr]::Zero,0,0,1440,850,0x14)
+        foreach ($document in @(
+            @{Name='Multicilíndrico 4T'; Id='MultiCalculate'; Shot='multi-4t'},
+            @{Name='Multicilíndrico 2T'; Id='M2Run'; Shot='multi-2t'},
+            @{Name='Calibración'; Id='CalibrationPages'; Shot='calibracion'}
+        )) {
+            Select-DinoDocument $main $document.Name
+            $null = Until { Lookup $main $document.Id } $document.Name
+            Capture $main $document.Shot
+        }
+    }
 }
 finally {
     $process.Refresh()
