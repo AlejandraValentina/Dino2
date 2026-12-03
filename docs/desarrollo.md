@@ -12,6 +12,10 @@
 
 La solución es **Dino2.slnx**. 4T y 2T comparten propiedades de especies, mecanismos numéricos de conductos y objetivos de estudios. Conservan configuraciones, ecuaciones de ciclo y documentos propios. Otto es independiente. La referencia describe los identificadores que se han consolidado. [Referencia científica](referencia-cientifica.md).
 
+## Rama oficial
+
+La rama oficial de desarrollo es **`main`**. Su referencia consolidada de etapa 16 es `7b0ad24` (tag anotado `dino2-stage16-desktop-integrated-7b0ad24`). La integración se hizo por fast-forward desde `stage16/desktop-integration`; no se reescribió el historial. Las etapas 17 y 18 no se han iniciado. Consulta el [informe de consolidación](consolidacion-etapa16-main.md) antes de publicar cambios o actualizar referencias remotas.
+
 ## Versionado y campos
 
 - El modelo 4T se identifica por el conjunto de opciones que determina el operador físico. El esquema 1D distingue primer orden y MUSCL.
@@ -26,15 +30,16 @@ dotnet build Dino2.slnx -c Release
 .\scripts\verify.ps1
 # Para un entorno sin sesión gráfica:
 .\scripts\verify.ps1 -SkipDesktop
+.\scripts\verify-stage16.ps1
 ~~~
 
 **verify.ps1** ejecuta los proyectos de pruebas de consola y los recorridos WPF. Un **dotnet test** por sí solo no ejecuta esas comprobaciones. Para publicar y validar en Windows:
 
 ~~~powershell
-.\scripts\publish.ps1 -Destination artifacts/stage8-win-x64 -Archive artifacts/Dino2-stage8-win-x64.zip
-.\scripts\smoke-publish.ps1 -Application artifacts/stage8-win-x64/Dino2.Desktop.exe
-.\scripts\smoke-studies.ps1 -Application artifacts/stage8-win-x64/Dino2.Desktop.exe
-.\scripts\smoke-two-stroke.ps1 -Application artifacts/stage8-win-x64/Dino2.Desktop.exe -VerifyResolution -VerifyDomain -AuditFiles
+.\scripts\publish.ps1 -Destination artifacts/stage16-consolidated-win-x64 -Archive artifacts/Dino2-stage16-consolidated-win-x64.zip
+.\scripts\smoke-publish.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe
+.\scripts\smoke-studies.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe
+.\scripts\smoke-two-stroke.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe -VerifyResolution -VerifyDomain -AuditFiles
 .\scripts\audit-desktop.ps1 -Application artifacts/stage8-win-x64/Dino2.Desktop.exe -Destination artifacts/stage8/screens -Consolidated
 ~~~
 
