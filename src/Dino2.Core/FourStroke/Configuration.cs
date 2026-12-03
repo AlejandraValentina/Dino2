@@ -92,15 +92,20 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
         // Literature transfer, NOT calibrated to this synthetic cylinder. See model documentation.
         new(50000, .006, 9000, 45), new(1000, 6000, 500), SolverSettings.Default);
 
+    public static void ValidateGeometry(CylinderGeometry geometry)
+    {
+        Range(geometry.BoreM, .02, .2, "Diámetro [m]");
+        Range(geometry.StrokeM, .02, .2, "Carrera [m]");
+        Range(geometry.RodLengthM, geometry.StrokeM * .75, .5, "Longitud de biela [m]");
+        Range(geometry.CompressionRatio, 4, 16, "Compresión");
+    }
+
     public void Validate(bool operatingPoints = true)
     {
         if (Geometry is null || Intake is null || Exhaust is null || IntakeValve is null || ExhaustValve is null ||
             Combustion is null || Thermal is null || Friction is null || Speeds is null || Solver is null)
             throw new ArgumentException("La configuración 4T contiene una sección nula.");
-        Range(Geometry.BoreM, .02, .2, "Diámetro [m]");
-        Range(Geometry.StrokeM, .02, .2, "Carrera [m]");
-        Range(Geometry.RodLengthM, Geometry.StrokeM * .75, .5, "Longitud de biela [m]");
-        Range(Geometry.CompressionRatio, 4, 16, "Compresión");
+        ValidateGeometry(Geometry);
         foreach (var reservoir in new[] { Intake, Exhaust })
         {
             Range(reservoir.PressurePa, 20000, 300000, "Presión absoluta de depósito [Pa]");

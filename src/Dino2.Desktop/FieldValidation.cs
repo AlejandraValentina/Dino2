@@ -28,10 +28,13 @@ public static class FieldValidation
     /// <summary>Criterio de las ventanas 4T y Otto: punto o coma decimal, cultura invariante.</summary>
     internal static string? Invariant(string text, bool integer = false)
     {
-        if (!double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
-            !double.IsFinite(value)) return NotANumber;
+        if (!TryParseInvariant(text, out double value)) return NotANumber;
         return integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue) ? NotAnInteger : null;
     }
+
+    internal static bool TryParseInvariant(string text, out double value) =>
+        double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+        double.IsFinite(value);
 
     /// <summary>Criterio de los editores 2T: cultura actual, invariante o coma convertida.</summary>
     internal static string? Flexible(string text)

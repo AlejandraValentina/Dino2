@@ -88,7 +88,7 @@
       </Grid>
     </Border>
     <Grid Margin="10,8,10,10">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="300" MinWidth="230"/><ColumnDefinition Width="8"/><ColumnDefinition MinWidth="380"/></Grid.ColumnDefinitions>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="350" MinWidth="330"/><ColumnDefinition Width="8"/><ColumnDefinition MinWidth="380"/></Grid.ColumnDefinitions>
       <TabControl x:Name="ParameterTabs" TabStripPlacement="Left" Style="{StaticResource ScrollableSideTabs}"/>
       <GridSplitter Grid.Column="1" ToolTip="Arrastrar para redimensionar"/>
       <TabControl x:Name="AnalysisTabs" Grid.Column="2">

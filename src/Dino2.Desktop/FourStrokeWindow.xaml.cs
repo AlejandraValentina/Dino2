@@ -18,6 +18,7 @@ namespace Dino2.Desktop;
 public partial class FourStrokeWindow : EngineDocument
 {
     private readonly Dictionary<string, TextBox> fields = [];
+    private readonly GeometryReference geometryReference;
     private FourStrokeConfiguration? original;
     private FourStrokeConfiguration editorTemplate = ThermochemicalOptions.EquilibriumExample;
     private EvidenceEditor evidenceEditor = null!;
@@ -143,14 +144,17 @@ public partial class FourStrokeWindow : EngineDocument
         RefreshReferenceButton();
         DesktopLayout.FormatGrid(ResultGrid);
         DesktopLayout.FormatGrid(ComparisonGrid);
+        geometryReference = new GeometryReference { Name = "GeometryReference" };
+        RegisterName(geometryReference.Name, geometryReference);
         foreach (var group in EngineParameter.All.GroupBy(p => p.Group))
         {
+            bool isGeometry = group.Key == "Geometría";
             var panel = new StackPanel { Margin = new Thickness(10) };
             foreach (var parameter in group)
             {
                 var input = new TextBox { Name = "Field_" + parameter.Key };
                 var label = new Label { Content = new TextBlock { Text = parameter.Label, TextWrapping = TextWrapping.Wrap }, Target = input,
-                    Padding = new Thickness(0, 10, 0, 4) };
+                    Padding = isGeometry ? new Thickness(0, 5, 0, 3) : new Thickness(0, 10, 0, 4) };
                 RegisterName("Label_"+parameter.Key,label);
                 RegisterName(input.Name, input);
                 System.Windows.Automation.AutomationProperties.SetName(input, parameter.Label);
@@ -159,6 +163,7 @@ public partial class FourStrokeWindow : EngineDocument
                 input.TextChanged += (_, _) =>
                 {
                     if (populating) return;
+                    if (isGeometry) RefreshGeometryReference();
                     evidenceEditor.InvalidateCalibration(parameter.Group);
                     dirty = true; CurrentResult = null;
                     Title = "Dino2 · configuración modificada *";
@@ -167,8 +172,10 @@ public partial class FourStrokeWindow : EngineDocument
                 };
             }
             ParameterTabs.Items.Add(new TabItem { Header = group.Key, Content = new ScrollViewer
-                { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } });
+                { Content = isGeometry ? LayoutGeometry(panel) : panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } });
         }
+        geometryReference.ConnectFields(fields["Bore"], fields["Stroke"], fields["Rod"], fields["Compression"]);
         evidenceEditor = new EvidenceEditor(() =>
         {
             if(populating)return;
@@ -177,6 +184,60 @@ public partial class FourStrokeWindow : EngineDocument
         ParameterTabs.Items.Add(evidenceEditor.Tab);
         Populate(ThermochemicalOptions.EquilibriumExample);
         Closing += (_, e) => e.Cancel = !CanCloseDocument();
+    }
+
+    private Grid LayoutGeometry(StackPanel editors)
+    {
+        const double referenceWidth = 230;
+        const double columnGap = 12;
+        const double minimumEditorWidth = 200;
+        var referenceColumn = new ColumnDefinition { Width = new GridLength(0) };
+        var layout = new Grid { Margin = editors.Margin };
+        editors.Margin = new Thickness(0);
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.ColumnDefinitions.Add(new ColumnDefinition());
+        layout.ColumnDefinitions.Add(referenceColumn);
+        layout.Children.Add(editors);
+        layout.Children.Add(geometryReference);
+        geometryReference.MaxWidth = referenceWidth;
+        Grid.SetRow(geometryReference, 1);
+        geometryReference.Margin = new Thickness(0, 10, 0, 0);
+        layout.SizeChanged += (_, e) =>
+        {
+            bool sideBySide = e.NewSize.Width >= minimumEditorWidth + columnGap + referenceWidth;
+            int column = sideBySide ? 1 : 0;
+            if (Grid.GetColumn(geometryReference) == column) return;
+            referenceColumn.Width = new GridLength(sideBySide ? referenceWidth + columnGap : 0);
+            Grid.SetColumn(geometryReference, column);
+            Grid.SetRow(geometryReference, sideBySide ? 0 : 1);
+            geometryReference.Margin = sideBySide ? new Thickness(columnGap, 0, 0, 0) : new Thickness(0, 10, 0, 0);
+            geometryReference.VerticalAlignment = VerticalAlignment.Top;
+        };
+        return layout;
+    }
+
+    private void RefreshGeometryReference()
+    {
+        if (!FieldValidation.TryParseInvariant(fields["Bore"].Text, out double bore) ||
+            !FieldValidation.TryParseInvariant(fields["Stroke"].Text, out double stroke) ||
+            !FieldValidation.TryParseInvariant(fields["Rod"].Text, out double rod) ||
+            !FieldValidation.TryParseInvariant(fields["Compression"].Text, out double compression))
+        {
+            geometryReference.ShowDerived(null, "Complete los cuatro parámetros de geometría con valores numéricos.");
+            return;
+        }
+
+        var geometry = new CylinderGeometry(bore / 1000, stroke / 1000, rod / 1000, compression);
+        try
+        {
+            FourStrokeConfiguration.ValidateGeometry(geometry);
+            geometryReference.ShowDerived(geometry, null);
+        }
+        catch (ArgumentException ex)
+        {
+            geometryReference.ShowDerived(null, ex.Message);
+        }
     }
 
     internal override bool CanCloseDocument()
@@ -227,6 +288,7 @@ public partial class FourStrokeWindow : EngineDocument
         ValveProfileInfo.Text = $"Admisión: {Profile(configuration.IntakeValve)}. Escape: {Profile(configuration.ExhaustValve)}. " +
             "Cd sigue siendo constante; los perfiles importados no implican calibración experimental.";
         populating = false;
+        RefreshGeometryReference();
         CurrentResult = null;
         RenderResults();
     }
@@ -243,8 +305,7 @@ public partial class FourStrokeWindow : EngineDocument
                 (parameter.Key == "LocalTolerance" && config.Ducts is not null) ||
                 (parameter.Key == "DurationDeg" && config.Thermochemistry?.BurnLaw == BurnLaw.ConditionScaledWiebe) ||
                 (parameter.Key == "Lhv" && config.Thermochemistry is not null)) continue;
-            if (!double.TryParse(input.Text.Trim().Replace(',', '.'), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value))
+            if (!FieldValidation.TryParseInvariant(input.Text, out double value))
                 throw new ArgumentException("Número inválido en " + parameter.Label);
             if (parameter.Integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue))
                 throw new ArgumentException("Se requiere un entero en " + parameter.Label);

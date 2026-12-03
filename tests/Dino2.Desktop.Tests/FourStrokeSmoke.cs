@@ -1,8 +1,11 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Dino2.Desktop;
 using Dino2.Storage;
 using Dino2.Core.GasDynamics;
@@ -51,11 +54,12 @@ internal static class FourStrokeSmoke
             count++; Console.WriteLine("PASS 4T UI " + message);
         }
         TextBox Field(string key) => (TextBox)window.FindName("Field_" + key);
-        void Capture(string file)
+        void Capture(string file, int dpi = 96)
         {
             window.UpdateLayout();
             var content = (FrameworkElement)window.Content;
-            var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth * dpi / 96),
+                (int)Math.Ceiling(content.ActualHeight * dpi / 96), dpi, dpi, PixelFormats.Pbgra32);
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {
@@ -66,6 +70,82 @@ internal static class FourStrokeSmoke
             var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using var stream = File.Create(Path.Combine(output, file)); encoder.Save(stream);
         }
+
+        async Task VerifyGeometry()
+        {
+            var tabs = (TabControl)window.FindName("ParameterTabs");
+            tabs.SelectedIndex = 0;
+            var scroll = (ScrollViewer)((TabItem)tabs.SelectedItem).Content;
+            var reference = (GeometryReference)window.FindName("GeometryReference");
+            var editorGrid = (Grid)scroll.Content;
+            var parameterColumn = ((Grid)tabs.Parent).ColumnDefinitions[0];
+            var initialWidth = parameterColumn.Width;
+            string Value(string name) => ((TextBlock)reference.FindName(name)).Text;
+            bool Active(string name) => ParameterReference.GetIsActive((DependencyObject)reference.FindName(name));
+            window.Activate();
+            Field("Bore").Focus();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert(reference.IsVisible && reference.ActualWidth > 160 && Active("BoreDimension"), "Geometry is visible and bore focus highlights its dimension");
+            Capture("4t-geometria-normal-96dpi.png");
+
+            foreach (var (targetName, fieldName, artworkName) in new[]
+            {
+                ("BoreTarget", "Bore", "BoreDimension"), ("StrokeTarget", "Stroke", "StrokeDimension"),
+                ("RodTarget", "Rod", "RodDimension"), ("ChamberTarget", "Compression", "Chamber"),
+                ("ChamberLabelTarget", "Compression", "ChamberDimension"), ("FormulaTarget", "Compression", "CompressionFormula")
+            })
+            {
+                var target = (Button)reference.FindName(targetName);
+                var peer = new ButtonAutomationPeer(target);
+                Field(fieldName == "Bore" ? "Stroke" : "Bore").Focus();
+                ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert(Field(fieldName).IsKeyboardFocused && Active(artworkName), targetName + " focuses its editor and highlights the artwork");
+            }
+            Assert(Active("Chamber") && Active("ChamberDimension") && Active("CompressionFormula") && !Active("BoreDimension"),
+                "Compression highlights the chamber and formula together");
+            Capture("4t-geometria-normal-144dpi.png", 144);
+
+            Field("Bore").Text = "80,0";
+            Field("Stroke").Text = "80";
+            Field("Rod").Text = "120";
+            Field("Compression").Text = "11";
+            Assert(Value("DisplacementValue") == "402.12 cm³" && Value("ClearanceValue") == "40.21 cm³" &&
+                Value("RodRatioValue") == "1.50" && window.CurrentResult is null,
+                "Geometry metrics update from decimal comma input without running the simulator");
+            foreach (string invalid in new[] { "", "-", "NaN", "1", "17" })
+            {
+                Field("Compression").Text = invalid;
+                Assert(Value("DisplacementValue") == "—" && Value("ClearanceValue") == "—" && Value("RodRatioValue") == "—",
+                    $"Geometry clears stale metrics for compression value [{invalid}]");
+            }
+            Field("Compression").Text = "11";
+            Assert(Value("ClearanceValue") == "40.21 cm³", "Metrics recover when the input is corrected");
+
+            parameterColumn.Width = new GridLength(590);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert(Grid.GetColumn(reference) == 1 && Grid.GetRow(reference) == 0 &&
+                editorGrid.ColumnDefinitions[0].ActualWidth >= 200, "Widening the parameter panel puts editors and diagram side by side");
+            Capture("4t-geometria-panel-ampliado-96dpi.png");
+            parameterColumn.Width = new GridLength(parameterColumn.MinWidth);
+            window.Width = 810; window.Height = 520;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert(Grid.GetColumn(reference) == 0 && Grid.GetRow(reference) == 1 && scroll.ScrollableHeight > 0 &&
+                ((TabControl)window.FindName("AnalysisTabs")).ActualWidth >= 380, "Compact panel stacks the diagram and preserves the results viewport");
+            scroll.ScrollToTop();
+            Capture("4t-geometria-compacta-edicion-144dpi.png", 144);
+            var compression = Field("Compression");
+            Assert(compression.TranslatePoint(new Point(0, compression.ActualHeight), editorGrid).Y +
+                editorGrid.Margin.Top <= scroll.ViewportHeight, "All four editors fit in the compact viewport at the top");
+            scroll.ScrollToVerticalOffset(reference.TranslatePoint(new Point(), editorGrid).Y + editorGrid.Margin.Top);
+            Capture("4t-geometria-compacta-esquema-144dpi.png", 144);
+            scroll.ScrollToEnd();
+            Capture("4t-geometria-compacta-valores-144dpi.png", 144);
+            window.Width = 1350; window.Height = 900;
+            parameterColumn.Width = initialWidth;
+            scroll.ScrollToTop();
+        }
+
         try
         {
             var projectBar = (WrapPanel)window.FindName("ProjectBar");
@@ -98,6 +178,7 @@ internal static class FourStrokeSmoke
             Assert(!referenceButton.IsEnabled && Equals(referenceButton.ToolTip, "Conservar como A") &&
                 referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.PinOutline,
                 "A pin starts neutral and disabled without a reference");
+            await VerifyGeometry();
             exampleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(((TextBlock)window.FindName("Status")).Text == "Caso sintético cargado. Pulse Simular.",
                 "Example command loads the synthetic case");
