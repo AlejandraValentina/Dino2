@@ -1,0 +1,83 @@
+{
+  "Campaign": {
+    "Name": "synthetic-2t-dynamic-wall-capacity",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "E:\\dino2-stage16-sol\\evidence\\stage16-r6-partial\\campaigns\\thermal-2t-project.json",
+    "Parameters": [
+      {
+        "Name": "wall_capacity",
+        "Initial": 0.22,
+        "Lower": 0.1,
+        "Upper": 0.34
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "wall_capacity",
+        "Block": "T",
+        "Unit": "J/(m*K)",
+        "JsonPath": "expansion.wall.thermalCapacity.heatCapacityJPerMK"
+      }
+    ],
+    "Observations": [
+      {
+        "rpm": 5000,
+        "standarduncertainty": 0.5,
+        "id": "wall",
+        "measured": 0.0,
+        "unit": "K",
+        "observable": "exhaust_expansion_wall_temperature_k",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-5000-rpm",
+        "channel": "wall-temperature-mean",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "solver-cycle-observable",
+        "plane": "duct-wall-axial-average",
+        "angledeg": 10,
+        "operatorid": "duct-wall-temperature-v1",
+        "route": "two-stroke",
+        "component": "exhaust-expansion",
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        }
+      },
+      {
+        "rpm": 5000,
+        "standarduncertainty": 1e-05,
+        "id": "ductHeat",
+        "measured": 0.0,
+        "unit": "J",
+        "observable": "local_duct_cycle_heat_j",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-5000-rpm",
+        "channel": "reed_lift_m",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "complete-cycle-integral",
+        "plane": "component-cycle-ledger",
+        "operatorid": "cycle-ledger-v1",
+        "route": "two-stroke",
+        "component": "local-ducts"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 4,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "wall_capacity": 0.28
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

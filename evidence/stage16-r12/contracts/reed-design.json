@@ -1,0 +1,98 @@
+{
+  "Campaign": {
+    "Name": "L-2t",
+    "SolverKind": "two-stroke",
+    "ConfigurationFile": "E:\\dino2-stage16-sol\\evidence\\stage16-r6-partial\\campaigns\\L-2t-project.json",
+    "Parameters": [
+      {
+        "Name": "modulus",
+        "Initial": 2000000000.0,
+        "Lower": 1500000000.0,
+        "Upper": 2500000000.0
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "modulus",
+        "Block": "L",
+        "Unit": "Pa",
+        "JsonPath": "reed.dynamicLeaf.youngModulusPa"
+      }
+    ],
+    "Observations": [
+      {
+        "rpm": 5000,
+        "standarduncertainty": 1e-05,
+        "id": "seat",
+        "measured": 0.0,
+        "unit": "N*s",
+        "observable": "reed_cycle_seat_impulse_ns",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-5000-rpm",
+        "channel": "reed_lift_m",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "complete-cycle-integral",
+        "plane": "component-cycle-ledger",
+        "operatorid": "cycle-ledger-v1",
+        "route": "two-stroke",
+        "component": "reed"
+      },
+      {
+        "rpm": 5000,
+        "standarduncertainty": 1e-05,
+        "id": "stop",
+        "measured": 0.0,
+        "unit": "N*s",
+        "observable": "reed_cycle_stop_impulse_ns",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-5000-rpm",
+        "channel": "reed_lift_m",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "complete-cycle-integral",
+        "plane": "component-cycle-ledger",
+        "operatorid": "cycle-ledger-v1",
+        "route": "two-stroke",
+        "component": "reed"
+      },
+      {
+        "rpm": 5000,
+        "standarduncertainty": 1e-05,
+        "id": "loss",
+        "measured": 0.0,
+        "unit": "J",
+        "observable": "reed_cycle_impact_loss_j",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-5000-rpm",
+        "channel": "reed_lift_m",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "complete-cycle-integral",
+        "plane": "component-cycle-ledger",
+        "operatorid": "cycle-ledger-v1",
+        "route": "two-stroke",
+        "component": "reed"
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 4,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8
+  },
+  "KnownParameters": {
+    "modulus": 1750000000.0
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

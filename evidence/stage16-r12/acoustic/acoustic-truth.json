@@ -1,0 +1,47 @@
+{
+  "name": "joint-acoustic-synthetic",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "86CA7271F99CAB622AA18CA89233E61CFCCCE1EDBA79C0E4F425E5D390773BBE",
+  "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "correction": 0.7716,
+    "loss": 0.45
+  },
+  "solverPredictions": {
+    "uniform-reciprocal-lossy-stinger-probe-2-reflection_imag": 0.3152746272162525,
+    "mouth-2-reflection_real": -0.9934206291854728,
+    "uniform-reciprocal-lossy-stinger-probe-2-reflection_real": -0.7320431531868841,
+    "uniform-reciprocal-lossy-stinger-probe-4-reflection_real": -0.5435409822935102,
+    "mouth-2-reflection_imag": 0.08631582549761546,
+    "mouth-4-reflection_real": -0.9741315738812387,
+    "mouth-4-reflection_imag": 0.1696905655895004,
+    "uniform-reciprocal-lossy-stinger-probe-4-reflection_imag": 0.5737923801874766
+  },
+  "solverRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+      "periodicError": 1.2533331670263892E-05,
+      "workAttempts": 369012,
+      "elapsedMilliseconds": 80116.2899,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": -14.273786441137975,
+        "shaft_power_w": -61.417163304848984,
+        "indicated_torque_nm": -0.034076155031177724,
+        "shaft_torque_nm": -0.14662267695973324,
+        "imep_pa": -17038.07751558886,
+        "bmep_pa": -73311.33847986661,
+        "intake_junction_pressure_pa": 129876.4253024643,
+        "exhaust_junction_pressure_pa": 129903.1535241118
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}

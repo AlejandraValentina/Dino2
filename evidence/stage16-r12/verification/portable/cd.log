@@ -1,0 +1,3 @@
+Cd map fit complete: nodes=16; observedCoverage=intake/forward:100 %,transfer/forward:100 %,intake/reverse:100 %,transfer/reverse:100 %; class=synthetic
+Cd map installed: target=aggregate-transfer-0d; face=transfer; direction=forward; nodes=4; observedCoverage=100 %; model=two-stroke-0d-isentropic-nozzle; source=4418A9BD79E5374A9E7C1FF9D918AC22E74D080FC214590AF7A21F83966E2C12
+The output project preserves the fitted node covariance and provenance; include the matching reverse-direction fit before evaluating reverse flow.

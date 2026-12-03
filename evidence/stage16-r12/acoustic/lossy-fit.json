@@ -1,0 +1,135 @@
+{
+  "name": "synthetic-lossy-probe-fit",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "86CA7271F99CAB622AA18CA89233E61CFCCCE1EDBA79C0E4F425E5D390773BBE",
+  "configurationModelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+  "optimization": {
+    "name": "synthetic-lossy-probe-fit",
+    "dataClass": "synthetic",
+    "evaluations": 5,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "correction",
+        "value": 0.7716,
+        "standardUncertainty95": 0.019872740663522355,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {
+          "loss": 0.11948929332896437
+        }
+      },
+      {
+        "name": "loss",
+        "value": 0.45,
+        "standardUncertainty95": 0.19320283785411163,
+        "inputClass": "estimated",
+        "status": "PartiallyIdentified",
+        "boundaryActive": false,
+        "correlations": {
+          "correction": 0.11948929332896437
+        }
+      }
+    ],
+    "singularValuesRelative": [
+      1,
+      0.10210694120671139
+    ],
+    "jointCovariance": [
+      [
+        0.0001028024316637898,
+        0.00011942303836125743
+      ],
+      [
+        0.00011942303836125743,
+        0.009716611972845209
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "uniform-reciprocal-lossy-stinger-probe-2-reflection_real",
+        "observable": "reflection_real",
+        "measured": -0.7320431531868841,
+        "predicted": -0.7320431531868841,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "uniform-reciprocal-lossy-stinger-probe-2-reflection_imag",
+        "observable": "reflection_imag",
+        "measured": 0.3152746272162525,
+        "predicted": 0.3152746272162525,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "uniform-reciprocal-lossy-stinger-probe-4-reflection_real",
+        "observable": "reflection_real",
+        "measured": -0.5435409822935102,
+        "predicted": -0.5435409822935102,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      },
+      {
+        "condition": "uniform-reciprocal-lossy-stinger-probe-4-reflection_imag",
+        "observable": "reflection_imag",
+        "measured": 0.5737923801874766,
+        "predicted": 0.5737923801874766,
+        "residual": 0,
+        "whitenedResidual": 0,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "D1BBE9C2AB382E91B751C2A199C03F7255FE747D497CB73AFEA494487C12BE8A",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+      "periodicError": 1.2533331670263892E-05,
+      "workAttempts": 369012,
+      "elapsedMilliseconds": 57407.5205,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": -14.273786441137975,
+        "shaft_power_w": -61.417163304848984,
+        "indicated_torque_nm": -0.034076155031177724,
+        "shaft_torque_nm": -0.14662267695973324,
+        "imep_pa": -17038.07751558886,
+        "bmep_pa": -73311.33847986661,
+        "intake_junction_pressure_pa": 129876.4253024643,
+        "exhaust_junction_pressure_pa": 129903.1535241118
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2-stage16-sol\\artifacts\\stage16-r12\\acoustic\\lossy-fit.json.calibrated.json",
+  "solverEvaluations": 8,
+  "evaluationCacheKey": "B738380C9AAB0B2B07A3752A8D4436D052831204B6B4A38F94CA27898600761E",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 3,
+  "diagnosticSolverRuns": 4,
+  "finalSolverRuns": 1,
+  "numericalIdentificationStatus": null
+}

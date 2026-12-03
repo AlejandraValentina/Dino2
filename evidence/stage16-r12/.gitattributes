@@ -1,0 +1,2 @@
+# Campaign identity is hashed over the exact bytes, including Windows line endings.
+*.json -text whitespace=cr-at-eol

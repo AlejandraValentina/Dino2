@@ -1,0 +1,4 @@
+status=Periodic; power_w=5008.22347217712; cycle_residual=1.44160567E-004; cycles=47;
+status=Periodic; power_w=5008.228577305202; cycle_residual=1.38908548E-004; cycles=47;
+status=Periodic; power_w=5008.101670164845; cycle_residual=1.13031137E-004; cycles=48;
+STAGE16_PERIODIC_SEEDS=PASS

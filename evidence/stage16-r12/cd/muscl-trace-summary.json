@@ -1,0 +1,638 @@
+{
+  "27/41 h=0.25": {
+    "differentialPowerW": -0.058344457915154635,
+    "periodicErrors": [
+      2.406896871747449e-06,
+      2.3971113469451665e-06
+    ],
+    "cycleCounts": [
+      64,
+      64
+    ],
+    "rejectedSteps": [
+      0,
+      0
+    ],
+    "dominantPeriodicComponent": [
+      "escape \u00b7 celda 1 \u00b7 energ\u00eda",
+      "escape \u00b7 celda 1 \u00b7 energ\u00eda"
+    ],
+    "queriedTraceSamples": 119,
+    "observedNozzleRegimes": [
+      "isentropic-nozzle"
+    ],
+    "flowReversalsPresent": true,
+    "openingRange": [
+      1.2616170734376782e-15,
+      1
+    ],
+    "pressureRatioRange": [
+      0.7007199932387147,
+      0.999982131568363
+    ],
+    "traceWorkResponseWByPhase": [
+      {
+        "startDeg": 0,
+        "endDeg": 30,
+        "cylinder": -0.04562647987057009,
+        "crankcase": -6.957139304427026e-05
+      },
+      {
+        "startDeg": 30,
+        "endDeg": 60,
+        "cylinder": -0.04980704740442156,
+        "crankcase": -0.00014175644245694003
+      },
+      {
+        "startDeg": 60,
+        "endDeg": 90,
+        "cylinder": -0.027263161866542544,
+        "crankcase": -0.0001948645424422477
+      },
+      {
+        "startDeg": 90,
+        "endDeg": 120,
+        "cylinder": -0.010325401211881406,
+        "crankcase": -0.00019655640138255734
+      },
+      {
+        "startDeg": 120,
+        "endDeg": 150,
+        "cylinder": 0.0011719340282035893,
+        "crankcase": 0.003489123127333676
+      },
+      {
+        "startDeg": 150,
+        "endDeg": 180,
+        "cylinder": -0.001262892592303916,
+        "crankcase": 0.002148916725215445
+      },
+      {
+        "startDeg": 180,
+        "endDeg": 210,
+        "cylinder": 5.4371955437025244e-05,
+        "crankcase": -0.0003563882208164605
+      },
+      {
+        "startDeg": 210,
+        "endDeg": 240,
+        "cylinder": -0.0014364590719211942,
+        "crankcase": 0.0025261256876362905
+      },
+      {
+        "startDeg": 240,
+        "endDeg": 270,
+        "cylinder": 0.006396424330839591,
+        "crankcase": 0.002588685930303115
+      },
+      {
+        "startDeg": 270,
+        "endDeg": 300,
+        "cylinder": 0.012945895386792316,
+        "crankcase": 0.0016811566365040201
+      },
+      {
+        "startDeg": 300,
+        "endDeg": 330,
+        "cylinder": 0.023093041342636227,
+        "crankcase": 0.0006326522007355958
+      },
+      {
+        "startDeg": 330,
+        "endDeg": 360,
+        "cylinder": 0.021454510063122035,
+        "crankcase": 0.0001388021708130329
+      }
+    ]
+  },
+  "27/41 h=0.5": {
+    "differentialPowerW": -0.058584529338531866,
+    "periodicErrors": [
+      2.4542436016490685e-06,
+      2.3954687456134706e-06
+    ],
+    "cycleCounts": [
+      64,
+      64
+    ],
+    "rejectedSteps": [
+      0,
+      0
+    ],
+    "dominantPeriodicComponent": [
+      "escape \u00b7 celda 1 \u00b7 energ\u00eda",
+      "escape \u00b7 celda 1 \u00b7 energ\u00eda"
+    ],
+    "queriedTraceSamples": 119,
+    "observedNozzleRegimes": [
+      "isentropic-nozzle"
+    ],
+    "flowReversalsPresent": true,
+    "openingRange": [
+      1.2616170734376782e-15,
+      1
+    ],
+    "pressureRatioRange": [
+      0.7007229914684067,
+      0.9999820448866148
+    ],
+    "traceWorkResponseWByPhase": [
+      {
+        "startDeg": 0,
+        "endDeg": 30,
+        "cylinder": -0.04578104201871027,
+        "crankcase": -6.991195588467778e-05
+      },
+      {
+        "startDeg": 30,
+        "endDeg": 60,
+        "cylinder": -0.04997714968727992,
+        "crankcase": -0.0001416989684971547
+      },
+      {
+        "startDeg": 60,
+        "endDeg": 90,
+        "cylinder": -0.027356481687571148,
+        "crankcase": -0.00019280011738260957
+      },
+      {
+        "startDeg": 90,
+        "endDeg": 120,
+        "cylinder": -0.010362380984392348,
+        "crankcase": -0.00019198268601658652
+      },
+      {
+        "startDeg": 120,
+        "endDeg": 150,
+        "cylinder": 0.0011716043072101795,
+        "crankcase": 0.0035004256736664006
+      },
+      {
+        "startDeg": 150,
+        "endDeg": 180,
+        "cylinder": -0.0012605599423996566,
+        "crankcase": 0.0021614133619090353
+      },
+      {
+        "startDeg": 180,
+        "endDeg": 210,
+        "cylinder": 5.750088961254667e-05,
+        "crankcase": -0.0003607240767978508
+      },
+      {
+        "startDeg": 210,
+        "endDeg": 240,
+        "cylinder": -0.001442664732560617,
+        "crankcase": 0.0025299633606858263
+      },
+      {
+        "startDeg": 240,
+        "endDeg": 270,
+        "cylinder": 0.006412226313659913,
+        "crankcase": 0.002598602429931486
+      },
+      {
+        "startDeg": 270,
+        "endDeg": 300,
+        "cylinder": 0.012980161311035509,
+        "crankcase": 0.0016891213954851956
+      },
+      {
+        "startDeg": 300,
+        "endDeg": 330,
+        "cylinder": 0.023154670243057493,
+        "crankcase": 0.0006362473656904533
+      },
+      {
+        "startDeg": 330,
+        "endDeg": 360,
+        "cylinder": 0.02151281353798704,
+        "crankcase": 0.00013967915360998815
+      }
+    ]
+  },
+  "41/41 h=0.25": {
+    "differentialPowerW": -0.05832219480362255,
+    "periodicErrors": [
+      2.3981408654944973e-06,
+      2.3956808825023474e-06
+    ],
+    "cycleCounts": [
+      64,
+      64
+    ],
+    "rejectedSteps": [
+      0,
+      0
+    ],
+    "dominantPeriodicComponent": [
+      "escape \u00b7 celda 1 \u00b7 energ\u00eda",
+      "escape \u00b7 celda 1 \u00b7 energ\u00eda"
+    ],
+    "queriedTraceSamples": 119,
+    "observedNozzleRegimes": [
+      "isentropic-nozzle"
+    ],
+    "flowReversalsPresent": true,
+    "openingRange": [
+      1.2616170734376782e-15,
+      1
+    ],
+    "pressureRatioRange": [
+      0.7007182285058036,
+      0.9999821361594374
+    ],
+    "traceWorkResponseWByPhase": [
+      {
+        "startDeg": 0,
+        "endDeg": 30,
+        "cylinder": -0.0456158434131644,
+        "crankcase": -6.956335762716918e-05
+      },
+      {
+        "startDeg": 30,
+        "endDeg": 60,
+        "cylinder": -0.04979514051029647,
+        "crankcase": -0.0001418924834919826
+      },
+      {
+        "startDeg": 60,
+        "endDeg": 90,
+        "cylinder": -0.027256611437003118,
+        "crankcase": -0.00019543911122312736
+      },
+      {
+        "startDeg": 90,
+        "endDeg": 120,
+        "cylinder": -0.01032335356540098,
+        "crankcase": -0.00019763402384361762
+      },
+      {
+        "startDeg": 120,
+        "endDeg": 150,
+        "cylinder": 0.0011718744790221525,
+        "crankcase": 0.003486846665943497
+      },
+      {
+        "startDeg": 150,
+        "endDeg": 180,
+        "cylinder": -0.0012623133198028948,
+        "crankcase": 0.0021482685147917262
+      },
+      {
+        "startDeg": 180,
+        "endDeg": 210,
+        "cylinder": 5.4736818143587504e-05,
+        "crankcase": -0.0003565248014362728
+      },
+      {
+        "startDeg": 210,
+        "endDeg": 240,
+        "cylinder": -0.0014370684065110957,
+        "crankcase": 0.0025258594701552503
+      },
+      {
+        "startDeg": 240,
+        "endDeg": 270,
+        "cylinder": 0.006394498198105064,
+        "crankcase": 0.0025882302803645636
+      },
+      {
+        "startDeg": 270,
+        "endDeg": 300,
+        "cylinder": 0.012945931254361939,
+        "crankcase": 0.0016807160471639185
+      },
+      {
+        "startDeg": 300,
+        "endDeg": 330,
+        "cylinder": 0.023092872641344627,
+        "crankcase": 0.0006322682894437788
+      },
+      {
+        "startDeg": 330,
+        "endDeg": 360,
+        "cylinder": 0.02145396413063502,
+        "crankcase": 0.0001387012195971748
+      }
+    ]
+  },
+  "27/62 h=0.25": {
+    "differentialPowerW": -0.03730606343015097,
+    "periodicErrors": [
+      1.9464865907793865e-06,
+      1.956752935424447e-06
+    ],
+    "cycleCounts": [
+      63,
+      63
+    ],
+    "rejectedSteps": [
+      0,
+      0
+    ],
+    "dominantPeriodicComponent": [
+      "escape \u00b7 celda 19 \u00b7 energ\u00eda",
+      "escape \u00b7 celda 19 \u00b7 energ\u00eda"
+    ],
+    "queriedTraceSamples": 119,
+    "observedNozzleRegimes": [
+      "isentropic-nozzle"
+    ],
+    "flowReversalsPresent": true,
+    "openingRange": [
+      1.2616170734376782e-15,
+      1
+    ],
+    "pressureRatioRange": [
+      0.7011100968625951,
+      0.9999850720160237
+    ],
+    "traceWorkResponseWByPhase": [
+      {
+        "startDeg": 0,
+        "endDeg": 30,
+        "cylinder": -0.037968172933901895,
+        "crankcase": -7.327072944179051e-05
+      },
+      {
+        "startDeg": 30,
+        "endDeg": 60,
+        "cylinder": -0.04116775803111042,
+        "crankcase": -0.00014691195530177606
+      },
+      {
+        "startDeg": 60,
+        "endDeg": 90,
+        "cylinder": -0.02248991361698981,
+        "crankcase": -0.00019560462728386864
+      },
+      {
+        "startDeg": 90,
+        "endDeg": 120,
+        "cylinder": -0.008293981307047974,
+        "crankcase": -0.00018900671757798005
+      },
+      {
+        "startDeg": 120,
+        "endDeg": 150,
+        "cylinder": 0.0014445142574832505,
+        "crankcase": 0.0035054452503978056
+      },
+      {
+        "startDeg": 150,
+        "endDeg": 180,
+        "cylinder": -0.0012454044171076898,
+        "crankcase": 0.002184756057412125
+      },
+      {
+        "startDeg": 180,
+        "endDeg": 210,
+        "cylinder": -5.070572177023614e-05,
+        "crankcase": -0.0002583921250579367
+      },
+      {
+        "startDeg": 210,
+        "endDeg": 240,
+        "cylinder": -0.0016254845201982568,
+        "crankcase": 0.0026957544256015886
+      },
+      {
+        "startDeg": 240,
+        "endDeg": 270,
+        "cylinder": 0.0058921157561078455,
+        "crankcase": 0.00271798626523699
+      },
+      {
+        "startDeg": 270,
+        "endDeg": 300,
+        "cylinder": 0.012545002270340392,
+        "crankcase": 0.0017710562347572503
+      },
+      {
+        "startDeg": 300,
+        "endDeg": 330,
+        "cylinder": 0.022297592507720253,
+        "crankcase": 0.0006685444913674462
+      },
+      {
+        "startDeg": 330,
+        "endDeg": 360,
+        "cylinder": 0.020531528279701512,
+        "crankcase": 0.00014689072117329624
+      }
+    ]
+  },
+  "41/62 h=0.25": {
+    "differentialPowerW": -0.03689153179857385,
+    "periodicErrors": [
+      1.9462762555340304e-06,
+      1.9566508987918494e-06
+    ],
+    "cycleCounts": [
+      63,
+      63
+    ],
+    "rejectedSteps": [
+      0,
+      0
+    ],
+    "dominantPeriodicComponent": [
+      "escape \u00b7 celda 19 \u00b7 energ\u00eda",
+      "escape \u00b7 celda 19 \u00b7 energ\u00eda"
+    ],
+    "queriedTraceSamples": 119,
+    "observedNozzleRegimes": [
+      "isentropic-nozzle"
+    ],
+    "flowReversalsPresent": true,
+    "openingRange": [
+      1.2616170734376782e-15,
+      1
+    ],
+    "pressureRatioRange": [
+      0.7011083270295614,
+      0.9999850627482786
+    ],
+    "traceWorkResponseWByPhase": [
+      {
+        "startDeg": 0,
+        "endDeg": 30,
+        "cylinder": -0.037812606951903055,
+        "crankcase": -7.312196651317937e-05
+      },
+      {
+        "startDeg": 30,
+        "endDeg": 60,
+        "cylinder": -0.04099278637057834,
+        "crankcase": -0.00014665531201634222
+      },
+      {
+        "startDeg": 60,
+        "endDeg": 90,
+        "cylinder": -0.022393389103709894,
+        "crankcase": -0.00019541789714143154
+      },
+      {
+        "startDeg": 90,
+        "endDeg": 120,
+        "cylinder": -0.008262205795582308,
+        "crankcase": -0.00018923551183254843
+      },
+      {
+        "startDeg": 120,
+        "endDeg": 150,
+        "cylinder": 0.0014396270547222198,
+        "crankcase": 0.003504867510497189
+      },
+      {
+        "startDeg": 150,
+        "endDeg": 180,
+        "cylinder": -0.0012459052201311833,
+        "crankcase": 0.0021847622499324357
+      },
+      {
+        "startDeg": 180,
+        "endDeg": 210,
+        "cylinder": -5.1127398302881535e-05,
+        "crankcase": -0.00025770733041306933
+      },
+      {
+        "startDeg": 210,
+        "endDeg": 240,
+        "cylinder": -0.0016215720021491987,
+        "crankcase": 0.0026927824436938945
+      },
+      {
+        "startDeg": 240,
+        "endDeg": 270,
+        "cylinder": 0.005893392289543404,
+        "crankcase": 0.00271311953771133
+      },
+      {
+        "startDeg": 270,
+        "endDeg": 300,
+        "cylinder": 0.012539877594306553,
+        "crankcase": 0.0017678652348951192
+      },
+      {
+        "startDeg": 300,
+        "endDeg": 330,
+        "cylinder": 0.02228617177643557,
+        "crankcase": 0.0006673060955746379
+      },
+      {
+        "startDeg": 330,
+        "endDeg": 360,
+        "cylinder": 0.020516479701338734,
+        "crankcase": 0.00014663904859692713
+      }
+    ]
+  },
+  "41/62 h=0.5": {
+    "differentialPowerW": -0.03690095657384518,
+    "periodicErrors": [
+      1.946619317634031e-06,
+      1.950293240370229e-06
+    ],
+    "cycleCounts": [
+      63,
+      63
+    ],
+    "rejectedSteps": [
+      0,
+      0
+    ],
+    "dominantPeriodicComponent": [
+      "escape \u00b7 celda 19 \u00b7 energ\u00eda",
+      "escape \u00b7 celda 19 \u00b7 energ\u00eda"
+    ],
+    "queriedTraceSamples": 119,
+    "observedNozzleRegimes": [
+      "isentropic-nozzle"
+    ],
+    "flowReversalsPresent": true,
+    "openingRange": [
+      1.2616170734376782e-15,
+      1
+    ],
+    "pressureRatioRange": [
+      0.7011116597633005,
+      0.9999850645594576
+    ],
+    "traceWorkResponseWByPhase": [
+      {
+        "startDeg": 0,
+        "endDeg": 30,
+        "cylinder": -0.03779756672474234,
+        "crankcase": -7.308425701746148e-05
+      },
+      {
+        "startDeg": 30,
+        "endDeg": 60,
+        "cylinder": -0.04097679282116483,
+        "crankcase": -0.00014671339705503528
+      },
+      {
+        "startDeg": 60,
+        "endDeg": 90,
+        "cylinder": -0.02238467707368614,
+        "crankcase": -0.00019584739607690662
+      },
+      {
+        "startDeg": 90,
+        "endDeg": 120,
+        "cylinder": -0.008261158841579429,
+        "crankcase": -0.0001901198239272123
+      },
+      {
+        "startDeg": 120,
+        "endDeg": 150,
+        "cylinder": 0.001437363515548233,
+        "crankcase": 0.003502911745818487
+      },
+      {
+        "startDeg": 150,
+        "endDeg": 180,
+        "cylinder": -0.0012449871459320992,
+        "crankcase": 0.0021835352575755493
+      },
+      {
+        "startDeg": 180,
+        "endDeg": 210,
+        "cylinder": -5.062948642702617e-05,
+        "crankcase": -0.00025793788042678635
+      },
+      {
+        "startDeg": 210,
+        "endDeg": 240,
+        "cylinder": -0.0016204072741677058,
+        "crankcase": 0.002690985263534089
+      },
+      {
+        "startDeg": 240,
+        "endDeg": 270,
+        "cylinder": 0.005891761676135984,
+        "crankcase": 0.002712044356560425
+      },
+      {
+        "startDeg": 270,
+        "endDeg": 300,
+        "cylinder": 0.01253065573144968,
+        "crankcase": 0.0017668890565473853
+      },
+      {
+        "startDeg": 300,
+        "endDeg": 330,
+        "cylinder": 0.02227013001305479,
+        "crankcase": 0.000666806262962894
+      },
+      {
+        "startDeg": 330,
+        "endDeg": 360,
+        "cylinder": 0.020502232199813876,
+        "crankcase": 0.00014649432314337813
+      }
+    ]
+  }
+}

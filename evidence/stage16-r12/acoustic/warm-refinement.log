@@ -1,0 +1,78 @@
+{
+  "CampaignName": "joint-acoustic-synthetic",
+  "ConfigurationSha256": "86CA7271F99CAB622AA18CA89233E61CFCCCE1EDBA79C0E4F425E5D390773BBE",
+  "SolverKind": "multi-two-stroke",
+  "ParameterVectorSha256": "770E66264E998CAC4DD612346DD33BBC725AAE1F360C10413DCA8BA02310E4C3",
+  "Categories": [
+    {
+      "Category": "spatial",
+      "Status": "AtControlLimit",
+      "Detail": "This refinement requires a separately certified compatible radiation restart for the changed mesh or controls.",
+      "ErrorBudget": null,
+      "SolverRuns": [],
+      "EffectiveOverrides": {
+        "cylinder.intakeDuct.cells": 18,
+        "cylinder.expansion.cells": 30,
+        "sharedIntake.trunk.cells": 12,
+        "sharedExhaust.primary.cells": 18
+      },
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 0,
+      "PerturbationSolverRuns": []
+    },
+    {
+      "Category": "temporal",
+      "Status": "AtControlLimit",
+      "Detail": "This refinement requires a separately certified compatible radiation restart for the changed mesh or controls.",
+      "ErrorBudget": null,
+      "SolverRuns": [],
+      "EffectiveOverrides": {
+        "cylinder.numerics.maximumStepDeg": 0.08125
+      },
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 0,
+      "PerturbationSolverRuns": []
+    },
+    {
+      "Category": "periodic",
+      "Status": "AtControlLimit",
+      "Detail": "This refinement requires a separately certified compatible radiation restart for the changed mesh or controls.",
+      "ErrorBudget": null,
+      "SolverRuns": [],
+      "EffectiveOverrides": {
+        "cylinder.numerics.periodicTolerance": 1E-05
+      },
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 0,
+      "PerturbationSolverRuns": []
+    },
+    {
+      "Category": "joint",
+      "Status": "AtControlLimit",
+      "Detail": "This refinement requires a separately certified compatible radiation restart for the changed mesh or controls.",
+      "ErrorBudget": null,
+      "SolverRuns": [],
+      "EffectiveOverrides": {
+        "cylinder.intakeDuct.cells": 18,
+        "cylinder.expansion.cells": 30,
+        "sharedIntake.trunk.cells": 12,
+        "sharedExhaust.primary.cells": 18,
+        "cylinder.numerics.maximumStepDeg": 0.08125,
+        "cylinder.numerics.periodicTolerance": 1E-05
+      },
+      "CdDifferentials": [],
+      "AdditionalNominalSolverRuns": 0,
+      "PerturbationSolverRuns": []
+    }
+  ],
+  "Method": "Automatic solver-in-the-loop variants: spatial mesh \u00D71.5 (capped at 256 cells), maximum crank step \u00F72, periodic tolerance \u00F72 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
+  "Classification": "synthetic-solver-verification-only",
+  "ObservablesExceedingNumericalBudget": [],
+  "NumericalIdentificationStatus": "IncompleteRefinementEvidence",
+  "ObservablesWithUnresolvedCd": [],
+  "BaselineCdFailure": null,
+  "BaselinePerturbationSolverRuns": [],
+  "SolverEvaluations": 1,
+  "AuditedFit": null
+}
+Physical refinement complete: joint-acoustic-synthetic; spatial=AtControlLimit, temporal=AtControlLimit, periodic=AtControlLimit, joint=AtControlLimit

@@ -1,0 +1,12 @@
+{
+  "2": {
+    "mouthMagnitude": 0.9971634611349313,
+    "probeMagnitude": 0.7970478459252888,
+    "complexError": 1.2412670766236366e-16
+  },
+  "4": {
+    "mouthMagnitude": 0.988800895672341,
+    "probeMagnitude": 0.7903635207888859,
+    "complexError": 1.5700924586837752e-16
+  }
+}

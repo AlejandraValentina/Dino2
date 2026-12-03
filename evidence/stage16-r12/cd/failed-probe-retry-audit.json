@@ -1,0 +1,514 @@
+{
+  "campaignName": "rank-one-fixed-cd-0d",
+  "configurationSha256": "6B0FD2E52A7BEE6DC39009E62EBAF63AC48193106A10D5E0829FBD4538ACE99D",
+  "solverKind": "two-stroke",
+  "parameterVectorSha256": "04352AD3CAB3568A847725402CFE7AB458FD292CEC987B14953B9C112351B5C5",
+  "categories": [
+    {
+      "category": "spatial",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "power-5000",
+            "referenceValue": 3160.3651555153137,
+            "deviations": {
+              "baseline": -30.976825133251623,
+              "spatial": 0
+            },
+            "maximumPairwiseNumericalDifference": 30.976825133251623,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 0.30976825133251623
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "power-5000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 1.662261043630653E-05,
+          "workAttempts": 32390,
+          "elapsedMilliseconds": 2306.867,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3129.388330382062,
+            "shaft_power_w": 2079.7677517155394,
+            "indicated_torque_nm": 5.976691459612781,
+            "shaft_torque_nm": 3.9720638180237495,
+            "imep_pa": 300861.6282006409,
+            "bmep_pa": 199950.35642761854,
+            "cylinder_work_j": 40.80904474753338,
+            "crankcase_work_j": -3.2563847829486257,
+            "wall_heat_j": 30.285604783559403,
+            "fresh_delivered_kg": 6.808278972559152E-05,
+            "fresh_trapped_kg": 4.1697819422120236E-05,
+            "fresh_exhaust_out_kg": 2.3785678591165207E-05,
+            "residual_mass_kg": 2.8781851028369203E-05,
+            "fuel_mass_kg": 3.9206836937969085E-06,
+            "delivery_ratio": 0.4795781056175283,
+            "trapping_efficiency": 0.5897398510588303,
+            "scavenging_efficiency": 0.5916290350905106,
+            "charging_efficiency": 0.29372123744402656,
+            "peak_pressure_pa": 3580864.8182555893,
+            "peak_temperature_k": 2374.077541052844,
+            "fresh_marker_kg": -3.7269449679189215E-19,
+            "fresh_transfer_return_kg": 5.221948375075679E-06,
+            "fresh_exhaust_return_kg": 2.622656662769658E-06,
+            "fuel_burned_kg": 2.53811055922147E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        },
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 2.010481516562868E-05,
+          "workAttempts": 44666,
+          "elapsedMilliseconds": 3027.3175,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3160.3651555153137,
+            "shaft_power_w": 2108.9633342031307,
+            "indicated_torque_nm": 6.035852837707785,
+            "shaft_torque_nm": 4.027823273255918,
+            "imep_pa": 303839.7622837762,
+            "bmep_pa": 202757.24057114395,
+            "cylinder_work_j": 41.22676126602456,
+            "crankcase_work_j": -3.3023793998407935,
+            "wall_heat_j": 30.577511646406336,
+            "fresh_delivered_kg": 6.991499830744566E-05,
+            "fresh_trapped_kg": 4.2116979858776645E-05,
+            "fresh_exhaust_out_kg": 2.454425407824827E-05,
+            "residual_mass_kg": 2.92051221029097E-05,
+            "fuel_mass_kg": 3.987797361772189E-06,
+            "delivery_ratio": 0.49248426184766136,
+            "trapping_efficiency": 0.579820922225886,
+            "scavenging_efficiency": 0.5905179278283406,
+            "charging_efficiency": 0.2966738216282486,
+            "peak_pressure_pa": 3623677.3031580485,
+            "peak_temperature_k": 2374.019160254047,
+            "fresh_marker_kg": -3.1848438816761693E-19,
+            "fresh_transfer_return_kg": 5.9766758801870965E-06,
+            "fresh_exhaust_return_kg": 2.722911509766415E-06,
+            "fuel_burned_kg": 2.5637405753653906E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "intakeDuct.cells": 12,
+        "expansion.cells": 18
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    },
+    {
+      "category": "temporal",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "power-5000",
+            "referenceValue": 3129.4873588594833,
+            "deviations": {
+              "baseline": -0.09902847742114318,
+              "temporal": 0
+            },
+            "maximumPairwiseNumericalDifference": 0.09902847742114318,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 0.0009902847742114319
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "power-5000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 1.662261043630653E-05,
+          "workAttempts": 32390,
+          "elapsedMilliseconds": 2306.867,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3129.388330382062,
+            "shaft_power_w": 2079.7677517155394,
+            "indicated_torque_nm": 5.976691459612781,
+            "shaft_torque_nm": 3.9720638180237495,
+            "imep_pa": 300861.6282006409,
+            "bmep_pa": 199950.35642761854,
+            "cylinder_work_j": 40.80904474753338,
+            "crankcase_work_j": -3.2563847829486257,
+            "wall_heat_j": 30.285604783559403,
+            "fresh_delivered_kg": 6.808278972559152E-05,
+            "fresh_trapped_kg": 4.1697819422120236E-05,
+            "fresh_exhaust_out_kg": 2.3785678591165207E-05,
+            "residual_mass_kg": 2.8781851028369203E-05,
+            "fuel_mass_kg": 3.9206836937969085E-06,
+            "delivery_ratio": 0.4795781056175283,
+            "trapping_efficiency": 0.5897398510588303,
+            "scavenging_efficiency": 0.5916290350905106,
+            "charging_efficiency": 0.29372123744402656,
+            "peak_pressure_pa": 3580864.8182555893,
+            "peak_temperature_k": 2374.077541052844,
+            "fresh_marker_kg": -3.7269449679189215E-19,
+            "fresh_transfer_return_kg": 5.221948375075679E-06,
+            "fresh_exhaust_return_kg": 2.622656662769658E-06,
+            "fuel_burned_kg": 2.53811055922147E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        },
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 1.655209649781275E-05,
+          "workAttempts": 63384,
+          "elapsedMilliseconds": 3249.3843,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3129.4873588594833,
+            "shaft_power_w": 2079.8743003666946,
+            "indicated_torque_nm": 5.976880590073043,
+            "shaft_torque_nm": 3.9722673109578825,
+            "imep_pa": 300871.14886915806,
+            "bmep_pa": 199960.60009100728,
+            "cylinder_work_j": 40.80996458374014,
+            "crankcase_work_j": -3.256116277426341,
+            "wall_heat_j": 30.285619426603134,
+            "fresh_delivered_kg": 6.802276199973715E-05,
+            "fresh_trapped_kg": 4.1698306180944333E-05,
+            "fresh_exhaust_out_kg": 2.3751563499767688E-05,
+            "residual_mass_kg": 2.8787168330372394E-05,
+            "fuel_mass_kg": 3.919843849146039E-06,
+            "delivery_ratio": 0.4791552677290428,
+            "trapping_efficiency": 0.590420185229631,
+            "scavenging_efficiency": 0.5915872237513206,
+            "charging_efficiency": 0.2937246661941659,
+            "peak_pressure_pa": 3580684.069537695,
+            "peak_temperature_k": 2374.0073346663403,
+            "fresh_marker_kg": -7.250602028496811E-19,
+            "fresh_transfer_return_kg": 5.174928088908131E-06,
+            "fresh_exhaust_return_kg": 2.6020357698829656E-06,
+            "fuel_burned_kg": 2.5381444980090427E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "numerics.maximumStepDeg": 0.325
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    },
+    {
+      "category": "periodic",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "power-5000",
+            "referenceValue": 3129.3902897002868,
+            "deviations": {
+              "baseline": -0.0019593182246353535,
+              "periodic": 0
+            },
+            "maximumPairwiseNumericalDifference": 0.0019593182246353535,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 1.9593182246353534E-05
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "power-5000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 1.662261043630653E-05,
+          "workAttempts": 32390,
+          "elapsedMilliseconds": 2306.867,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3129.388330382062,
+            "shaft_power_w": 2079.7677517155394,
+            "indicated_torque_nm": 5.976691459612781,
+            "shaft_torque_nm": 3.9720638180237495,
+            "imep_pa": 300861.6282006409,
+            "bmep_pa": 199950.35642761854,
+            "cylinder_work_j": 40.80904474753338,
+            "crankcase_work_j": -3.2563847829486257,
+            "wall_heat_j": 30.285604783559403,
+            "fresh_delivered_kg": 6.808278972559152E-05,
+            "fresh_trapped_kg": 4.1697819422120236E-05,
+            "fresh_exhaust_out_kg": 2.3785678591165207E-05,
+            "residual_mass_kg": 2.8781851028369203E-05,
+            "fuel_mass_kg": 3.9206836937969085E-06,
+            "delivery_ratio": 0.4795781056175283,
+            "trapping_efficiency": 0.5897398510588303,
+            "scavenging_efficiency": 0.5916290350905106,
+            "charging_efficiency": 0.29372123744402656,
+            "peak_pressure_pa": 3580864.8182555893,
+            "peak_temperature_k": 2374.077541052844,
+            "fresh_marker_kg": -3.7269449679189215E-19,
+            "fresh_transfer_return_kg": 5.221948375075679E-06,
+            "fresh_exhaust_return_kg": 2.622656662769658E-06,
+            "fuel_burned_kg": 2.53811055922147E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        },
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 1.4480929811135865E-05,
+          "workAttempts": 32958,
+          "elapsedMilliseconds": 1663.7424,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3129.3902897002868,
+            "shaft_power_w": 2079.769579295544,
+            "indicated_torque_nm": 5.976695201634948,
+            "shaft_torque_nm": 3.9720673084444496,
+            "imep_pa": 300861.8165708938,
+            "bmep_pa": 199950.53213246496,
+            "cylinder_work_j": 40.80906015225063,
+            "crankcase_work_j": -3.2563766758471857,
+            "wall_heat_j": 30.285643415862054,
+            "fresh_delivered_kg": 6.808279616916603E-05,
+            "fresh_trapped_kg": 4.1697842376244955E-05,
+            "fresh_exhaust_out_kg": 2.3785794942815523E-05,
+            "residual_mass_kg": 2.8781874994774025E-05,
+            "fuel_mass_kg": 3.920672387681297E-06,
+            "delivery_ratio": 0.4795781510063449,
+            "trapping_efficiency": 0.5897394801926386,
+            "scavenging_efficiency": 0.591628966908868,
+            "charging_efficiency": 0.2937213991338706,
+            "peak_pressure_pa": 3580867.9846072113,
+            "peak_temperature_k": 2374.0779947159567,
+            "fresh_marker_kg": -4.675621868843738E-19,
+            "fresh_transfer_return_kg": 5.221892455924805E-06,
+            "fresh_exhaust_return_kg": 2.622733605819264E-06,
+            "fuel_burned_kg": 2.538112004335699E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "numerics.periodicTolerance": 2.5E-05
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    },
+    {
+      "category": "joint",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "power-5000",
+            "referenceValue": 3160.565811113565,
+            "deviations": {
+              "baseline": -31.177480731502783,
+              "joint": 0
+            },
+            "maximumPairwiseNumericalDifference": 31.177480731502783,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 0.3117748073150278
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "power-5000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 1.662261043630653E-05,
+          "workAttempts": 32390,
+          "elapsedMilliseconds": 2306.867,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3129.388330382062,
+            "shaft_power_w": 2079.7677517155394,
+            "indicated_torque_nm": 5.976691459612781,
+            "shaft_torque_nm": 3.9720638180237495,
+            "imep_pa": 300861.6282006409,
+            "bmep_pa": 199950.35642761854,
+            "cylinder_work_j": 40.80904474753338,
+            "crankcase_work_j": -3.2563847829486257,
+            "wall_heat_j": 30.285604783559403,
+            "fresh_delivered_kg": 6.808278972559152E-05,
+            "fresh_trapped_kg": 4.1697819422120236E-05,
+            "fresh_exhaust_out_kg": 2.3785678591165207E-05,
+            "residual_mass_kg": 2.8781851028369203E-05,
+            "fuel_mass_kg": 3.9206836937969085E-06,
+            "delivery_ratio": 0.4795781056175283,
+            "trapping_efficiency": 0.5897398510588303,
+            "scavenging_efficiency": 0.5916290350905106,
+            "charging_efficiency": 0.29372123744402656,
+            "peak_pressure_pa": 3580864.8182555893,
+            "peak_temperature_k": 2374.077541052844,
+            "fresh_marker_kg": -3.7269449679189215E-19,
+            "fresh_transfer_return_kg": 5.221948375075679E-06,
+            "fresh_exhaust_return_kg": 2.622656662769658E-06,
+            "fuel_burned_kg": 2.53811055922147E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        },
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+          "periodicError": 2.0928924145293423E-05,
+          "workAttempts": 58936,
+          "elapsedMilliseconds": 4379.1128,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3160.565811113565,
+            "shaft_power_w": 2109.1631578214556,
+            "indicated_torque_nm": 6.036236061671634,
+            "shaft_torque_nm": 4.0282049082551525,
+            "imep_pa": 303859.0534562431,
+            "bmep_pa": 202776.45175646682,
+            "cylinder_work_j": 41.229125802528436,
+            "crankcase_work_j": -3.302336069165652,
+            "wall_heat_j": 30.579293762099848,
+            "fresh_delivered_kg": 6.989594551182042E-05,
+            "fresh_trapped_kg": 4.2119316907406974E-05,
+            "fresh_exhaust_out_kg": 2.45251895690396E-05,
+            "residual_mass_kg": 2.9208550687757428E-05,
+            "fuel_mass_kg": 3.98746080185305E-06,
+            "delivery_ratio": 0.49235005313398356,
+            "trapping_efficiency": 0.5800961751192226,
+            "scavenging_efficiency": 0.5905029594668888,
+            "charging_efficiency": 0.29669028389954194,
+            "peak_pressure_pa": 3623697.2999440753,
+            "peak_temperature_k": 2374.0332855657693,
+            "fresh_marker_kg": 5.21772295508649E-19,
+            "fresh_transfer_return_kg": 5.96296572202219E-06,
+            "fresh_exhaust_return_kg": 2.7115266866482485E-06,
+            "fuel_burned_kg": 2.563884401779253E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "intakeDuct.cells": 12,
+        "expansion.cells": 18,
+        "numerics.maximumStepDeg": 0.325,
+        "numerics.periodicTolerance": 2.5E-05
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    }
+  ],
+  "method": "Automatic solver-in-the-loop variants: spatial mesh \u00D71.5 (capped at 256 cells), maximum crank step \u00F72, periodic tolerance \u00F72 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
+  "classification": "synthetic-solver-verification-only",
+  "observablesExceedingNumericalBudget": [
+    "power-5000"
+  ],
+  "numericalIdentificationStatus": "NumericallyUnresolved",
+  "observablesWithUnresolvedCd": [
+    "power-5000"
+  ],
+  "baselineCdFailure": "InvalidConfiguration: Mapa Cd inv\u00E1lido: se requieren al menos 2\u00D72 puntos finitos, apertura \u22650, 0\u003Cr\u22641 y Cd\u22650. (Parameter \u0027points\u0027)",
+  "baselinePerturbationSolverRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-transfer-map-aggregate-v2",
+      "periodicError": 1.673879231698811E-05,
+      "workAttempts": 32955,
+      "elapsedMilliseconds": 1592.497,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 3090.2768769107392,
+        "shaft_power_w": 2042.5108297304098,
+        "indicated_torque_nm": 5.901994085795145,
+        "shaft_torque_nm": 3.9009083384438794,
+        "imep_pa": 297101.4251416491,
+        "bmep_pa": 196368.4493496875,
+        "cylinder_work_j": 40.238387517727766,
+        "crankcase_work_j": -3.1550649947989005,
+        "wall_heat_j": 29.92432444683394,
+        "fresh_delivered_kg": 6.7188691345615E-05,
+        "fresh_trapped_kg": 4.113337214664095E-05,
+        "fresh_exhaust_out_kg": 2.3183118130706265E-05,
+        "residual_mass_kg": 2.8568970435529788E-05,
+        "fuel_mass_kg": 3.849268032641229E-06,
+        "delivery_ratio": 0.4732800380877886,
+        "trapping_efficiency": 0.5893965736947948,
+        "scavenging_efficiency": 0.5901289773460572,
+        "charging_efficiency": 0.28974524650437244,
+        "peak_pressure_pa": 3536290.822990398,
+        "peak_temperature_k": 2370.653374868377,
+        "fresh_marker_kg": 6.776263578034403E-21,
+        "fresh_transfer_return_kg": 5.4724667381052286E-06,
+        "fresh_exhaust_return_kg": 2.6002656698373837E-06,
+        "fuel_burned_kg": 2.503905817148968E-06,
+        "duct_wall_heat_j": 0,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "solverEvaluations": 6,
+  "auditedFit": null
+}

@@ -1,0 +1,289 @@
+{
+  "Campaign": {
+    "Name": "joint-acoustic-synthetic",
+    "SolverKind": "multi-two-stroke",
+    "ConfigurationFile": "E:\\dino2-stage16-sol\\evidence\\stage16-r10-partial\\acoustic\\A-base.json",
+    "Parameters": [
+      {
+        "Name": "correction",
+        "Initial": 0.8216,
+        "Lower": 0.7,
+        "Upper": 0.9
+      },
+      {
+        "initial": 0.5,
+        "upper": 0.6,
+        "lower": 0.4,
+        "name": "loss"
+      }
+    ],
+    "Bindings": [
+      {
+        "Parameter": "correction",
+        "Block": "A",
+        "Unit": "1",
+        "JsonPath": "sharedExhaust.radiation.endCorrection"
+      },
+      {
+        "parameter": "loss",
+        "block": "A",
+        "unit": "1",
+        "jsonPath": "sharedExhaust.radiation.resistanceCoefficient"
+      }
+    ],
+    "Observations": [
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "mouth-2-reflection_real",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_real",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "mouth",
+        "positionm": 0,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 2,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        }
+      },
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "uniform-reciprocal-lossy-stinger-probe-2-reflection_real",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_real",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "uniform-reciprocal-lossy-stinger-probe",
+        "positionm": 0.04,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 2,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "acousticpropagation": {
+          "attenuationNpPerM": 2.8,
+          "phaseWavenumberRadPerM": 4
+        }
+      },
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "mouth-2-reflection_imag",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_imag",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "mouth",
+        "positionm": 0,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 2,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        }
+      },
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "uniform-reciprocal-lossy-stinger-probe-2-reflection_imag",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_imag",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "uniform-reciprocal-lossy-stinger-probe",
+        "positionm": 0.04,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 2,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "acousticpropagation": {
+          "attenuationNpPerM": 2.8,
+          "phaseWavenumberRadPerM": 4
+        }
+      },
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "mouth-4-reflection_real",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_real",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "mouth",
+        "positionm": 0,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 4,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        }
+      },
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "uniform-reciprocal-lossy-stinger-probe-4-reflection_real",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_real",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "uniform-reciprocal-lossy-stinger-probe",
+        "positionm": 0.04,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 4,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "acousticpropagation": {
+          "attenuationNpPerM": 2.8,
+          "phaseWavenumberRadPerM": 8
+        }
+      },
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "mouth-4-reflection_imag",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_imag",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "mouth",
+        "positionm": 0,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 4,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        }
+      },
+      {
+        "rpm": 4000,
+        "standarduncertainty": 0.002,
+        "id": "uniform-reciprocal-lossy-stinger-probe-4-reflection_imag",
+        "measured": 0.0,
+        "unit": "1",
+        "observable": "reflection_imag",
+        "specimenid": "synthetic-specimen",
+        "installationid": "synthetic-installation",
+        "sessionid": "synthetic-session-16016",
+        "conditionid": "steady-4000-rpm",
+        "channel": "indicated_power_w",
+        "clockreference": "solver-crank-clock",
+        "pmsreference": "solver-PMS",
+        "cycle": "periodic-cycle",
+        "reduction": "reflected-over-incident-exp-iwt",
+        "plane": "uniform-reciprocal-lossy-stinger-probe",
+        "positionm": 0.04,
+        "route": "multi-two-stroke",
+        "component": "shared-exhaust",
+        "operatorid": "pressure-wave-ratio-v1",
+        "harmonicorder": 4,
+        "sensorresponse": {
+          "gain": 1,
+          "timeConstantS": 0,
+          "delayS": 0
+        },
+        "acousticpropagation": {
+          "attenuationNpPerM": 2.8,
+          "phaseWavenumberRadPerM": 8
+        }
+      }
+    ],
+    "DataClass": "synthetic",
+    "Starts": 1,
+    "MaximumEvaluations": 5,
+    "MaximumParallelConditions": 1,
+    "CacheCapacity": 8,
+    "RadiationWarmStartFile": "A-certified-warm-start.json"
+  },
+  "KnownParameters": {
+    "correction": 0.7716,
+    "loss": 0.45
+  },
+  "NoiseSeed": 16016,
+  "NoiseStandardDeviations": 0
+}

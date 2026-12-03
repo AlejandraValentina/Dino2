@@ -1,0 +1,34 @@
+{
+  "state": "InvalidConfiguration",
+  "parameterVector": {
+    "correction": 0.8216,
+    "loss": 0.5
+  },
+  "run": {
+    "conditionId": "steady-4000-rpm",
+    "rpm": 4100,
+    "state": "InvalidConfiguration",
+    "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+    "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+    "periodicError": null,
+    "workAttempts": null,
+    "elapsedMilliseconds": 14.2053,
+    "detail": "Radiation warm start is incompatible with the default load, geometry, operating point or phases. (Parameter 'warmStart')",
+    "observables": {}
+  },
+  "detail": "Radiation warm start is incompatible with the default load, geometry, operating point or phases. (Parameter 'warmStart')",
+  "completedRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4100,
+      "state": "InvalidConfiguration",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wall-ports-v4-radiating-exhaust-lowka-v2-cell-wall-v1-dry-motoring-v1-network-recovery-v1",
+      "periodicError": null,
+      "workAttempts": null,
+      "elapsedMilliseconds": 14.2053,
+      "detail": "Radiation warm start is incompatible with the default load, geometry, operating point or phases. (Parameter 'warmStart')",
+      "observables": {}
+    }
+  ]
+}

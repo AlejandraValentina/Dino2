@@ -1,0 +1,58 @@
+{
+  "name": "adapter-smoke-2t",
+  "solverKind": "two-stroke",
+  "configurationSha256": "45A2B19D951E04C636FE9CD997853939B00BF93E17FC5DD132847D3F9E2F97CF",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2",
+  "noiseSeed": 16016,
+  "noiseStandardDeviations": 0,
+  "knownParameters": {
+    "reed_cd": 0.72
+  },
+  "solverPredictions": {
+    "power-5000": 3121.032199561092
+  },
+  "solverRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2",
+      "periodicError": 2.900865640316624E-05,
+      "workAttempts": 43360,
+      "elapsedMilliseconds": 4440.804,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 3121.032199561092,
+        "shaft_power_w": 2072.0695831628896,
+        "indicated_torque_nm": 5.9607324253094225,
+        "shaft_torque_nm": 3.957361399088844,
+        "imep_pa": 300058.2638179445,
+        "bmep_pa": 199210.2490071277,
+        "cylinder_work_j": 40.61118145766467,
+        "crankcase_work_j": -3.1587950629315644,
+        "wall_heat_j": 30.077606874147637,
+        "fresh_delivered_kg": 6.91030233780092E-05,
+        "fresh_trapped_kg": 4.153002165285411E-05,
+        "fresh_exhaust_out_kg": 2.4636895710810138E-05,
+        "residual_mass_kg": 2.8717605943358745E-05,
+        "fuel_mass_kg": 3.869121260164773E-06,
+        "delivery_ratio": 0.48676467544355595,
+        "trapping_efficiency": 0.5670802624268275,
+        "scavenging_efficiency": 0.5911946506089987,
+        "charging_efficiency": 0.2925392627241915,
+        "peak_pressure_pa": 3565050.5777042056,
+        "peak_temperature_k": 2371.5217358668806,
+        "fresh_marker_kg": 2.710505431213761E-20,
+        "fresh_transfer_return_kg": 7.067903885669718E-06,
+        "fresh_exhaust_return_kg": 4.1317978713247605E-06,
+        "fuel_burned_kg": 2.5259584140777087E-06,
+        "duct_wall_heat_j": 0,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "classification": "synthetic-solver-data-not-experiment"
+}
