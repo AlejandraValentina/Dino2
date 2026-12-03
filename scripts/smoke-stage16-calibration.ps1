@@ -121,6 +121,21 @@ try {
         $initial.optimization.weightedObjective -ne $resumed.optimization.weightedObjective -or
         $initial.solverEvaluations -ne $resumed.solverEvaluations) { throw 'Desktop continuation changed the result or counts.' }
     "PASS Desktop continuation persisted $($resumed.optimization.evaluations) evaluations and $($resumed.solverEvaluations) solver runs."
+    if ($hosted) {
+        Invoke-Control $calibration 'ExportButton' -ById
+        $exported = Join-Path $out 'exported.json'
+        Pick-File $exported
+        $null = Wait-For {
+            (Test-Path -LiteralPath $exported) -and (Find-Control $calibration 'Status' -ById).Current.Name.StartsWith('Diagnóstico y configuración')
+        } 'exportación de la campaña'
+        $exportDocument = Get-Content -LiteralPath $exported -Raw | ConvertFrom-Json
+        if ($exportDocument.optimization.weightedObjective -ne $resumed.optimization.weightedObjective -or
+            $exportDocument.classification -cne $resumed.classification -or
+            !(Test-Path -LiteralPath $exportDocument.calibratedConfigurationPath)) {
+            throw 'Desktop export did not preserve scientific results and configuration.'
+        }
+        'PASS Desktop exported the diagnosis and the calibrated configuration with its classification.'
+    }
 
     Invoke-Control $calibration 'RefineButton' -ById
     Pick-File $continued
@@ -154,13 +169,16 @@ try {
     }
 
     if ($hosted) { Select-DinoTab $calibration 'Bancos y mapas' }
+    $inlineInstallation = $null -ne (Find-Control $calibration 'MapTarget' -ById)
     Invoke-Control $calibration 'Instalar ajuste Cd en proyecto 2T…'
     Pick-File $fit
     Pick-File (Join-Path $examples '2t-125cc.json')
-    Prompt 'Destino' 'aggregate-transfer-0d'
-    Prompt 'Cara' 'transfer'
-    Prompt 'Dirección' 'forward'
-    Prompt 'Índice de ruta' '0'
+    if (!$inlineInstallation) {
+        Prompt 'Destino' 'aggregate-transfer-0d'
+        Prompt 'Cara' 'transfer'
+        Prompt 'Dirección' 'forward'
+        Prompt 'Índice de ruta' '0'
+    }
     $project = Join-Path $out 'installed-2t.json'
     Pick-File $project
     $null = Wait-For { Test-Path -LiteralPath $project } 'native map project'

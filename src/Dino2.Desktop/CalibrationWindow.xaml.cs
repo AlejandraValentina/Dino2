@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Dino2.Core.Calibration;
 using Dino2.Storage;
@@ -24,6 +25,8 @@ public partial class CalibrationWindow : EngineDocument
         DesktopLayout.Shortcut(this, Key.F5, ModifierKeys.None, RunButton);
         DesktopLayout.Shortcut(this, Key.Escape, ModifierKeys.None, CancelButton);
         DesktopLayout.Shortcut(this, Key.E, ModifierKeys.Control, ExportButton);
+        FieldValidation.Attach(MapPathIndex, text => int.TryParse(text, out int index) && index >= 0
+            ? null : "Ingresá un índice de ruta entero no negativo.");
         Closing += (_, e) => e.Cancel = !CanCloseDocument();
     }
 
@@ -241,19 +244,18 @@ public partial class CalibrationWindow : EngineDocument
 
     private void InstallCdMap_Click(object sender, RoutedEventArgs e)
     {
+        string target = (string)((ComboBoxItem)MapTarget.SelectedItem).Tag;
+        string direction = (string)((ComboBoxItem)MapDirection.SelectedItem).Tag;
+        string face = MapFace.Text.Trim();
+        if (face.Length == 0 || !int.TryParse(MapPathIndex.Text, out int index) || index < 0)
+        {
+            Status.Text = "Indicá la cara declarada y un índice de ruta entero no negativo.";
+            return;
+        }
         var fit = new OpenFileDialog { Filter = "Ajuste de mapa Cd (*.json)|*.json" };
         if (fit.ShowDialog(DialogOwner) != true) return;
         var project = new OpenFileDialog { Filter = "Proyecto 2T (*.json)|*.json", Title = "Proyecto base 2T" };
         if (project.ShowDialog(DialogOwner) != true) return;
-        string? target = Prompt("Destino", "aggregate-transfer-0d, ports-v4-crankcase o ports-v4-cylinder", "aggregate-transfer-0d");
-        if (target is null) return;
-        string? face = Prompt("Cara", "Cara declarada por el banco (por ejemplo transfer, crankcase o cylinder)",
-            target == "aggregate-transfer-0d" ? "transfer" : target == "ports-v4-cylinder" ? "cylinder" : "crankcase");
-        if (face is null) return;
-        string? direction = Prompt("Dirección", "forward o reverse", "forward");
-        if (direction is null) return;
-        string? indexText = Prompt("Índice de ruta", "Índice de ducto transfer (0 en mapa 0D)", "0");
-        if (indexText is null || !int.TryParse(indexText, out int index) || index < 0) return;
         var output = new SaveFileDialog { Filter = "Proyecto 2T (*.json)|*.json", FileName = "motor-2t-cd-calibrado.json" };
         if (output.ShowDialog(DialogOwner) != true) return;
         try
@@ -264,15 +266,12 @@ public partial class CalibrationWindow : EngineDocument
         catch (Exception ex) { MessageBox.Show(DialogOwner, ex.Message, "No se pudo instalar el mapa Cd", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
-    private string? Prompt(string title, string label, string initial)
+    private void MapTarget_Changed(object sender, SelectionChangedEventArgs e)
     {
-        var input = new System.Windows.Controls.TextBox { Text = initial, MinWidth = 360, Margin = new Thickness(0, 6, 0, 12) };
-        var ok = new System.Windows.Controls.Button { Content = "Aceptar", IsDefault = true, Padding = new Thickness(14, 5, 14, 5), HorizontalAlignment = HorizontalAlignment.Right };
-        var window = new Window { Title = title, Owner = DialogOwner, SizeToContent = SizeToContent.WidthAndHeight,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new System.Windows.Controls.StackPanel { Margin = new Thickness(14), Children =
-            { new System.Windows.Controls.TextBlock { Text = label }, input, ok } } };
-        ok.Click += (_, _) => window.DialogResult = true;
-        return window.ShowDialog() == true ? input.Text.Trim() : null;
+        if (MapFace is null || MapPathIndex is null) return;
+        MapFace.Text = MapTarget.SelectedIndex switch { 1 => "crankcase", 2 => "cylinder", _ => "transfer" };
+        if (MapTarget.SelectedIndex == 0) MapPathIndex.Text = "0";
+        MapPathIndex.IsEnabled = MapTarget.SelectedIndex != 0;
     }
 
     private async void ThermalAux_Click(object sender, RoutedEventArgs e)
@@ -344,10 +343,18 @@ public partial class CalibrationWindow : EngineDocument
             var physicalDialog = new SaveFileDialog { Filter = "Diagnóstico físico (*.json)|*.json", FileName = "physical-calibration-result.json" };
             if (physicalDialog.ShowDialog(DialogOwner) != true) return;
             string calibratedCopy = Path.GetFullPath(physicalDialog.FileName) + ".calibrated.json";
-            File.Copy(physicalResult.CalibratedConfigurationPath, calibratedCopy, true);
-            var exported = physicalResult with { CalibratedConfigurationPath = calibratedCopy };
-            File.WriteAllText(physicalDialog.FileName, JsonSerializer.Serialize(exported, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
-            Status.Text = "Diagnóstico y configuración calibrada exportados: " + physicalDialog.FileName;
+            try
+            {
+                if (!Path.GetFullPath(physicalResult.CalibratedConfigurationPath).Equals(calibratedCopy, StringComparison.OrdinalIgnoreCase))
+                    File.Copy(physicalResult.CalibratedConfigurationPath, calibratedCopy, true);
+                var exported = physicalResult with { CalibratedConfigurationPath = calibratedCopy };
+                File.WriteAllText(physicalDialog.FileName, JsonSerializer.Serialize(exported, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+                Status.Text = "Diagnóstico y configuración calibrada exportados: " + physicalDialog.FileName;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Status.Text = "No se pudo exportar el diagnóstico. " + ex.Message;
+            }
             return;
         }
         if (result is null) return;

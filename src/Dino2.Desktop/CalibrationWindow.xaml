@@ -89,12 +89,41 @@
       </TabItem>
       <TabItem Header="Bancos y mapas">
         <DockPanel Margin="8">
-          <WrapPanel x:Name="AuxiliaryActions" DockPanel.Dock="Top">
-            <Button x:Name="AcousticAuxButton" Content="Banco acústico auxiliar CSV…" Click="AcousticAux_Click"/>
-            <Button x:Name="ThermalAuxButton" Content="Banco térmico auxiliar JSON…" Click="ThermalAux_Click"/>
-            <Button x:Name="CdMapAuxButton" Content="Mapa Cd auxiliar JSON…" Click="CdMapAux_Click"/>
-            <Button Content="Instalar ajuste Cd en proyecto 2T…" Click="InstallCdMap_Click"/>
-          </WrapPanel>
+          <StackPanel x:Name="AuxiliaryActions" DockPanel.Dock="Top" Margin="0,0,0,8">
+            <WrapPanel>
+              <Button x:Name="AcousticAuxButton" Content="Banco acústico auxiliar CSV…" Click="AcousticAux_Click"/>
+              <Button x:Name="ThermalAuxButton" Content="Banco térmico auxiliar JSON…" Click="ThermalAux_Click"/>
+              <Button x:Name="CdMapAuxButton" Content="Mapa Cd auxiliar JSON…" Click="CdMapAux_Click"/>
+            </WrapPanel>
+            <GroupBox Header="Instalación de mapa en 2T" Margin="0,4,0,0">
+              <WrapPanel Margin="6">
+                <StackPanel Margin="0,0,10,6">
+                  <Label Content="Destino" Target="{Binding ElementName=MapTarget}"/>
+                  <ComboBox x:Name="MapTarget" MinWidth="195" SelectedIndex="0" SelectionChanged="MapTarget_Changed">
+                    <ComboBoxItem Content="Transfer agregado 0D" Tag="aggregate-transfer-0d"/>
+                    <ComboBoxItem Content="Rama ports-v4 · cárter" Tag="ports-v4-crankcase"/>
+                    <ComboBoxItem Content="Rama ports-v4 · cilindro" Tag="ports-v4-cylinder"/>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,10,6">
+                  <Label Content="Cara declarada por el banco" Target="{Binding ElementName=MapFace}"/>
+                  <TextBox x:Name="MapFace" Text="transfer" MinWidth="120"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,10,6">
+                  <Label Content="Sentido" Target="{Binding ElementName=MapDirection}"/>
+                  <ComboBox x:Name="MapDirection" MinWidth="105" SelectedIndex="0">
+                    <ComboBoxItem Content="Directo" Tag="forward"/>
+                    <ComboBoxItem Content="Inverso" Tag="reverse"/>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,10,6">
+                  <Label Content="Índice de ruta (desde 0)" Target="{Binding ElementName=MapPathIndex}"/>
+                  <TextBox x:Name="MapPathIndex" Text="0" IsEnabled="False"/>
+                </StackPanel>
+                <Button Content="Instalar ajuste Cd en proyecto 2T…" VerticalAlignment="Bottom" Margin="0,0,0,6" Click="InstallCdMap_Click"/>
+              </WrapPanel>
+            </GroupBox>
+          </StackPanel>
           <TextBox x:Name="BankDetails" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                    Text="Los bancos auxiliares conservan su clase de datos y el alcance del modelo empleado."/>
         </DockPanel>
