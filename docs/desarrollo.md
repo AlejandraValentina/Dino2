@@ -40,7 +40,7 @@ dotnet build Dino2.slnx -c Release
 .\scripts\smoke-publish.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe
 .\scripts\smoke-studies.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe
 .\scripts\smoke-two-stroke.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe -VerifyResolution -VerifyDomain -AuditFiles
-.\scripts\audit-desktop.ps1 -Application artifacts/stage8-win-x64/Dino2.Desktop.exe -Destination artifacts/stage8/screens -Consolidated
+.\scripts\audit-desktop.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe -Destination artifacts/stage16-consolidated/screens -Consolidated
 ~~~
 
 El ZIP contiene un ejecutable x64 con runtime, ejemplos y documentación. La publicación descarga los paquetes oficiales del runtime si faltan en el entorno de construcción. Las capturas nativas usan UI Automation y PrintWindow sobre el ejecutable. Las pruebas WPF generan capturas y verifican el control de gráficos sin depender de una posición de pantalla.
