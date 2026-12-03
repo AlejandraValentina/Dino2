@@ -68,6 +68,39 @@ internal static class FourStrokeSmoke
         }
         try
         {
+            var projectBar = (WrapPanel)window.FindName("ProjectBar");
+            string[] projectOrder = projectBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<Button>())
+                .Select(button => button.Name).ToArray();
+            Assert(projectOrder.SequenceEqual(new[] { "ExampleButton", "OpenButton", "SaveButton", "ExportButton", "CalculateButton", "ReferenceButton" }),
+                "Project and execution commands follow the requested order");
+            string[] projectLabels = projectBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<Button>())
+                .Where(button => button.Name != "ReferenceButton")
+                .Select(button => ((TextBlock)((StackPanel)button.Content).Children.OfType<TextBlock>().Single()).Text).ToArray();
+            Assert(projectLabels.SequenceEqual(new[] { "Ejemplo", "Abrir", "Guardar", "Exportar", "Simular" }),
+                "Project command labels are complete and untruncated");
+            var physicsBar = (WrapPanel)window.FindName("PhysicsBar");
+            var selectors = (StackPanel)physicsBar.Children.OfType<StackPanel>().First().Children.OfType<StackPanel>().Single();
+            string[] selectorOrder = selectors.Children.OfType<ComboBox>().Select(combo => combo.Name).ToArray();
+            string[] physicalButtonOrder = physicsBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<Button>())
+                .Select(button => button.Name).ToArray();
+            Assert(selectorOrder.SequenceEqual(new[] { "ModelFamily", "BurnLawChoice" }) &&
+                physicalButtonOrder.SequenceEqual(new[] { "ImportIntakeLiftButton", "ImportExhaustLiftButton", "ImportIntakeMapButton", "ImportExhaustMapButton", "ClearDischargeMapsButton", "ViewDischargeMapsButton" }) &&
+                ((TextBlock)((StackPanel)((Button)window.FindName("ImportIntakeLiftButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Alzada admisión" &&
+                ((TextBlock)((StackPanel)((Button)window.FindName("ImportExhaustLiftButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Alzada escape" &&
+                ((TextBlock)((StackPanel)((Button)window.FindName("ImportIntakeMapButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Cd admisión" &&
+                ((TextBlock)((StackPanel)((Button)window.FindName("ImportExhaustMapButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Cd escape",
+                "Physical controls follow the requested order with complete valve labels");
+            var exampleButton = (Button)window.FindName("ExampleButton");
+            Assert(exampleButton.Style == window.FindResource("Dino2.Button.Primary") && exampleButton.Foreground == Brushes.White,
+                "Example uses the primary blue style with white foreground");
+            var referenceButton = (Button)window.FindName("ReferenceButton");
+            var referenceIcon = (MahApps.Metro.IconPacks.PackIconMaterial)window.FindName("ReferenceIcon");
+            Assert(!referenceButton.IsEnabled && Equals(referenceButton.ToolTip, "Conservar como A") &&
+                referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.PinOutline,
+                "A pin starts neutral and disabled without a reference");
+            exampleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(((TextBlock)window.FindName("Status")).Text == "Caso sintético cargado. Pulse Simular.",
+                "Example command loads the synthetic case");
             Field("RpmStart").Text = "2000"; Field("RpmEnd").Text = "4000"; Field("RpmStep").Text = "1000";
             var pending = window.SimulateAsync();
             Assert(!((TabControl)window.FindName("ParameterTabs")).IsEnabled, "Inputs disabled during background calculation");
@@ -76,9 +109,15 @@ internal static class FourStrokeSmoke
             Assert(window.CurrentResult!.Model==ThermochemicalOptions.EquilibriumModelId&&window.CurrentResult.Points.All(p=>p.Chemistry is not null),"Default model includes species and chemical-energy diagnostics");
             Assert(Field("Lhv").IsReadOnly,"Reactive heating value is derived, not an independent heat input");
             var a = window.CurrentResult!;
-            window.KeepOriginal();
+            Assert(referenceButton.IsEnabled, "A pin enables after a current result is available");
+            referenceButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin &&
+                Equals(referenceButton.ToolTip, "Quitar referencia A") &&
+                Equals(referenceButton.Foreground, window.FindResource("Dino2.Brushes.Accent")),
+                "A pin becomes active and highlighted when A is retained");
             Field("IntakeLift").Text = "4,0";
-            Assert(window.CurrentResult is null && ReferenceEquals(window.OriginalResult, a), "Editing invalidates B and preserves immutable A");
+            Assert(window.CurrentResult is null && ReferenceEquals(window.OriginalResult, a) && referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin,
+                "Editing invalidates B and preserves immutable A and its pin state");
             Assert(!((Button)window.FindName("ExportButton")).IsEnabled, "Stale results cannot be exported");
             await window.SimulateAsync();
             Assert(window.CurrentResult!.Points[1].BrakePowerW < a.Points[1].BrakePowerW, "Valve lift changes physical simulation");
@@ -91,10 +130,16 @@ internal static class FourStrokeSmoke
             double expected = window.CurrentResult.Points[1].BrakePowerW;
             string file = Path.Combine(output, "4t-ui-project.json");
             window.SaveTo(file); window.LoadFrom(file);
-            Assert(window.CurrentResult is null && window.OriginalResult is null, "Loaded project reconstructs both curves from saved inputs");
+            Assert(window.CurrentResult is null && window.OriginalResult is null && window.HasReferenceAForDisplay &&
+                referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin && referenceButton.IsEnabled &&
+                Equals(referenceButton.ToolTip, "Quitar referencia A"),
+                "Loaded project restores the visible A reference before recalculation");
             await window.SimulateAsync();
             Assert(Math.Abs(window.CurrentResult!.Points[1].BrakePowerW - expected) < 1e-9 && window.OriginalResult!.Configuration == a.Configuration,
                 "Project reload reproduces B and original A");
+            referenceButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!window.HasReferenceAForDisplay && referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.PinOutline &&
+                Equals(referenceButton.ToolTip, "Conservar como A"), "Removing A returns the pin to its neutral state");
             Field("Rod").Text = "1"; await window.SimulateAsync();
             Assert(window.CurrentResult is null && ((TextBlock)window.FindName("Status")).Text.StartsWith("No se completó"), "Invalid mechanics rejected visibly");
             window.LoadFrom(file);
@@ -107,6 +152,7 @@ internal static class FourStrokeSmoke
             FourStrokeFiles.Export(Path.Combine(output, "4t-ui.csv"), window.CurrentResult!);
             FourStrokeFiles.ExportComparison(Path.Combine(output, "4t-ui.comparison.csv"), window.OriginalResult!, window.CurrentResult!);
             window.Width = 1080; window.Height = 750; Capture("4t-minimum.png");
+            window.Width = 810; window.Height = 520; Capture("4t-toolbar-compact-minimum.png");
             window.Width=1350;window.Height=900;
             var savedOriginal=window.OriginalResult;
             window.PhysicsModelIndex=0;

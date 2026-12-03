@@ -66,11 +66,12 @@ internal static class ShellSmoke
             var command = (RoutedCommand)simulate.Command;
             Check(command.CanExecute(null, simulate.CommandTarget), "F5 disponible con el foco en el panel lateral");
             command.Execute(null, simulate.CommandTarget);
-            await Idle();
             var cancel = (Button)four.FindName("CancelButton");
             var ring = Logical(four.HostedRoot!).OfType<MetroProgressBar>().Single();
-            Check(cancel.IsEnabled && ring.Visibility == Visibility.Visible,
-                "el atajo inicia el cálculo y el indicador enlazado por nombre lo muestra");
+            for (int i = 0; i < 100 && !cancel.IsEnabled && four.CurrentResult is null; i++) await Task.Delay(10);
+            Check(cancel.IsEnabled && ring.Visibility == Visibility.Visible ||
+                  !cancel.IsEnabled && ring.Visibility == Visibility.Collapsed && four.CurrentResult?.Points.Count == 1,
+                "el atajo inicia el cálculo y muestra el indicador mientras trabaja, o publica el resultado si termina antes de observarlo");
             for (int i = 0; i < 600 && cancel.IsEnabled; i++) await Task.Delay(50);
             Check(four.CurrentResult?.Points.Count == 1 && ring.Visibility == Visibility.Collapsed,
                 "el cálculo alojado termina y publica resultados");

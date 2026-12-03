@@ -10,6 +10,7 @@ using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Thermochemistry;
 using Dino2.Storage;
+using MahApps.Metro.IconPacks;
 using Microsoft.Win32;
 
 namespace Dino2.Desktop;
@@ -139,6 +140,7 @@ public partial class FourStrokeWindow : EngineDocument
         PortChart.Caption = "Presión junto a la válvula [bar]"; PortChart.XLabel = "Ángulo [°]";
         FlowChart.Caption = "Caudal hacia el cilindro [g/s]"; FlowChart.XLabel = "Ángulo [°]";
         PvChart.Caption = "Presión absoluta [bar]"; PvChart.XLabel = "Volumen [cm³]";
+        RefreshReferenceButton();
         DesktopLayout.FormatGrid(ResultGrid);
         DesktopLayout.FormatGrid(ComparisonGrid);
         foreach (var group in EngineParameter.All.GroupBy(p => p.Group))
@@ -281,7 +283,8 @@ public partial class FourStrokeWindow : EngineDocument
             busy = false; Commands.IsEnabled = ParameterTabs.IsEnabled = PhysicsModel.IsEnabled = true; CancelButton.IsEnabled = false;
             cancellation?.Dispose(); cancellation = null;
             RenderResults();
-            KeepOriginalButton.IsEnabled = ExportButton.IsEnabled = CurrentResult is not null;
+            ExportButton.IsEnabled = CurrentResult is not null;
+            RefreshReferenceButton();
         }
     }
     private async void Simulate_Click(object sender, RoutedEventArgs e) => await SimulateAsync();
@@ -382,7 +385,23 @@ public partial class FourStrokeWindow : EngineDocument
         RenderResults();
         Status.Text = "Original A conservado. Edite una característica para simular B; A permanecerá intacto.";
     }
-    private void Keep_Click(object sender, RoutedEventArgs e) => KeepOriginal();
+    internal bool HasReferenceAForDisplay => original is not null || OriginalResult is not null;
+
+    private void RefreshReferenceButton()
+    {
+        bool hasA = HasReferenceAForDisplay;
+        ReferenceIcon.Kind = hasA ? PackIconMaterialKind.Pin : PackIconMaterialKind.PinOutline;
+        ReferenceButton.ToolTip = hasA ? "Quitar referencia A" : "Conservar como A";
+        ReferenceButton.Foreground = (Brush)FindResource(hasA ? "Dino2.Brushes.Accent" : "Dino2.Brushes.Text");
+        ReferenceButton.IsEnabled = hasA || CurrentResult is not null && !busy;
+    }
+
+    private void Reference_Click(object sender, RoutedEventArgs e)
+    {
+        if (HasReferenceAForDisplay) RemoveOriginal_Click(sender, e);
+        else if (CurrentResult is not null) KeepOriginal();
+    }
+
     private void RemoveOriginal_Click(object sender, RoutedEventArgs e)
     {
         Resolution = null;
@@ -411,7 +430,8 @@ public partial class FourStrokeWindow : EngineDocument
     {
         PowerChart.SetLines(SweepLines(true));
         TorqueChart.SetLines(SweepLines(false));
-        KeepOriginalButton.IsEnabled = ExportButton.IsEnabled = CurrentResult is not null && !busy;
+        RefreshReferenceButton();
+        ExportButton.IsEnabled = CurrentResult is not null && !busy;
         var r = CurrentResult;
         Summary.Text = r is null ? (OriginalResult is null ? "Sin simulación para la configuración actual." : "Original A conservado. La configuración actual requiere simulación.") :
             FormattableString.Invariant($"{r.Configuration.Geometry.DisplacementM3 * 1e6:F2} cm³ · {r.Points.Count} RPM · {r.ElapsedMilliseconds:F0} ms") +

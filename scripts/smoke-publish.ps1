@@ -150,9 +150,9 @@ try {
         if (!(Test-Path -LiteralPath $curve) -or !(Test-Path -LiteralPath $trace)) {
             throw 'Published 4T export did not create the sweep and the trace.'
         }
-        Choose-File (Find-Button 'Guardar proyecto…') $project 'Proyecto guardado'
-        Choose-File (Find-Button 'Abrir…') $project 'Proyecto recuperado'
-        $selection = (Find-Control 'PhysicsModel').GetCurrentPattern(
+        Choose-File (Find-Control 'SaveButton') $project 'Proyecto guardado'
+        Choose-File (Find-Control 'OpenButton') $project 'Proyecto recuperado'
+        $selection = (Find-Control 'ModelFamily').GetCurrentPattern(
             [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
         if (!$selection[0].Current.Name.Contains('MUSCL')) { throw 'Saved model was not restored.' }
         Write-Output "PASS portable 4T advanced project save, reopen and CSV curve/trace: $output"

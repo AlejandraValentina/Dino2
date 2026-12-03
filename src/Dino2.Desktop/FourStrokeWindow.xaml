@@ -6,57 +6,67 @@
   </mah:MetroWindow.IconTemplate>
   <DockPanel>
     <Border DockPanel.Dock="Top" Background="{StaticResource Dino2.Brushes.Panel}" BorderBrush="{StaticResource Dino2.Brushes.Border}" BorderThickness="0,0,0,1">
-      <WrapPanel x:Name="Commands" Style="{StaticResource Dino2.CommandBar}">
-        <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Archivo">
-          <Button Click="Example_Click" ToolTip="Cargar el caso sintético de ejemplo">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDocumentOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Ejemplo"/></StackPanel></Button>
-          <Button x:Name="OpenButton" Click="Open_Click" ToolTip="Abrir proyecto (Ctrl+O)">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FolderOpenOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Abrir…"/></StackPanel></Button>
-          <Button x:Name="SaveButton" Click="Save_Click" ToolTip="Guardar proyecto (Ctrl+S)">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ContentSaveOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Guardar…"/></StackPanel></Button>
-          <Button x:Name="ExportButton" Click="Export_Click" IsEnabled="False" ToolTip="Exportar resultados a CSV (Ctrl+E)">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDelimitedOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Exportar…"/></StackPanel></Button>
-        </StackPanel>
-        <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Simulación"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
-          <StackPanel x:Name="PhysicsModel" Orientation="Horizontal" VerticalAlignment="Center">
-            <ComboBox x:Name="ModelFamily" Width="240" Margin="0,0,4,0" SelectionChanged="ModelSelection_Changed"
-                      ToolTip="Modelo físico: termoquímica y tratamiento de los conductos" AutomationProperties.Name="Modelo físico">
-              <ComboBoxItem Content="Pseudoaire v1 · referencia"/>
-              <ComboBoxItem Content="Iso-octano v2 · productos congelados"/>
-              <ComboBoxItem Content="Iso-octano v3 · equilibrio UV"/>
-              <ComboBoxItem Content="v4 · conductos 1D primer orden"/>
-              <ComboBoxItem Content="v4 · conductos 1D MUSCL"/>
-            </ComboBox>
-            <ComboBox x:Name="BurnLawChoice" Width="196" Margin="0,0,6,0" SelectionChanged="ModelSelection_Changed"
-                      ToolTip="Ley de liberación de calor. El modelo v1 usa siempre Wiebe prescrita." AutomationProperties.Name="Ley de combustión">
-              <ComboBoxItem Content="Wiebe prescrita"/>
-              <ComboBoxItem Content="Wiebe escalada (estimada)"/>
-            </ComboBox>
+      <StackPanel x:Name="Commands">
+        <WrapPanel x:Name="ProjectBar" Style="{StaticResource Dino2.CommandBar}" AutomationProperties.Name="Proyecto y ejecución">
+          <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Proyecto">
+            <Button x:Name="ExampleButton" Click="Example_Click" Style="{StaticResource Dino2.Button.Primary}" ToolTip="Cargar el caso sintético de ejemplo">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDocumentOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Ejemplo"/></StackPanel></Button>
+            <Button x:Name="OpenButton" Click="Open_Click" ToolTip="Abrir proyecto (Ctrl+O)">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FolderOpenOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Abrir"/></StackPanel></Button>
+            <Button x:Name="SaveButton" Click="Save_Click" ToolTip="Guardar proyecto (Ctrl+S)">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ContentSaveOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Guardar"/></StackPanel></Button>
+            <Button x:Name="ExportButton" Click="Export_Click" IsEnabled="False" ToolTip="Exportar resultados a CSV (Ctrl+E)">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDelimitedOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Exportar"/></StackPanel></Button>
           </StackPanel>
-          <Button x:Name="CalculateButton" Click="Simulate_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" ToolTip="Simular el barrido de RPM (F5)">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Play" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Simular"/></StackPanel></Button>
-        </StackPanel>
-        <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Comparación A/B"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
-          <Button x:Name="KeepOriginalButton" Click="Keep_Click" IsEnabled="False" ToolTip="Conservar el resultado actual como original A">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="PinOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Conservar como A"/></StackPanel></Button>
-          <Button Click="RemoveOriginal_Click" ToolTip="Descartar el original A">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="PinOffOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Quitar A"/></StackPanel></Button>
-        </StackPanel>
-        <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Datos de entrada"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
-          <Button Click="ImportIntakeLift_Click"
-                  ToolTip="Importar alzada de admisión. CSV con columnas crank_angle_deg,lift_mm; ángulo de cigüeñal en 0–720°, alzada en mm, alineada a TDC de combustión. Se interpola linealmente.">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartBellCurveCumulative" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Alzada adm.…"/></StackPanel></Button>
-          <Button Click="ImportExhaustLift_Click"
-                  ToolTip="Importar alzada de escape. CSV con columnas crank_angle_deg,lift_mm; ángulo de cigüeñal en 0–720°, alzada en mm. Se interpola linealmente.">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartBellCurve" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Alzada esc.…"/></StackPanel></Button>
-        </StackPanel>
-        <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Mapas de descarga"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
-          <Button x:Name="ImportIntakeMapButton" Content="Mapa Cd admisión…" Click="ImportIntakeMap_Click"/>
-          <Button x:Name="ImportExhaustMapButton" Content="Mapa Cd escape…" Click="ImportExhaustMap_Click"/>
-          <Button x:Name="ClearDischargeMapsButton" Content="Cd constante" Click="ClearMaps_Click"/>
-          <Button x:Name="ViewDischargeMapsButton" Content="Ver puntos Cd" Click="ViewMaps_Click"/>
-        </StackPanel>
-      </WrapPanel>
+          <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Simulación"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
+            <Button x:Name="CalculateButton" Click="Simulate_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" ToolTip="Simular el barrido de RPM (F5)">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Play" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Simular"/></StackPanel></Button>
+          </StackPanel>
+          <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Comparación A/B"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
+            <Button x:Name="ReferenceButton" Click="Reference_Click" IsEnabled="False" ToolTip="Conservar como A"
+                    AutomationProperties.Name="Referencia A" Padding="7,4" MinWidth="32" MinHeight="28">
+              <ic:PackIconMaterial x:Name="ReferenceIcon" Kind="PinOutline" Width="16" Height="16" VerticalAlignment="Center"/>
+            </Button>
+          </StackPanel>
+        </WrapPanel>
+        <WrapPanel x:Name="PhysicsBar" Style="{StaticResource Dino2.CommandBar}" AutomationProperties.Name="Configuración física">
+          <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Modelos físicos">
+            <StackPanel x:Name="PhysicsModel" Orientation="Horizontal" VerticalAlignment="Center">
+              <ComboBox x:Name="ModelFamily" Width="240" Margin="0,0,4,0" SelectionChanged="ModelSelection_Changed"
+                        ToolTip="Modelo físico: termoquímica y tratamiento de los conductos" AutomationProperties.Name="Modelo físico">
+                <ComboBoxItem Content="Pseudoaire v1 · referencia"/>
+                <ComboBoxItem Content="Iso-octano v2 · productos congelados"/>
+                <ComboBoxItem Content="Iso-octano v3 · equilibrio UV"/>
+                <ComboBoxItem Content="v4 · conductos 1D primer orden"/>
+                <ComboBoxItem Content="v4 · conductos 1D MUSCL"/>
+              </ComboBox>
+              <ComboBox x:Name="BurnLawChoice" Width="196" Margin="0,0,4,0" SelectionChanged="ModelSelection_Changed"
+                        ToolTip="Ley de liberación de calor. El modelo v1 usa siempre Wiebe prescrita." AutomationProperties.Name="Ley de combustión">
+                <ComboBoxItem Content="Wiebe prescrita"/>
+                <ComboBoxItem Content="Wiebe escalada (estimada)"/>
+              </ComboBox>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Perfiles de válvula"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
+            <Button x:Name="ImportIntakeLiftButton" Click="ImportIntakeLift_Click" Padding="5,4"
+                    ToolTip="Importar alzada de admisión. CSV con columnas crank_angle_deg,lift_mm; ángulo de cigüeñal en 0–720°, alzada en mm, alineada a TDC de combustión. Se interpola linealmente.">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartBellCurveCumulative" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Alzada admisión"/></StackPanel></Button>
+            <Button x:Name="ImportExhaustLiftButton" Click="ImportExhaustLift_Click" Padding="5,4"
+                    ToolTip="Importar alzada de escape. CSV con columnas crank_angle_deg,lift_mm; ángulo de cigüeñal en 0–720°, alzada en mm. Se interpola linealmente.">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartBellCurve" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Alzada escape"/></StackPanel></Button>
+          </StackPanel>
+          <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Mapas de coeficiente de descarga"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
+            <Button x:Name="ImportIntakeMapButton" Click="ImportIntakeMap_Click" ToolTip="Importar mapa Cd de admisión" Padding="5,4">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartLineVariant" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Cd admisión"/></StackPanel></Button>
+            <Button x:Name="ImportExhaustMapButton" Click="ImportExhaustMap_Click" ToolTip="Importar mapa Cd de escape" Padding="5,4">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartLine" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Cd escape"/></StackPanel></Button>
+            <Button x:Name="ClearDischargeMapsButton" Click="ClearMaps_Click" ToolTip="Quitar mapas y volver al Cd constante" Padding="5,4">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Restore" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Cd constante"/></StackPanel></Button>
+            <Button x:Name="ViewDischargeMapsButton" Click="ViewMaps_Click" ToolTip="Ver puntos de los mapas Cd" Padding="5,4">
+              <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartScatterPlot" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Ver puntos Cd"/></StackPanel></Button>
+          </StackPanel>
+        </WrapPanel>
+      </StackPanel>
     </Border>
     <StackPanel DockPanel.Dock="Top" Margin="10,8,10,0">
       <Border Style="{StaticResource Dino2.Notice}">
