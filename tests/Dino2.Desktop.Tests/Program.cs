@@ -14,6 +14,8 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
+        if (args is ["--shell-smoke", var smokeOutput]) return RunShellSmoke(smokeOutput);
         if (args is ["--historical-stage13", var fixtures]) return HistoricalStage13.Run(fixtures);
         string output = Path.GetFullPath(args.Length > 0 ? args[0] : "artifacts/verification");
         Directory.CreateDirectory(output);
@@ -122,6 +124,29 @@ internal static class Program
             finally { app.Shutdown(); }
         }));
         app.Run(window);
+        return exit;
+    }
+
+    private static int RunShellSmoke(string output)
+    {
+        Directory.CreateDirectory(Path.GetFullPath(output));
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/Dino2.Desktop;component/Styles.xaml", UriKind.Relative)
+        });
+        int exit = 1;
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                await ShellSmoke.Run(Path.GetFullPath(output));
+                exit = 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine(e); }
+            finally { app.Shutdown(); }
+        };
+        app.Run();
         return exit;
     }
 }

@@ -20,6 +20,7 @@ public partial class MainWindow : EngineDocument
     public MainWindow()
     {
         InitializeComponent();
+        DisplayPreferences.AttachPowerGrid(ResultsTable);
         DesktopLayout.Fit(this);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.F5, System.Windows.Input.ModifierKeys.None, CalculateButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.O, System.Windows.Input.ModifierKeys.Control, OpenButton);

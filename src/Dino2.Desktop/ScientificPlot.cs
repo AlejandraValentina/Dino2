@@ -30,12 +30,19 @@ public class ScientificPlot : FrameworkElement
     private (PlotLine Line, Point Sample)[] readout = [];
     private Geometry?[] paths = [];
     private Rect pathArea, pathView;
-    public string Caption { get; set; } = "";
+    private string sourceCaption = "";
+    private IReadOnlyList<PlotLine> sourceLines = [];
+    public string Caption
+    {
+        get => DisplayPreferences.Current.DisplayHeader(sourceCaption);
+        set { sourceCaption = value; RefreshUnits(); }
+    }
     public string XLabel { get; set; } = "RPM";
     internal Rect View => view;
 
     public ScientificPlot()
     {
+        WeakEventManager<DisplayPreferences, EventArgs>.AddHandler(DisplayPreferences.Current, nameof(DisplayPreferences.Changed), UnitsChanged);
         MinHeight = 124;
         Focusable = true;
         var reset = new MenuItem { Header = "Ajustar vista" };
@@ -57,7 +64,23 @@ public class ScientificPlot : FrameworkElement
             ? reading : "Rueda o teclas + y − para zoom, flechas para desplazar e Inicio para ajustar.";
     }
 
+    private void UnitsChanged(object? sender, EventArgs e) => RefreshUnits();
+
+    private void RefreshUnits()
+    {
+        var unit = DisplayPreferences.SourceUnit(sourceCaption);
+        var factor = unit is null ? 1 : DisplayPreferences.Current.Factor(unit);
+        ApplyLines(factor == 1 ? sourceLines : sourceLines.Select(line =>
+            line with { Points = line.Points.Select(p => new Point(p.X, p.Y * factor)).ToArray() }).ToArray());
+    }
+
     public void SetLines(IReadOnlyList<PlotLine> values)
+    {
+        sourceLines = values;
+        RefreshUnits();
+    }
+
+    private void ApplyLines(IReadOnlyList<PlotLine> values)
     {
         var oldFull = full;
         bool hadZoom = view != oldFull;

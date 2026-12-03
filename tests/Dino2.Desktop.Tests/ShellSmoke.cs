@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using MahApps.Metro.Controls;
+using MahApps.Metro.IconPacks;
 
 namespace Dino2.Desktop.Tests;
 
@@ -23,7 +24,7 @@ internal static class ShellSmoke
         static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
             new[] { root }.Concat(LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(Logical));
 
-        var shell = new ShellWindow(() => true) { Width = 1100, Height = 720 };
+        var shell = new ShellWindow(() => true) { Width = 1440, Height = 850 };
         try
         {
             shell.Show();
@@ -32,6 +33,23 @@ internal static class ShellSmoke
             var workspace = (ContentControl)shell.FindName("Workspace");
             Check(shell.Entries.Count == 6 && workspace.Content == four.HostedRoot && !four.IsVisible,
                 "inicia con el 4T alojado en la ventana única");
+            var settingsButton = (Button)shell.FindName("SettingsButton");
+            var settingsLabels = Logical(settingsButton).OfType<TextBlock>().Select(x => x.Text).ToArray();
+            Check(System.Windows.Automation.AutomationProperties.GetName(settingsButton) == "Configuración" &&
+                  settingsLabels.SequenceEqual(new[] { "Configuración", "Unidades y preferencias" }) &&
+                  Logical(settingsButton).OfType<TextBlock>().All(x => x.IsVisible),
+                "la entrada de configuración presenta los textos UTF-8 esperados");
+            Check(Logical(settingsButton).OfType<PackIconMaterial>().Single().Kind == PackIconMaterialKind.CogOutline,
+                "la entrada de configuración usa el engranaje outline estándar");
+            SettingsWindow? openedSettings = null;
+            _ = shell.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                openedSettings = Application.Current.Windows.OfType<SettingsWindow>().SingleOrDefault();
+                openedSettings?.Close();
+            }));
+            settingsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(openedSettings is not null && openedSettings.Owner == shell,
+                "el botón de configuración abre su ventana modal asociada al shell");
             var bore = (TextBox)four.FindName("Field_Bore");
             Check(Window.GetWindow(bore) == shell && four.DialogOwner == shell && bore.ActualHeight > 0,
                 "los controles alojados se muestran y los diálogos pertenecen al shell");

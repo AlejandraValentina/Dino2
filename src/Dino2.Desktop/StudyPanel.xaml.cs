@@ -88,6 +88,7 @@ public partial class StudyPanel : UserControl
             if (e.PropertyType == typeof(double) && e.Column is DataGridTextColumn column)
                 column.Binding = new System.Windows.Data.Binding(e.PropertyName) { StringFormat = "G7" };
         };
+        DisplayPreferences.AttachPowerGrid(PointRows);
     }
 
     internal void Configure(Func<FourStrokeConfiguration> current, Func<FourStrokeConfiguration?> original,

@@ -57,5 +57,6 @@ internal static class DesktopLayout
                 e.Column is DataGridTextColumn column)
                 column.Binding = new Binding(e.PropertyName) { StringFormat = "G6", TargetNullValue = "—" };
         };
+        DisplayPreferences.AttachPowerGrid(grid);
     }
 }
