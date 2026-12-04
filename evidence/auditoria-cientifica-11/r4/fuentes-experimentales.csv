@@ -1,0 +1,9 @@
+fuente,condición,acceso_obtenido,uso,medición_pendiente
+A5,Entrada en instalación hidráulica,Coeficientes publicados,Referencia de dependencia geométrica y escala de K,α dinámica con el aire y la geometría de cada boca del motor
+A6,Bajo Mach y bajo Helmholtz,Serie digitalizada de la auditoría 10,Contraste de módulo de reflexión y corrección de extremo con pequeña señal,Serie caliente con inversión y fase independiente
+E1,Darmstadt motorizado 800 RPM y admisión 0.95 bar,Figura 1 institucional y datos nominales,Tramo cerrado con anclaje inicial y reserva angular,"Presión cruda y dispersión por ciclo, masa y temperatura iniciales, transferencia térmica local y fuga"
+E3,Darmstadt encendido con EGR,Inventario API institucional. Contenido restringido.,Identificación de archivos y condiciones,"Boundary Conditions.zip y metadatos de fase, dilución y mezcla"
+E4,TCC-III motorizado DOI 10.7302/Z2MS3QP3,Metadatos DataCite. Desafío al acceder a Deep Blue.,Identificación de candidato motorizado,"Trazas crudas de presión, condiciones y perfiles de válvula"
+E5,TCC-III encendido con metano/propano,Metadatos DataCite,Identificación de combustible y dominio de química,"Registros crudos y cinética y modelo de llama compatibles"
+E6,Suzuki TS125 a 4000 RPM carga alta con escape recto,Figuras 13 y 14 con presión a 0.10 / 0.84 / 1.12 m,Contraste de tiempos de llegada y amplitudes en escape,"Temperatura y velocidad en el tubo, presión de cilindro y estado de carga sincronizados y datos A/B de par y combustible"
+E7,Honda RS125 a plena carga 9000–13000 RPM,Referencia primaria de ensayo,Delimitación del régimen y conjunto candidato,"Datos crudos de motor y geometrías A/B. Dominio para velocidades superiores a 10000 RPM."

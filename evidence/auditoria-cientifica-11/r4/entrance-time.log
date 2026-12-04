@@ -1,0 +1,12 @@
+entrance-time 4T/pressure/1 3000: Periodic 10070.65313239451 W
+entrance-time 4T/contraction/1 3000: Periodic 10106.114832628286 W
+entrance-time 4T/pressure/4 3000: Periodic 10070.723885818425 W
+entrance-time 4T/pressure/2 3000: Periodic 10070.709016551387 W
+entrance-time 2T/pressure/2 5000: Periodic 5076.29369468259 W
+entrance-time 4T/contraction/2 3000: Periodic 10106.177220227713 W
+entrance-time 4T/contraction/4 3000: Periodic 10106.191970849997 W
+entrance-time 2T/contraction/1 5000: Periodic 5060.443516321523 W
+entrance-time 2T/contraction/2 5000: Periodic 5061.246721853957 W
+entrance-time 2T/pressure/1 5000: Periodic 5075.382359576181 W
+entrance-time 2T/contraction/4 5000: Periodic 5061.44207429556 W
+entrance-time 2T/pressure/4 5000: Periodic 5076.522093307694 W

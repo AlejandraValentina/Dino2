@@ -1,0 +1,9 @@
+convergence-4t entrance/intake-exhaust-0.6/1 3000: Periodic 10102.504560142233 W
+convergence-4t mesh/base/1 3000: Periodic 10067.09372779627 W
+convergence-4t time/base/1 3000: Periodic 10070.65313239451 W
+convergence-4t entrance/intake-exhaust-0.6/2 3000: Periodic 10106.114832628286 W
+convergence-4t mesh/base/2 3000: Periodic 10070.65313239451 W
+convergence-4t time/base/2 3000: Periodic 10070.709016551387 W
+convergence-4t entrance/intake-exhaust-0.6/4 3000: Periodic 10108.834964756397 W
+convergence-4t mesh/base/4 3000: Periodic 10072.624917312136 W
+convergence-4t time/base/4 3000: Periodic 10070.723885818425 W

@@ -1,0 +1,72 @@
+PASS 4T sin datos inicia en modo esquemático
+PASS distribución 4T conserva el cruce 720°
+PASS 720°: límite superior del deslizador
+PASS 720°: reproducción avanza
+PASS 720°: pausa conserva el ángulo
+PASS 4T: observador conserva resultados, balance y trazas persistentes
+PASS 4T registra centros de celdas y cierre angular
+PASS 4T exporta el gráfico PNG
+PASS 4T exporta área efectiva de interfaz
+PASS la animación se pausa al ocultar la pestaña
+PASS 4t: mapa recibe la traza del régimen seleccionado
+PASS 4t: exporta coordenadas y presiones de celdas
+PASS 4t: archive round trip
+PASS 4t: Desktop reopens with archived RPM and map
+PASS 4t: archive rejects invalid digest
+PASS Motor y regímenes: enlace de dibujo y enfoque 2T
+PASS Motor y regímenes: edición inválida elimina indicadores
+PASS Motor y regímenes: panel ampliado
+PASS Motor y regímenes: panel compacto
+PASS Motor y regímenes: plegado
+PASS Cárter, láminas y admisión: enlace de dibujo y enfoque 2T
+PASS Cárter, láminas y admisión: edición inválida elimina indicadores
+PASS Cárter, láminas y admisión: panel ampliado
+PASS Cárter, láminas y admisión: panel compacto
+PASS Cárter, láminas y admisión: plegado
+PASS Lumbreras y transfers: enlace de dibujo y enfoque 2T
+PASS Lumbreras y transfers: edición inválida elimina indicadores
+PASS Lumbreras y transfers: panel ampliado
+PASS Lumbreras y transfers: panel compacto
+PASS Lumbreras y transfers: plegado
+PASS Combustión y pérdidas: enlace de dibujo y enfoque 2T
+PASS Combustión y pérdidas: edición inválida elimina indicadores
+PASS Combustión y pérdidas: panel ampliado
+PASS Combustión y pérdidas: panel compacto
+PASS Combustión y pérdidas: plegado
+PASS Escape de expansión: enlace de dibujo y enfoque 2T
+PASS Escape de expansión: edición inválida elimina indicadores
+PASS Escape de expansión: panel ampliado
+PASS Escape de expansión: panel compacto
+PASS Escape de expansión: plegado
+PASS Resolución numérica: enlace de dibujo y enfoque 2T
+PASS Resolución numérica: edición inválida elimina indicadores
+PASS Resolución numérica: panel ampliado
+PASS Resolución numérica: panel compacto
+PASS Resolución numérica: plegado
+PASS 2T sin traza mantiene el esquema
+PASS 360°: límite superior del deslizador
+PASS 360°: reproducción avanza
+PASS 360°: pausa conserva el ángulo
+PASS 2T: observador conserva resultados, balance y trazas persistentes
+PASS 2T registra posiciones del escape de expansión
+PASS 2T inspecciona PMS a partir de una traza que comienza en apertura de escape
+PASS 2T registra y exporta liberación química angular
+PASS 2t: mapa recibe la traza del régimen seleccionado
+PASS 2t: exporta coordenadas y presiones de celdas
+PASS 2T exposes each transfer runner
+PASS 2T transfer field has physical cell samples
+PASS 2t-transfer-1: mapa recibe la traza del régimen seleccionado
+PASS 2t-transfer-1: exporta coordenadas y presiones de celdas
+PASS CSV identifies transfer runner
+PASS 2T transfer field has physical cell samples
+PASS 2t-transfer-2: mapa recibe la traza del régimen seleccionado
+PASS 2t-transfer-2: exporta coordenadas y presiones de celdas
+PASS CSV identifies transfer runner
+PASS 2t: archive round trip
+PASS 2t: Desktop reopens with archived RPM and map
+PASS 2t: archive rejects invalid digest
+PASS 2T accepted trace contains independent face areas
+PASS cycle area CSV identifies both effective faces of transfer 1
+PASS cycle area CSV identifies both effective faces of transfer 2
+PASS Clearing trace removes transfer choices
+CICLOS_Y_ONDAS=PASS

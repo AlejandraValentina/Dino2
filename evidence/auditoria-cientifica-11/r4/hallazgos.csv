@@ -1,0 +1,13 @@
+id,estado,evidencia_nueva,criterio_pendiente
+AC-01,BLOCKED,Contrastes de tramo cerrado motorizado de Darmstadt y propagación en el escape encendido del TS125.,"Presión, caudales, par, consumo y geometría sincronizados de ciclos encendidos completos. Falta una variante reservada para cada motor."
+AC-02,PARTIAL,Se aislaron las dos bocas y el acoplamiento 2T. Se añadió contracción direccional compresible.,"Medir impedancia compleja y fase del flujo en ambos extremos, con temperatura, caudal y geometría de boca."
+AC-03,PARTIAL,La contracción permite flujo entrante finito con inversión y se ejecutó en 2T y 4T.,"Faltan radiación transitoria de chorro caliente, memoria vortical y validación de la carga a 5000 RPM."
+AC-04,PARTIAL,"Malla y paso refinados por separado. El alargamiento de transfers cambia de signo entre mallas.","Falta un intervalo convergente para el efecto, además de incertidumbre de modelo y geometría medida."
+AC-05,PARTIAL,"CA10/50/90 cuantificados en 4T encendido y guardas heredadas.","Faltan mediciones reservadas de fase y duración según presión, temperatura, carga, residual y régimen."
+AC-06,PARTIAL,Cantera UV independiente y cuantificación de CO/H₂ y entalpía química en mezclas ricas.,"Falta cierre cinético, propagación, apagado y consumo validado en ciclos ricos o altamente diluidos."
+AC-07,PARTIAL,"Trabajos bruto, bombeo, neto, fricción y eje separados. Contraste térmico motorizado.","Faltan pared medida por zona, calor rechazado, ensayo motorizado de fricción y auxiliares."
+AC-08,PARTIAL,"Refinamiento de ramales, flujos angulares y ensayo del cierre jet–masa.","Faltan trazador, alzada de lámina, presión y Cd direccional por ramal. Chorros 3D sin identificar."
+AC-09,PARTIAL,"Ciclo abierto 4T 0D con transporte entrópico firmado, pared y residuo por intervalos.","Faltan flujos entrópicos del 2T, conductos 1D y disipación mecánica/térmica de componentes."
+AC-10,PARTIAL,Fase prescrita y condicionada documentadas. Equilibrio rico contrastado por separado.,"Falta una ley de propagación y contraste de CA10/50/90, masa quemada y consumo."
+AC-11,PARTIAL,"Reapertura Desktop de campos 2T/4T. Campaña con entradas, mallas, trazas y huellas.","Falta lector general de campañas, archivo asociado de fuentes experimentales y reproyección de campos."
+AC-12,PARTIAL,"Onda finita contrastada con características exactas, y tiempos y amplitudes del pulso medido en escape TS125.","Faltan cálculo contrastado de choque, atenuación real y reflexión compleja frente a caudal caliente pulsante."

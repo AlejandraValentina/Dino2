@@ -1,0 +1,21 @@
+id,fuente,url
+A1,Levine y Schwinger (1948). Radiación de tubo circular sin brida.,https://doi.org/10.1103/PhysRev.73.383
+A2,Disselhorst y van Wijngaarden (1980). Formación y desprendimiento de vórtices en bocas.,https://doi.org/10.1017/S0022112080000626
+A3,Tiikoja et al. (2014). Reflexión medida con chorro caliente subsónico.,https://doi.org/10.1016/j.jsv.2013.09.030
+A4,"Bullen, Cheeseman y Hussain (1988). Pérdidas según geometría de entrada.",https://doi.org/10.1016/0142-727X(88)90012-4
+A5,"FHWA (2007). Banco de pérdidas en entradas y salidas, capítulo 4.",https://www.fhwa.dot.gov/publications/research/infrastructure/hydraulics/07036/chapt4.cfm
+A6,Peters et al. (1993). Atenuación y reflexión a bajo Mach y bajo Helmholtz.,https://doi.org/10.1017/S0022112093002861
+C1,Metghalchi y Keck (1982). Velocidades de llama laminar según presión y temperatura.,https://doi.org/10.1016/0010-2180(82)90127-4
+C2,"Beretta, Rashidi y Keck (1983). Observación de turbulencia y evolución de llama en motor.",https://doi.org/10.1016/0010-2180(83)90135-9
+C3,Cantera 3.2. Equilibrio UV y termodinámica de mezcla ideal.,https://cantera.org/3.2/python/thermo.html
+C4,Hohenberg (1979). Mediciones que fundamentan la correlación global de transferencia de calor.,https://doi.org/10.4271/790825
+E1,TU Darmstadt. Banco motorizado y figura 1 de presión.,https://www.rsm.tu-darmstadt.de/home_rsm/events_3/darmstadt_engine_workshop/index.en.jsp
+E2,Raj y Mishra (2022). Geometría de referencia y serie calculada.,https://pmc.ncbi.nlm.nih.gov/articles/PMC9189782/
+E3,Welch et al. Base de datos de EGR elevada.,https://doi.org/10.48328/tudatalib-1532
+E4,Universidad de Michigan. TCCIII motorizado.,https://doi.org/10.7302/Z2MS3QP3
+E5,Universidad de Michigan. TCCIII encendido.,https://doi.org/10.7302/Z2H41PCD
+E6,Jones (1978). Suzuki TS125 y propagación en tubo recto. Figuras 13 y 14.,https://digital.library.adelaide.edu.au/server/api/core/bitstreams/f162509d-8359-493d-997d-40e5e35824db/content
+E7,Fleck et al. (2004). Banco de Honda RS125 a plena carga.,https://doi.org/10.4271/2004-01-3561
+S1,"Blair, Callender y Mackey (2001). Mapas direccionales de descarga.",https://doi.org/10.4271/2001-01-1798
+S2,"Stuecke, Lehmann y Heider (2007). Observación temporal de carga fresca en la lumbrera.",https://doi.org/10.4271/2007-32-0027
+S3,NACA TN 838. Comparación por trazador en 2T diésel.,https://ntrs.nasa.gov/citations/19930081598

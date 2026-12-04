@@ -1,0 +1,15 @@
+motor,condición,magnitud,evidencia,incertidumbre_pendiente,veredicto
+2T,5000 RPM,Sensibilidad a bocas y puertos,Gran efecto interno de modelo,Reflexión y fase reales sin medir,Sin validación predictiva
+2T,5000 RPM,Transfers +15 %,Dentro de envolvente y signo variable,A/B con trazador y presión de ramales,Sin decisión de diseño
+2T,5000 RPM,Contracción de ambas bocas,Cambio pequeño dependiente de α,α y ondas desconocidos,Exploratorio
+2T,Encendido,"Cortocircuito, láminas y fases",Sensibilidad a cierres y guardas,"Alzada, gas trazador y fase medida",Exploratorio
+2T,TS125 4000 RPM,Propagación en tramo de escape,Tiempo en sonda reservada y pérdida de altura de cresta,Estado térmico y velocidad independientes cerca de la boca,Contraste parcial
+2T,Honda RS125 9000–13000 RPM,Plena carga,Referencia experimental localizada,"Serie cruda y geometrías reservadas. Parte del ensayo supera 10000 RPM.",No evaluado
+4T,3000 RPM,Contracción de ambas bocas,Cambio estable bajo discretización ensayada,α y trazas sin calibrar,Exploratorio
+4T,Darmstadt 800 RPM motorizado,Compresión y expansión,Sesgo de presión en tramo cerrado,"Estado de carga, paredes y fuga",Contraste parcial
+4T,Darmstadt encendido con EGR,Presión y fase de combustión,Inventario institucional recuperado,Archivos de ciclos con acceso restringido,Bloqueado
+4T,TCC-III motorizado,Presión y fase,DOI verificado y acceso a datos crudos pendiente,Presión cruda y condiciones sincronizadas,Bloqueado
+4T,TCC-III encendido,Combustión metano/propano,DOI verificado,"Datos crudos, química y ley de llama compatibles",No evaluado
+4T,3000 RPM,Pérdidas y entropía 0D,Identidades y cuadratura convergentes,"Pared, fricción y descarga reales",Exploratorio
+4T,Encendido,Potencia/BSFC/fase en mezcla rica,UV de recipiente y sensibilidad a especies,Combustión y carga reservadas,Sin validación predictiva
+2T/4T,Banco 1D,Propagación compresible suave,Solución exacta previa al choque,"Radiación, choques y flujo real",Verificación analítica

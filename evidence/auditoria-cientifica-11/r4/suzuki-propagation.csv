@@ -1,0 +1,8 @@
+metric,observed,calculated,calculated_minus_observed,unit,scope
+incident_105_at_1.12m,2.1580756013745703,2.177393888734095,0.01931828735952479,ms,position held out
+return_A_at_0.10m_geometric,5.549450549450549,5.725602344159045,0.1761517947084954,ms,conditional on upstream propagation speed; different pulse landmarks
+return_A_at_0.10m_quiet_increment,5.549450549450549,5.776961838319569,0.22751128886902006,ms,sensitivity to cold no-flow end correction; not a hot-flow prediction
+forward_speed,,530.3940886699507,,m/s,two near probes used to identify effective propagation
+backward_speed,,434.45161290322585,,m/s,two return minima used to identify effective propagation
+crest_at_0.84m,114.64788732394366,116.59722222222223,1.9493348982785648,kPa,"unchanged crest as a lossless, pre-shock reference"
+crest_at_1.12m,112.74647887323944,116.59722222222223,3.850743348982789,kPa,"unchanged crest as a lossless, pre-shock reference"

@@ -1,0 +1,6 @@
+2t-phase prescribed/time/1 6000: Periodic 4495.8348360403215 W
+2t-phase prescribed/time/1 5000: Periodic 5064.68711367464 W
+2t-phase prescribed/time/1 4000: Periodic 3076.91903805393 W
+2t-phase prescribed/crank/1 6000: Periodic 4556.9865274735 W
+2t-phase prescribed/crank/1 5000: Periodic 5064.68711367464 W
+2t-phase prescribed/crank/1 4000: Periodic 3113.019294835082 W

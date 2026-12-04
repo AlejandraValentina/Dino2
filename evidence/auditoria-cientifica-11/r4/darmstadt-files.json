@@ -1,0 +1,359 @@
+{
+  "_embedded" : {
+    "bitstreams" : [ {
+      "id" : "9f5dac21-d71d-4c53-a433-43987abab4da",
+      "uuid" : "9f5dac21-d71d-4c53-a433-43987abab4da",
+      "name" : "VEL1.mat",
+      "handle" : null,
+      "metadata" : {
+        "dc.source" : [ {
+          "value" : "/ULB/dspace/upload/2783/3333531132-VEL1mat/VEL1.mat",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ],
+        "dc.title" : [ {
+          "value" : "VEL1.mat",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ]
+      },
+      "bundleName" : "ORIGINAL",
+      "sizeBytes" : 3333531132,
+      "checkSum" : {
+        "checkSumAlgorithm" : "MD5",
+        "value" : "789e2f89da5756a438b085b18197d826"
+      },
+      "sequenceId" : 1,
+      "type" : "bitstream",
+      "_links" : {
+        "content" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/9f5dac21-d71d-4c53-a433-43987abab4da/content"
+        },
+        "bundle" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/9f5dac21-d71d-4c53-a433-43987abab4da/bundle"
+        },
+        "accessStatus" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/9f5dac21-d71d-4c53-a433-43987abab4da/accessStatus"
+        },
+        "format" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/9f5dac21-d71d-4c53-a433-43987abab4da/format"
+        },
+        "thumbnail" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/9f5dac21-d71d-4c53-a433-43987abab4da/thumbnail"
+        },
+        "self" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/9f5dac21-d71d-4c53-a433-43987abab4da"
+        }
+      }
+    }, {
+      "id" : "d562fd6e-78b1-4b8e-8e40-d111dbf5d25c",
+      "uuid" : "d562fd6e-78b1-4b8e-8e40-d111dbf5d25c",
+      "name" : "VEL2.mat",
+      "handle" : null,
+      "metadata" : {
+        "dc.source" : [ {
+          "value" : "/ULB/dspace/upload/2783/3342710358-VEL2mat/VEL2.mat",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ],
+        "dc.title" : [ {
+          "value" : "VEL2.mat",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ]
+      },
+      "bundleName" : "ORIGINAL",
+      "sizeBytes" : 3342710358,
+      "checkSum" : {
+        "checkSumAlgorithm" : "MD5",
+        "value" : "494e154be895060660f81a5c25668edc"
+      },
+      "sequenceId" : 2,
+      "type" : "bitstream",
+      "_links" : {
+        "content" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/d562fd6e-78b1-4b8e-8e40-d111dbf5d25c/content"
+        },
+        "bundle" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/d562fd6e-78b1-4b8e-8e40-d111dbf5d25c/bundle"
+        },
+        "accessStatus" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/d562fd6e-78b1-4b8e-8e40-d111dbf5d25c/accessStatus"
+        },
+        "format" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/d562fd6e-78b1-4b8e-8e40-d111dbf5d25c/format"
+        },
+        "thumbnail" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/d562fd6e-78b1-4b8e-8e40-d111dbf5d25c/thumbnail"
+        },
+        "self" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/d562fd6e-78b1-4b8e-8e40-d111dbf5d25c"
+        }
+      }
+    }, {
+      "id" : "8bec715b-125f-4b8c-adf6-5b565990c1ef",
+      "uuid" : "8bec715b-125f-4b8c-adf6-5b565990c1ef",
+      "name" : "VEL3.mat",
+      "handle" : null,
+      "metadata" : {
+        "dc.source" : [ {
+          "value" : "/ULB/dspace/upload/2783/3334598846-VEL3mat/VEL3.mat",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ],
+        "dc.title" : [ {
+          "value" : "VEL3.mat",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ]
+      },
+      "bundleName" : "ORIGINAL",
+      "sizeBytes" : 3334598846,
+      "checkSum" : {
+        "checkSumAlgorithm" : "MD5",
+        "value" : "50ae064f262bafd2c5e5d75194e4eae4"
+      },
+      "sequenceId" : 3,
+      "type" : "bitstream",
+      "_links" : {
+        "content" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/8bec715b-125f-4b8c-adf6-5b565990c1ef/content"
+        },
+        "bundle" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/8bec715b-125f-4b8c-adf6-5b565990c1ef/bundle"
+        },
+        "accessStatus" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/8bec715b-125f-4b8c-adf6-5b565990c1ef/accessStatus"
+        },
+        "format" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/8bec715b-125f-4b8c-adf6-5b565990c1ef/format"
+        },
+        "thumbnail" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/8bec715b-125f-4b8c-adf6-5b565990c1ef/thumbnail"
+        },
+        "self" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/8bec715b-125f-4b8c-adf6-5b565990c1ef"
+        }
+      }
+    }, {
+      "id" : "4c8face3-2c50-4309-8549-217707c2ad6d",
+      "uuid" : "4c8face3-2c50-4309-8549-217707c2ad6d",
+      "name" : "VEL_README.txt",
+      "handle" : null,
+      "metadata" : {
+        "dc.source" : [ {
+          "value" : "/ULB/dspace/upload/2783/3583-VEL_READMEtxt/VEL_README.txt",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ],
+        "dc.title" : [ {
+          "value" : "VEL_README.txt",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ]
+      },
+      "bundleName" : "ORIGINAL",
+      "sizeBytes" : 3583,
+      "checkSum" : {
+        "checkSumAlgorithm" : "MD5",
+        "value" : "5d05acdf63067f42fe60bc9f3158c582"
+      },
+      "sequenceId" : 4,
+      "type" : "bitstream",
+      "_links" : {
+        "content" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/4c8face3-2c50-4309-8549-217707c2ad6d/content"
+        },
+        "bundle" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/4c8face3-2c50-4309-8549-217707c2ad6d/bundle"
+        },
+        "accessStatus" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/4c8face3-2c50-4309-8549-217707c2ad6d/accessStatus"
+        },
+        "format" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/4c8face3-2c50-4309-8549-217707c2ad6d/format"
+        },
+        "thumbnail" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/4c8face3-2c50-4309-8549-217707c2ad6d/thumbnail"
+        },
+        "self" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/4c8face3-2c50-4309-8549-217707c2ad6d"
+        }
+      }
+    }, {
+      "id" : "3ea1b2a7-2c4f-4cba-ad51-7f99e867774c",
+      "uuid" : "3ea1b2a7-2c4f-4cba-ad51-7f99e867774c",
+      "name" : "Boundary Conditions.zip",
+      "handle" : null,
+      "metadata" : {
+        "dc.source" : [ {
+          "value" : "/ULB/dspace/upload/2783/50026936-BoundaryConditionszip/Boundary Conditions.zip",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ],
+        "dc.title" : [ {
+          "value" : "Boundary Conditions.zip",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ]
+      },
+      "bundleName" : "ORIGINAL",
+      "sizeBytes" : 50026936,
+      "checkSum" : {
+        "checkSumAlgorithm" : "MD5",
+        "value" : "69213bd0755bf8414444d8f6c601f82a"
+      },
+      "sequenceId" : 5,
+      "type" : "bitstream",
+      "_links" : {
+        "content" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3ea1b2a7-2c4f-4cba-ad51-7f99e867774c/content"
+        },
+        "bundle" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3ea1b2a7-2c4f-4cba-ad51-7f99e867774c/bundle"
+        },
+        "accessStatus" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3ea1b2a7-2c4f-4cba-ad51-7f99e867774c/accessStatus"
+        },
+        "format" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3ea1b2a7-2c4f-4cba-ad51-7f99e867774c/format"
+        },
+        "thumbnail" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3ea1b2a7-2c4f-4cba-ad51-7f99e867774c/thumbnail"
+        },
+        "self" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3ea1b2a7-2c4f-4cba-ad51-7f99e867774c"
+        }
+      }
+    }, {
+      "id" : "3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3",
+      "uuid" : "3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3",
+      "name" : "Flame.zip",
+      "handle" : null,
+      "metadata" : {
+        "dc.source" : [ {
+          "value" : "/ULB/dspace/upload/2783/35353848-Flamezip/Flame.zip",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ],
+        "dc.title" : [ {
+          "value" : "Flame.zip",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ]
+      },
+      "bundleName" : "ORIGINAL",
+      "sizeBytes" : 35353848,
+      "checkSum" : {
+        "checkSumAlgorithm" : "MD5",
+        "value" : "e416b511321c85ee3a84dae8187f0762"
+      },
+      "sequenceId" : 6,
+      "type" : "bitstream",
+      "_links" : {
+        "content" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3/content"
+        },
+        "bundle" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3/bundle"
+        },
+        "accessStatus" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3/accessStatus"
+        },
+        "format" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3/format"
+        },
+        "thumbnail" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3/thumbnail"
+        },
+        "self" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/3f76df33-4e14-47f6-b0a2-d8dd4e8e2ab3"
+        }
+      }
+    }, {
+      "id" : "f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68",
+      "uuid" : "f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68",
+      "name" : "Spark.zip",
+      "handle" : null,
+      "metadata" : {
+        "dc.source" : [ {
+          "value" : "/ULB/dspace/upload/2783/579475848-Sparkzip/Spark.zip",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ],
+        "dc.title" : [ {
+          "value" : "Spark.zip",
+          "language" : null,
+          "authority" : null,
+          "confidence" : -1,
+          "place" : 0
+        } ]
+      },
+      "bundleName" : "ORIGINAL",
+      "sizeBytes" : 579475848,
+      "checkSum" : {
+        "checkSumAlgorithm" : "MD5",
+        "value" : "1862e014a2a7a7adb4a60189409391b6"
+      },
+      "sequenceId" : 7,
+      "type" : "bitstream",
+      "_links" : {
+        "content" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68/content"
+        },
+        "bundle" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68/bundle"
+        },
+        "accessStatus" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68/accessStatus"
+        },
+        "format" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68/format"
+        },
+        "thumbnail" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68/thumbnail"
+        },
+        "self" : {
+          "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bitstreams/f6c4b5e7-7d6c-4dcd-960e-f7f14c864d68"
+        }
+      }
+    } ]
+  },
+  "_links" : {
+    "self" : {
+      "href" : "https://tudatalib.ulb.tu-darmstadt.de/server/api/core/bundles/efc7f0b6-449f-4b3c-9ce4-610e5f45a95d/bitstreams"
+    }
+  },
+  "page" : {
+    "number" : 0,
+    "size" : 20,
+    "totalPages" : 1,
+    "totalElements" : 7
+  }
+}

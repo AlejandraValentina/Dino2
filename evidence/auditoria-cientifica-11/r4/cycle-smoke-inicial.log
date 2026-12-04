@@ -1,0 +1,60 @@
+PASS 4T sin datos inicia en modo esquemático
+PASS distribución 4T conserva el cruce 720°
+PASS 720°: límite superior del deslizador
+PASS 720°: reproducción avanza
+PASS 720°: pausa conserva el ángulo
+PASS 4T: observador conserva resultados, balance y trazas persistentes
+PASS 4T registra centros de celdas y cierre angular
+PASS 4T exporta el gráfico PNG
+PASS 4T exporta área efectiva de interfaz
+PASS la animación se pausa al ocultar la pestaña
+PASS 4t: mapa recibe la traza del régimen seleccionado
+PASS 4t: exporta coordenadas y presiones de celdas
+PASS 4t: archive round trip
+PASS 4t: Desktop reopens with archived RPM and map
+PASS 4t: archive rejects invalid digest
+PASS Motor y regímenes: enlace de dibujo y enfoque 2T
+PASS Motor y regímenes: edición inválida elimina indicadores
+PASS Motor y regímenes: panel ampliado
+PASS Motor y regímenes: panel compacto
+PASS Motor y regímenes: plegado
+PASS Cárter, láminas y admisión: enlace de dibujo y enfoque 2T
+PASS Cárter, láminas y admisión: edición inválida elimina indicadores
+PASS Cárter, láminas y admisión: panel ampliado
+PASS Cárter, láminas y admisión: panel compacto
+PASS Cárter, láminas y admisión: plegado
+PASS Lumbreras y transfers: enlace de dibujo y enfoque 2T
+PASS Lumbreras y transfers: edición inválida elimina indicadores
+PASS Lumbreras y transfers: panel ampliado
+PASS Lumbreras y transfers: panel compacto
+PASS Lumbreras y transfers: plegado
+PASS Combustión y pérdidas: enlace de dibujo y enfoque 2T
+PASS Combustión y pérdidas: edición inválida elimina indicadores
+PASS Combustión y pérdidas: panel ampliado
+PASS Combustión y pérdidas: panel compacto
+PASS Combustión y pérdidas: plegado
+PASS Escape de expansión: enlace de dibujo y enfoque 2T
+PASS Escape de expansión: edición inválida elimina indicadores
+PASS Escape de expansión: panel ampliado
+PASS Escape de expansión: panel compacto
+PASS Escape de expansión: plegado
+System.Collections.Generic.KeyNotFoundException: The given key 'Boca exterior · 1 presión · 0 legacy · 2 ausente' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at Dino2.Desktop.TwoStrokeWindow.<>c__DisplayClass2_0.<BuildEditor>b__16(String key) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\src\Dino2.Desktop\TwoStrokeEditor.cs:line 86
+   at Dino2.Desktop.TechnicalReference.Target(String key, String caption, Shape[] artwork) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\src\Dino2.Desktop\TechnicalReference.cs:line 82
+   at Dino2.Desktop.TechnicalReference.Links(ValueTuple`3[] links) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\src\Dino2.Desktop\TechnicalReference.cs:line 76
+   at Dino2.Desktop.TwoStrokeReferenceFigures.Numerics(TechnicalReference v, TwoStrokeConfiguration c) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\src\Dino2.Desktop\TwoStrokeReferenceFigures.cs:line 255
+   at Dino2.Desktop.TwoStrokeReferenceFigures.Draw(String group, TechnicalReference reference, TwoStrokeConfiguration c, String error) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\src\Dino2.Desktop\TwoStrokeReferenceFigures.cs:line 40
+   at Dino2.Desktop.TwoStrokeWindow.RefreshParameterReference(TwoStrokeConfiguration configuration, Boolean alreadyValidated) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\src\Dino2.Desktop\TwoStrokeEditor.cs:line 116
+   at Dino2.Desktop.TwoStrokeWindow.<>c__DisplayClass2_0.<BuildEditor>b__13(Object _, SelectionChangedEventArgs _) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\src\Dino2.Desktop\TwoStrokeEditor.cs:line 101
+   at System.Windows.RoutedEventArgs.InvokeHandler(Delegate handler, Object target)
+   at System.Windows.EventRoute.InvokeHandlersImpl(Object source, RoutedEventArgs args, Boolean reRaised)
+   at System.Windows.UIElement.RaiseEventImpl(DependencyObject sender, RoutedEventArgs args)
+   at System.Windows.Controls.ComboBox.OnSelectionChanged(SelectionChangedEventArgs e)
+   at System.Windows.Controls.Primitives.Selector.SelectionChanger.SelectJustThisItem(ItemInfo info, Boolean assumeInItemsCollection)
+   at System.Windows.FrameworkElement.OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+   at System.Windows.DependencyObject.NotifyPropertyChange(DependencyPropertyChangedEventArgs args)
+   at System.Windows.DependencyObject.UpdateEffectiveValue(EntryIndex entryIndex, DependencyProperty dp, PropertyMetadata metadata, EffectiveValueEntry oldEntry, EffectiveValueEntry& newEntry, Boolean coerceWithDeferredReference, Boolean coerceWithCurrentValue, OperationType operationType)
+   at System.Windows.DependencyObject.SetValue(DependencyProperty dp, Object value)
+   at Dino2.Desktop.Tests.CycleVisualizationSmoke.Verify(ShellWindow shell, String output) in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\tests\Dino2.Desktop.Tests\CycleVisualizationSmoke.cs:line 96
+   at Dino2.Desktop.Tests.CycleVisualizationSmoke.<>c__DisplayClass0_0.<<Run>b__0>d.MoveNext() in E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\verify-src\tests\Dino2.Desktop.Tests\CycleVisualizationSmoke.cs:line 38

@@ -1,0 +1,12 @@
+transfers transfer_1d/base/1 5000: Periodic 1879.6151308043584 W
+transfers transfer_1d/ramales_+15%/1 5000: Periodic 1877.6726851489911 W
+transfers transfer_1d/base/2 5000: Periodic 1882.2137701968475 W
+transfers transfer_time/base/2 5000: Periodic 1882.4854254985387 W
+transfers transfer_1d/ramales_+15%/2 5000: Periodic 1881.0612180303294 W
+transfers transfer_1d/base/4 5000: Periodic 1893.8627325160066 W
+transfers transfer_time/ramales_+15%/2 5000: Periodic 1881.402605437791 W
+transfers transfer_1d/ramales_+15%/4 5000: Periodic 1894.182698703052 W
+transfers transfer_time/ramales_+15%/4 5000: Periodic 1881.4872192917758 W
+transfers transfer_time/base/1 5000: Periodic 1882.2137701968475 W
+transfers transfer_time/base/4 5000: Periodic 1882.5513110176976 W
+transfers transfer_time/ramales_+15%/1 5000: Periodic 1881.0612180303294 W

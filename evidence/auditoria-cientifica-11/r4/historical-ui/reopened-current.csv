@@ -1,0 +1,17 @@
+model,rpm,status,diagnostic,pi_w,p_shaft_w,t_shaft_nm,imep_pa,bmep_pa,bsfc_g_kwh,delivery_ratio,trapping_efficiency,scavenging_efficiency,charging_efficiency,fresh_delivered_kg,fresh_transfer_return_kg,fresh_trapped_kg,fresh_exhaust_out_kg,fresh_exhaust_return_kg,residual_kg,peak_p_pa,peak_t_k,cycles,steps,periodic_error,mass_error_kg,energy_error_j,fresh_marker_error_kg,cycle_steps_total,rejected_steps,fuel_supplied_kg,fuel_burned_kg,work_cylinder_j,work_crankcase_j,wall_heat_j,residual_fuel_kg,residual_o2_kg,residual_n2_kg,residual_co2_kg,residual_h2o_kg,residual_co_kg,residual_h2_kg,numerical_revision,net_fresh_exhaust_kg,trapping_per_transfer_delivery,fresh_accounting_residual_kg,reed_viscous_loss_j,reed_impact_loss_j,reed_projection_correction_j,reed_projection_signed_j,reed_seat_impulse_ns,reed_stop_impulse_ns,support_reaction_impulse_ns,completed_cycles,final_periodic_residual,previous_periodic_residual,dominant_component,accepted_steps_diagnostic,rejected_steps_diagnostic,radiated_acoustic_energy_j,acoustic_energy_quadrature_correction_j,cd_exposure_json
+two-stroke-reed-expansion-isooctane-v1,5000,periodic,,2743.225019751977,1709.0674493136112,3.2640783916286225,263735.6118288304,164310.96470613874,653.2850237106212,0.42032912785102405,0.5653451342869256,0.6080622369264154,0.2663068665088166,5.967157235039674E-05,0,3.780596775087277E-05,2.906640004363868E-05,7.2007954441147464E-06,2.436853586897274E-05,3209208.6556729125,2409.1603075043254,54,881,3.898111376260869E-05,-4.142825445698117E-19,1.5631940186722204E-13,8.809142651444724E-20,47202,0,3.7216938971596438E-06,2.294506645878461E-06,36.55466691096477,-3.6359666739410437,28.281115011935114,1.9890166640109606E-07,6.964742077560513E-07,1.752701100149741E-05,4.071223724830599E-06,1.8748830106821913E-06,4.084280020430329E-11,1.4150051912198786E-12,"two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-map-aggregate-v2",2.1865604599523934E-05,0.6335674804892486,-3.049318610115481E-20,0,0,0,0,0,0,-0.8816371183754781,54,3.898111376260869E-05,3.940439022534492E-05,"escape · celda 1 · momento",47202,0,0,0,"[
+  {
+    ""face"": ""transfer"",
+    ""preperiodDeficitKg"": 0,
+    ""cycleDeficitKg"": 0,
+    ""preperiodFlowExposureKg"": 0.0031315071905857242,
+    ""cycleFlowExposureKg"": 5.967157235039674E-05,
+    ""preperiodQueriedSeconds"": 0.2167265119412729,
+    ""cycleQueriedSeconds"": 0.004088887519771899,
+    ""preperiodUncertifiedSeconds"": 0,
+    ""cycleUncertifiedSeconds"": 0,
+    ""preperiodMeanPhaseDeg"": 180.0694303789594,
+    ""cycleMeanPhaseDeg"": 180.06785713118734
+  }
+]"
+# provenance={"build":"1.0.0\u002B1107904fb8d6a1b4f266bf8a59554d53085aaaa9","sourceTree":"clean","physicsModel":"two-stroke-reed-expansion-isooctane-v1","numericalRevision":"two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-map-aggregate-v2","calculatedUtc":"2026-12-04T15:49:56.1672982+00:00","resultSchema":1,"physicsRevision":"two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-transfer-map-aggregate-v2","persistenceFormat":"result-v1"}

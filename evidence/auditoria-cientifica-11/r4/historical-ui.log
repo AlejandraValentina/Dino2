@@ -1,0 +1,5 @@
+opened_status=Proyecto 2T recuperado. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada. Resultado de otra revisión. Recalculá antes de interpretarlo.
+recalculate_a_status=Curva A recalculada con la revisión vigente. El resultado anterior queda en el historial.
+recalculated_b_status=Curva 2T: 1/1 regímenes periódicos · 4,90 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+save_status=Proyecto 2T guardado.
+PASS stale result inspectable but excluded; explicit A recalc; history/provenance preserved; save/reopen; current one-point A/B delta=0 W; evidence=E:\dino2-integration\artifacts\scientific-corrections-11-r4-run\historical-ui-final
