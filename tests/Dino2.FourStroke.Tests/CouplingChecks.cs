@@ -24,7 +24,7 @@ internal static class CouplingChecks
         Serialization();
     }
 
-    private static void Serialization()
+    internal static void Serialization()
     {
         var fresh = new GasPath(new(.35, .04, .04, 12), new(.5, .04, .04, 12));
         var fresh2T = new TwoStrokeNumerics(.5, .44, 5e-5, 140, DuctScheme.Muscl);
@@ -46,6 +46,11 @@ internal static class CouplingChecks
         }
         Check(fresh, p => p.Exterior, p => p.BoundaryNotice());
         Check(fresh2T, p => p.Exterior, p => p.BoundaryNotice());
+        if (fresh.BoundaryNotice()?.Contains("idealizados") != true ||
+            fresh2T.BoundaryNotice()?.Contains("idealizados") != true ||
+            (fresh2T with { RadiatingExhaust = true }).BoundaryNotice()?.Contains("base congelada") != true ||
+            (fresh with { Exterior = ExteriorBoundary.HistoricalRiemann }).BoundaryNotice()?.Contains("NO PREDICTIVO") != true)
+            throw new Exception("Boundary notices must distinguish ideal reservoirs, legacy matched ends and frozen linear radiation.");
     }
 
     private static void Aperture()

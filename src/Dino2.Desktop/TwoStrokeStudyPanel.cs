@@ -293,7 +293,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
                 compatible ? row.Status.ToString() : "Histórico / obsoleto",
                 compatible ? score.Score : null, compatible ? score.LowMarginNm : null,
                 check is null ? "Pendiente de refinamiento" : TwoStrokeWindow.StudyLabel(check.Verdict) +
-                    (check.NumericalRevision == plan.Definition.Base.Revision && !HistoricalRun(run) ? "" : " · evidencia histórica"),
+                    (check.NumericalRevision == TwoStrokeStudy.VerificationRevision(plan.Definition.Base) && !HistoricalRun(run) ? "" : " · evidencia histórica"),
                 row.Error ?? score.Exclusion ?? ""),
                 Eligible: compatible && score.Eligible);
         }).OrderByDescending(x => x.Eligible)

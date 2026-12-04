@@ -82,7 +82,9 @@ internal static class CycleVisualizationSmoke
         tabs.SelectedItem = four.FindName("DuctPressureTab");
         await Idle();
         Check(!motion.Playing, "la animación se pausa al ocultar la pestaña");
-        FieldMap((DuctPressureView)four.FindName("DuctPressure"), "4t");
+        var map4 = (DuctPressureView)four.FindName("DuctPressure");
+        FieldMap(map4, "4t");
+        CheckArchive(map4, "4t", point.Rpm, 720, point.DuctPressure!.Count, 0);
 
         var two = (TwoStrokeWindow)shell.Select(1);
         var groups = (ComboBox)two.FindName("ParametersGroup");
@@ -132,7 +134,12 @@ internal static class CycleVisualizationSmoke
         await Idle();
         Check(twoMotion.Model is { Period: 360, Readings.Count: 0 }, "2T sin traza mantiene el esquema");
         await Playback(twoMotion, 360);
-        var config = TwoStrokeConfiguration.RecoveryExample with { Speeds = new RpmRange(5000, 5000, 1000) };
+        var transferPaths = TwoStrokeFiles.Load(Path.Combine("examples", "2t-transfer-faces.json")).Current.IndependentTransfers!;
+        var config = TwoStrokeConfiguration.RecoveryExample with
+        {
+            Speeds = new RpmRange(5000, 5000, 1000),
+            IndependentTransfers = transferPaths
+        };
         var sweep = await Task.Run(() => TwoStrokeSimulator.Sweep(config, observeDuctPressure: true));
         var run = sweep.Runs.Single();
         var p2 = run.Point ?? throw new InvalidOperationException(run.Failure);
@@ -157,8 +164,45 @@ internal static class CycleVisualizationSmoke
         Capture(shell, output, "2t-ciclo-compacto-144dpi.png", 144);
         twoTabs.SelectedItem = two.FindName("DuctPressureTab");
         await Idle();
-        FieldMap((DuctPressureView)two.FindName("DuctPressure"), "2t");
+        var transferMap = (DuctPressureView)two.FindName("DuctPressure");
+        FieldMap(transferMap, "2t");
+        var selector = (ComboBox)transferMap.FindName("Side");
+        Check(selector.Items.Count == transferPaths.Paths.Count + 2, "2T exposes each transfer runner");
+        for (int i=0; i<transferPaths.Paths.Count; i++)
+        {
+            int branch = i;
+            Check(p2.DuctPressure!.All(f => f.Transfers is not null &&
+                f.Transfers.Count == transferPaths.Paths.Count &&
+                f.Transfers[branch].PressurePa.Length == transferPaths.Paths[branch].Geometry.Cells &&
+                f.Transfers[branch].PressurePa.All(p => float.IsFinite(p) && p > 0)), "2T transfer field has physical cell samples");
+            selector.SelectedIndex = i + 2;
+            await Idle();
+            FieldMap(transferMap, $"2t-transfer-{i+1}");
+            string export = Path.Combine(output, $"2t-transfer-{i+1}-presion-mapa.csv");
+            Check(File.ReadLines(export).Skip(1).All(line => line.EndsWith($",transfer_{i+1}")), "CSV identifies transfer runner");
+        }
+        CheckArchive(transferMap, "2t", p2.Rpm, 360, p2.DuctPressure!.Count, transferPaths.Paths.Count);
+        transferMap.Show(null, 360, "No trace");
+        Check(selector.Items.Count == 2 && transferMap.FrameCount == 0, "Clearing trace removes transfer choices");
         Console.WriteLine("CICLOS_Y_ONDAS=PASS");
+
+        void CheckArchive(DuctPressureView map, string name, int rpm, int period, int frames, int branches)
+        {
+            string path = Path.Combine(output, name + ".pressure.json");
+            map.ExportArchive(path);
+            var archive = PressureFieldFiles.Load(path);
+            Check(archive.Rpm == rpm && archive.PeriodDeg == period && archive.Frames.Count == frames &&
+                archive.Frames.All(f => (f.Transfers?.Count ?? 0) == branches), name + ": archive round trip");
+            var node = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            node["Sha256"] = new string('0',64);
+            string corrupt = path + ".corrupt";
+            File.WriteAllText(corrupt,node.ToJsonString());
+            bool rejected = false;
+            try { PressureFieldFiles.Load(corrupt); }
+            catch (InvalidDataException) { rejected = true; }
+            finally { File.Delete(corrupt); }
+            Check(rejected,name + ": archive rejects invalid digest");
+        }
 
         void FieldMap(DuctPressureView map, string name)
         {

@@ -100,6 +100,11 @@ if (args.Contains("--stage10"))
     Stage10Checks.Run(args.Skip(1).ToArray());
     return;
 }
+if (args is ["--transfer-pressure"])
+{
+    TransferPressureChecks();
+    return;
+}
 var example = TwoStrokeConfiguration.Example;
 {
     // Synthetic leaf only: compare the reduced stiffness/frequency with Euler-Bernoulli cantilever references.
@@ -139,6 +144,7 @@ var example = TwoStrokeConfiguration.Example;
 }
 TwoStrokeMapPortsChecks();
 TransferDuctConservationChecks();
+TransferPressureChecks();
 TransferOpposingBranchChecks();
 TransferFaceContractChecks();
 ScavengingZonesChecks();
@@ -892,6 +898,42 @@ static void TwoStrokeMapPortsChecks()
             "opening_fraction,pressure_ratio,dimensionless", "aggregate transfer map contract test",
             "two-stroke-0d-isentropic-nozzle", "synthetic"),
         [new(0, .05, cd), new(0, 1, cd), new(1, .05, cd), new(1, 1, cd)]);
+}
+
+static void TransferPressureChecks()
+{
+    var configuration = TwoStrokeConfiguration.RecoveryExample;
+    var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    double[] mix = [.. SpeciesThermodynamics.FreshMixture(configuration.Combustion.AirFuelRatio), 0, 0];
+    var paths = new TransferDuctSet([new(new DuctGeometry(.12,.035,.030,16),.4),
+        new(new DuctGeometry(.19,.028,.037,24),.6)]);
+    var mesh = new TransferDuctMeshSet(paths, gas, DuctScheme.Muscl, 0, configuration.Geometry, configuration.Transfer);
+    var q = new double[mesh.Size];
+    mesh.Initialize(q, mix, 100000, 320);
+    for (int i=0; i<40; i++) gas.EncodeFace(q.AsSpan(i*gas.Size,gas.Size),mix,100000+1000*i,320,0,1);
+    var original = q.ToArray();
+    var profiles = mesh.ObservePressure(q);
+    Check(q.SequenceEqual(original), "transfer pressure observer does not mutate state");
+    Check(profiles.Count == 2 && profiles[0].Branch == 1 && profiles[1].Branch == 2, "transfer identities");
+    Near(profiles[0].StepM,.12/16,1e-14,"transfer 1 cell spacing");
+    Near(profiles[1].StepM,.19/24,1e-14,"transfer 2 cell spacing");
+    Check(profiles[0].PressurePa.Length == 16 && profiles[1].PressurePa.Length == 24, "independent transfer cell counts");
+    for (int i=0;i<16;i++) Near(profiles[0].PressurePa[i],100000+1000*i,.02,"transfer 1 pressure orientation");
+    for (int i=0;i<24;i++) Near(profiles[1].PressurePa[i],116000+1000*i,.02,"transfer 2 pressure orientation");
+    var withTransfers = configuration with { IndependentTransfers = paths };
+    foreach (int scale in new[] {1,2,4})
+    {
+        var refined = TwoStrokeStudy.Refine(withTransfers,scale);
+        Check(refined.IndependentTransfers!.Paths.Count==2 &&
+            refined.IndependentTransfers.Paths[0].Geometry.Cells==16*scale &&
+            refined.IndependentTransfers.Paths[1].Geometry.Cells==24*scale, "AC-04 refines each transfer");
+        Near(refined.IndependentTransfers.Paths[0].Geometry.LengthM,.12,1e-15,"refinement preserves geometry");
+        Near(refined.Numerics.MaximumStepDeg,withTransfers.Numerics.MaximumStepDeg/scale,1e-15,"angular refinement");
+        refined.Validate();
+    }
+    Check(TwoStrokeStudy.VerificationRevision(withTransfers)!=withTransfers.Revision &&
+        TwoStrokeStudy.VerificationRevision(configuration)==configuration.Revision, "historical transfer checks are distinguishable");
+    Console.WriteLine("PASS independent transfer pressure profiles, coordinates, nonmutation and all-duct refinement");
 }
 
 static void TransferDuctConservationChecks()

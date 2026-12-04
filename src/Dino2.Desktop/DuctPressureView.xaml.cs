@@ -6,6 +6,8 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Dino2.Core.GasDynamics;
+using Dino2.Storage;
+using System.Text.Json;
 using Microsoft.Win32;
 
 namespace Dino2.Desktop;
@@ -17,6 +19,8 @@ public partial class DuctPressureView : UserControl
     private int period;
     private double step, angle;
     private int selectedFrame = -1;
+    private bool updatingSides;
+    private Func<PressureFieldData>? archiveFactory;
     private string unavailable = "";
     internal event Action<double>? AngleRequested;
     internal int FrameCount => shown.Length;
@@ -35,31 +39,49 @@ public partial class DuctPressureView : UserControl
         Rpm.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(Selector.SelectedItem)) { Source = box, Mode = BindingMode.TwoWay });
     }
 
-    internal void Show(IReadOnlyList<DuctPressureFrame>? data, int cyclePeriod, string missingReason)
+    internal void Show(IReadOnlyList<DuctPressureFrame>? data, int cyclePeriod, string missingReason,
+        Func<PressureFieldData>? createArchive = null)
     {
+        archiveFactory = data is { Count: > 0 } ? createArchive : null;
+        ArchiveButton.IsEnabled = archiveFactory is not null;
         period = cyclePeriod;
         unavailable = missingReason;
         if (ReferenceEquals(frames, data)) return;
         frames = data ?? [];
+        int old = Side.SelectedIndex;
+        updatingSides = true;
+        try
+        {
+            while (Side.Items.Count > 2) Side.Items.RemoveAt(Side.Items.Count - 1);
+            foreach (var branch in frames.FirstOrDefault()?.Transfers ?? [])
+                Side.Items.Add(new ComboBoxItem { Content = $"Transfer {branch.Branch}" });
+            Side.SelectedIndex = old >= 0 && old < Side.Items.Count ? old : 0;
+        }
+        finally { updatingSides = false; }
         RenderSide();
     }
 
     private void SideChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (Map is not null) RenderSide();
+        if (Map is not null && !updatingSides) RenderSide();
     }
 
     private void RenderSide()
     {
         bool exhaust = Side.SelectedIndex == 0;
+        int branch = Side.SelectedIndex - 2;
+        float[] Values(DuctPressureFrame f) => branch >= 0
+            ? f.Transfers![branch].PressurePa : exhaust ? f.ExhaustPa : f.IntakePa;
         shown = frames.Select(f => (Angle: period == 360 ? CyclePresentation.Wrap(f.AngleDeg, period) : f.AngleDeg,
-                Values: exhaust ? f.ExhaustPa : f.IntakePa))
+                Values: Values(f)))
             .OrderBy(f => f.Angle).DistinctBy(f => f.Angle).ToArray();
-        step = frames.Count == 0 ? 0 : exhaust ? frames[0].ExhaustStepM : frames[0].IntakeStepM;
+        step = frames.Count == 0 ? 0 : branch >= 0 ? frames[0].Transfers![branch].StepM
+            : exhaust ? frames[0].ExhaustStepM : frames[0].IntakeStepM;
         Map.Visibility = Profile.Visibility = shown.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ExportCsvButton.IsEnabled = ExportPngButton.IsEnabled = shown.Length > 0;
         Notice.Text = shown.Length == 0 ? unavailable :
-            (exhaust ? "Escape: desde el motor hacia la salida." : "Admisión: desde el depósito hacia el motor.") +
+            (branch >= 0 ? $"Transfer {branch + 1}: desde el cárter hacia el cilindro."
+                : exhaust ? "Escape: desde el motor hacia la salida." : "Admisión: desde el depósito hacia el motor.") +
             " Presión absoluta en centros de celda del último ciclo. Clic en el mapa para sincronizar el ángulo.";
         Map.Show(shown, step, period);
         selectedFrame = -1;
@@ -85,11 +107,29 @@ public partial class DuctPressureView : UserControl
     internal void ExportCsv(string path)
     {
         using var writer = new StreamWriter(path, false, new System.Text.UTF8Encoding(true));
-        writer.WriteLine("rpm,angulo_deg,tiempo_desde_PMS_ms,celda,centro_m,presion_Pa");
+        writer.WriteLine("rpm,angulo_deg,tiempo_desde_PMS_ms,celda,centro_m,presion_Pa,conducto");
+        string duct = Side.SelectedIndex switch { 0 => "exhaust", 1 => "intake", _ => $"transfer_{Side.SelectedIndex - 1}" };
         int? rpm = Rpm.SelectedItem as int?;
         foreach (var (sampleAngle, values) in shown)
             for (int i = 0; i < values.Length; i++)
-                writer.WriteLine(FormattableString.Invariant($"{rpm},{sampleAngle:R},{(rpm is > 0 ? sampleAngle * 1000 / (6 * rpm.Value) : (double?)null):R},{i + 1},{(i + .5) * step:R},{values[i]:R}"));
+                writer.WriteLine(FormattableString.Invariant($"{rpm},{sampleAngle:R},{(rpm is > 0 ? sampleAngle * 1000 / (6 * rpm.Value) : (double?)null):R},{i + 1},{(i + .5) * step:R},{values[i]:R},{duct}"));
+    }
+
+    internal void ExportArchive(string path) => PressureFieldFiles.Save(path,
+        archiveFactory?.Invoke() ?? throw new InvalidOperationException("No pressure field recorded."));
+
+    private void ArchiveClick(object sender, RoutedEventArgs e)
+    {
+        var owner = Window.GetWindow(this);
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Campo de presión Dino2 (*.pressure.json)|*.pressure.json",
+            FileName = "campo-1d.pressure.json"
+        };
+        if (dialog.ShowDialog(owner) != true) return;
+        try { ExportArchive(dialog.FileName); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        { MessageBox.Show(owner, error.Message, "No se pudo guardar el campo", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void CsvClick(object sender, RoutedEventArgs e) => Save(csv: true);
@@ -101,7 +141,7 @@ public partial class DuctPressureView : UserControl
         var dialog = new SaveFileDialog
         {
             Filter = csv ? "Datos CSV (*.csv)|*.csv" : "Imagen PNG (*.png)|*.png",
-            FileName = csv ? "presion-conducto.csv" : "presion-conducto.png"
+            FileName = $"presion-{(Side.SelectedIndex < 2 ? (Side.SelectedIndex == 0 ? "escape" : "admision") : $"transfer-{Side.SelectedIndex - 1}")}.{(csv ? "csv" : "png")}"
         };
         if (dialog.ShowDialog(owner) != true) return;
         try

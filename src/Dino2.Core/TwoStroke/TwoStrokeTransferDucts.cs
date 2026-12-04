@@ -189,6 +189,18 @@ internal sealed class TransferDuctMeshSet
         return stableTime;
     }
 
+    internal IReadOnlyList<TransferPressureProfile> ObservePressure(ReadOnlySpan<double> state)
+    {
+        var result = new TransferPressureProfile[paths.Length];
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var path = paths[i];
+            var tube = state.Slice(path.Offset - paths[0].Offset, path.Mesh.Size);
+            result[i] = new(i + 1, path.Mesh.Dx, path.Mesh.ObservePressure(tube));
+        }
+        return result;
+    }
+
     internal IReadOnlyList<TransferBranchSample> ObserveBranches(ReadOnlySpan<double> state)
     {
         var result = new TransferBranchSample[paths.Length];

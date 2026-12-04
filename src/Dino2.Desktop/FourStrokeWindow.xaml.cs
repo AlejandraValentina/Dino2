@@ -737,7 +737,8 @@ public partial class FourStrokeWindow : EngineDocument
                 a is null ? null : CyclePresentation.Build(OriginalResult!.Configuration, a));
             DuctPressure.Show(point?.DuctPressure, 720, config.Ducts is null
                 ? "Los campos internos de presión se calculan con un modelo de conductos 1D."
-                : "Simulá este proyecto para registrar el campo de presión del último ciclo.");
+                : "Simulá este proyecto para registrar el campo de presión del último ciclo.",
+                point?.DuctPressure is not null ? () => PressureFieldFiles.Create(config, point, CurrentResult?.Provenance) : null);
         }
         catch (ArgumentException)
         {

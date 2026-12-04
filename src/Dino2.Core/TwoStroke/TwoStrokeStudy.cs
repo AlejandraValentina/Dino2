@@ -144,11 +144,16 @@ public sealed class TwoStrokeStudy
         catch (ArgumentException) { return false; }
     }
 
-    private static double Work(TwoStrokeConfiguration c) =>
-        (c.IntakeDuct.Cells + c.Expansion.Cells) / 44.0 *
-        Math.Max(c.IntakeDuct.Cells / c.IntakeDuct.LengthM, c.Expansion.Cells / c.Expansion.LengthM) / 86 *
-        Math.Max(1, .65 / c.Numerics.MaximumStepDeg) * .44 / c.Numerics.Courant *
-        c.Numerics.MaximumCycles / 100.0 * c.Speeds.Values().Sum(r => 5000.0 / r);
+    private static double Work(TwoStrokeConfiguration c)
+    {
+        var transfers = c.IndependentTransfers?.Paths ?? [];
+        double cells = c.IntakeDuct.Cells + c.Expansion.Cells + transfers.Sum(p => p.Geometry.Cells);
+        double density = Math.Max(c.IntakeDuct.Cells / c.IntakeDuct.LengthM, c.Expansion.Cells / c.Expansion.LengthM);
+        foreach (var path in transfers) density = Math.Max(density, path.Geometry.Cells / path.Geometry.LengthM);
+        return cells / 44 * density / 86 *
+            Math.Max(1, .65 / c.Numerics.MaximumStepDeg) * .44 / c.Numerics.Courant *
+            c.Numerics.MaximumCycles / 100.0 * c.Speeds.Values().Sum(r => 5000.0 / r);
+    }
 
     public TwoStrokeStudyRun Run(int workers = 1, CancellationToken token = default, IProgress<TwoStrokeStudyProgress>? progress = null)
     {
@@ -265,8 +270,12 @@ public sealed class TwoStrokeStudy
         }
         var (verdict, band) = StudyVerification.Classify(levels);
         return new(candidateId, referenceId, verdict, band, levels.AsReadOnly(), clock.Elapsed.TotalMilliseconds,
-            NumericalRevision: Definition.Base.Revision);
+            NumericalRevision: VerificationRevision(Definition.Base));
     }
+
+    // Historical comparisons did not refine independent transfers. Do not reuse them as current evidence.
+    public static string VerificationRevision(TwoStrokeConfiguration configuration) =>
+        configuration.Revision + (configuration.IndependentTransfers is null ? "" : "-verify-all-ducts-v1");
 
     public static TwoStrokeConfiguration Refine(TwoStrokeConfiguration configuration, int scale)
     {
@@ -275,6 +284,9 @@ public sealed class TwoStrokeStudy
         {
             IntakeDuct = configuration.IntakeDuct with { Cells = configuration.IntakeDuct.Cells * scale },
             Expansion = configuration.Expansion with { Cells = configuration.Expansion.Cells * scale },
+            IndependentTransfers = configuration.IndependentTransfers is { } transfers
+                ? new TransferDuctSet(transfers.Paths.Select(p => p with
+                    { Geometry = p.Geometry with { Cells = p.Geometry.Cells * scale } }).ToArray()) : null,
             Numerics = configuration.Numerics with
             {
                 MaximumStepDeg = configuration.Numerics.MaximumStepDeg / scale,

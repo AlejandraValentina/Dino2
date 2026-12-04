@@ -469,7 +469,8 @@ public partial class TwoStrokeWindow : EngineDocument
     private void RenderResolution()
     {
         if (comparisonEvidence is not { Rpm: var rpm, Check: var result }) return;
-        string revision = result.NumericalRevision == curve?.Configuration.Revision ? "" : " · evidencia histórica o de otra revisión";
+        string revision = curve is not null && result.NumericalRevision == TwoStrokeStudy.VerificationRevision(curve.Configuration)
+            ? "" : " · evidencia histórica o de otra revisión";
         Resolution.Text = $"{rpm} RPM · {StudyLabel(result.Verdict)} · " +
             string.Join(" / ", result.Levels.Select(l => $"×{l.Scale} {F(l.Advantage)}")) +
             $" N·m · banda observada {F(result.ObservedBand)} N·m{revision} " +
@@ -609,8 +610,14 @@ public partial class TwoStrokeWindow : EngineDocument
         ComparisonNotice.Text = historical
             ? "Curvas históricas. Calculá A y B con la revisión actual para comparar y verificar la malla."
             : "Diferencias B − A en regímenes comunes. Resolución de par y potencia al mismo régimen.";
-        if ((baseline?.Configuration.Numerics.BoundaryNotice() ?? curve?.Configuration.Numerics.BoundaryNotice()) is { } notice)
-            ComparisonNotice.Text += " " + notice;
+        var noticeA = baseline?.Configuration.Numerics.BoundaryNotice();
+        var noticeB = curve?.Configuration.Numerics.BoundaryNotice();
+        if (noticeA == noticeB && noticeA is not null) ComparisonNotice.Text += " " + noticeA;
+        else
+        {
+            if (noticeA is not null) ComparisonNotice.Text += " A: " + noticeA;
+            if (noticeB is not null) ComparisonNotice.Text += " B: " + noticeB;
+        }
         ComparisonGrid.ItemsSource = pairs;
         FillRpm(ComparisonRpm, pairs.Select(p => p.RPM));
         FillRpm(TraceRpm, Points(curve).Where(p => p.Trace.Count > 0).Select(p => p.Rpm));
@@ -705,7 +712,8 @@ public partial class TwoStrokeWindow : EngineDocument
                 ? Points(baseline).FirstOrDefault(point => point.Rpm == p.Rpm) : null;
             CycleMotion.Show(CyclePresentation.Build(config, p, curve is not null && !CurrentRevision(curve)), 360,
                 a is null ? null : CyclePresentation.Build(baseline!.Configuration, a, false));
-            DuctPressure.Show(p?.DuctPressure, 360, "Simulá este proyecto para registrar el campo de presión del último ciclo. Las trazas históricas guardan señales de puerto.");
+            DuctPressure.Show(p?.DuctPressure, 360, "Simulá este proyecto para registrar el campo de presión del último ciclo. Las trazas históricas guardan señales de puerto.",
+                p?.DuctPressure is not null ? () => PressureFieldFiles.Create(config, p, curve?.Provenance) : null);
         }
         catch (ArgumentException)
         {

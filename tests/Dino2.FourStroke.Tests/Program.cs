@@ -4,6 +4,12 @@ using Dino2.Core.Numerics;
 using Dino2.Core.GasDynamics;
 using Dino2.Storage;
 
+if (args is ["--boundary-notices"])
+{
+    CouplingChecks.Serialization();
+    Console.WriteLine("PASS boundary notices and historical JSON contracts");
+    return 0;
+}
 if (args is ["--recovery"])
 {
     ReservoirChecks.Run();

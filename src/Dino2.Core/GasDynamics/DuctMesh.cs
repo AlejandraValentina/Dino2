@@ -44,7 +44,9 @@ public sealed record GasPath(DuctGeometry Intake, DuctGeometry Exhaust, double C
     public bool UsesLegacyExterior() => IntakeBoundary != ExteriorBoundary.PressureReservoir || ExhaustBoundary != ExteriorBoundary.PressureReservoir;
     public string? BoundaryNotice() => IntakeBoundary == ExteriorBoundary.UnspecifiedLegacy || ExhaustBoundary == ExteriorBoundary.UnspecifiedLegacy
         ? "LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico."
-        : UsesLegacyExterior() ? "LEGACY / NO PREDICTIVO · extremo adaptado." : null;
+        : UsesLegacyExterior()
+            ? "LEGACY / NO PREDICTIVO · algún extremo es adaptado; no representa una boca abierta real."
+            : "Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.";
     [JsonIgnore]
     public string Stage11Identifier => (Scheme == DuctScheme.Muscl ? MusclModelId : ModelId) +
         ((IntakeBoundary, ExhaustBoundary) switch

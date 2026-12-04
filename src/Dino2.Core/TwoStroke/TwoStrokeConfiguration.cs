@@ -221,9 +221,11 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     void IJsonOnDeserializing.OnDeserializing() => exterior = ExteriorBoundary.UnspecifiedLegacy;
     public string? BoundaryNotice() => Exterior switch
     {
-        ExteriorBoundary.PressureReservoir => null,
+        ExteriorBoundary.PressureReservoir => RadiatingExhaust
+            ? "Escape radiativo lineal de pequeña señal y base congelada; no validado para ciclos encendidos."
+            : "Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.",
         ExteriorBoundary.UnspecifiedLegacy => "LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.",
-        _ => "LEGACY / NO PREDICTIVO · extremo adaptado."
+        _ => "LEGACY / NO PREDICTIVO · extremo adaptado; no representa una boca abierta real."
     };
 }
 

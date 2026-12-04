@@ -23,6 +23,12 @@ public static class TwoStrokeComparison
         if (!SimilarSpacing(a.IntakeDuct.LengthM, a.IntakeDuct.Cells, b.IntakeDuct.LengthM, b.IntakeDuct.Cells) ||
             !SimilarSpacing(a.Expansion.LengthM, a.Expansion.Cells, b.Expansion.LengthM, b.Expansion.Cells))
             throw new ArgumentException("Igualá aproximadamente el tamaño de celda en A y B antes de contrastar.");
+        var transfersA = a.IndependentTransfers?.Paths ?? [];
+        var transfersB = b.IndependentTransfers?.Paths ?? [];
+        if (transfersA.Count != transfersB.Count ||
+            transfersA.Zip(transfersB).Any(pair => !SimilarSpacing(pair.First.Geometry.LengthM, pair.First.Geometry.Cells,
+                pair.Second.Geometry.LengthM, pair.Second.Geometry.Cells)))
+            throw new ArgumentException("Igualá el tamaño de celda en cada transfer 1D correspondiente antes de contrastar.");
         var clock = Stopwatch.StartNew();
         int rpm = pa.Rpm;
         if (refreshBaseline)
@@ -50,7 +56,7 @@ public static class TwoStrokeComparison
         }
         var (verdict, band) = StudyVerification.Classify(levels);
         return new(1, 0, verdict, band, levels.AsReadOnly(), clock.Elapsed.TotalMilliseconds,
-            NumericalRevision: a.Revision);
+            NumericalRevision: TwoStrokeStudy.VerificationRevision(a));
     }
 
     private static StudyLevel Level(int scale, TwoStrokePoint a, TwoStrokePoint b) =>
