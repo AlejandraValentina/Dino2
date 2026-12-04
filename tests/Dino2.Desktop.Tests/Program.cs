@@ -17,6 +17,7 @@ internal static class Program
         if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
         if (args is ["--shell-smoke", var smokeOutput]) return RunShellSmoke(smokeOutput);
         if (args is ["--capture-4t", var captureOutput]) return CaptureFourStroke(captureOutput);
+        if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
         if (args is ["--historical-stage13", var fixtures]) return HistoricalStage13.Run(fixtures);
         string output = Path.GetFullPath(args.Length > 0 ? args[0] : "artifacts/verification");
         Directory.CreateDirectory(output);

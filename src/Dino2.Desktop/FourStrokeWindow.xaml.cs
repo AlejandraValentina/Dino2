@@ -19,6 +19,7 @@ public partial class FourStrokeWindow : EngineDocument
 {
     private readonly Dictionary<string, TextBox> fields = [];
     private readonly GeometryReference geometryReference;
+    private readonly Dictionary<string, (TabItem Tab, TechnicalReference View)> technicalReferences = [];
     private FourStrokeConfiguration? original;
     private FourStrokeConfiguration editorTemplate = NewEngineConfiguration();
     private EvidenceEditor evidenceEditor = null!;
@@ -181,9 +182,25 @@ public partial class FourStrokeWindow : EngineDocument
                     Status.Text = "Configuración modificada. A se conserva; vuelva a simular para obtener la curva actual.";
                 };
             }
-            ParameterTabs.Items.Add(new TabItem { Header = group.Key, Content = new ScrollViewer
-                { Content = isGeometry ? LayoutGeometry(panel) : panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } });
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var tab = new TabItem { Header = group.Key, Content = scroll };
+            if (isGeometry)
+                scroll.Content = LayoutReference(panel, geometryReference, visualFirst: false);
+            else if (FourStrokeReferenceFigures.Sections.TryGetValue(group.Key, out var section))
+            {
+                var reference = new TechnicalReference(section.Id, section.Header, fields, FocusReferenceField);
+                technicalReferences.Add(group.Key, (tab, reference));
+                if (group.Key == FourStrokeReferenceFigures.ScaledCombustionGroup)
+                {
+                    tab.Header = "Ley escalada";
+                    tab.ToolTip = "Combustión avanzada · duración escalada";
+                    System.Windows.Automation.AutomationProperties.SetName(tab, "Combustión avanzada");
+                }
+                scroll.Content = LayoutReference(panel, reference, visualFirst: true);
+            }
+            else scroll.Content = panel;
+            ParameterTabs.Items.Add(tab);
         }
         geometryReference.ConnectFields(fields["Bore"], fields["Stroke"], fields["Rod"], fields["Compression"]);
         evidenceEditor = new EvidenceEditor(() =>
@@ -195,13 +212,17 @@ public partial class FourStrokeWindow : EngineDocument
         var advancedModelTab = (TabItem)FindName("AdvancedModelTab");
         ParameterTabs.Items.Remove(advancedModelTab);
         ParameterTabs.Items.Add(advancedModelTab);
+        ParameterTabs.SelectionChanged += (_, e) =>
+        {
+            if (e.OriginalSource == ParameterTabs) RefreshTechnicalReference();
+        };
         Populate(NewEngineConfiguration());
         Closing += (_, e) => e.Cancel = !CanCloseDocument();
     }
 
-    private Grid LayoutGeometry(StackPanel editors)
+    private static Grid LayoutReference(StackPanel editors, FrameworkElement reference, bool visualFirst)
     {
-        const double referenceWidth = 230;
+        double referenceWidth = visualFirst ? 260 : 230;
         const double columnGap = 12;
         const double minimumEditorWidth = 200;
         var referenceColumn = new ColumnDefinition { Width = new GridLength(0) };
@@ -212,22 +233,63 @@ public partial class FourStrokeWindow : EngineDocument
         layout.ColumnDefinitions.Add(new ColumnDefinition());
         layout.ColumnDefinitions.Add(referenceColumn);
         layout.Children.Add(editors);
-        layout.Children.Add(geometryReference);
-        geometryReference.MaxWidth = referenceWidth;
-        Grid.SetRow(geometryReference, 1);
-        geometryReference.Margin = new Thickness(0, 10, 0, 0);
+        layout.Children.Add(reference);
+        reference.MaxWidth = referenceWidth;
+        reference.VerticalAlignment = VerticalAlignment.Top;
+        var stackedMargin = visualFirst ? new Thickness(0, 0, 0, 5) : new Thickness(0, 10, 0, 0);
+        Grid.SetRow(editors, visualFirst ? 1 : 0);
+        Grid.SetRow(reference, visualFirst ? 0 : 1);
+        reference.Margin = stackedMargin;
         layout.SizeChanged += (_, e) =>
         {
             bool sideBySide = e.NewSize.Width >= minimumEditorWidth + columnGap + referenceWidth;
             int column = sideBySide ? 1 : 0;
-            if (Grid.GetColumn(geometryReference) == column) return;
+            if (Grid.GetColumn(reference) == column) return;
             referenceColumn.Width = new GridLength(sideBySide ? referenceWidth + columnGap : 0);
-            Grid.SetColumn(geometryReference, column);
-            Grid.SetRow(geometryReference, sideBySide ? 0 : 1);
-            geometryReference.Margin = sideBySide ? new Thickness(columnGap, 0, 0, 0) : new Thickness(0, 10, 0, 0);
-            geometryReference.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(reference, column);
+            Grid.SetRow(reference, sideBySide || visualFirst ? 0 : 1);
+            Grid.SetRow(editors, sideBySide || !visualFirst ? 0 : 1);
+            reference.Margin = sideBySide ? new Thickness(columnGap, 0, 0, 0) : stackedMargin;
         };
         return layout;
+    }
+
+    private void FocusReferenceField(string key)
+    {
+        var parameter = EngineParameter.All.Single(p => p.Key == key);
+        if (technicalReferences.TryGetValue(parameter.Group, out var target) && ParameterTabs.SelectedItem != target.Tab)
+        {
+            ParameterTabs.SelectedItem = target.Tab;
+            target.Tab.UpdateLayout();
+        }
+        ParameterReference.Focus(fields[key]);
+    }
+
+    private void RefreshTechnicalReference()
+    {
+        if (populating || ParameterTabs.SelectedItem is not TabItem tab) return;
+        var selected = technicalReferences.FirstOrDefault(entry => entry.Value.Tab == tab);
+        if (selected.Key is not { } group) return;
+        var dependencies = FourStrokeReferenceFigures.Sections[group].Dependencies;
+        var config = editorTemplate;
+        string? error = null;
+        bool inactive = (group == "Conductos" && config.Ducts is null) ||
+            (group == FourStrokeReferenceFigures.ScaledCombustionGroup &&
+                config.Thermochemistry?.BurnLaw != BurnLaw.ConditionScaledWiebe);
+        if (!inactive)
+        {
+            try
+            {
+                foreach (var parameter in EngineParameter.All)
+                    if (parameter.Group == group || dependencies.Contains(parameter.Key))
+                        config = ApplyField(config, parameter);
+                config.Validate(false);
+            }
+            catch (ArgumentException ex) { error = ex.Message; }
+        }
+        var point = TraceRpm.SelectedItem is int rpm ? CurrentResult?.Points.FirstOrDefault(p => p.Rpm == rpm) : null;
+        FourStrokeReferenceFigures.Draw(group, selected.Value.View, error is null ? config : null, editorTemplate,
+            error is null ? point : null, error);
     }
 
     private void RefreshGeometryReference()
@@ -310,24 +372,26 @@ public partial class FourStrokeWindow : EngineDocument
     {
         var config = editorTemplate;
         foreach (var parameter in EngineParameter.All)
-        {
-            var input = fields[parameter.Key];
-            // IsEnabled also reflects the container lock. The applicability rules are based on the model snapshot.
-            if ((parameter.Group == "Conductos" && config.Ducts is null) ||
-                (parameter.Group == "Comb. v2" && config.Thermochemistry?.BurnLaw != BurnLaw.ConditionScaledWiebe) ||
-                (parameter.Key == "LocalTolerance" && config.Ducts is not null) ||
-                (parameter.Key == "DurationDeg" && config.Thermochemistry?.BurnLaw == BurnLaw.ConditionScaledWiebe) ||
-                (parameter.Key == "Lhv" && config.Thermochemistry is not null)) continue;
-            if (!FieldValidation.TryParseInvariant(input.Text, out double value))
-                throw new ArgumentException("Número inválido en " + parameter.Label);
-            if (parameter.Integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue))
-                throw new ArgumentException("Se requiere un entero en " + parameter.Label);
-            if (value != parameter.Get(config) * parameter.Scale)
-                config = parameter.Set(config, value / parameter.Scale);
-        }
+            config = ApplyField(config, parameter);
         if(config.Thermochemistry is not null) config=config with{Thermochemistry=evidenceEditor.Read(config.Thermochemistry)};
         if(validate) config.Validate(false);
         return config;
+    }
+
+    private FourStrokeConfiguration ApplyField(FourStrokeConfiguration config, EngineParameter parameter)
+    {
+        // Applicability follows the model snapshot even while the editor is locked during simulation.
+        if ((parameter.Group == "Conductos" && config.Ducts is null) ||
+            (parameter.Group == FourStrokeReferenceFigures.ScaledCombustionGroup &&
+                config.Thermochemistry?.BurnLaw != BurnLaw.ConditionScaledWiebe) ||
+            (parameter.Key == "LocalTolerance" && config.Ducts is not null) ||
+            (parameter.Key == "DurationDeg" && config.Thermochemistry?.BurnLaw == BurnLaw.ConditionScaledWiebe) ||
+            (parameter.Key == "Lhv" && config.Thermochemistry is not null)) return config;
+        if (!FieldValidation.TryParseInvariant(fields[parameter.Key].Text, out double value))
+            throw new ArgumentException("Número inválido en " + parameter.Label);
+        if (parameter.Integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue))
+            throw new ArgumentException("Se requiere un entero en " + parameter.Label);
+        return value == parameter.Get(config) * parameter.Scale ? config : parameter.Set(config, value / parameter.Scale);
     }
 
     internal async Task SimulateAsync()
@@ -582,6 +646,7 @@ public partial class FourStrokeWindow : EngineDocument
             if (r.Failures.Count > 0)
                 Diagnostics.Text = string.Join("\n", r.Failures.Select(f => $"{f.Rpm} RPM · {f.Kind} · {f.Message}")) + "\n\n" + Diagnostics.Text;
         }
+        RefreshTechnicalReference();
     }
 
     private static string BuildDiagnostics(FourStrokeResult? r)
@@ -599,7 +664,11 @@ public partial class FourStrokeWindow : EngineDocument
         return text.ToString();
     }
 
-    private void TraceRpm_Changed(object sender, SelectionChangedEventArgs e) => RenderTrace();
+    private void TraceRpm_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        RenderTrace();
+        RefreshTechnicalReference();
+    }
 
     private void RenderTrace()
     {

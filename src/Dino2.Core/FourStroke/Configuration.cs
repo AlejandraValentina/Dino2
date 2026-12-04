@@ -50,7 +50,8 @@ public sealed record Combustion(double SparkAdvanceDeg, double IgnitionDelayS, d
     double AirFuelRatio, double LowerHeatingValueJPerKg, double HeatReleaseEfficiency, double WiebeExponent)
 {
     public double? DurationDeg { get; init; }
-    internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
+    public double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
+    public double CrankIgnition(int rpm) => 360 - SparkAdvanceDeg + 6 * rpm * IgnitionDelayS;
 }
 public sealed record ThermalBoundary(double WallTemperatureK, double HohenbergMultiplier);
 public sealed record MechanicalLosses(double ConstantPa, double PeakPressureFactor,
@@ -183,9 +184,9 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
             throw new ArgumentException("Los eventos de apertura/cierre deben coincidir con alzada cero y el perfil debe tener alzada positiva.");
     }
 
-    internal string? OperatingPointError(int rpm)
+    public string? OperatingPointError(int rpm)
     {
-        var start = 360 - Combustion.SparkAdvanceDeg + 6 * rpm * Combustion.IgnitionDelayS;
+        var start = Combustion.CrankIgnition(rpm);
         bool prescribed = Thermochemistry?.BurnLaw != Core.Thermochemistry.BurnLaw.ConditionScaledWiebe;
         return start <= IntakeValve.ClosesDeg || start >= ExhaustValve.OpensDeg ||
             (prescribed && start + Combustion.CrankDuration(rpm) >= ExhaustValve.OpensDeg)
