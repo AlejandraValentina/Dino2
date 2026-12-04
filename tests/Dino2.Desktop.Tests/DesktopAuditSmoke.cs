@@ -65,6 +65,7 @@ internal static class DesktopAuditSmoke
         try
         {
             four.Show();
+            four.PhysicsModelIndex = 3;
             var speeds = new[] { ("RpmStart", "2000"), ("RpmEnd", "4000"), ("RpmStep", "1000") };
             foreach (var (key, value) in speeds) ((TextBox)four.FindName($"Field_{key}")).Text = value;
             var inactive = EngineParameter.All.First(parameter => parameter.Group == "Conductos");

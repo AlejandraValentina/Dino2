@@ -20,11 +20,21 @@ public partial class FourStrokeWindow : EngineDocument
     private readonly Dictionary<string, TextBox> fields = [];
     private readonly GeometryReference geometryReference;
     private FourStrokeConfiguration? original;
-    private FourStrokeConfiguration editorTemplate = ThermochemicalOptions.EquilibriumExample;
+    private FourStrokeConfiguration editorTemplate = NewEngineConfiguration();
     private EvidenceEditor evidenceEditor = null!;
     private bool populating, dirty, busy;
     private CancellationTokenSource? cancellation;
     private readonly Func<bool>? confirmDiscard;
+
+    private static FourStrokeConfiguration NewEngineConfiguration()
+    {
+        var configuration = ThermochemicalOptions.EquilibriumExample;
+        return configuration with
+        {
+            Ducts = GasPath.RecoveryExample with { Courant = .20 },
+            Solver = configuration.Solver with { MaximumStepDeg = .15 }
+        };
+    }
     private FourStrokeResult? currentResult;
     internal DuctResolution? Resolution { get; private set; }
     internal FourStrokeResult? CurrentResult
@@ -182,7 +192,10 @@ public partial class FourStrokeWindow : EngineDocument
             dirty=true;CurrentResult=null;RenderResults();Status.Text="Evidencia modificada; vuelva a simular. La procedencia declarada no certifica validación.";
         });
         ParameterTabs.Items.Add(evidenceEditor.Tab);
-        Populate(ThermochemicalOptions.EquilibriumExample);
+        var advancedModelTab = (TabItem)FindName("AdvancedModelTab");
+        ParameterTabs.Items.Remove(advancedModelTab);
+        ParameterTabs.Items.Add(advancedModelTab);
+        Populate(NewEngineConfiguration());
         Closing += (_, e) => e.Cancel = !CanCloseDocument();
     }
 
@@ -454,6 +467,8 @@ public partial class FourStrokeWindow : EngineDocument
         ReferenceIcon.Kind = hasA ? PackIconMaterialKind.Pin : PackIconMaterialKind.PinOutline;
         ReferenceButton.ToolTip = hasA ? "Quitar referencia A" : "Conservar como A";
         ReferenceButton.Foreground = (Brush)FindResource(hasA ? "Dino2.Brushes.Accent" : "Dino2.Brushes.Text");
+        ReferenceButton.Background = (Brush)FindResource(hasA ? "Dino2.Brushes.AccentSoft" : "Dino2.Brushes.Panel");
+        ReferenceButton.BorderBrush = (Brush)FindResource(hasA ? "Dino2.Brushes.Accent" : "Dino2.Brushes.Border");
         ReferenceButton.IsEnabled = hasA || CurrentResult is not null && !busy;
     }
 

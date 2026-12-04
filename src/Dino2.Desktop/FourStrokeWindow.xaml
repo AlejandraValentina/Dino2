@@ -19,34 +19,17 @@
               <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDelimitedOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Exportar"/></StackPanel></Button>
           </StackPanel>
           <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Simulación"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
-            <Button x:Name="CalculateButton" Click="Simulate_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" ToolTip="Simular el barrido de RPM (F5)">
+            <Button x:Name="CalculateButton" Click="Simulate_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" Padding="14,7" MinHeight="34" ToolTip="Simular el barrido de RPM (F5)">
               <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Play" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Simular"/></StackPanel></Button>
           </StackPanel>
           <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Comparación A/B"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
             <Button x:Name="ReferenceButton" Click="Reference_Click" IsEnabled="False" ToolTip="Conservar como A"
-                    AutomationProperties.Name="Referencia A" Padding="7,4" MinWidth="32" MinHeight="28">
-              <ic:PackIconMaterial x:Name="ReferenceIcon" Kind="PinOutline" Width="16" Height="16" VerticalAlignment="Center"/>
+                    AutomationProperties.Name="Referencia A" Padding="7" MinWidth="36" MinHeight="32" BorderThickness="1">
+              <ic:PackIconMaterial x:Name="ReferenceIcon" Kind="PinOutline" Width="18" Height="18" VerticalAlignment="Center"/>
             </Button>
           </StackPanel>
         </WrapPanel>
         <WrapPanel x:Name="PhysicsBar" Style="{StaticResource Dino2.CommandBar}" AutomationProperties.Name="Configuración física">
-          <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Modelos físicos">
-            <StackPanel x:Name="PhysicsModel" Orientation="Horizontal" VerticalAlignment="Center">
-              <ComboBox x:Name="ModelFamily" Width="240" Margin="0,0,4,0" SelectionChanged="ModelSelection_Changed"
-                        ToolTip="Modelo físico: termoquímica y tratamiento de los conductos" AutomationProperties.Name="Modelo físico">
-                <ComboBoxItem Content="Pseudoaire v1 · referencia"/>
-                <ComboBoxItem Content="Iso-octano v2 · productos congelados"/>
-                <ComboBoxItem Content="Iso-octano v3 · equilibrio UV"/>
-                <ComboBoxItem Content="v4 · conductos 1D primer orden"/>
-                <ComboBoxItem Content="v4 · conductos 1D MUSCL"/>
-              </ComboBox>
-              <ComboBox x:Name="BurnLawChoice" Width="196" Margin="0,0,4,0" SelectionChanged="ModelSelection_Changed"
-                        ToolTip="Ley de liberación de calor. El modelo v1 usa siempre Wiebe prescrita." AutomationProperties.Name="Ley de combustión">
-                <ComboBoxItem Content="Wiebe prescrita"/>
-                <ComboBoxItem Content="Wiebe escalada (estimada)"/>
-              </ComboBox>
-            </StackPanel>
-          </StackPanel>
           <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Perfiles de válvula"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
             <Button x:Name="ImportIntakeLiftButton" Click="ImportIntakeLift_Click" Padding="5,4"
                     ToolTip="Importar alzada de admisión. CSV con columnas crank_angle_deg,lift_mm; ángulo de cigüeñal en 0–720°, alzada en mm, alineada a TDC de combustión. Se interpola linealmente.">
@@ -89,7 +72,37 @@
     </Border>
     <Grid Margin="10,8,10,10">
       <Grid.ColumnDefinitions><ColumnDefinition Width="350" MinWidth="330"/><ColumnDefinition Width="8"/><ColumnDefinition MinWidth="380"/></Grid.ColumnDefinitions>
-      <TabControl x:Name="ParameterTabs" TabStripPlacement="Left" Style="{StaticResource ScrollableSideTabs}"/>
+      <TabControl x:Name="ParameterTabs" TabStripPlacement="Left" Style="{StaticResource ScrollableSideTabs}">
+        <TabItem x:Name="AdvancedModelTab" Header="Avanzada" ToolTip="Configuración avanzada"
+                 AutomationProperties.Name="Configuración avanzada" AutomationProperties.AutomationId="AdvancedModelTab">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10">
+              <TextBlock Text="Modelos físicos y combustión" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap"/>
+              <TextBlock Text="Opciones técnicas para diagnóstico y análisis. Los proyectos guardados conservan su selección." TextWrapping="Wrap" Foreground="{StaticResource Dino2.Brushes.TextMuted}" Margin="0,0,0,12"/>
+              <StackPanel x:Name="PhysicsModel">
+                <TextBlock Text="Modelo físico" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ComboBox x:Name="ModelFamily" MinWidth="180" FontSize="11" Margin="0,0,0,12" SelectionChanged="ModelSelection_Changed"
+                        ToolTip="Modelo físico: termoquímica y tratamiento de los conductos" AutomationProperties.Name="Modelo físico">
+                <ComboBox.ItemContainerStyle>
+                  <Style TargetType="ComboBoxItem"><Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/></Style>
+                </ComboBox.ItemContainerStyle>
+                <ComboBoxItem Content="Pseudoaire v1 · referencia"/>
+                <ComboBoxItem Content="Iso-octano v2 · productos congelados"/>
+                <ComboBoxItem Content="Iso-octano v3 · equilibrio UV"/>
+                <ComboBoxItem Content="v4 · conductos 1D primer orden"/>
+                <ComboBoxItem Content="v4 · conductos 1D MUSCL"/>
+                </ComboBox>
+                <TextBlock Text="Modelo de combustión" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ComboBox x:Name="BurnLawChoice" MinWidth="180" FontSize="11" SelectionChanged="ModelSelection_Changed"
+                        ToolTip="Ley de liberación de calor. El modelo v1 usa siempre Wiebe prescrita." AutomationProperties.Name="Ley de combustión">
+                <ComboBoxItem Content="Wiebe prescrita"/>
+                <ComboBoxItem Content="Wiebe escalada (estimada)"/>
+                </ComboBox>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+      </TabControl>
       <GridSplitter Grid.Column="1" ToolTip="Arrastrar para redimensionar"/>
       <TabControl x:Name="AnalysisTabs" Grid.Column="2">
         <TabItem Header="Curvas">

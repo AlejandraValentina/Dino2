@@ -29,14 +29,16 @@ try {
     $calculate = Find-Control 'CalculateButton'
     $invoke = $calculate.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
     $invoke.Invoke()
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    $deadline = [DateTime]::UtcNow.AddSeconds(240)
     do {
         Start-Sleep -Milliseconds 100
-        $summary = (Find-Control 'Summary').Current.Name
-    } while (!$summary.Contains('402.12') -and [DateTime]::UtcNow -lt $deadline)
-    if (!$summary.Contains('402.12')) { throw "Published 4T calculation failed: $summary" }
-    $modelStatus=(Find-Control 'Status').Current.Name
-    if(!$modelStatus.Contains('four-stroke-isooctane-equilibrium-v3')) { throw "Published default thermochemical model missing: $modelStatus" }
+        $modelStatus = (Find-Control 'Status').Current.Name
+        if ($modelStatus.StartsWith('No se completó')) { throw "Published 4T calculation failed: $modelStatus" }
+    } while (!$modelStatus.Contains('11/11 RPM') -and [DateTime]::UtcNow -lt $deadline)
+    $summary = (Find-Control 'Summary').Current.Name
+    if (!$modelStatus.Contains('11/11 RPM') -or !$modelStatus.Contains('four-stroke-isooctane-ducts-v4-muscl')) {
+        throw "Published default 4T calculation or model missing: $modelStatus · $summary"
+    }
     Write-Output "PASS published 4T app opens and calculates: $summary"
     $fourWindow = $root
     $shellNavigation = [System.Windows.Automation.PropertyCondition]::new(
@@ -79,13 +81,15 @@ try {
     }
     Write-Output "PASS bundled runtime: $runtimePath"
     $root = $fourWindow
-    $models = Find-Control $(if ($hosted) { 'ModelFamily' } else { 'PhysicsModel' })
+    $advancedTab = Find-Control 'AdvancedModelTab'
+    $advancedTab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $models = Find-Control 'ModelFamily'
     $dropdown = $models.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     $dropdown.Expand()
     $ductModel = $models.FindAll([System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.Condition]::TrueCondition) |
         Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
-            $_.Current.Name.Contains('MUSCL') -and ($hosted -or $_.Current.Name.EndsWith('Wiebe prescrita')) } | Select-Object -First 1
+            $_.Current.Name.Contains('MUSCL') } | Select-Object -First 1
     if ($null -eq $ductModel) { throw 'Published v4 model not found' }
     $ductModel.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $dropdown.Collapse()
@@ -152,6 +156,7 @@ try {
         }
         Choose-File (Find-Control 'SaveButton') $project 'Proyecto guardado'
         Choose-File (Find-Control 'OpenButton') $project 'Proyecto recuperado'
+        (Find-Control 'AdvancedModelTab').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $selection = (Find-Control 'ModelFamily').GetCurrentPattern(
             [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
         if (!$selection[0].Current.Name.Contains('MUSCL')) { throw 'Saved model was not restored.' }

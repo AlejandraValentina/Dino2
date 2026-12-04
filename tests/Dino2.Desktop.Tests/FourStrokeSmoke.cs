@@ -22,7 +22,7 @@ internal static class FourStrokeSmoke
         try
         {
             window.Show();
-            window.PhysicsModelIndex = 7;
+            if (window.PhysicsModelIndex != 8) throw new Exception($"Nuevo motor 4T no selecciona v4 MUSCL + Wiebe escalada: {window.PhysicsModelIndex}");
             await window.SimulateAsync();
             var result = window.CurrentResult ?? throw new Exception(((TextBlock)window.FindName("Status")).Text);
             int[] rpm = Enumerable.Range(2, 11).Select(i => 500 * i).ToArray();
@@ -159,17 +159,20 @@ internal static class FourStrokeSmoke
             Assert(projectLabels.SequenceEqual(new[] { "Ejemplo", "Abrir", "Guardar", "Exportar", "Simular" }),
                 "Project command labels are complete and untruncated");
             var physicsBar = (WrapPanel)window.FindName("PhysicsBar");
-            var selectors = (StackPanel)physicsBar.Children.OfType<StackPanel>().First().Children.OfType<StackPanel>().Single();
-            string[] selectorOrder = selectors.Children.OfType<ComboBox>().Select(combo => combo.Name).ToArray();
             string[] physicalButtonOrder = physicsBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<Button>())
                 .Select(button => button.Name).ToArray();
-            Assert(selectorOrder.SequenceEqual(new[] { "ModelFamily", "BurnLawChoice" }) &&
+            var advancedTab = (TabItem)window.FindName("AdvancedModelTab");
+            Assert(!physicsBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<ComboBox>()).Any() &&
+                advancedTab.Header?.ToString() == "Avanzada" &&
+                System.Windows.Automation.AutomationProperties.GetName(advancedTab) == "Configuración avanzada" &&
+                ((ComboBox)window.FindName("ModelFamily")).SelectedIndex == 4 &&
+                ((ComboBox)window.FindName("BurnLawChoice")).SelectedIndex == 1 &&
                 physicalButtonOrder.SequenceEqual(new[] { "ImportIntakeLiftButton", "ImportExhaustLiftButton", "ImportIntakeMapButton", "ImportExhaustMapButton", "ClearDischargeMapsButton", "ViewDischargeMapsButton" }) &&
                 ((TextBlock)((StackPanel)((Button)window.FindName("ImportIntakeLiftButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Alzada admisión" &&
                 ((TextBlock)((StackPanel)((Button)window.FindName("ImportExhaustLiftButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Alzada escape" &&
                 ((TextBlock)((StackPanel)((Button)window.FindName("ImportIntakeMapButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Cd admisión" &&
                 ((TextBlock)((StackPanel)((Button)window.FindName("ImportExhaustMapButton")).Content).Children.OfType<TextBlock>().Single()).Text == "Cd escape",
-                "Physical controls follow the requested order with complete valve labels");
+                "Advanced model settings are outside both bars and new motors default to v4 MUSCL with estimated Wiebe");
             var exampleButton = (Button)window.FindName("ExampleButton");
             Assert(exampleButton.Style == window.FindResource("Dino2.Button.Primary") && exampleButton.Foreground == Brushes.White,
                 "Example uses the primary blue style with white foreground");
@@ -194,8 +197,11 @@ internal static class FourStrokeSmoke
             referenceButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin &&
                 Equals(referenceButton.ToolTip, "Quitar referencia A") &&
-                Equals(referenceButton.Foreground, window.FindResource("Dino2.Brushes.Accent")),
-                "A pin becomes active and highlighted when A is retained");
+                Equals(referenceButton.Foreground, window.FindResource("Dino2.Brushes.Accent")) &&
+                Equals(referenceButton.Background, window.FindResource("Dino2.Brushes.AccentSoft")) &&
+                Equals(referenceButton.BorderBrush, window.FindResource("Dino2.Brushes.Accent")) &&
+                referenceIcon.Width == 18,
+                "A pin becomes active, larger and highlighted when A is retained");
             Field("IntakeLift").Text = "4,0";
             Assert(window.CurrentResult is null && ReferenceEquals(window.OriginalResult, a) && referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin,
                 "Editing invalidates B and preserves immutable A and its pin state");
@@ -245,7 +251,8 @@ internal static class FourStrokeSmoke
             await window.SimulateAsync();
             Assert(window.CurrentResult!.Model == ThermochemicalOptions.ModelId && window.CurrentResult.Configuration.Thermochemistry!.BurnLaw==BurnLaw.PrescribedWiebe,"Frozen species model supports prescribed reference combustion");
             window.LoadFrom(file);await window.SimulateAsync();
-            var parameterTabs=(TabControl)window.FindName("ParameterTabs");parameterTabs.SelectedIndex=parameterTabs.Items.Count-1;
+            var parameterTabs=(TabControl)window.FindName("ParameterTabs");
+            parameterTabs.SelectedItem = parameterTabs.Items.OfType<TabItem>().Single(tab => Equals(tab.Header, "Evidencia"));
             Capture("stage2-evidence.png");parameterTabs.SelectedIndex=0;
             window.SaveTo(file);
             var ducts = FourStrokeFiles.Load("examples/4t-ducts.json").Current;
