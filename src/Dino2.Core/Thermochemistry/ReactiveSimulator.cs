@@ -7,19 +7,23 @@ namespace Dino2.Core.Thermochemistry;
 
 public static class EngineSimulation
 {
-    public static FourStrokeResult Run(FourStrokeConfiguration c, CancellationToken cancellation = default, IProgress<string>? progress = null) =>
-        c.Thermochemistry is null ? FourStrokeSimulator.Run(c, cancellation, progress) : ReactiveSimulator.Run(c, cancellation, progress);
+    public static FourStrokeResult Run(FourStrokeConfiguration c, CancellationToken cancellation = default,
+        IProgress<string>? progress = null, bool observeDuctPressure = false) =>
+        c.Thermochemistry is null ? FourStrokeSimulator.Run(c, cancellation, progress) :
+            ReactiveSimulator.Run(c, cancellation, progress, observeDuctPressure);
 }
 
 public static class ReactiveSimulator
 {
-    public static FourStrokeResult Run(FourStrokeConfiguration c, CancellationToken cancellation = default, IProgress<string>? progress = null)
+    public static FourStrokeResult Run(FourStrokeConfiguration c, CancellationToken cancellation = default,
+        IProgress<string>? progress = null, bool observeDuctPressure = false)
     {
         c.Validate(false);
         if (c.Thermochemistry is null) throw new ArgumentException("El modelo reactivo requiere opciones explícitas.");
-        return FourStrokeSweep.Execute(c, rpm => Simulate(c, rpm, cancellation), cancellation, progress);
+        return FourStrokeSweep.Execute(c, rpm => Simulate(c, rpm, cancellation, observeDuctPressure), cancellation, progress);
     }
-    public static FourStrokePoint Simulate(FourStrokeConfiguration c, int rpm, CancellationToken cancellation = default)
+    public static FourStrokePoint Simulate(FourStrokeConfiguration c, int rpm, CancellationToken cancellation = default,
+        bool observeDuctPressure = false)
     {
         c.Validate(false);
         if (c.Thermochemistry is null || !c.Speeds.Values().Contains(rpm)) throw new ArgumentException("Configuración/RPM reactiva inválida.");
@@ -39,6 +43,7 @@ public static class ReactiveSimulator
         var trace = new List<CycleSample>();
         for (int cycle = 1; cycle <= c.Solver.MaximumCycles; cycle++)
         {
+            List<DuctPressureFrame>? pressureFrames = observeDuctPressure && consecutive == 1 && eq.Ducts is not null ? [] : null;
             cancellation.ThrowIfCancellationRequested();
             if (ivo == 0) y[11] = 0;
             var initial = (double[])y.Clone(); double initialTag = y[11];
@@ -47,6 +52,7 @@ public static class ReactiveSimulator
             extents.Clear();
             eq.Ducts?.StartCycle(y);
             trace.Clear(); trace.Add(eq.Sample(0, y, 0));
+            if (pressureFrames is not null) pressureFrames.Add(eq.Ducts!.ObservePressure(0, y));
             double angle = 0, step = c.Solver.MaximumStepDeg, consumed = 0, freshAirRetained = 0;
             double nextSample = .5;
             double resolvedPeakPressure = 0, resolvedPeakTemperature = 0;
@@ -107,6 +113,8 @@ public static class ReactiveSimulator
                         if (eq.Ducts is null || angle >= nextSample - 1e-9 || angle >= boundary - 1e-9)
                         {
                             trace.Add(eq.Sample(angle, y, consumed));
+                            if (pressureFrames is not null && (angle - pressureFrames[^1].AngleDeg >= 4 - 1e-9 || angle >= 720 - 1e-9))
+                                pressureFrames.Add(eq.Ducts!.ObservePressure(angle, y));
                             if (angle >= nextSample - 1e-9) nextSample += .5;
                         }
                     }
@@ -185,6 +193,7 @@ public static class ReactiveSimulator
                 clock.Elapsed.TotalMilliseconds, Array.AsReadOnly(trace.ToArray()))
             {
                 GasDynamics = ductDiagnostics,
+                DuctPressure = pressureFrames?.AsReadOnly(),
                 Chemistry = new(speciesResiduals.Max(Math.Abs), maxElement, consumed, eq.BurnDuration, eq.SocT, eq.SocP, eq.SocResidual,
                     Phase(.1), Phase(.5), Phase(.9), eq.ExtrapolatedCorrelation,
                     c.Thermochemistry.UsesEquilibrium

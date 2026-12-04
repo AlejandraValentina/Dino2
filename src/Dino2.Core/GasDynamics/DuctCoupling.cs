@@ -60,6 +60,11 @@ internal sealed class DuctCoupling
 
     internal void StartCycle(Span<double> state) => state[integralOffset..].Clear();
 
+    internal DuctPressureFrame ObservePressure(double angle, ReadOnlySpan<double> state) =>
+        new(angle,
+            inlet.Mesh.Dx, inlet.Mesh.ObservePressure(state.Slice(inlet.Offset, inlet.Mesh.Size)),
+            outlet.Mesh.Dx, outlet.Mesh.ObservePressure(state.Slice(outlet.Offset, outlet.Mesh.Size), reverse: true));
+
     internal void Evaluate(double angle, double degreesPerSecond, ReadOnlySpan<double> state, Span<double> rates,
         ReadOnlySpan<double> cylinder, GasState chamber, Span<double> intake, Span<double> exhaust,
         DuctBoundary? intakeBoundary = null, DuctBoundary? exhaustBoundary = null)
@@ -84,7 +89,7 @@ internal sealed class DuctCoupling
             exterior.ToRunner(gas, boundary, ambientEnd, outer);
         for (int k = 0; k < gas.Size; k++) outer[k] *= end.Mesh.ReservoirArea;
         var valveEnd = end.Mesh.BoundaryState(tube, true, boundary);
-        ValveFlux(end, angle, boundary, valveEnd, cylinder, chamber, valveFlow);
+        ValveFlux(end, angle, boundary, valveEnd, cylinder, chamber, valveFlow, out _);
         int integral = IntegralOffset(end);
         outer.CopyTo(rates.Slice(integral, gas.Size));
         valveFlow.CopyTo(rates.Slice(integral + gas.Size, gas.Size));
@@ -96,19 +101,22 @@ internal sealed class DuctCoupling
     }
 
     private double ValveFlux(End end, double angle, ReadOnlySpan<double> last, GasState inside,
-        ReadOnlySpan<double> cylinder, GasState chamber, Span<double> result)
+        ReadOnlySpan<double> cylinder, GasState chamber, Span<double> result, out double? effectiveArea)
     {
         double area = end.Mesh.ValveArea;
         if (end.Valve.DischargeMap is not null || end.Valve.ReverseDischargeMap is not null)
         {
             double geometric = Math.Min(area, ValveFlow.GeometricArea(end.Valve, angle));
             double opening = end.Valve.MaximumLiftM <= 0 ? 0 : ValveFlow.Lift(end.Valve, angle) / end.Valve.MaximumLiftM;
-            return PortBoundary.MappedFlux(gas, area, geometric, geometric, opening, "curtain_area",
+            double p = PortBoundary.MappedFlux(gas, area, geometric, geometric, opening, "curtain_area",
                 "ports-v4-equivalent-capacity-v1",
                 end.Valve.DischargeMap, end.Valve.ReverseDischargeMap, end.ReservoirToPipeIsForward,
-                cylinder, chamber, last, inside, result, out _);
+                cylinder, chamber, last, inside, result, out var map);
+            effectiveArea = geometric == 0 ? 0 : map?.MapEffectiveAreaM2;
+            return p;
         }
         double openingArea = Math.Min(area, ValveFlow.EffectiveArea(end.Valve, angle));
+        effectiveArea = openingArea;
         if (end.Mode == ExteriorBoundary.PressureReservoir)
             return PortBoundary.Flux(gas, area, openingArea, cylinder, chamber, last, inside, result);
         double wallPressure = gas.WallPressure(inside, true);
@@ -141,24 +149,24 @@ internal sealed class DuctCoupling
         return inside.Pressure;
     }
 
-    internal (double Intake, double Exhaust, double IntakePressure, double ExhaustPressure) Sample(double angle,
+    internal (double Intake, double Exhaust, double IntakePressure, double ExhaustPressure, double? IntakeArea, double? ExhaustArea) Sample(double angle,
         ReadOnlySpan<double> state, ReadOnlySpan<double> cylinder, GasState chamber)
     {
         Span<double> flux = stackalloc double[gas.Size];
         Span<double> edge = stackalloc double[gas.Size];
-        (double Flow, double Pressure) AtEnd(End end, ReadOnlySpan<double> state, ReadOnlySpan<double> cylinder,
+        (double Flow, double Pressure, double? Area) AtEnd(End end, ReadOnlySpan<double> state, ReadOnlySpan<double> cylinder,
             Span<double> edge, Span<double> flux)
         {
             var tube = state.Slice(end.Offset, end.Mesh.Size);
             end.Mesh.PrepareValve(tube);
             var edgeState = end.Mesh.BoundaryState(tube, true, edge);
-            double p = ValveFlux(end, angle, edge, edgeState, cylinder, chamber, flux);
-            return (MassFlux(flux), p);
+            double p = ValveFlux(end, angle, edge, edgeState, cylinder, chamber, flux, out double? area);
+            return (MassFlux(flux), p, area);
         }
 
         var i = AtEnd(inlet, state, cylinder, edge, flux);
         var e = AtEnd(outlet, state, cylinder, edge, flux);
-        return (i.Flow, e.Flow, i.Pressure, e.Pressure);
+        return (i.Flow, e.Flow, i.Pressure, e.Pressure, i.Area, e.Area);
     }
 
     internal double MassFlux(ReadOnlySpan<double> flux)

@@ -8,6 +8,10 @@ public readonly record struct CycleSample(double AngleDeg, double VolumeM3, doub
     public double IntakePortPressurePa { get; init; }
     public double ExhaustPortPressurePa { get; init; }
     public Thermochemistry.SpeciesMasses Composition { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double? IntakeEffectiveAreaM2 { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double? ExhaustEffectiveAreaM2 { get; init; }
 }
 
 public sealed record FourStrokePoint(int Rpm, double IndicatedPowerW, double BrakePowerW,
@@ -19,6 +23,8 @@ public sealed record FourStrokePoint(int Rpm, double IndicatedPowerW, double Bra
     int Cycles, int AcceptedSteps, int RejectedSteps, int RhsEvaluations, double ElapsedMilliseconds,
     IReadOnlyList<CycleSample> Trace)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     public DuctDiagnostics? GasDynamics { get; init; }
     public Thermochemistry.ReactiveDiagnostics? Chemistry { get; init; }
 }

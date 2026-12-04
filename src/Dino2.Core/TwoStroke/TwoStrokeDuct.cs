@@ -11,6 +11,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     internal int GasSize => mesh.GasSize;
     internal double StoredWallEnergy(ReadOnlySpan<double> tube) => mesh.StoredWallEnergy(tube);
     internal int Cells => mesh.Cells;
+    internal double StepM => mesh.Dx;
+    internal float[] ObservePressure(ReadOnlySpan<double> tube, bool reverse) => mesh.ObservePressure(tube, reverse);
 
     internal double? MeanWallTemperature(ReadOnlySpan<double> tube)
     {
@@ -83,7 +85,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         double dynamicReedVelocityMps = double.NaN, PistonPort? mappedPort = null,
         double pistonTravelM = double.NaN, Reed? mappedReed = null) =>
         Rates(tube, rate, plenum, donor, portArea, reed, outer, inner, out facePressure, out wallHeat,
-            out _, 0, out _, out _, out _, out dischargeTrace, exterior, dynamicReedLiftM, dynamicReedVelocityMps, mappedPort,
+            out _, 0, out _, out _, out _, out dischargeTrace, out _, exterior, dynamicReedLiftM, dynamicReedVelocityMps, mappedPort,
             pistonTravelM, mappedReed);
 
     internal double Rates(ReadOnlySpan<double> tube, Span<double> rate, GasState plenum,
@@ -92,9 +94,22 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         out double radiationStateRate, out double radiatedPower, out double acousticPowerOut, out PortTrace? dischargeTrace,
         DuctBoundary? exterior = null, double dynamicReedLiftM = double.NaN,
         double dynamicReedVelocityMps = double.NaN, PistonPort? mappedPort = null,
+        double pistonTravelM = double.NaN, Reed? mappedReed = null) =>
+        Rates(tube, rate, plenum, donor, portArea, reed, outer, inner, out facePressure, out wallHeat,
+            out supportReactionForce, radiationState, out radiationStateRate, out radiatedPower, out acousticPowerOut,
+            out dischargeTrace, out _, exterior, dynamicReedLiftM, dynamicReedVelocityMps, mappedPort, pistonTravelM, mappedReed);
+
+    internal double Rates(ReadOnlySpan<double> tube, Span<double> rate, GasState plenum,
+        ReadOnlySpan<double> donor, double portArea, Reed? reed, Span<double> outer, Span<double> inner, out double facePressure,
+        out double wallHeat, out double supportReactionForce, double radiationState,
+        out double radiationStateRate, out double radiatedPower, out double acousticPowerOut, out PortTrace? dischargeTrace,
+        out double? effectiveAperture,
+        DuctBoundary? exterior = null, double dynamicReedLiftM = double.NaN,
+        double dynamicReedVelocityMps = double.NaN, PistonPort? mappedPort = null,
         double pistonTravelM = double.NaN, Reed? mappedReed = null)
     {
         dischargeTrace = null;
+        effectiveAperture = 0;
         radiationStateRate = radiatedPower = acousticPowerOut = 0;
         Span<double> face = stackalloc double[gas.Size];
         long start = profile is null ? 0 : TwoStrokeProfile.Timestamp();
@@ -148,6 +163,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
                         geometric / mappedReed.ThroatM2, "reed_open_area", "ports-v4-equivalent-capacity-v1",
                         forwardMap, reverseMap, false, donor, plenum, face, right, inner, out dischargeTrace,
                         RequireMapCertificate);
+                effectiveAperture = geometric <= 0 ? 0 : dischargeTrace?.MapEffectiveAreaM2;
             }
             else if (mappedPort is not null)
             {
@@ -161,9 +177,11 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
                         opening, "port_open_area", "ports-v4-equivalent-capacity-v1", forwardMap, reverseMap, true,
                         donor, plenum, face, right, inner, out dischargeTrace,
                         RequireMapCertificate);
+                effectiveAperture = geometric <= 0 ? 0 : dischargeTrace?.MapEffectiveAreaM2;
             }
             else
             {
+                effectiveAperture = aperture;
                 facePressure = reed is null
                     ? PortBoundary.Flux(gas, mesh.ValveArea, aperture, donor, plenum, face, right, inner)
                     : dynamicReed
@@ -193,6 +211,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             facePressure = (low + high) * .5;
             double effectiveArea = Math.Min(mesh.ValveArea, reed is null ? portArea : dynamicReedActive
                 ? reed.DynamicArea(dynamicReedLiftM) : reed.EffectiveArea(facePressure - plenum.Pressure));
+            effectiveAperture = effectiveArea;
             double mass = ReactiveCylinder.Nozzle(effectiveArea, facePressure, right.Temperature, right.GasConstant, right.Gamma,
                 plenum.Pressure, plenum.Temperature, plenum.GasConstant, plenum.Gamma);
             var source = mass >= 0 ? right : plenum;

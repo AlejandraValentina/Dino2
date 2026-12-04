@@ -212,24 +212,28 @@ public sealed class ReactiveCylinder
         double p = mass * r * t / pos.VolumeM3;
         double burned = alreadyConsumed + (ReactionActive ? TargetFuel * HeatRelease.Fraction((angle - BurnStart) / BurnDuration, config.Combustion.WiebeExponent) : 0);
         double mi, me, intakePressure, exhaustPressure;
+        double? intakeArea, exhaustArea;
         if (Ducts is not null)
         {
             Span<double> chamber = stackalloc double[SpeciesCount + 3];
             double density = FillChamber(chamber, masses, pos.VolumeM3, state[5], state[11]);
             var primitive = new GasState(density, 0, p, chamber[SpeciesCount + 1], Math.Sqrt(gamma * r * t), t, gamma, r);
-            (mi, me, intakePressure, exhaustPressure) = Ducts.Sample(angle, state, chamber, primitive);
+            (mi, me, intakePressure, exhaustPressure, intakeArea, exhaustArea) = Ducts.Sample(angle, state, chamber, primitive);
         }
         else
         {
             intakePressure = config.Intake.PressurePa;
             exhaustPressure = config.Exhaust.PressurePa;
-            mi = Nozzle(ValveFlow.EffectiveArea(config.IntakeValve, angle, intakePressure, p, intakePressure >= p), intakePressure, config.Intake.TemperatureK, intakeR, intakeGamma, p, t, r, gamma);
-            me = Nozzle(ValveFlow.EffectiveArea(config.ExhaustValve, angle, exhaustPressure, p, p >= exhaustPressure), exhaustPressure, config.Exhaust.TemperatureK, exhaustR, exhaustGamma, p, t, r, gamma);
+            intakeArea = ValveFlow.EffectiveArea(config.IntakeValve, angle, intakePressure, p, intakePressure >= p);
+            exhaustArea = ValveFlow.EffectiveArea(config.ExhaustValve, angle, exhaustPressure, p, p >= exhaustPressure);
+            mi = Nozzle(intakeArea.Value, intakePressure, config.Intake.TemperatureK, intakeR, intakeGamma, p, t, r, gamma);
+            me = Nozzle(exhaustArea.Value, exhaustPressure, config.Exhaust.TemperatureK, exhaustR, exhaustGamma, p, t, r, gamma);
         }
         return new(angle, pos.VolumeM3, mass, t, p, state[11] * (config.Combustion.AirFuelRatio + 1) / config.Combustion.AirFuelRatio,
             ValveFlow.Lift(config.IntakeValve, angle), ValveFlow.Lift(config.ExhaustValve, angle),
             mi, me,
             state[5], state[6], burned * SpeciesThermodynamics.LowerHeatingValue, state[8], state[9])
-        { Composition = SpeciesMasses.From(masses), IntakePortPressurePa = intakePressure, ExhaustPortPressurePa = exhaustPressure };
+        { Composition = SpeciesMasses.From(masses), IntakePortPressurePa = intakePressure, ExhaustPortPressurePa = exhaustPressure,
+            IntakeEffectiveAreaM2 = intakeArea, ExhaustEffectiveAreaM2 = exhaustArea };
     }
 }

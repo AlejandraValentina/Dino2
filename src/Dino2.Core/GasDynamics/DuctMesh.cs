@@ -261,6 +261,15 @@ internal sealed partial class DuctMesh
     internal int GasSize => Cells * equation.Size;
     internal int Size => GasSize + (wall?.ThermalCapacity is null ? 0 : Cells);
     internal double Dx { get; }
+
+    internal float[] ObservePressure(ReadOnlySpan<double> state, bool reverse = false)
+    {
+        var pressure = new float[Cells];
+        for (int cell = 0; cell < Cells; cell++)
+            pressure[reverse ? Cells - cell - 1 : cell] = (float)equation.Decode(
+                state.Slice(cell * equation.Size, equation.Size)).Pressure;
+        return pressure;
+    }
     internal double ValveArea => area[^1];
     internal double ReservoirArea => area[0];
     internal double Volume(int cell) => volume[cell];

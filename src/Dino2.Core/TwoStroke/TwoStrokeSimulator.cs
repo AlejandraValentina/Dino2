@@ -44,11 +44,13 @@ public sealed partial class TwoStrokeSimulator
     private readonly double[] events;
     private double burnFuel;
     private bool burning;
+    private readonly bool observeVisuals;
 
     private TwoStrokeSimulator(TwoStrokeConfiguration configuration, int rpm, TwoStrokeProfile? profile = null,
-        DuctGeometry? exhaustPrimary = null)
+        DuctGeometry? exhaustPrimary = null, bool observeVisuals = false)
     {
         c = configuration;
+        this.observeVisuals = observeVisuals;
         this.profile = profile;
         this.rpm = rpm;
         HasRadiatingExhaust = c.Numerics.RadiatingExhaust && exhaustPrimary is null;
@@ -253,7 +255,7 @@ public sealed partial class TwoStrokeSimulator
             throw new InvalidOperationException("El mapa Cd de láminas requiere la interfaz de presión ports-v4.");
         double dtI = inlet.Rates(y.Slice(IntakeOffset, inlet.Size), rate.Slice(IntakeOffset, inlet.Size), k,
             caseDonor, 0, c.Reed, outerIntake, reedFlux, out double pReed, out double intakeHeat, out double intakeSupportReaction,
-            0, out _, out _, out _, out var reedMapTrace, intakeBoundary,
+            0, out _, out _, out _, out var reedMapTrace, out double? reedArea, intakeBoundary,
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex],
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedVelocityIndex], mappedReed: mappedReed ? c.Reed : null);
         bool mappedExhaust = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null;
@@ -265,7 +267,7 @@ public sealed partial class TwoStrokeSimulator
             HasRadiatingExhaust ? y[RadiationStateIndex] : 0,
             out double radiationStateRate, out double radiatedPower,
             out double acousticPowerOut,
-            out var exhaustMapTrace, exhaustBoundary,
+            out var exhaustMapTrace, out double? exhaustArea, exhaustBoundary,
             mappedPort: mappedExhaust ? c.Exhaust : null, pistonTravelM: travel);
         for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
         for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
@@ -416,6 +418,11 @@ public sealed partial class TwoStrokeSimulator
         {
             CylinderSpeciesKg = c.Numerics.TraceCalibrationChannels ? SpeciesMasses.From(masses) : null,
             ReedLiftM = c.Reed.DynamicLeaf is null ? 0 : y[ReedLiftIndex],
+            HeatReleaseJPerDegree = observeVisuals ? (burning ? burnFuel * SpeciesThermodynamics.LowerHeatingValue *
+                HeatRelease.RatePerDegree(angle, soc, duration, c.Combustion.WiebeExponent) : 0) : null,
+            ReedEffectiveAreaM2 = observeVisuals ? reedArea : null,
+            ExhaustEffectiveAreaM2 = observeVisuals ? exhaustArea : null,
+            TransferEffectiveAreaM2 = observeVisuals && transferDucts is null ? aggregateTransferArea : null,
             SupportReactionForceN = intakeSupportReaction + exhaustSupportReaction + transferSupportReaction,
             RadiatedAcousticPowerW = radiatedPower,
             AcousticPowerOutW = acousticPowerOut,

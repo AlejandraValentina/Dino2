@@ -1,5 +1,6 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.Thermochemistry;
+using Dino2.Core.GasDynamics;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -76,6 +77,14 @@ public sealed partial class TwoStrokeSimulator
             var residualSpecies = default(SpeciesMasses);
             bool record = trace && streak == requiredPeriodicCycles - 1;
             var samples = new List<TwoStrokeSample>();
+            List<DuctPressureFrame>? pressure = record && observeVisuals ? [] : null;
+            void ObservePressure(bool last = false)
+            {
+                if (pressure is null || (pressure.Count > 0 &&
+                    (pressure[^1].AngleDeg == angle || (!last && angle - pressure[^1].AngleDeg < 4)))) return;
+                pressure.Add(new(angle, inlet.StepM, inlet.ObservePressure(state.AsSpan(IntakeOffset, inlet.Size), reverse: false),
+                    outlet.StepM, outlet.ObservePressure(state.AsSpan(outletOffset, outlet.Size), reverse: true)));
+            }
             double nextSample = open;
             int steps = 0;
             burning = false;
@@ -89,6 +98,7 @@ public sealed partial class TwoStrokeSimulator
                     if (record && angle >= nextSample - 1e-9)
                     {
                         samples.Add(WithPhysicalTrace(first, state));
+                        ObservePressure();
                         nextSample = angle + 1;
                     }
 
@@ -227,6 +237,7 @@ public sealed partial class TwoStrokeSimulator
                 if (record)
                 {
                     if (samples.Count == 0 || samples[^1].AngleDeg != angle) samples.Add(WithPhysicalTrace(sample, state));
+                    ObservePressure(last: angle >= open + 360 - 1e-9);
                     nextSample = angle + 1;
                 }
             }
@@ -361,7 +372,7 @@ public sealed partial class TwoStrokeSimulator
                     trap, state[Short], state[ExhaustReturn], state[Delivered] / reference,
                     supplied > 0 ? trap / supplied : null, trap / trapMass, trap / reference,
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
-                { CdExposure = BuildCdExposure(state) };
+                { CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly() };
             }
         }
         throw new CycleConvergenceException($"2T a {rpm} RPM: cambio {periodic:E3} tras {maximumCycles} ciclos. Componente dominante: {diagnostic?.Dominant}.");

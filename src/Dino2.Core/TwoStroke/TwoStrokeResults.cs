@@ -22,6 +22,14 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     double ExhaustOutKgPerS, double CylinderVolumeM3, double CrankcaseVolumeM3, double FreshCylinderKg,
     double CylinderMassKg, double IntakeValvePressurePa, double ExhaustPortPressurePa)
 {
+    [JsonIgnore]
+    public double? HeatReleaseJPerDegree { get; init; }
+    [JsonIgnore]
+    public double? ReedEffectiveAreaM2 { get; init; }
+    [JsonIgnore]
+    public double? TransferEffectiveAreaM2 { get; init; }
+    [JsonIgnore]
+    public double? ExhaustEffectiveAreaM2 { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedLiftM { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -100,6 +108,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     double PeakPressurePa, double PeakTemperatureK, int Cycles, int Steps, int TotalAcceptedSteps, int TotalRejectedSteps, double PeriodicError,
     TwoStrokeBalance Balance, IReadOnlyList<TwoStrokeSample> Trace)
 {
+    [JsonIgnore]
+    public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<TwoStrokeCdExposure>? CdExposure { get; init; }
     public double IndicatedTorqueNm => IndicatedPowerW / (Rpm * Math.PI / 30);
@@ -168,14 +178,14 @@ public sealed partial class TwoStrokeSimulator
     }
 
     public static TwoStrokeSweep Sweep(TwoStrokeConfiguration configuration, bool trace = true,
-        IProgress<TwoStrokeRun>? progress = null, CancellationToken cancellation = default)
+        IProgress<TwoStrokeRun>? progress = null, CancellationToken cancellation = default, bool observeDuctPressure = false)
     {
         configuration.Validate();
         var results = new List<TwoStrokeRun>();
         foreach (int rpm in configuration.Speeds.Values())
         {
             cancellation.ThrowIfCancellationRequested();
-            var run = Solve(configuration, rpm, trace, cancellation, null, out _);
+            var run = Solve(configuration, rpm, trace, cancellation, null, out _, observeDuctPressure: observeDuctPressure);
             results.Add(run);
             progress?.Report(run);
         }
@@ -212,14 +222,14 @@ public sealed partial class TwoStrokeSimulator
 
     internal static TwoStrokeRun Solve(TwoStrokeConfiguration configuration, int rpm, bool trace,
         CancellationToken cancellation, double[]? seed, out double[]? periodicState, long priorAttempts = 0,
-        int completedCycleOffset = 0, int priorAccepted = 0, int priorRejected = 0)
+        int completedCycleOffset = 0, int priorAccepted = 0, int priorRejected = 0, bool observeDuctPressure = false)
     {
         TwoStrokeConvergence? diagnostic = null;
         periodicState = null;
         try
         {
             configuration.ValidateOperatingPoint(rpm);
-            var point = new TwoStrokeSimulator(configuration, rpm).Run(trace, cancellation, seed,
+            var point = new TwoStrokeSimulator(configuration, rpm, observeVisuals: observeDuctPressure).Run(trace, cancellation, seed,
                 out periodicState, out diagnostic, initialStepAttempts: priorAttempts,
                 completedCycleOffset: completedCycleOffset, initialAcceptedSteps: priorAccepted,
                 initialRejectedSteps: priorRejected);
