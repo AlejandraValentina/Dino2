@@ -12,7 +12,7 @@ internal static class Bench
     private static readonly double[] Pure = [1];
     private static readonly double Rho = P0 / (287 * T0), Sound = Math.Sqrt(1.4 * 287 * T0);
 
-    internal static void Run(string output)
+    internal static void Run(string output, bool fixedProbes = false)
     {
         Thermodynamics(output);
         AcousticImpedance(output);
@@ -24,11 +24,11 @@ internal static class Bench
         foreach (var scheme in new[] { DuctScheme.FirstOrder, DuctScheme.Muscl })
             foreach (int cells in new[] { 48, 96, 192 })
                 foreach (string mode in new[] { "fixed_pressure", "matched_legacy", "rigid" })
-                    Wave("mesh", mode, scheme, cells, .4, summary, traces);
+                    Wave("mesh", mode, scheme, cells, .4, summary, traces, fixedProbes);
         foreach (double cfl in new[] { .4, .2, .1 })
-            Wave("time", "fixed_pressure", DuctScheme.Muscl, 144, cfl, summary, traces);
+            Wave("time", "fixed_pressure", DuctScheme.Muscl, 144, cfl, summary, traces, fixedProbes);
         foreach (int cells in new[] { 48, 96, 192, 384, 768, 1536 })
-            Wave("mesh", "compact_expansion", DuctScheme.Muscl, cells, .4, summary, traces);
+            Wave("mesh", "compact_expansion", DuctScheme.Muscl, cells, .4, summary, traces, fixedProbes);
         Console.WriteLine("Bancos independientes completados. Consultar discrepancias, no sólo código de salida.");
     }
 
@@ -172,8 +172,9 @@ internal static class Bench
     }
 
     // A right-going/left-going characteristic separates the overlapping tails of the input and reflection.
-    // Coordinates originate at the tested left boundary. Each frame uses cell averages, never a fitted trace.
-    private static void Wave(string axis, string mode, DuctScheme scheme, int n, double cfl, TextWriter summary, TextWriter traces)
+    // Coordinates originate at the tested left boundary. Legacy runs use cell centres;
+    // fixed probes linearly interpolate primitive observations between adjacent centres.
+    private static void Wave(string axis, string mode, DuctScheme scheme, int n, double cfl, TextWriter summary, TextWriter traces, bool fixedProbes)
     {
         bool expansion = mode == "compact_expansion";
         const double junction = .125;
@@ -221,7 +222,29 @@ internal static class Bench
 
         int[] probes = expansion ? [(int)(n * .24), (int)(n * .34), (int)(n * .065)]
                                  : [(int)(n * .24), (int)(n * .34)];
-        var xProbe = probes.Select(p => (p + .5) / n).ToArray();
+        double[] xProbe = fixedProbes
+            ? (expansion ? [.24, .34, .065] : [.24, .34])
+            : probes.Select(p => (p + .5) / n).ToArray();
+        (double Pressure, double Velocity) Observe(int index)
+        {
+            if (!fixedProbes)
+            {
+                var local = Gas.Decode(state.AsSpan(probes[index] * size, size));
+                return (local.Pressure, local.Velocity);
+            }
+            double coordinate = xProbe[index] / mesh.Dx - .5;
+            int left = (int)Math.Floor(coordinate);
+            if (left < 0 || left + 1 >= mesh.Cells)
+                throw new ArgumentOutOfRangeException(nameof(index), "Probe must lie between cell centres.");
+            // No interpolation across the compact transition itself.
+            if (expansion && (left + .5) * mesh.Dx < junction + .001 &&
+                (left + 1.5) * mesh.Dx > junction - .001)
+                throw new InvalidOperationException("Probe stencil intersects the area transition.");
+            double w = coordinate - left;
+            var a = Gas.Decode(state.AsSpan(left * size, size));
+            var b = Gas.Decode(state.AsSpan((left + 1) * size, size));
+            return (a.Pressure + w * (b.Pressure - a.Pressure), a.Velocity + w * (b.Velocity - a.Velocity));
+        }
         var readings = probes.Select(_ => new List<(double T, double Incoming, double Returning)>()).ToArray();
         double time = 0, end = 1.13 / Sound;
         int sampleIndex = 0;
@@ -237,7 +260,7 @@ internal static class Bench
             time += dt;
             for (int p = 0; p < probes.Length; p++)
             {
-                var local = Gas.Decode(state.AsSpan(probes[p] * size, size));
+                var local = Observe(p);
                 double incoming = .5 * (local.Pressure - P0 - Rho * Sound * local.Velocity);
                 double returning = .5 * (local.Pressure - P0 + Rho * Sound * local.Velocity);
                 readings[p].Add((time, incoming, returning));

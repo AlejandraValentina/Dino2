@@ -13,12 +13,12 @@ using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "history"))
-    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|history directorio_salida");
+if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history"))
+    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history directorio_salida");
 Directory.CreateDirectory(output);
-if (mode == "bench")
+if (mode is "bench" or "bench-fixed")
 {
-    Bench.Run(output);
+    Bench.Run(output, fixedProbes: mode == "bench-fixed");
     return;
 }
 if (mode == "history")

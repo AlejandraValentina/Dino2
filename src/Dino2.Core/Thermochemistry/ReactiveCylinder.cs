@@ -85,9 +85,8 @@ public sealed class ReactiveCylinder
         TargetFuel = config.Combustion.HeatReleaseEfficiency * Math.Min(state[0], state[1] / -SpeciesThermodynamics.ReactionMassRatio(1));
         ReactionActive = true;
         equilibrating = useEquilibrium && TargetFuel > 0;
-        ExtrapolatedCorrelation = config.Thermochemistry!.BurnLaw == BurnLaw.ConditionScaledWiebe &&
-            (SocT < 298 || SocT > 700 || SocP < .4 * 101325 || SocP > 50 * 101325 || SocResidual > .2 ||
-             (SocResidual > 0 && SpeciesThermodynamics.StoichiometricAfr / config.Combustion.AirFuelRatio < .999));
+        ExtrapolatedCorrelation = ConditionedBurn.UsesExtrapolation(config.Thermochemistry!,
+            SocT, SocP, SpeciesThermodynamics.StoichiometricAfr / config.Combustion.AirFuelRatio, SocResidual);
     }
     public double CommitReaction(Span<double> state)
     {

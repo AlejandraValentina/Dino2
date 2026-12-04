@@ -82,6 +82,42 @@ Test("Laminar correlation and conditioned duration respond to temperature, press
     Save("published-correlation-reproduction.json", phi.Select((f,i)=>new { phi=f, publishedFitReferenceSpeed=measured[i], implementedCorrelationSpeed=ConditionedBurn.LaminarSpeed(298,101325,f,0),
         note="Same-paper fitted data, NOT independent engine validation" }).ToArray());
 });
+void CheckPracticalCombustionDomain()
+{
+    var settings = ThermochemicalOptions.Default;
+    bool Inside(double t, double p, double phi = 1, double residual = .05) =>
+        ConditionedBurn.IsWithinPracticalRange(t,p,phi,residual);
+    Assert(Inside(350,101325) && Inside(700,50*101325), "Inclusive published limits");
+    Assert(!Inside(349.999,101325) && !Inside(700.001,101325), "Temperature extrapolation");
+    Assert(!Inside(500,101324) && !Inside(500,50*101325+1), "Pressure extrapolation");
+    Assert(!Inside(500,101325,.95,.05) && Inside(500,101325,.95,0), "Dilution restricted to stoichiometric data");
+    Assert(!Inside(500,101325,1,.201) && !Inside(double.NaN,101325), "Invalid domain");
+    Assert(ConditionedBurn.UsesExtrapolation(settings with { ReferenceTemperatureK=325 },500,2e6,1,.05), "Reference temperature extrapolation");
+    Assert(ConditionedBurn.UsesExtrapolation(settings with { ReferencePressurePa=.6*101325 },500,2e6,1,.05), "Reference pressure extrapolation");
+    Assert(!ConditionedBurn.UsesExtrapolation(settings with { BurnLaw=BurnLaw.PrescribedWiebe },325,.6*101325,1,.05), "Prescribed law does not use correlation");
+    var configuration = c with { Ducts=null };
+    var fresh=SpeciesThermodynamics.FreshMixture(configuration.Combustion.AirFuelRatio);
+    var exhaust=SpeciesThermodynamics.ExhaustMixture(configuration.Combustion.AirFuelRatio);
+    foreach(var (t,p,expected) in new[]{(500d,5*101325d,false),(325d,5*101325d,true),(500d,.6*101325d,true),(725d,5*101325d,true)})
+    {
+        var cylinder=new ReactiveCylinder(configuration,3000);
+        const double residual=.05;
+        double[] fractions=fresh.Zip(exhaust,(a,b)=>a*(1-residual)+b*residual).ToArray();
+        double volume=SliderCrank.At(configuration.Geometry,cylinder.BurnStart).VolumeM3;
+        double mass=p*volume/(SpeciesThermodynamics.GasConstant(fractions)*t);
+        double[] state=new double[cylinder.Dimension];
+        for(int i=0;i<5;i++) state[i]=fractions[i]*mass;
+        state[5]=SpeciesThermodynamics.Energy(fractions,t)*mass;
+        state[11]=mass*(1-residual)*configuration.Combustion.AirFuelRatio/(configuration.Combustion.AirFuelRatio+1);
+        cylinder.BeginReaction(state);
+        Assert(cylinder.ExtrapolatedCorrelation==expected,$"Wrong SOC classification: {t} K, {p} Pa");
+        Near(cylinder.BurnDuration,6*3000*ConditionedBurn.DurationSeconds(configuration,3000,cylinder.SocT,cylinder.SocP,cylinder.SocResidual),1e-12);
+        Console.WriteLine($"SOC {t} K, {p} Pa: extrapolated={cylinder.ExtrapolatedCorrelation}; duration={cylinder.BurnDuration:R}");
+    }
+}
+if (args is ["--combustion-domain"]) { CheckPracticalCombustionDomain(); Console.WriteLine("PASS AC-05 practical combustion domain"); return 0; }
+Test("AC-05 practical combustion correlation domain and unchanged duration", CheckPracticalCombustionDomain);
+
 Test("Open reactive cycle closes mass, all species, elements and total energy", () =>
 {
     baseline = ReactiveSimulator.Simulate(one,3000);

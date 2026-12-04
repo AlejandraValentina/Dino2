@@ -5,7 +5,22 @@ namespace Dino2.Core.Thermochemistry;
 public static class ConditionedBurn
 {
     // Metghalchi & Keck 1982, equations 16-18, Table 3A, iso-octane.
-    // Experimental range: phi 0.8-1.5, 298-700 K, 0.4-50 atm; dilution data f<=0.2 at phi=1.
+    // Practical fit range identified in scientific audit AC-05: 350-700 K,
+    // 1-50 atm; dilution data at phi=1. The algebraic reference at 298 K
+    // and legacy normalization inputs are not evidence of validity there.
+    public static bool IsWithinPracticalRange(double temperature, double pressure, double phi, double residual) =>
+        double.IsFinite(temperature) && temperature is >= 350 and <= 700 &&
+        double.IsFinite(pressure) && pressure is >= 101325 and <= 50 * 101325 &&
+        double.IsFinite(phi) && phi >= .8 - 1e-10 && phi <= 1.5 + 1e-10 &&
+        double.IsFinite(residual) && residual is >= 0 and <= .2 &&
+        (residual == 0 || Math.Abs(phi - 1) <= 1e-10);
+
+    public static bool UsesExtrapolation(ThermochemicalOptions settings, double temperature,
+        double pressure, double phi, double residual) =>
+        settings.BurnLaw == BurnLaw.ConditionScaledWiebe &&
+        (!IsWithinPracticalRange(temperature, pressure, phi, residual) ||
+         !IsWithinPracticalRange(settings.ReferenceTemperatureK, settings.ReferencePressurePa,
+             settings.ReferenceEquivalenceRatio, settings.ReferenceResidualFraction));
     public static double LaminarSpeed(double temperature, double pressure, double phi, double residual)
     {
         if (!double.IsFinite(temperature + pressure + phi + residual) || temperature <= 0 || pressure <= 0 || phi < .8 || phi > 1.5 || residual < 0 || residual > .2)
