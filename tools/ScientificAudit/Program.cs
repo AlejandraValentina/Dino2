@@ -13,8 +13,8 @@ using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt"))
-    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history|mouths|transfers|convergence-4t|entrance|entropy|darmstadt directorio_salida");
+if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt" or "finite-wave" or "entrance-time" or "mouth-projects"))
+    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history|mouths|transfers|convergence-4t|entrance|entropy|darmstadt|finite-wave|entrance-time|mouth-projects directorio_salida");
 Directory.CreateDirectory(output);
 if (mode is "bench" or "bench-fixed")
 {
@@ -41,6 +41,16 @@ if (mode == "darmstadt")
     DarmstadtBench.Run(output);
     return;
 }
+if (mode == "finite-wave")
+{
+    FiniteWaveBench.Run(output);
+    return;
+}
+if (mode == "mouth-projects")
+{
+    WriteMouthProjects(output);
+    return;
+}
 
 using var csv = new StreamWriter(Path.Combine(output, mode + "-runs.csv"), false, new UTF8Encoding(false));
 AuditRow.WriteHeader(csv);
@@ -51,6 +61,7 @@ var cases = (mode switch
     "mouths" => Mouths(output),
     "transfers" => Two().Where(item => item.Family is "transfer_1d" or "transfer_time"),
     "convergence-4t" => Four().Where(item => item.Family is "time" or "entrance" || item.Family == "mesh" && item.Variant == "base"),
+    "entrance-time" => EntranceTime(),
     _ => Multi()
 }).ToArray();
 var gate = new object();
@@ -103,6 +114,46 @@ static void WritePeriodicHistory(string output)
                 cycle.WholeSystemEnergyResidualJ, energy, absoluteEnergy, run.Point?.ShaftPowerW }.Select(AuditRow.Cell)));
         }
         Console.WriteLine($"{name}: {run.Status}, {run.Convergence.Cycles} ciclos, residual {run.Convergence.Residual:R}");
+    }
+}
+
+static void WriteMouthProjects(string output)
+{
+    var two = TwoStrokeFiles.LoadMulti(Path.Combine("examples", "multi-2t-physical-stage12.json")).Current;
+    var four = MultiFiles.Load(Path.Combine("examples", "multi-4t-physical-stage12.json")).Current;
+    two = two with { Cylinder = two.Cylinder with { Speeds = new(5000, 5000, 1) } };
+    four = four with { Cylinder = four.Cylinder with { Speeds = new(3000, 3000, 1) } };
+    foreach (double? area in new double?[] { null, .6 })
+    {
+        string name = area.HasValue ? "contraction" : "pressure";
+        var cylinder2 = two.Cylinder with
+        {
+            Numerics = two.Cylinder.Numerics with { IntakeEntranceAreaRatio = area, ExhaustEntranceAreaRatio = area }
+        };
+        var cylinder4 = four.Cylinder with
+        {
+            Ducts = four.Cylinder.Ducts! with { IntakeEntranceAreaRatio = area, ExhaustEntranceAreaRatio = area }
+        };
+        TwoStrokeFiles.SaveMulti(Path.Combine(output, "multi-2t-" + name + ".json"), new(two with { Cylinder = cylinder2 }));
+        MultiFiles.Save(Path.Combine(output, "multi-4t-" + name + ".json"), new(four with { Cylinder = cylinder4 }));
+    }
+}
+
+static IEnumerable<AuditCase> EntranceTime()
+{
+    foreach (var b in Four().Where(item => item.Family == "time"))
+    {
+        var c = (FourStrokeConfiguration)b.Configuration;
+        yield return b with { Family = "4T", Variant = "pressure" };
+        var modified = c with { Ducts = c.Ducts! with { IntakeEntranceAreaRatio = .6, ExhaustEntranceAreaRatio = .6 } };
+        yield return new("4T", "contraction", b.Level, b.Rpm, modified, () => FourRow(modified, b.Rpm));
+    }
+    foreach (var b in Two().Where(item => item.Family == "time"))
+    {
+        var c = (TwoStrokeConfiguration)b.Configuration;
+        yield return b with { Family = "2T", Variant = "pressure" };
+        var modified = c with { Numerics = c.Numerics with { IntakeEntranceAreaRatio = .6, ExhaustEntranceAreaRatio = .6 } };
+        yield return new("2T", "contraction", b.Level, b.Rpm, modified, () => TwoRow(modified));
     }
 }
 
