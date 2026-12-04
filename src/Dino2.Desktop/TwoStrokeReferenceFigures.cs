@@ -10,6 +10,7 @@ namespace Dino2.Desktop;
 
 internal static class TwoStrokeReferenceFigures
 {
+    internal const string CouplingField = "Acoplamiento 1D · 1 físico · 0 legacy · 2 ausente";
     internal static readonly IReadOnlyDictionary<string, (string Id, string Header)> Sections =
         new Dictionary<string, (string, string)>
         {
@@ -255,7 +256,7 @@ internal static class TwoStrokeReferenceFigures
         v.Links(Link("Celdas admisión", "Malla admisión", mesh), Link("Celdas escape", "Malla escape"),
             Link("Paso máximo [°]", "Paso angular", step), Link("CFL", "CFL"), Link("Esquema de conductos", "Esquema"),
             Link("Tolerancia periódica", "Tolerancia", compare), Link("Ciclos máximos", "Máx. ciclos", a, b),
-            Link("Boca exterior · 1 presión · 0 legacy · 2 ausente", "Contorno"));
+            Link(CouplingField, "Acoplamiento interno"));
         if (c is not null)
             v.Note($"{c.IntakeDuct.Cells} / {c.Expansion.Cells} celdas · paso ≤ {c.Numerics.MaximumStepDeg:G4}° · CFL {c.Numerics.Courant:G4} · " +
                 $"tolerancia {c.Numerics.PeriodicTolerance:E2} · hasta {c.Numerics.MaximumCycles} ciclos.");

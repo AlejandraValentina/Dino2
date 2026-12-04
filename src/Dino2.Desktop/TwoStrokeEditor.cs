@@ -173,7 +173,7 @@ public partial class TwoStrokeWindow
         Add(numerics, "Celdas escape", c => c.Expansion.Cells, (c,v) => c with { Expansion = c.Expansion with { Cells = Integer(v) } });
         Add(numerics, "Paso máximo [°]", c => c.Numerics.MaximumStepDeg, (c,v) => c with { Numerics = c.Numerics with { MaximumStepDeg = v } });
         Add(numerics, "CFL", c => c.Numerics.Courant, (c,v) => c with { Numerics = c.Numerics with { Courant = v } });
-        Add(numerics, "Acoplamiento 1D · 1 físico · 0 legacy · 2 ausente", c => (int)c.Numerics.Exterior,
+        Add(numerics, TwoStrokeReferenceFigures.CouplingField, c => (int)c.Numerics.Exterior,
             (c,v) => c with { Numerics = c.Numerics with { Exterior = (ExteriorBoundary)Integer(v) } });
         Add(numerics, "Boca de admisión · −1 hereda · 1 presión · 0 legacy", c => (int?)c.Numerics.IntakeMouth ?? -1,
             (c,v) => c with { Numerics = c.Numerics with { IntakeMouth = Mouth(v) } });
