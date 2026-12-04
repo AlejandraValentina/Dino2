@@ -187,6 +187,15 @@ public partial class CycleExplorer : UserControl
                 AddAreas(lines);
                 Series(cycle?.Period == 360 ? "Láminas · efectiva" : "Admisión · efectiva", Brushes.SteelBlue, s => s.IntakeArea * 1e6);
                 Series("Transfer · efectiva", Brushes.SeaGreen, s => s.TransferArea * 1e6);
+                if (cycle?.Two?.IndependentTransfers is { } paths)
+                    for (int i = 0; i < paths.Paths.Count; i++)
+                    {
+                        int branch = i + 1;
+                        Series($"Transfer {branch} cárter · efectiva", Brushes.MediumVioletRed,
+                            s => s.TransferFaces?.FirstOrDefault(f => f.Branch == branch)?.CrankcaseEffectiveM2 * 1e6);
+                        Series($"Transfer {branch} cilindro · efectiva", Brushes.SeaGreen,
+                            s => s.TransferFaces?.FirstOrDefault(f => f.Branch == branch)?.CylinderEffectiveM2 * 1e6);
+                    }
                 Series("Escape · efectiva", Brushes.DarkOrange, s => s.ExhaustArea * 1e6);
                 break;
         }
@@ -217,6 +226,9 @@ public partial class CycleExplorer : UserControl
                 for (int i = 0; i < transfers.Paths.Count; i++)
                 {
                     var path = transfers.Paths[i];
+                    Geometric($"Transfer {i + 1} · cara cárter", Brushes.MediumVioletRed,
+                        a => path.AreaFraction * (path.CrankcaseFace ?? two.Transfer)
+                            .GeometricArea(TwoStrokeGeometry.Travel(two.Geometry, a + path.CrankcasePhaseDeg)));
                     Geometric($"Transfer {i + 1} · cara cilindro", Brushes.SeaGreen,
                         a => path.AreaFraction * (path.CylinderFace ?? two.Transfer)
                             .GeometricArea(TwoStrokeGeometry.Travel(two.Geometry, a + path.CylinderPhaseDeg)));

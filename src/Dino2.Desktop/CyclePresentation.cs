@@ -9,7 +9,8 @@ internal sealed record CycleEvent(string Name, double Start, double Duration);
 internal sealed record CycleReading(double Angle, double Volume, double Pressure, double Temperature, double Mass,
     double IntakeFlow, double TransferFlow, double ExhaustFlow, double? CasePressure = null, double? CaseVolume = null,
     double? ReedLift = null, double? FreshMass = null, double? Heat = null,
-    double? IntakeArea = null, double? TransferArea = null, double? ExhaustArea = null);
+    double? IntakeArea = null, double? TransferArea = null, double? ExhaustArea = null,
+    IReadOnlyList<TransferFaceArea>? TransferFaces = null);
 
 internal sealed class CyclePresentation
 {
@@ -109,7 +110,7 @@ internal sealed class CyclePresentation
             Readings = point?.Trace.Select(s => new CycleReading(Wrap(s.AngleDeg, 360), s.CylinderVolumeM3, s.CylinderPressurePa,
                 s.CylinderTemperatureK, s.CylinderMassKg, s.ReedKgPerS, s.TransferKgPerS, s.ExhaustOutKgPerS,
                 s.CrankcasePressurePa, s.CrankcaseVolumeM3, c.Reed.DynamicLeaf is null ? null : s.ReedLiftM, s.FreshCylinderKg,
-                s.HeatReleaseJPerDegree, s.ReedEffectiveAreaM2, s.TransferEffectiveAreaM2, s.ExhaustEffectiveAreaM2))
+                s.HeatReleaseJPerDegree, s.ReedEffectiveAreaM2, s.TransferEffectiveAreaM2, s.ExhaustEffectiveAreaM2, s.TransferFaceAreas))
                 .OrderBy(s => s.Angle).DistinctBy(s => s.Angle).ToArray() ?? []
         };
     }

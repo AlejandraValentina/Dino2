@@ -11,7 +11,8 @@ public sealed partial class TwoStrokeSimulator
         {
             IntakeWallMeanTemperatureK = inlet.MeanWallTemperature(state.Slice(IntakeOffset, inlet.Size)),
             ExpansionWallMeanTemperatureK = outlet.MeanWallTemperature(state.Slice(outletOffset, outlet.Size)),
-            TransferBranches = c.Numerics.TraceCalibrationChannels ? transferDucts?.ObserveBranches(state[transferOffset..]) : null
+            TransferBranches = c.Numerics.TraceCalibrationChannels ? transferDucts?.ObserveBranches(state[transferOffset..]) : null,
+            TransferFaceAreas = observeVisuals ? transferDucts?.ObserveAreas() : null
         };
 
     private TwoStrokePoint Run(bool trace, CancellationToken token, double[]? seed,

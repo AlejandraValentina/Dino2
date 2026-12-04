@@ -265,7 +265,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     public string Revision => Stage15BRevision +
         (Transfer.DischargeMap is null && Transfer.ReverseDischargeMap is null ? "" : "-transfer-map-aggregate-v2") +
-        (IndependentTransfers is null ? "" : "-branch-marker-v1") +
+        (IndependentTransfers is null ? "" : "-branch-marker-v1-transfer-events-v2") +
         (IntakeDuct.Wall?.ThermalCapacity is not null || Expansion.Wall?.ThermalCapacity is not null ||
             IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true
             ? "-cell-wall-v1" : "") +
@@ -478,6 +478,29 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         if (start <= 360 - opening || end >= 360 + opening)
             throw new ModelDomainException(
                 $"A {rpm} RPM, la combustión prevista ({start:F2}–{end:F2}°) sale del tramo con lumbreras cerradas ({360 - opening:F2}–{360 + opening:F2}°).");
+        if (TransferCombustionWindowError(start,end) is { } error)
+            throw new ModelDomainException($"{rpm} RPM: {error}");
+    }
+
+    /// <summary>Unwrapped interval of a moving face, including inherited window phase.</summary>
+    internal static (double Open, double Close) TransferFaceWindow(CylinderGeometry geometry, PistonPort window, double phase)
+    {
+        double opening = window.Opening(geometry);
+        return (opening-phase,360-opening-phase);
+    }
+
+    internal string? TransferCombustionWindowError(double start, double end)
+    {
+        if (DryMotoring || Combustion.BurnFraction == 0 || IndependentTransfers is not { } transfers) return null;
+        for (int i=0; i<transfers.Paths.Count; i++)
+        {
+            var path = transfers.Paths[i];
+            var (opens,closes) = TransferFaceWindow(Geometry,path.CylinderFace ?? Transfer,path.CylinderPhaseDeg);
+            for (int turn=-1;turn<=2;turn++)
+                if (start <= closes+360*turn && end >= opens+360*turn)
+                    return $"Combustión fuera del intervalo cerrado de la cara cilindro del transfer {i+1}.";
+        }
+        return null;
     }
 
     private static void Check(double value, double min, double max, string label)

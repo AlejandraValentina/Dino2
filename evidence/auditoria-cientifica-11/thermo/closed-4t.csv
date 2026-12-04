@@ -1,0 +1,2 @@
+rpm,start_deg,end_deg,heat_into_gas_j,entropy_generation_j_k,friction_constant_pa,friction_peak_pa,friction_linear_pa,friction_quadratic_pa,friction_work_j,net_work_j,brake_work_j
+3000,220,500,-172.77815759860292,1.0957659059790386,50000,44050.236804671506,72000,2880,67.93087883708674,472.63621308471056,404.7053342476238

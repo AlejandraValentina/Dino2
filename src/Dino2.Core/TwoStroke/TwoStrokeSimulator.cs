@@ -88,17 +88,16 @@ public sealed partial class TwoStrokeSimulator
         {
             foreach (var path in transferSet.Paths)
             {
-                AddFaceEvents(path.CrankcaseFace, path.CrankcasePhaseDeg);
-                AddFaceEvents(path.CylinderFace, path.CylinderPhaseDeg);
+                AddFaceEvents(path.CrankcaseFace ?? c.Transfer, path.CrankcasePhaseDeg);
+                AddFaceEvents(path.CylinderFace ?? c.Transfer, path.CylinderPhaseDeg);
             }
         }
         events = breaks.Distinct().Order().ToArray();
 
-        void AddFaceEvents(PistonPort? face, double phaseDeg)
+        void AddFaceEvents(PistonPort face, double phaseDeg)
         {
-            if (face is null) return;
-            double opening = face.Opening(c.Geometry);
-            foreach (double baseAngle in new[] { opening - phaseDeg, 360 - opening - phaseDeg })
+            var (opening,closing) = TwoStrokeConfiguration.TransferFaceWindow(c.Geometry,face,phaseDeg);
+            foreach (double baseAngle in new[] { opening, closing })
                 for (int turn = -2; turn <= 2; turn++)
                 {
                     double eventAngle = baseAngle + 360 * turn;

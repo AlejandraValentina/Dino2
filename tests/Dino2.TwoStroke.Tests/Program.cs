@@ -100,6 +100,12 @@ if (args.Contains("--stage10"))
     Stage10Checks.Run(args.Skip(1).ToArray());
     return;
 }
+if (args is ["--transfer-face-areas"])
+{
+    TransferFaceContractChecks();
+    TransferTimingChecks();
+    return;
+}
 if (args is ["--transfer-pressure"])
 {
     TransferPressureChecks();
@@ -147,6 +153,7 @@ TransferDuctConservationChecks();
 TransferPressureChecks();
 TransferOpposingBranchChecks();
 TransferFaceContractChecks();
+TransferTimingChecks();
 ScavengingZonesChecks();
 ScavengingMergeIsolationChecks();
 TwoStrokeStateLabelChecks();
@@ -1577,6 +1584,9 @@ static void TransferFaceContractChecks()
     Check(caseFlux.Take(gas.SpeciesCount).All(x => x == 0) &&
         SpeciesThermodynamics.TotalMass(cylinderFlux.AsSpan(0, gas.SpeciesCount)) < 0,
         "a closed crankcase face and independently open cylinder face admit cylinder-to-duct reflux only");
+    var areas = system.ObserveAreas().Single();
+    Check(areas.Branch == 1 && areas.CrankcaseEffectiveM2 == 0 && areas.CylinderEffectiveM2 > 0,
+        "closed crankcase and open cylinder face effective areas are independent");
     double constantFaceFlow = Math.Abs(SpeciesThermodynamics.TotalMass(cylinderFlux.AsSpan(0, gas.SpeciesCount)));
     for (int k = 0; k < gas.SpeciesCount; k++)
     {
@@ -1607,6 +1617,10 @@ static void TransferFaceContractChecks()
     var mappedCaseFlux = new double[gas.Size]; var mappedCylinderFlux = new double[gas.Size];
     mappedSystem.Rates(mappedState, mappedRate, 120, caseValues, caseState, cylinderValues, cylinderState,
         mappedCaseFlux, mappedCylinderFlux);
+    var mappedArea = mappedSystem.ObserveAreas().Single();
+    Check(mappedArea.CylinderEffectiveM2 > 0 && mappedArea.CylinderEffectiveM2 < areas.CylinderEffectiveM2 &&
+        mappedArea.CylinderEffectiveM2 == mappedSystem.LastMapDiagnostics.Single().EffectiveAreaM2,
+        "mapped face reports solver equivalent capacity rather than nominal geometric area");
     double mappedFaceFlow = Math.Abs(SpeciesThermodynamics.TotalMass(mappedCylinderFlux.AsSpan(0, gas.SpeciesCount)));
     Check(mappedFaceFlow > 0 && mappedFaceFlow < constantFaceFlow,
         "ports-v4 transfer-face Cd map modifies the accepted flux through its implicit equivalent capacity");
@@ -1659,6 +1673,37 @@ static void TransferFaceContractChecks()
     }
     finally { File.Delete(path); }
     Console.WriteLine("PASS transfer face contracts: independent openings, reflux donor and width-profile provenance");
+}
+
+static void TransferTimingChecks()
+{
+    var c = TwoStrokeConfiguration.RecoveryExample;
+    var path = new TransferDuctPath(new DuctGeometry(.12,.03,.03,16),1);
+    var nominal = c with { IndependentTransfers = new TransferDuctSet([path with { CylinderPhaseDeg=5 }]) };
+    nominal.Validate();
+    nominal.ValidateOperatingPoint(5000);
+    var (open,close) = TwoStrokeConfiguration.TransferFaceWindow(c.Geometry,c.Transfer,5);
+    Near(open,c.Transfer.Opening(c.Geometry)-5,1e-12,"inherited face opening is phased");
+    Near(close,360-c.Transfer.Opening(c.Geometry)-5,1e-12,"inherited face closing is phased");
+    foreach (double phase in new[]{-180d,180d})
+    {
+        var bad = nominal with { IndependentTransfers = new TransferDuctSet([path with { CylinderPhaseDeg=phase }]),
+            Speeds=new(5000,5000,1) };
+        bad.Validate();
+        var run = TwoStrokeSimulator.Sweep(bad,false).Runs.Single();
+        Check(run.Status==TwoStrokeRunStatus.OutsideDomain && run.Failure!.Contains("transfer 1"),
+            "combustion overlapping independent cylinder transfer is rejected before integration");
+    }
+    foreach(int rpm in new[]{2000,4000,6000})
+    {
+        var time = PrescribedBurnTiming.From(20,0,.002,null,2,rpm);
+        var angle = PrescribedBurnTiming.From(20,0,.002,36,2,rpm);
+        Near(time.DurationDeg,6*rpm*.002,1e-12,"time law angular duration");
+        Near(angle.DurationDeg,36,1e-12,"angular law");
+        foreach(var x in new[]{time,angle})
+            Near(HeatRelease.Fraction((x.Ca50Deg-x.StartDeg)/x.DurationDeg,2),.5,1e-12,"CA50 inverse");
+    }
+    Console.WriteLine("PASS inherited transfer events, combustion window guard and prescribed phase conversion");
 }
 
 static void AcousticModelsChecks()

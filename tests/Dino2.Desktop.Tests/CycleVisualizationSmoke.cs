@@ -182,6 +182,19 @@ internal static class CycleVisualizationSmoke
             Check(File.ReadLines(export).Skip(1).All(line => line.EndsWith($",transfer_{i+1}")), "CSV identifies transfer runner");
         }
         CheckArchive(transferMap, "2t", p2.Rpm, 360, p2.DuctPressure!.Count, transferPaths.Paths.Count);
+        Check(p2.Trace.All(s => s.TransferFaceAreas?.Count == transferPaths.Paths.Count) &&
+            p2.Trace.Any(s => s.TransferFaceAreas!.Any(f => f.CylinderEffectiveM2 > 0)) &&
+            p2.Trace.Any(s => s.TransferFaceAreas!.Any(f => f.CylinderEffectiveM2 == 0)), "2T accepted trace contains independent face areas");
+        twoTabs.SelectedItem = two.FindName("CycleMotionTab");
+        await Idle();
+        twoMotion.SelectMetric("Area");
+        string areasFile = Path.Combine(output,"2t-transfer-areas.csv");
+        ((ScientificPlot)twoMotion.FindName("Plot")).ExportCsv(areasFile);
+        string areasCsv = File.ReadAllText(areasFile);
+        for (int i=1; i<=transferPaths.Paths.Count; i++)
+            Check(areasCsv.Contains($"Transfer {i} cárter · efectiva") && areasCsv.Contains($"Transfer {i} cilindro · efectiva"),
+                "cycle area CSV identifies both effective faces of transfer " + i);
+        Capture(shell,output,"2t-transfer-areas-96dpi.png",96);
         transferMap.Show(null, 360, "No trace");
         Check(selector.Items.Count == 2 && transferMap.FrameCount == 0, "Clearing trace removes transfer choices");
         Console.WriteLine("CICLOS_Y_ONDAS=PASS");

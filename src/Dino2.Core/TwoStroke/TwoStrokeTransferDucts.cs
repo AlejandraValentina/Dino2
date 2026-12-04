@@ -12,6 +12,8 @@ internal sealed class TransferDuctMeshSet
     {
         public double LeftPressurePa { get; set; }
         public double RightPressurePa { get; set; }
+        public double? LeftEffectiveAreaM2 { get; set; }
+        public double? RightEffectiveAreaM2 { get; set; }
     }
     private readonly GasEquation gas;
     private readonly Path[] paths;
@@ -135,6 +137,8 @@ internal sealed class TransferDuctMeshSet
                 leftFace?.PortsV4ReverseDischargeMap is null ? leftFace?.Cd ?? legacyWindow.Cd : 1));
             double rightOpen = Math.Min(path.Mesh.ValveArea, rightGeometric * (rightFace?.PortsV4DischargeMap is null &&
                 rightFace?.PortsV4ReverseDischargeMap is null ? rightFace?.Cd ?? legacyWindow.Cd : 1));
+            path.LeftEffectiveAreaM2 = leftOpen;
+            path.RightEffectiveAreaM2 = rightOpen;
             if (leftFace?.PortsV4DischargeMap is not null || leftFace?.PortsV4ReverseDischargeMap is not null)
             {
                 double referenceArea = Math.Max(1e-16, leftGeometric);
@@ -142,6 +146,9 @@ internal sealed class TransferDuctMeshSet
                     referenceArea, leftFace!.OpeningFraction(leftTravel), "port_open_area", "ports-v4-equivalent-capacity-v1",
                     leftFace.PortsV4DischargeMap, leftFace.PortsV4ReverseDischargeMap, true,
                     caseDonor, crankcase, leftEdge, leftPipe, path.LeftFlux, out var leftTrace, requireMapCertificate);
+                // A zero opening is known; a mapped no-flow state without an identified equivalent
+                // area is not a measurement of zero area.
+                path.LeftEffectiveAreaM2 = leftGeometric == 0 ? 0 : leftTrace?.MapEffectiveAreaM2;
                 mapDiagnostics.Add(TwoStrokeSimulator.MapDiagnostic($"transfer[{Array.IndexOf(paths, path) + 1}].crankcase",
                     leftTrace, leftFace.OpeningFraction(leftTravel),
                     Math.Min(crankcase.Pressure, leftPipe.Pressure) / Math.Max(crankcase.Pressure, leftPipe.Pressure)));
@@ -155,6 +162,7 @@ internal sealed class TransferDuctMeshSet
                     referenceArea, rightFace!.OpeningFraction(rightTravel), "port_open_area", "ports-v4-equivalent-capacity-v1",
                     rightFace.PortsV4DischargeMap, rightFace.PortsV4ReverseDischargeMap, false,
                     cylinderDonor, cylinder, rightEdge, rightPipe, path.RightFlux, out var rightTrace, requireMapCertificate);
+                path.RightEffectiveAreaM2 = rightGeometric == 0 ? 0 : rightTrace?.MapEffectiveAreaM2;
                 mapDiagnostics.Add(TwoStrokeSimulator.MapDiagnostic($"transfer[{Array.IndexOf(paths, path) + 1}].cylinder",
                     rightTrace, rightFace.OpeningFraction(rightTravel),
                     Math.Min(cylinder.Pressure, rightPipe.Pressure) / Math.Max(cylinder.Pressure, rightPipe.Pressure)));
@@ -188,6 +196,9 @@ internal sealed class TransferDuctMeshSet
         LastMapDiagnostics = mapDiagnostics;
         return stableTime;
     }
+
+    internal IReadOnlyList<TransferFaceArea> ObserveAreas() =>
+        paths.Select((path,i) => new TransferFaceArea(i + 1, path.LeftEffectiveAreaM2, path.RightEffectiveAreaM2)).ToArray();
 
     internal IReadOnlyList<TransferPressureProfile> ObservePressure(ReadOnlySpan<double> state)
     {

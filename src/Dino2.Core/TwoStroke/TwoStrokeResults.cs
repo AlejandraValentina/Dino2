@@ -17,6 +17,8 @@ public readonly record struct TransferBranchSample(double CrankcaseFacePressureP
     double CrankcaseMassKgPerS, double CylinderMassKgPerS, double CrankcaseFreshKgPerS, double CylinderFreshKgPerS,
     double? MeanWallTemperatureK);
 
+public sealed record TransferFaceArea(int Branch, double? CrankcaseEffectiveM2, double? CylinderEffectiveM2);
+
 public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPressurePa, double CylinderTemperatureK,
     double CrankcasePressurePa, double CrankcaseTemperatureK, double ReedKgPerS, double TransferKgPerS,
     double ExhaustOutKgPerS, double CylinderVolumeM3, double CrankcaseVolumeM3, double FreshCylinderKg,
@@ -28,6 +30,8 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     public double? ReedEffectiveAreaM2 { get; init; }
     [JsonIgnore]
     public double? TransferEffectiveAreaM2 { get; init; }
+    [JsonIgnore]
+    public IReadOnlyList<TransferFaceArea>? TransferFaceAreas { get; init; }
     [JsonIgnore]
     public double? ExhaustEffectiveAreaM2 { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
