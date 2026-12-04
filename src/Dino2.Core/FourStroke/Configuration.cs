@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Core.FourStroke;
 
@@ -83,8 +84,8 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
     RpmRange Speeds, SolverSettings Solver, Thermochemistry.ThermochemicalOptions? Thermochemistry = null,
     GasDynamics.GasPath? Ducts = null)
 {
-    public string ModelIdentifier => Ducts?.Identifier ??
-        Thermochemistry?.Identifier ?? FourStrokeResult.ModelId;
+    public string ModelIdentifier => (Ducts?.Identifier ?? Thermochemistry?.Identifier ?? FourStrokeResult.ModelId) +
+        (Thermochemistry?.PartialOxidation is null ? "" : "-partial-oxidation-v1");
 
     public static FourStrokeConfiguration Example => new(
         new(.08, .08, .135, 10), new(100000, 320), new(105000, 800),
@@ -133,7 +134,9 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
             if (Thermochemistry?.BurnLaw == Core.Thermochemistry.BurnLaw.ConditionScaledWiebe)
                 throw new ArgumentException("La duración en grados requiere la ley Wiebe prescrita.");
         }
-        Range(Combustion.AirFuelRatio, 12, 25, "Relación aire/combustible");
+        double minimumAfr = Thermochemistry?.PartialOxidation is null ? 12 :
+            SpeciesThermodynamics.StoichiometricAfr / 1.3;
+        Range(Combustion.AirFuelRatio, minimumAfr, 25, "Relación aire/combustible");
         Range(Combustion.LowerHeatingValueJPerKg, 0, 50e6, "PCI [J/kg]");
         Range(Combustion.HeatReleaseEfficiency, 0, 1, "Fracción de energía liberada");
         Range(Combustion.WiebeExponent, 1, 5, "Exponente Wiebe");

@@ -17,6 +17,8 @@ public static class TwoStrokeComparison
         if (a.Numerics.Scheme != b.Numerics.Scheme || a.Numerics.Exterior != b.Numerics.Exterior ||
             a.Numerics.IntakeMouthBoundary != b.Numerics.IntakeMouthBoundary ||
             a.Numerics.ExhaustMouthBoundary != b.Numerics.ExhaustMouthBoundary ||
+            a.Numerics.IntakeRadialMouth != b.Numerics.IntakeRadialMouth ||
+            a.Numerics.ExhaustRadialMouth != b.Numerics.ExhaustRadialMouth ||
             a.Combustion.DurationDeg.HasValue != b.Combustion.DurationDeg.HasValue || a.Numerics.Courant != b.Numerics.Courant ||
             a.Numerics.MaximumStepDeg != b.Numerics.MaximumStepDeg || a.Numerics.PeriodicTolerance != b.Numerics.PeriodicTolerance)
             throw new ArgumentException("Usá el mismo esquema, CFL, paso máximo y tolerancia periódica en A y B.");

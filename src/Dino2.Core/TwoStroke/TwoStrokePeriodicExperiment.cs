@@ -31,8 +31,8 @@ public sealed partial class TwoStrokeSimulator
         var fine = new TwoStrokeSimulator(fineConfiguration, rpm);
         var values = new double[fine.dimension];
         seed.AsSpan(0, IntakeOffset).CopyTo(values);
-        RefineDuct(coarse.inlet.Cells, coarse.inlet.Size > coarse.inlet.GasSize, IntakeOffset, IntakeOffset);
-        RefineDuct(coarse.outlet.Cells, coarse.outlet.Size > coarse.outlet.GasSize, coarse.outletOffset, fine.outletOffset);
+        RefineRunner(coarse.inlet, fine.inlet, IntakeOffset, IntakeOffset);
+        RefineRunner(coarse.outlet, fine.outlet, coarse.outletOffset, fine.outletOffset);
         int coarseOffset = coarse.transferOffset, fineOffset = fine.transferOffset;
         if (configuration.IndependentTransfers is { } set)
             foreach (var path in set.Paths)
@@ -45,6 +45,13 @@ public sealed partial class TwoStrokeSimulator
             }
         seed.AsSpan(coarse.ReedLiftIndex).CopyTo(values.AsSpan(fine.ReedLiftIndex));
         return (fineConfiguration, values);
+
+        void RefineRunner(TwoStrokeDuct coarseDuct, TwoStrokeDuct fineDuct, int coarseAt, int fineAt)
+        {
+            RefineDuct(coarseDuct.Cells, coarseDuct.PipeSize > coarseDuct.GasSize, coarseAt, fineAt);
+            seed.AsSpan(coarseAt + coarseDuct.PipeSize, coarseDuct.ExteriorSize)
+                .CopyTo(values.AsSpan(fineAt + fineDuct.PipeSize, fineDuct.ExteriorSize));
+        }
 
         void RefineDuct(int cells, bool wall, int coarseAt, int fineAt)
         {

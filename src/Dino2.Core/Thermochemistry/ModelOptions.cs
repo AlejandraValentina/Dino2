@@ -21,6 +21,8 @@ public sealed record ThermochemicalOptions(BurnLaw BurnLaw, double ReferenceTemp
     ParameterEvidence HeatTransferEvidence, ParameterEvidence FrictionEvidence, double ReferenceEquivalenceRatio = 1,
     ProductChemistry Products = ProductChemistry.Frozen)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RestrictedOxidationOptions? PartialOxidation { get; init; }
     public const string ModelId = "four-stroke-isooctane-frozen-v2";
     public const string EquilibriumModelId = "four-stroke-isooctane-equilibrium-v3";
     public bool UsesEquilibrium => Products == ProductChemistry.ClosedCycleEquilibrium;
@@ -41,7 +43,13 @@ public sealed record ThermochemicalOptions(BurnLaw BurnLaw, double ReferenceTemp
             throw new ArgumentException("Opciones termoquímicas incompletas.");
         CombustionEvidence.Validate(); HeatTransferEvidence.Validate(); FrictionEvidence.Validate();
         double phi = SpeciesThermodynamics.StoichiometricAfr / c.Combustion.AirFuelRatio;
-        if (phi < .8 - 1e-10 || phi > 1 + 1e-10)
+        if (PartialOxidation is { } partial)
+        {
+            partial.Validate(c.Combustion.AirFuelRatio);
+            if (!UsesEquilibrium || BurnLaw != BurnLaw.PrescribedWiebe)
+                throw new ArgumentException("La oxidación UV parcial requiere equilibrio de productos y una duración prescrita.");
+        }
+        else if (phi < .8 - 1e-10 || phi > 1 + 1e-10)
             throw new ArgumentException($"El modelo de productos completos admite phi 0.8–1 (AFR {SpeciesThermodynamics.StoichiometricAfr:G6} a {SpeciesThermodynamics.StoichiometricAfr / .8:G6}). No calcula mezclas ricas.");
         if (Math.Abs(c.Combustion.LowerHeatingValueJPerKg / SpeciesThermodynamics.LowerHeatingValue - 1) > 1e-8)
             throw new ArgumentException("El PCI reactivo se deriva de las entalpías NASA del iso-octano gaseoso; no admite un PCI independiente.");

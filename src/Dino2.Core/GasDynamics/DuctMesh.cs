@@ -359,6 +359,27 @@ internal sealed partial class DuctMesh
         }
     }
 
+    // Volumetric centroids are measured from the left and right faces of each graded cell.
+    internal DuctMesh(GasEquation equation, double[] faceAreas, double[] cellVolumes,
+        double[] leftDistances, double[] rightDistances, bool secondOrder)
+    {
+        this.equation = equation;
+        area = faceAreas;
+        volume = cellVolumes;
+        Cells = volume.Length;
+        Dx = leftDistances.Zip(rightDistances, (left, right) => left + right).Min();
+        if (secondOrder)
+        {
+            boundedPassiveTag = true;
+            cellLeftDistance = leftDistances;
+            cellRightDistance = rightDistances;
+            centers = new GasState[Cells];
+            faces = new GasState[2 * Cells];
+            faceValues = new double[2 * Size];
+            primitives = new double[Cells * (equation.Size + 1)];
+        }
+    }
+
     internal void InitializeWall(Span<double> state)
     {
         if (wall?.ThermalCapacity is not null) state.Slice(GasSize, Cells).Fill(wall.TemperatureK!.Value);

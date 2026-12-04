@@ -183,6 +183,8 @@ public static class TwoStrokeGeometry
 public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, double DurationS,
     double AirFuelRatio, double BurnFraction, double WiebeExponent, bool ProductEquilibrium)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RestrictedOxidationOptions? PartialOxidation { get; init; }
     public double? DurationDeg { get; init; }
     internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
 }
@@ -224,6 +226,10 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     public double? IntakeEntranceAreaRatio { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ExhaustEntranceAreaRatio { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RadialMouthOptions? IntakeRadialMouth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RadialMouthOptions? ExhaustRadialMouth { get; init; }
     [JsonIgnore]
     public ExteriorBoundary IntakeMouthBoundary => IntakeMouth ?? Exterior;
     [JsonIgnore]
@@ -231,7 +237,9 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public TwoStrokeIntegrator Integrator { get; init; } = TwoStrokeIntegrator.Heun;
     void IJsonOnDeserializing.OnDeserializing() => exterior = ExteriorBoundary.UnspecifiedLegacy;
-    public string? BoundaryNotice() => IntakeEntranceAreaRatio.HasValue || ExhaustEntranceAreaRatio.HasValue
+    public string? BoundaryNotice() => IntakeRadialMouth is not null || ExhaustRadialMouth is not null
+        ? "Exterior radial cuasi-1D experimental. Requiere contraste para la boca real."
+        : IntakeEntranceAreaRatio.HasValue || ExhaustEntranceAreaRatio.HasValue
         ? "Boca con contracción cuasiestacionaria en el flujo entrante. Geometría efectiva experimental."
         : IntakeMouth.HasValue || ExhaustMouth.HasValue
         ? $"Acoplamiento interno: {Exterior}. Boca de admisión: {IntakeMouthBoundary}. " +
@@ -281,6 +289,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     public string Revision => Stage15BRevision +
+        (Combustion.PartialOxidation is null ? "" : "-partial-oxidation-v1") +
+        (Numerics.IntakeRadialMouth is not null || Numerics.ExhaustRadialMouth is not null ? "-radial-mouth-v1" : "") +
         (Numerics.IntakeMouth.HasValue || Numerics.ExhaustMouth.HasValue ? "-independent-mouths-v1" : "") +
         (Numerics.IntakeEntranceAreaRatio.HasValue || Numerics.ExhaustEntranceAreaRatio.HasValue ? "-mouth-entrance-v1" : "") +
         (Transfer.DischargeMap is null && Transfer.ReverseDischargeMap is null ? "" : "-transfer-map-aggregate-v2") +
@@ -429,6 +439,12 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Combustion.DurationS, .0003, .004, "Duración de combustión");
         if (Combustion.DurationDeg is double duration) Check(duration, 5, 120, "Duración de combustión [°]");
         Check(Combustion.AirFuelRatio, 11, 22, "Relación aire/combustible");
+        if (Combustion.PartialOxidation is { } partial)
+        {
+            partial.Validate(Combustion.AirFuelRatio);
+            if (!Combustion.ProductEquilibrium || DryMotoring)
+                throw new ArgumentException("La oxidación UV parcial requiere motor 2T encendido y equilibrio de productos.");
+        }
         Check(Combustion.BurnFraction, 0, 1, "Fracción quemada");
         Check(Combustion.WiebeExponent, 1, 5, "Exponente Wiebe");
         Check(Thermal.WallTemperatureK, 260, 700, "Temperatura de pared");
@@ -450,6 +466,12 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             throw new ArgumentException("Cada boca independiente requiere depósito de presión o contorno histórico explícito.");
         ReservoirBoundary.ValidateEntrance(Numerics.IntakeMouthBoundary, Numerics.IntakeEntranceAreaRatio);
         ReservoirBoundary.ValidateEntrance(Numerics.ExhaustMouthBoundary, Numerics.ExhaustEntranceAreaRatio);
+        Numerics.IntakeRadialMouth?.Validate();
+        Numerics.ExhaustRadialMouth?.Validate();
+        if (Numerics.IntakeRadialMouth is not null && (Numerics.IntakeMouth.HasValue || Numerics.IntakeEntranceAreaRatio.HasValue) ||
+            Numerics.ExhaustRadialMouth is not null && (Numerics.ExhaustMouth.HasValue || Numerics.ExhaustEntranceAreaRatio.HasValue ||
+                Numerics.RadiatingExhaust))
+            throw new ArgumentException("La boca radial sustituye la condición de depósito, contracción o radiación de esa boca.");
         if (Numerics.RadiatingExhaust && (Numerics.ExhaustMouth.HasValue || Numerics.ExhaustEntranceAreaRatio.HasValue))
             throw new ArgumentException("La radiación lineal y la condición independiente de la boca de escape son excluyentes.");
         if (Speeds.Start < 500 || Speeds.End > 10000 || Speeds.End < Speeds.Start || Speeds.Step is < 1 or > 10000 ||
@@ -496,7 +518,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
 
     internal void ValidateOperatingPoint(int rpm)
     {
-        if (Combustion.AirFuelRatio < SpeciesThermodynamics.StoichiometricAfr * (1 - 1e-10))
+        if (Combustion.PartialOxidation is null && Combustion.AirFuelRatio < SpeciesThermodynamics.StoichiometricAfr * (1 - 1e-10))
             throw new ModelDomainException($"{rpm} RPM: la oxidación parcial de mezclas ricas está fuera de dominio del modelo 2T.");
         double opening = Exhaust.Opening(Geometry);
         double start = 360 - Combustion.AdvanceDeg + 6 * rpm * Combustion.DelayS;

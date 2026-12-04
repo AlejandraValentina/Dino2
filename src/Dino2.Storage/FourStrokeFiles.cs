@@ -23,7 +23,8 @@ public static class FourStrokeFiles
     private static readonly JsonSerializerOptions FlatOptions = new(Options) { WriteIndented = false };
     private static readonly JsonSerializerOptions DiagnosticOptions = new(FlatOptions) { IgnoreReadOnlyProperties = false };
     private static string ProjectModel(FourStrokeProject project, Func<GasPath, string>? identity = null) =>
-        new[] { project.Current, project.Original }.FirstOrDefault(c =>
+        new[] { project.Current, project.Original }.FirstOrDefault(c => c?.Thermochemistry?.PartialOxidation is not null)?.ModelIdentifier ??
+        (new[] { project.Current, project.Original }.FirstOrDefault(c =>
             c?.Ducts is { } d && (d.IntakeBoundary == ExteriorBoundary.PressureReservoir ||
                 d.ExhaustBoundary == ExteriorBoundary.PressureReservoir || d.Intake.Wall is not null || d.Exhaust.Wall is not null))?.Ducts is { } path
         ? (identity?.Invoke(path) ?? path.Identifier) :
@@ -31,7 +32,7 @@ public static class FourStrokeFiles
         project.Current.Ducts is not null || project.Original?.Ducts is not null ? GasPath.ModelId :
         project.Current.Thermochemistry?.UsesEquilibrium == true || project.Original?.Thermochemistry?.UsesEquilibrium == true
             ? ThermochemicalOptions.EquilibriumModelId
-            : project.Current.Thermochemistry?.Identifier ?? project.Original?.Thermochemistry?.Identifier ?? FourStrokeResult.ModelId);
+            : project.Current.Thermochemistry?.Identifier ?? project.Original?.Thermochemistry?.Identifier ?? FourStrokeResult.ModelId));
 
     public static void Save(string path, FourStrokeProject project)
     {

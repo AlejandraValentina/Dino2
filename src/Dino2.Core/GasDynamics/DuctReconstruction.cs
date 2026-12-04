@@ -6,6 +6,7 @@ internal sealed partial class DuctMesh
 {
     private readonly GasState[]? centers, faces;
     private readonly double[]? primitives, faceValues;
+    private readonly double[]? cellLeftDistance, cellRightDistance;
     private double faceCflTime;
 
     internal ReadOnlySpan<double> FaceValues(int face) => faceValues.AsSpan(face * equation.Size, equation.Size);
@@ -74,9 +75,19 @@ internal sealed partial class DuctMesh
         var central = primitives.AsSpan(middle * stride, stride);
         var following = primitives.AsSpan((middle + 1) * stride, stride);
         double fraction = 1;
+        double leftRatio = 1, rightRatio = 1;
+        double leftScale = 1, rightScale = 1;
+        if (cellLeftDistance is not null && cellRightDistance is not null)
+        {
+            double reach = Math.Max(cellLeftDistance[i], cellRightDistance[i]);
+            leftRatio = cellLeftDistance[i] / reach;
+            rightRatio = cellRightDistance[i] / reach;
+            leftScale = 2 * reach / (cellRightDistance[middle - 1] + cellLeftDistance[middle]);
+            rightScale = 2 * reach / (cellRightDistance[middle] + cellLeftDistance[middle + 1]);
+        }
         for (int k = 0; k < stride; k++)
         {
-            double dl = central[k] - previous[k], dr = following[k] - central[k];
+            double dl = (central[k] - previous[k]) * leftScale, dr = (following[k] - central[k]) * rightScale;
             slope[k] = .5 * Minmod(2 * dl, Minmod(.5 * (dl + dr), 2 * dr));
             if (k < n || (k == n + 3 && !boundedPassiveTag))
                 fraction = Bound(fraction, Math.Max(0, center[k]), slope[k]);
@@ -94,7 +105,8 @@ internal sealed partial class DuctMesh
         }
         for (int side = valveOnly ? 1 : 0; side < 2; side++)
         {
-            double amount = side == 0 ? -fraction : fraction;
+            double displacement = side == 0 ? -leftRatio : rightRatio;
+            double amount = displacement * fraction;
             for (int k = 0; k < stride; k++) edge[k] = center[k] + amount * slope[k];
             double sum = 0;
             for (int k = 0; k < n; k++)
@@ -104,7 +116,7 @@ internal sealed partial class DuctMesh
             }
             for (int k = 0; k < n; k++) edge[k] /= sum;
             if (boundedPassiveTag)
-                edge[n + 3] = Math.Clamp(center[n + 3] + (side == 0 ? -1 : 1) * slope[n + 3], 0, 1);
+                edge[n + 3] = Math.Clamp(center[n + 3] + displacement * slope[n + 3], 0, 1);
             int index = 2 * i + side;
             var reconstructed = equation.EncodeFace(faceValues.AsSpan(index * width, width), edge[..n],
                 edge[n + 1], edge[n + 2], edge[n], edge[n + 3]);

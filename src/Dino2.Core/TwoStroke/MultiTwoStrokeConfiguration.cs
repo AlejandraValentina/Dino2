@@ -65,6 +65,10 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
     {
         if (Cylinder is null || Phases is null) throw new ArgumentException("Falta la configuración 2T o sus fases.");
         Cylinder.Validate();
+        if (Cylinder.Numerics.IntakeRadialMouth is not null || Cylinder.Numerics.ExhaustRadialMouth is not null)
+            throw new ArgumentException("El exterior radial se admite actualmente en el simulador monocilíndrico.");
+        if (Cylinder.Combustion.PartialOxidation is not null)
+            throw new ArgumentException("La oxidación UV parcial se admite actualmente en el simulador monocilíndrico.");
         if (Cylinder.Numerics.Integrator != TwoStrokeIntegrator.Heun)
             throw new ArgumentException("La red 2T usa el integrador conjunto Heun.");
         if (PeriodicVerificationCycles != 0 &&

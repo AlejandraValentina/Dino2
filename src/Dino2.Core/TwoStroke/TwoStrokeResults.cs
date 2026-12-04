@@ -103,6 +103,9 @@ public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, do
     public double DuctWallHeatJ { get; init; }
 }
 
+public sealed record TwoStrokeOxidationDiagnostics(double SocResidualMassFraction,
+    double SeedChemicalReleaseJ, double FrozenChemicalReleaseJ);
+
 public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double ShaftPowerW, double ShaftTorqueNm,
     double ImepPa, double BmepPa, double CylinderWorkJ, double CrankcaseWorkJ, double WallHeatJ,
     double FuelMassKg, double FuelBurnedKg, double? BsfcGPerKwh, double FreshDeliveredKg, double FreshTransferReturnKg,
@@ -112,6 +115,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     double PeakPressurePa, double PeakTemperatureK, int Cycles, int Steps, int TotalAcceptedSteps, int TotalRejectedSteps, double PeriodicError,
     TwoStrokeBalance Balance, IReadOnlyList<TwoStrokeSample> Trace)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeOxidationDiagnostics? Oxidation { get; init; }
     [JsonIgnore]
     public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -203,7 +208,9 @@ public sealed partial class TwoStrokeSimulator
         configuration = configuration with { Speeds = new RpmRange(rpm, rpm, 1) };
         configuration.Validate();
         configuration.ValidateOperatingPoint(rpm);
-        return new TwoStrokeSimulator(configuration, rpm).Run(trace, cancellation, null, out _, out _);
+        var simulator = new TwoStrokeSimulator(configuration, rpm);
+        double[]? initial = simulator.EstablishOxidationStart(cancellation);
+        return simulator.Run(trace, cancellation, initial, out _, out _);
     }
 
     // A converged state is transferred only within a single fixed engine and at the same EVO phase.
@@ -233,7 +240,9 @@ public sealed partial class TwoStrokeSimulator
         try
         {
             configuration.ValidateOperatingPoint(rpm);
-            var point = new TwoStrokeSimulator(configuration, rpm, observeVisuals: observeDuctPressure).Run(trace, cancellation, seed,
+            var simulator = new TwoStrokeSimulator(configuration, rpm, observeVisuals: observeDuctPressure);
+            seed ??= simulator.EstablishOxidationStart(cancellation);
+            var point = simulator.Run(trace, cancellation, seed,
                 out periodicState, out diagnostic, initialStepAttempts: priorAttempts,
                 completedCycleOffset: completedCycleOffset, initialAcceptedSteps: priorAccepted,
                 initialRejectedSteps: priorRejected);
@@ -251,5 +260,19 @@ public sealed partial class TwoStrokeSimulator
             return new(rpm, null, exception.Message, status, diagnostic)
             { RestartState = (exception as WorkBudgetExceededException)?.RestartState };
         }
+    }
+
+    private double[]? EstablishOxidationStart(CancellationToken cancellation)
+    {
+        if (c.Combustion.PartialOxidation is null || c.Combustion.BurnFraction == 0) return null;
+        // The research closure is for an already fired engine. Initialize it
+        // with the conservative state from a periodic stoichiometric pilot,
+        // then apply the specified mixture and iterate the target operator.
+        var pilot = c with { Combustion = c.Combustion with
+        {
+            PartialOxidation = null, AirFuelRatio = SpeciesThermodynamics.StoichiometricAfr
+        } };
+        new TwoStrokeSimulator(pilot, rpm).Run(false, cancellation, null, out var state, out _);
+        return state;
     }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Dino2.Core.GasDynamics;
 using Dino2.Core.Studies;
 
 namespace Dino2.Core.TwoStroke;
@@ -280,6 +281,8 @@ public sealed class TwoStrokeStudy
     public static TwoStrokeConfiguration Refine(TwoStrokeConfiguration configuration, int scale)
     {
         if (scale is not (1 or 2 or 4)) throw new ArgumentOutOfRangeException(nameof(scale));
+        RadialMouthOptions? RefineMouth(RadialMouthOptions? mouth) => mouth is null ? null :
+            mouth with { Cells = mouth.Cells * scale };
         return configuration with
         {
             IntakeDuct = configuration.IntakeDuct with { Cells = configuration.IntakeDuct.Cells * scale },
@@ -290,7 +293,9 @@ public sealed class TwoStrokeStudy
             Numerics = configuration.Numerics with
             {
                 MaximumStepDeg = configuration.Numerics.MaximumStepDeg / scale,
-                PeriodicTolerance = Math.Max(1e-8, configuration.Numerics.PeriodicTolerance / scale)
+                PeriodicTolerance = Math.Max(1e-8, configuration.Numerics.PeriodicTolerance / scale),
+                IntakeRadialMouth = RefineMouth(configuration.Numerics.IntakeRadialMouth),
+                ExhaustRadialMouth = RefineMouth(configuration.Numerics.ExhaustRadialMouth)
             }
         };
     }

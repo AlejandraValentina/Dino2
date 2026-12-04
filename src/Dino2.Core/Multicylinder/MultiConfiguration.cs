@@ -83,6 +83,8 @@ public sealed record MultiConfiguration(FourStrokeConfiguration Cylinder, Firing
             throw new ArgumentException("Se requieren fases y un modelo 4T termoquímico con ramales 1D.");
         Phases.Validate();
         Cylinder.Validate(false);
+        if (Cylinder.Thermochemistry?.PartialOxidation is not null)
+            throw new ArgumentException("La oxidación UV parcial se admite actualmente en el simulador monocilíndrico.");
         if (Manifolds is { } network)
         {
             if (network.Intake is null || network.Exhaust is null)

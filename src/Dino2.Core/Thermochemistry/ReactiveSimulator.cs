@@ -162,7 +162,7 @@ public static class ReactiveSimulator
                     3 => -extents[0], 4 => -extents[1], 5 => extents[0], 6 => extents[1], _ => 0
                 };
                 speciesResiduals[i] = y[index] - initial[index] - y[ReactiveCylinder.FlowIndex(i)] -
-                    consumed * SpeciesThermodynamics.ReactionMassRatio(i) - changeMoles * SpeciesThermodynamics.MolecularWeight(i);
+                    consumed * eq.ReactionRatio(i) - changeMoles * SpeciesThermodynamics.MolecularWeight(i);
             }
             double maxElement = 0;
             for (int element = 0; element < 4; element++)
@@ -188,7 +188,7 @@ public static class ReactiveSimulator
             return new(rpm, y[6] * rpm / 120, brake * rpm / 120, y[6] / (4 * Math.PI), brake / (4 * Math.PI), y[6] - y[7], y[7], y[6], friction,
                 brake / c.Geometry.DisplacementM3, freshAirRetained / (rhoAir * c.Geometry.DisplacementM3),
                 fuelEnergy > 0 ? y[6] / fuelEnergy : double.NaN, fuelEnergy > 0 ? brake / fuelEnergy : double.NaN,
-                y[10], peakP, peakT, consumed * SpeciesThermodynamics.LowerHeatingValue, y[8], y[9], speciesResiduals.Sum(),
+                y[10], peakP, peakT, consumed * eq.SeedHeatPerKg, y[8], y[9], speciesResiduals.Sum(),
                 y[5] - initial[5] + y[8] - y[9] + y[6], periodic, cycle, accepted, rejected, eq.Evaluations,
                 clock.Elapsed.TotalMilliseconds, Array.AsReadOnly(trace.ToArray()))
             {
@@ -196,7 +196,9 @@ public static class ReactiveSimulator
                 DuctPressure = pressureFrames?.AsReadOnly(),
                 Chemistry = new(speciesResiduals.Max(Math.Abs), maxElement, consumed, eq.BurnDuration, eq.SocT, eq.SocP, eq.SocResidual,
                     Phase(.1), Phase(.5), Phase(.9), eq.ExtrapolatedCorrelation,
-                    c.Thermochemistry.UsesEquilibrium
+                    c.Thermochemistry.PartialOxidation is not null
+                    ? "Oxidación parcial UV con fracción reaccionada Wiebe prescrita; energía de formación conservada. Fase y consumo requieren datos independientes."
+                    : c.Thermochemistry.UsesEquilibrium
                     ? "Equilibrio UV reducido CO/H2 de inicio de combustión a apertura de escape; composición transportada fuera de ese intervalo. Sin radicales, NO ni cinética. Pérdidas requieren evidencia propia."
                     : "Productos congelados, sin disociación; iso-octano vaporizado; Wiebe prescrita o escalada, sin propagación de llama. Parámetros de pérdidas requieren evidencia propia.")
             };

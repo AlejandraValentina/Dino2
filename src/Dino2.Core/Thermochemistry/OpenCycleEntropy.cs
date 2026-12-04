@@ -23,8 +23,12 @@ public sealed record OpenCycleEntropy(double StorageChangeJPerK, double IntakeNe
 
         double Specific(Reservoir reservoir, double[] fractions) =>
             ThermodynamicDiagnostics.MixtureEntropy(fractions, reservoir.TemperatureK, reservoir.PressurePa) / fractions.Sum();
-        double intake = Specific(configuration.Intake, SpeciesThermodynamics.FreshMixture(configuration.Combustion.AirFuelRatio));
-        double exhaust = Specific(configuration.Exhaust, SpeciesThermodynamics.ExhaustMixture(configuration.Combustion.AirFuelRatio));
+        var partial = configuration.Thermochemistry.PartialOxidation;
+        double afr = configuration.Combustion.AirFuelRatio;
+        double intake = Specific(configuration.Intake, partial is null ? SpeciesThermodynamics.FreshMixture(afr) :
+            RestrictedOxidation.IntakeMixture(afr, partial));
+        double exhaust = Specific(configuration.Exhaust, partial is null ? SpeciesThermodynamics.ExhaustMixture(afr) :
+            RestrictedOxidation.ReservoirProducts(afr));
         double Entropy(CycleSample sample) => ThermodynamicDiagnostics.MixtureEntropy(
             sample.Composition.ToArray(true), sample.TemperatureK, sample.PressurePa);
         static double FlowEntropy(double massFlow, double reservoirEntropy, double cylinderEntropy) =>

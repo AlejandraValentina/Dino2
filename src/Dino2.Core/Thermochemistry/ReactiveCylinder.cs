@@ -21,6 +21,8 @@ public sealed class ReactiveCylinder
     private readonly FourStrokeConfiguration config;
     private readonly int rpm;
     private readonly double[] intake, exhaust;
+    private readonly double[]? partialReaction;
+    private readonly double freshAirFraction;
     private readonly double intakeH, exhaustH, intakeR, exhaustR, intakeGamma, exhaustGamma;
     public double BurnStart { get; }
     public double BurnDuration { get; private set; }
@@ -32,6 +34,8 @@ public sealed class ReactiveCylinder
     public double SocResidual { get; private set; }
     public bool ExtrapolatedCorrelation { get; private set; }
     public int Evaluations { get; private set; }
+    internal double SeedHeatPerKg { get; private set; } = SpeciesThermodynamics.LowerHeatingValue;
+    internal double ReactionRatio(int species) => partialReaction?[species] ?? SpeciesThermodynamics.ReactionMassRatio(species);
 
     public ReactiveCylinder(FourStrokeConfiguration c, int speed)
     {
@@ -39,7 +43,15 @@ public sealed class ReactiveCylinder
         useEquilibrium = c.Thermochemistry!.UsesEquilibrium;
         SpeciesCount = useEquilibrium ? SpeciesThermodynamics.ExtendedCount : SpeciesThermodynamics.Count;
         intake = SpeciesThermodynamics.FreshMixture(c.Combustion.AirFuelRatio);
-        exhaust = SpeciesThermodynamics.ExhaustMixture(c.Combustion.AirFuelRatio);
+        freshAirFraction = 1 - intake[0];
+        if (c.Thermochemistry.PartialOxidation is { } partial)
+        {
+            intake = RestrictedOxidation.IntakeMixture(c.Combustion.AirFuelRatio, partial);
+            exhaust = RestrictedOxidation.ReservoirProducts(c.Combustion.AirFuelRatio);
+            partialReaction = new double[SpeciesCount];
+            freshAirFraction *= 1 - partial.InletResidualMassFraction;
+        }
+        else exhaust = SpeciesThermodynamics.ExhaustMixture(c.Combustion.AirFuelRatio);
         Array.Resize(ref intake, SpeciesCount);
         Array.Resize(ref exhaust, SpeciesCount);
         intakeH = SpeciesThermodynamics.Enthalpy(intake, c.Intake.TemperatureK);
@@ -47,7 +59,7 @@ public sealed class ReactiveCylinder
         intakeR = SpeciesThermodynamics.GasConstant(intake); exhaustR = SpeciesThermodynamics.GasConstant(exhaust);
         intakeGamma = SpeciesThermodynamics.Gamma(intake, c.Intake.TemperatureK);
         exhaustGamma = SpeciesThermodynamics.Gamma(exhaust, c.Exhaust.TemperatureK);
-        if (c.Ducts is not null) Ducts = new(c, intake, exhaust, CylinderDimension);
+        if (c.Ducts is not null) Ducts = new(c, intake, exhaust, CylinderDimension, freshAirFraction);
         BurnStart = 360 - c.Combustion.SparkAdvanceDeg + 6 * rpm * c.Combustion.IgnitionDelayS;
     }
     public void Initialize(Span<double> state)
@@ -59,12 +71,17 @@ public sealed class ReactiveCylinder
             (exhaustR * config.Exhaust.TemperatureK);
         for (int i = 0; i < 5; i++) state[i] = mass * exhaust[i];
         state[5] = SpeciesThermodynamics.Energy(state[..5], config.Exhaust.TemperatureK);
+        if (partialReaction is not null)
+        {
+            for (int i = 5; i < SpeciesCount; i++) state[MassIndex(i)] = mass * exhaust[i];
+            state[5] = mass * SpeciesThermodynamics.Energy(exhaust, config.Exhaust.TemperatureK);
+        }
         Ducts?.Initialize(state);
     }
     public void PhysicalSpecies(double angle, ReadOnlySpan<double> state, Span<double> masses)
     {
         double extent = ReactionActive ? TargetFuel * HeatRelease.Fraction((angle - BurnStart) / BurnDuration, config.Combustion.WiebeExponent) : 0;
-        for (int i = 0; i < masses.Length; i++) masses[i] = state[MassIndex(i)] + extent * SpeciesThermodynamics.ReactionMassRatio(i);
+        for (int i = 0; i < masses.Length; i++) masses[i] = state[MassIndex(i)] + extent * ReactionRatio(i);
     }
     public void BeginReaction(ReadOnlySpan<double> state)
     {
@@ -83,6 +100,14 @@ public sealed class ReactiveCylinder
         if (!double.IsFinite(BurnDuration) || BurnDuration <= 0 || BurnStart + BurnDuration >= config.ExhaustValve.OpensDeg)
             throw new ModelDomainException($"{rpm} RPM: la combustión condicionada no termina antes del escape. Revise duración y condiciones.");
         TargetFuel = config.Combustion.HeatReleaseEfficiency * Math.Min(state[0], state[1] / -SpeciesThermodynamics.ReactionMassRatio(1));
+        if (partialReaction is not null && config.Combustion.HeatReleaseEfficiency > 0)
+        {
+            if (SocResidual is < 0 or > .30)
+                throw new ModelDomainException($"{rpm} RPM: residual total al encendido {SocResidual:G5}; UV parcial admite 0–0,30.");
+            RestrictedOxidation.Reaction(state[0], state[1], partialReaction);
+            TargetFuel = config.Combustion.HeatReleaseEfficiency * state[0];
+            SeedHeatPerKg = RestrictedOxidation.FormationRelease(partialReaction);
+        }
         ReactionActive = true;
         equilibrating = useEquilibrium && TargetFuel > 0;
         ExtrapolatedCorrelation = ConditionedBurn.UsesExtrapolation(config.Thermochemistry!,
@@ -90,7 +115,7 @@ public sealed class ReactiveCylinder
     }
     public double CommitReaction(Span<double> state)
     {
-        for (int i = 0; i < 5; i++) state[i] += TargetFuel * SpeciesThermodynamics.ReactionMassRatio(i);
+        for (int i = 0; i < SpeciesCount; i++) state[MassIndex(i)] += TargetFuel * ReactionRatio(i);
         ReactionActive = false;
         return TargetFuel;
     }
@@ -177,7 +202,7 @@ public sealed class ReactiveCylinder
                 rates[FlowIndex(i)] = flow / dps;
             }
             rates[10] = mi * (mi >= 0 ? intake[0] : species[0] / mass) / dps;
-            rates[11] = (Math.Max(0, mi) * (1 - intake[0]) + (Math.Min(0, mi) + Math.Min(0, me)) * state[11] / mass) / dps;
+            rates[11] = (Math.Max(0, mi) * freshAirFraction + (Math.Min(0, mi) + Math.Min(0, me)) * state[11] / mass) / dps;
         }
         double wall = config.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(position.VolumeM3, p, t,
             2 * config.Geometry.StrokeM * rpm / 60) * position.WettedAreaM2 * (t - config.Thermal.WallTemperatureK);
@@ -231,7 +256,7 @@ public sealed class ReactiveCylinder
         return new(angle, pos.VolumeM3, mass, t, p, state[11] * (config.Combustion.AirFuelRatio + 1) / config.Combustion.AirFuelRatio,
             ValveFlow.Lift(config.IntakeValve, angle), ValveFlow.Lift(config.ExhaustValve, angle),
             mi, me,
-            state[5], state[6], burned * SpeciesThermodynamics.LowerHeatingValue, state[8], state[9])
+            state[5], state[6], burned * SeedHeatPerKg, state[8], state[9])
         { Composition = SpeciesMasses.From(masses), IntakePortPressurePa = intakePressure, ExhaustPortPressurePa = exhaustPressure,
             IntakeEffectiveAreaM2 = intakeArea, ExhaustEffectiveAreaM2 = exhaustArea };
     }

@@ -6,10 +6,16 @@ namespace Dino2.Core.TwoStroke;
 internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] ghost, GasState reservoir,
     ExteriorBoundary boundaryMode, TwoStrokeProfile? profile, double reedWorkLength = 0,
     bool requireMapCertificate = false, ReactiveRadiationBoundary? radiation = null, ExteriorBoundary? mouthBoundary = null,
-    double? entranceAreaRatio = null)
+    double? entranceAreaRatio = null, RadialMouth? radial = null)
 {
-    internal int Size => mesh.Size;
+    internal int Size => mesh.Size + ExteriorSize;
     internal int GasSize => mesh.GasSize;
+    internal int PipeSize => mesh.Size;
+    internal int ExteriorSize => radial?.Size ?? 0;
+    internal int ExteriorCells => radial?.Cells ?? 0;
+    internal double ExteriorVolume(int cell) => radial!.Volume(cell);
+    internal bool IsWallState(int index) => index >= GasSize && index < PipeSize;
+    internal int GasField(int index) => (index < PipeSize ? index : index - PipeSize) % gas.Size;
     internal double StoredWallEnergy(ReadOnlySpan<double> tube) => mesh.StoredWallEnergy(tube);
     internal int Cells => mesh.Cells;
     internal double StepM => mesh.Dx;
@@ -17,7 +23,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
 
     internal double? MeanWallTemperature(ReadOnlySpan<double> tube)
     {
-        if (Size == GasSize) return null;
+        if (PipeSize == GasSize) return null;
         double sum = 0;
         foreach (double temperature in tube.Slice(GasSize, Cells)) sum += temperature;
         return sum / Cells;
@@ -31,6 +37,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         for (int i = 0; i < mesh.GasSize; i += gas.Size)
             gas.ValidateMixture(tube.Slice(i, gas.Size));
         mesh.ValidateWall(tube);
+        for (int i = PipeSize; i < Size; i += gas.Size)
+            gas.ValidateMixture(tube.Slice(i, gas.Size));
     }
 
     internal void Initialize(Span<double> values)
@@ -38,20 +46,23 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         for (int cell = 0; cell < mesh.Cells; cell++)
             ghost.CopyTo(values.Slice(cell * gas.Size, gas.Size));
         mesh.InitializeWall(values);
+        for (int i = PipeSize; i < Size; i += gas.Size)
+            ghost.CopyTo(values.Slice(i, gas.Size));
     }
 
     internal static TwoStrokeDuct Intake(TwoStrokeConfiguration c, GasEquation gas, double[] fractions, TwoStrokeProfile? profile) =>
         Create(new(c.IntakeDuct, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), gas, fractions,
             c.Intake.PressurePa, c.Intake.TemperatureK, 1, c.Numerics.Exterior, profile, c.ReedWorkLengthM,
             c.Numerics.CdPolicy == CdMapPolicy.Certified, mouthBoundary: c.Numerics.IntakeMouth,
-            entranceAreaRatio: c.Numerics.IntakeEntranceAreaRatio);
+            entranceAreaRatio: c.Numerics.IntakeEntranceAreaRatio, radial: c.Numerics.IntakeRadialMouth);
 
     internal static TwoStrokeDuct Exhaust(TwoStrokeConfiguration c, GasEquation gas, TwoStrokeProfile? profile)
         => Create(ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), gas, TailMixture(c), c.Tail.PressurePa,
             c.Tail.TemperatureK, 0, c.Numerics.Exterior, profile,
             requireMapCertificate: c.Numerics.CdPolicy == CdMapPolicy.Certified,
             radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged,
-            mouthBoundary: c.Numerics.ExhaustMouth, entranceAreaRatio: c.Numerics.ExhaustEntranceAreaRatio);
+            mouthBoundary: c.Numerics.ExhaustMouth, entranceAreaRatio: c.Numerics.ExhaustEntranceAreaRatio,
+            radial: c.Numerics.ExhaustRadialMouth);
 
     internal static TwoStrokeDuct Primary(TwoStrokeConfiguration c, DuctGeometry primary, GasEquation gas) =>
         Create(new(primary, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), gas, TailMixture(c),
@@ -72,14 +83,14 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     private static TwoStrokeDuct Create(DuctMesh mesh, GasEquation gas, double[] fractions, double p, double t, double tag,
         ExteriorBoundary boundaryMode, TwoStrokeProfile? profile, double reedWorkLength = 0,
         bool requireMapCertificate = false, bool radiating = false, bool radiationFlanged = false,
-        ExteriorBoundary? mouthBoundary = null, double? entranceAreaRatio = null)
+        ExteriorBoundary? mouthBoundary = null, double? entranceAreaRatio = null, RadialMouthOptions? radial = null)
     {
         var ghost = new double[gas.Size];
         var boundary = gas.Encode(ghost, fractions, p, t, 0, tag);
         ReactiveRadiationBoundary? radiationBoundary = radiating ? new(gas, mesh.ReservoirArea, fractions, p, t,
             boundary.Density, boundary.SoundSpeed, radiationFlanged) : null;
         return new(mesh, gas, ghost, boundary, boundaryMode, profile, reedWorkLength, requireMapCertificate, radiationBoundary,
-            mouthBoundary, entranceAreaRatio);
+            mouthBoundary, entranceAreaRatio, radial is null ? null : new(gas, mesh.ReservoirArea, radial));
     }
 
     // Positive flux enters the engine. The single port flux is also the duct right boundary.
@@ -117,6 +128,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         effectiveAperture = 0;
         radiationStateRate = radiatedPower = acousticPowerOut = 0;
         Span<double> face = stackalloc double[gas.Size];
+        Span<double> mouthFlux = stackalloc double[gas.Size];
+        double exteriorDt = double.PositiveInfinity, exteriorSupport = 0;
         long start = profile is null ? 0 : TwoStrokeProfile.Timestamp();
         mesh.Prepare(tube);
         if (profile is not null)
@@ -126,7 +139,10 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             start = now;
         }
         var left = mesh.BoundaryState(tube, false, face);
-        if (Radiation is not null)
+        if (radial is not null)
+            exteriorDt = radial.Rates(tube.Slice(PipeSize, ExteriorSize), rate.Slice(PipeSize, ExteriorSize),
+                face, left, ghost, reservoir, outer, mouthFlux, out exteriorSupport);
+        else if (Radiation is not null)
         {
             var acoustic = Radiation.Flux(face, left, outer, radiationState);
             radiationStateRate = acoustic.StateRateM3PerS2;
@@ -138,7 +154,11 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
                 entranceAreaRatio: entranceAreaRatio);
         else
             exterior.ToRunner(gas, face, left, outer);
-        for (int i = 0; i < outer.Length; i++) outer[i] *= mesh.ReservoirArea;
+        if (radial is null)
+        {
+            for (int i = 0; i < outer.Length; i++) outer[i] *= mesh.ReservoirArea;
+            outer.CopyTo(mouthFlux);
+        }
 
         var right = mesh.BoundaryState(tube, true, face);
         double wall = gas.WallPressure(right, true);
@@ -234,8 +254,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             profile.InterfaceFlux += now - start;
             start = now;
         }
-        double dt = mesh.Rates(tube, rate, outer, inner, out double wallForce, out wallHeat);
-        supportReactionForce = -wallForce;
+        double dt = mesh.Rates(tube[..PipeSize], rate[..PipeSize], mouthFlux, inner, out double wallForce, out wallHeat);
+        supportReactionForce = -wallForce - exteriorSupport;
         if (dynamicReedActive && reed?.DynamicLeaf is { } leaf)
         {
             // A moving leaf performs pressure work on the intake-side control volume.
@@ -244,6 +264,6 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
                 reedWorkLength);
         }
         if (profile is not null) profile.DuctBalance += TwoStrokeProfile.Timestamp() - start;
-        return Radiation is null ? dt : Math.Min(dt, Radiation.TimeConstant);
+        return Math.Min(exteriorDt, Radiation is null ? dt : Math.Min(dt, Radiation.TimeConstant));
     }
 }

@@ -13,9 +13,22 @@ using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt" or "finite-wave" or "entrance-time" or "mouth-projects" or "2t-phase" or "pressure-archives"))
-    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history|mouths|transfers|convergence-4t|entrance|entropy|darmstadt|finite-wave|entrance-time|mouth-projects|2t-phase|pressure-archives directorio_salida");
+if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt" or "finite-wave" or "entrance-time" or "mouth-projects" or "2t-phase" or "pressure-archives" or "radial" or "oxidation" or "radial-bench" or "geometry12" or "stage12-projects" or "radial-geometry"))
+    throw new ArgumentException("Uso: Audit modo directorio_salida");
 Directory.CreateDirectory(output);
+if (mode == "stage12-projects")
+{
+    var rich = (FourStrokeConfiguration)OxidationCases().Single(x => x.Family == "4T_1D" && x.Variant == "both").Configuration;
+    var mouth = (TwoStrokeConfiguration)RadialCases().Single(x => x.Variant == "physical-pressure-radial").Configuration;
+    FourStrokeFiles.Save(Path.Combine(output, "4t-oxidacion.json"), new(rich, null));
+    TwoStrokeFiles.Save(Path.Combine(output, "2t-boca-radial.json"), new(mouth, null));
+    return;
+}
+if (mode == "radial-bench")
+{
+    RadialBench.Run(output);
+    return;
+}
 if (mode is "bench" or "bench-fixed")
 {
     Bench.Run(output, fixedProbes: mode == "bench-fixed");
@@ -69,6 +82,10 @@ var cases = (mode switch
     "4t" => Four(),
     "2t" => Two(),
     "mouths" => Mouths(output),
+    "radial" => RadialCases(),
+    "radial-geometry" => RadialGeometry(),
+    "oxidation" => OxidationCases(),
+    "geometry12" => GeometryCases(),
     "transfers" => Two().Where(item => item.Family is "transfer_1d" or "transfer_time"),
     "convergence-4t" => Four().Where(item => item.Family is "time" or "entrance" || item.Family == "mesh" && item.Variant == "base"),
     "entrance-time" => EntranceTime(),
@@ -308,6 +325,7 @@ static IEnumerable<AuditCase> Two()
     var variants = new Dictionary<string, TwoStrokeConfiguration>
     {
         ["base"] = b,
+        ["adm_largo_+10%"] = b with { IntakeDuct = b.IntakeDuct with { LengthM = 1.1 * b.IntakeDuct.LengthM } },
         ["esc_colector_+10mm"] = b with { Expansion = b.Expansion with { HeaderM = b.Expansion.HeaderM + .010 } },
         ["esc_camara_diam_+10%"] = b with { Expansion = b.Expansion with { BellyDiameterM = b.Expansion.BellyDiameterM * 1.1 } },
         ["esc_difusor_+15%"] = b with { Expansion = b.Expansion with { DiffuserM = b.Expansion.DiffuserM * 1.15 } },
@@ -366,6 +384,104 @@ static IEnumerable<AuditCase> Two()
     }
     yield return Case("initial", "frio", 1, 4000, b);
     yield return Case("initial", "frio", 1, 6000, b);
+}
+
+static IEnumerable<AuditCase> GeometryCases()
+{
+    foreach (var a in Four().Where(x => x.Family == "time" ||
+        x.Family == "mesh" && x.Variant is ("base" or "adm_largo_+20%" or "cierre_adm_+10deg" or "compresion_+1")))
+    {
+        yield return a with { Family = $"4T_{a.Family}" };
+        if (a.Family == "mesh" && a.Level == 2 && a.Variant is ("base" or "compresion_+1"))
+            foreach (double shift in new[] { -.05, .05 })
+            {
+                var c = (FourStrokeConfiguration)a.Configuration;
+                c = c with { IntakeValve = c.IntakeValve with { DischargeCoefficient = c.IntakeValve.DischargeCoefficient + shift } };
+                yield return new("4T_parameter", a.Variant, shift < 0 ? 1 : 2, a.Rpm, c, () => FourRow(c, a.Rpm));
+            }
+    }
+    foreach (var a in Two().Where(x => x.Family is ("time" or "transfer_1d" or "transfer_time") ||
+        x.Family == "mesh" && x.Variant is ("base" or "esc_colector_+10mm" or "adm_largo_+10%")))
+    {
+        yield return a with { Family = $"2T_{a.Family}" };
+        if (a.Family == "mesh" && a.Level == 2 && a.Variant is ("base" or "esc_colector_+10mm"))
+            foreach (double shift in new[] { -.05, .05 })
+            {
+                var c = (TwoStrokeConfiguration)a.Configuration;
+                c = c with { Exhaust = c.Exhaust with { Cd = c.Exhaust.Cd + shift } };
+                yield return new("2T_parameter", a.Variant, shift < 0 ? 1 : 2, a.Rpm, c, () => TwoRow(c));
+            }
+    }
+}
+
+static IEnumerable<AuditCase> OxidationCases()
+{
+    const int rpmTwo = 5000, rpmFour = 3000;
+    var two = TwoStrokeConfiguration.RecoveryExample with { Speeds = new(rpmTwo, rpmTwo, 1) };
+    var four = ThermochemicalOptions.EquilibriumExample with { Speeds = new(rpmFour, rpmFour, 1), Ducts = null };
+    four = four with { Thermochemistry = four.Thermochemistry! with { BurnLaw = BurnLaw.PrescribedWiebe } };
+    var stoich = SpeciesThermodynamics.StoichiometricAfr;
+    foreach (var (name, phi, egr, active) in new[]
+    {
+        ("r4", 1d, 0d, false), ("stoich", 1d, 0d, true), ("rich", 1.15, 0d, true),
+        ("dilute", 1d, .10, true), ("both", 1.15, .10, true), ("domain", 1.15, .29, true)
+    })
+    {
+        var b = two with { Combustion = two.Combustion with
+            { AirFuelRatio = stoich / phi, PartialOxidation = active ? new(egr) : null } };
+        yield return new("2T", name, 1, rpmTwo, b, () => TwoRow(b));
+        var c = four with { Combustion = four.Combustion with { AirFuelRatio = stoich / phi },
+            Thermochemistry = four.Thermochemistry! with { PartialOxidation = active ? new(egr) : null } };
+        yield return new("4T", name, 1, rpmFour, c, () => FourRow(c, rpmFour));
+        if (name is "r4" or "both")
+        {
+            var d = c with { Ducts = GasPath.RecoveryExample };
+            yield return new("4T_1D", name, 1, rpmFour, d, () => FourRow(d, rpmFour));
+        }
+    }
+}
+
+static IEnumerable<AuditCase> RadialCases()
+{
+    const int rpm = 5000;
+    var b = TwoStrokeConfiguration.RecoveryExample;
+    b = b with { Speeds = new(rpm, rpm, 1), IntakeDuct = b.IntakeDuct with { Cells = 2 * b.IntakeDuct.Cells },
+        Expansion = b.Expansion with { Cells = 2 * b.Expansion.Cells } };
+    foreach (bool legacy in new[] { false, true })
+    foreach (bool intake in new[] { false, true })
+    foreach (bool exhaust in new[] { false, true })
+    {
+        var c = b with { Numerics = b.Numerics with
+        {
+            Exterior = legacy ? ExteriorBoundary.HistoricalRiemann : ExteriorBoundary.PressureReservoir,
+            IntakeMouth = legacy && !intake ? ExteriorBoundary.PressureReservoir : null,
+            ExhaustMouth = legacy && !exhaust ? ExteriorBoundary.PressureReservoir : null,
+            IntakeRadialMouth = intake ? new() : null, ExhaustRadialMouth = exhaust ? new() : null
+        } };
+        yield return new("factorial", $"{(legacy ? "legacy" : "physical")}-{(intake ? "radial" : "pressure")}-{(exhaust ? "radial" : "pressure")}",
+            2, rpm, c, () => TwoRow(c));
+    }
+    foreach (int cells in new[] { 8, 24 })
+    {
+        var c = b with { Numerics = b.Numerics with { ExhaustRadialMouth = new(cells) } };
+        yield return new("radial_mesh", "exhaust", cells, rpm, c, () => TwoRow(c));
+    }
+    foreach (double far in new[] { 4d, 16d })
+    {
+        var c = b with { Numerics = b.Numerics with { ExhaustRadialMouth = new(24, far) } };
+        yield return new("far_radius", "exhaust", (int)far, rpm, c, () => TwoRow(c));
+    }
+}
+
+static IEnumerable<AuditCase> RadialGeometry()
+{
+    foreach (var item in GeometryCases().Where(x => x.Family == "2T_mesh" && x.Level == 2 &&
+        x.Variant == "esc_colector_+10mm"))
+    {
+        var b = (TwoStrokeConfiguration)item.Configuration;
+        var c = b with { Numerics = b.Numerics with { ExhaustRadialMouth = new() } };
+        yield return new("2T_formulation", item.Variant, item.Level, item.Rpm, c, () => TwoRow(c));
+    }
 }
 
 static IEnumerable<AuditCase> Mouths(string output)
@@ -469,6 +585,8 @@ static AuditRow FourRow(FourStrokeConfiguration c, int rpm)
         Efficiency = fuelEnergy > 0 ? p.BrakePowerW * period / rpm / fuelEnergy : null,
         ResidualFraction = p.Chemistry?.SocResidualFraction, SocT = p.Chemistry?.SocTemperatureK,
         BurnDurationDeg = p.Chemistry?.BurnDurationDeg, CorrelationExtrapolated = p.Chemistry?.FlameCorrelationExtrapolated,
+        Ca10Deg = p.Chemistry?.Ca10Deg, Ca50Deg = p.Chemistry?.Ca50Deg, Ca90Deg = p.Chemistry?.Ca90Deg,
+        FuelReactedKg = p.Chemistry?.FuelConsumedKg,
         Cycles = p.Cycles, Periodic = p.PeriodicError, Steps = p.AcceptedSteps, Rejected = p.RejectedSteps,
         MassResidualKg = p.MassResidualKg, EnergyResidualJ = p.EnergyResidualJ, SpeciesResidualKg = p.Chemistry?.MaximumSpeciesResidualKg,
         DuctMassResidualKg = p.GasDynamics?.MassResidualKg, DuctEnergyResidualJ = p.GasDynamics?.EnergyResidualJ
@@ -492,9 +610,10 @@ static AuditRow ToRow(TwoStrokeRun run, TwoStrokeConfiguration c)
         FuelKg = p.FuelMassKg, Bsfc = p.BsfcGPerKwh,
         NetWorkJ = p.CylinderWorkJ + p.CrankcaseWorkJ, PumpingOrCaseWorkJ = p.CrankcaseWorkJ,
         TraceWorkJ = Work(p.Trace.Select(s => (s.CylinderPressurePa, s.CylinderVolumeM3))),
-        HeatReleaseJ = p.FuelBurnedKg * SpeciesThermodynamics.LowerHeatingValue, WallHeatJ = p.WallHeatJ,
+        HeatReleaseJ = p.Oxidation?.SeedChemicalReleaseJ ?? p.FuelBurnedKg * SpeciesThermodynamics.LowerHeatingValue,
+        FrozenChemicalReleaseJ = p.Oxidation?.FrozenChemicalReleaseJ, FuelReactedKg = p.FuelBurnedKg, WallHeatJ = p.WallHeatJ,
         Filling = p.ChargingEfficiency, Efficiency = p.FuelMassKg > 0 ? p.ShaftPowerW * 60 / p.Rpm / (p.FuelMassKg * SpeciesThermodynamics.LowerHeatingValue) : null,
-        ResidualFraction = p.ResidualMassKg / (p.ResidualMassKg + p.FreshTrappedKg),
+        ResidualFraction = p.Oxidation?.SocResidualMassFraction ?? p.ResidualMassKg / (p.ResidualMassKg + p.FreshTrappedKg),
         BurnDurationDeg = c.Combustion.CrankDuration(p.Rpm),
         Ca10Deg = p.FuelBurnedKg > 0 ? timing.Ca10Deg : null,
         Ca50Deg = p.FuelBurnedKg > 0 ? timing.Ca50Deg : null,
@@ -535,6 +654,8 @@ internal sealed class AuditRow
     public double? PumpingOrCaseWorkJ { get; init; }
     public double? TraceWorkJ { get; init; }
     public double? HeatReleaseJ { get; init; }
+    public double? FrozenChemicalReleaseJ { get; init; }
+    public double? FuelReactedKg { get; init; }
     public double? WallHeatJ { get; init; }
     public double? Filling { get; init; }
     public double? Efficiency { get; init; }

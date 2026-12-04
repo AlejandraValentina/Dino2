@@ -73,6 +73,7 @@ public sealed partial class TwoStrokeSimulator
             state.CopyTo(previous, 0);
             var initial = Inventory(state, inventory, out double initialMarker);
             double angle = open, peakP = 0, peakT = 0, trap = 0, trapMass = 0, removedMarker = 0;
+            double? socResidual = null;
             double supportReactionImpulse = 0;
             var trappedSpecies = default(SpeciesMasses);
             var residualSpecies = default(SpeciesMasses);
@@ -232,6 +233,17 @@ public sealed partial class TwoStrokeSimulator
                     }
                     burnFuel = c.Combustion.BurnFraction * Math.Max(0,
                         Math.Min(state[Old], state[Old + 1] / -SpeciesThermodynamics.ReactionMassRatio(1)));
+                    if (partialReaction is not null && c.Combustion.BurnFraction > 0)
+                    {
+                        double cylinderMass = SpeciesThermodynamics.TotalMass(state.AsSpan(Old, N));
+                        double carryover = 1 - removedMarker * (1 - c.Combustion.PartialOxidation!.InletResidualMassFraction) / cylinderMass;
+                        if (carryover is < -1e-10 or > .30)
+                            throw new ModelDomainException($"{rpm} RPM: residual total al encendido {carryover:G5}; UV parcial admite 0–0,30.");
+                        RestrictedOxidation.Reaction(state[Old], state[Old + 1], partialReaction);
+                        burnFuel = c.Combustion.BurnFraction * state[Old];
+                        burnSeedHeatPerKg = RestrictedOxidation.FormationRelease(partialReaction);
+                        socResidual = Math.Max(0, carryover);
+                    }
                     burning = burnFuel > 0;
                 }
 
@@ -325,14 +337,14 @@ public sealed partial class TwoStrokeSimulator
             if (streak >= requiredPeriodicCycles)
             {
                 // Compare every species independently against stoichiometric reaction extents.
-                double co = (chemistry[5] - burnFuel * SpeciesThermodynamics.ReactionMassRatio(5)) /
+                double co = (chemistry[5] - burnFuel * ReactionRatio(5)) /
                     SpeciesThermodynamics.MolecularWeight(5);
-                double h2 = (chemistry[6] - burnFuel * SpeciesThermodynamics.ReactionMassRatio(6)) /
+                double h2 = (chemistry[6] - burnFuel * ReactionRatio(6)) /
                     SpeciesThermodynamics.MolecularWeight(6);
                 for (int i = 0; i < N; i++)
                 {
                     double nu = i switch { 1 => .5 * (co + h2), 3 => -co, 4 => -h2, 5 => co, 6 => h2, _ => 0 };
-                    double expected = burnFuel * SpeciesThermodynamics.ReactionMassRatio(i) +
+                    double expected = burnFuel * ReactionRatio(i) +
                         nu * SpeciesThermodynamics.MolecularWeight(i);
                     errors[i] = finalInventory[i] - inventory[i] - state[Outer + i] - expected;
                     physical[i] = finalInventory[i] - inventory[i] - state[Outer + i];
@@ -374,7 +386,13 @@ public sealed partial class TwoStrokeSimulator
                     trap, state[Short], state[ExhaustReturn], state[Delivered] / reference,
                     supplied > 0 ? trap / supplied : null, trap / trapMass, trap / reference,
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
-                { CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly() };
+                {
+                    CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly(),
+                    Oxidation = socResidual is double carryover
+                        ? new(carryover, burnFuel * burnSeedHeatPerKg,
+                            RestrictedOxidation.FormationRelease(chemistry))
+                        : null
+                };
             }
         }
         throw new CycleConvergenceException($"2T a {rpm} RPM: cambio {periodic:E3} tras {maximumCycles} ciclos. Componente dominante: {diagnostic?.Dominant}.");
@@ -445,15 +463,23 @@ public sealed partial class TwoStrokeSimulator
             energy += state[gas.Energy] * v;
             fresh += state[gas.Tag] * v;
         }
+        for (int cell = 0; cell < duct.ExteriorCells; cell++)
+        {
+            double v = duct.ExteriorVolume(cell);
+            var state = tube.Slice(duct.PipeSize + cell * Width, Width);
+            for (int i = 0; i < N; i++) species[i] += state[i] * v;
+            energy += state[gas.Energy] * v;
+            fresh += state[gas.Tag] * v;
+        }
         energy += duct.StoredWallEnergy(tube);
     }
 
     private bool IsDuctWallState(int index) =>
-        index < outletOffset ? index >= IntakeOffset + inlet.GasSize :
-        index < transferOffset ? index >= outletOffset + outlet.GasSize : transferDucts?.IsWallState(index) == true;
+        index < outletOffset ? inlet.IsWallState(index - IntakeOffset) :
+        index < transferOffset ? outlet.IsWallState(index - outletOffset) : transferDucts?.IsWallState(index) == true;
 
-    private int DuctGasField(int index) => index < outletOffset ? (index - IntakeOffset) % Width :
-        index < transferOffset ? (index - outletOffset) % Width : transferDucts!.GasField(index);
+    private int DuctGasField(int index) => index < outletOffset ? inlet.GasField(index - IntakeOffset) :
+        index < transferOffset ? outlet.GasField(index - outletOffset) : transferDucts!.GasField(index);
 
     private (double Error, string Dominant) PeriodicError(ReadOnlySpan<double> before, ReadOnlySpan<double> after)
     {
@@ -516,9 +542,9 @@ public sealed partial class TwoStrokeSimulator
             return index == JetEnergyIndex ? "energía de zona jet" :
                 $"zona jet · {(index - JetOffset < N ? "fresco" : "residual")} · {SpeciesThermodynamics.Name((index - JetOffset) % N)}";
         if (index >= IntakeOffset && index < outletOffset)
-            return DuctComponent("admisión", index - IntakeOffset, inlet.GasSize);
+            return DuctLocation("admisión", index - IntakeOffset, inlet);
         if (index >= outletOffset && index < transferOffset)
-            return DuctComponent("escape", index - outletOffset, outlet.GasSize);
+            return DuctLocation("escape", index - outletOffset, outlet);
         if (transferDucts is not null && index >= transferOffset && index < ReedLiftIndex)
         {
             int local = index - transferOffset;
@@ -532,6 +558,11 @@ public sealed partial class TwoStrokeSimulator
             }
         }
         return $"estado {index}";
+
+        string DuctLocation(string network, int local, TwoStrokeDuct duct) =>
+            local >= duct.PipeSize
+                ? DuctComponent($"{network} · exterior radial", local - duct.PipeSize, duct.ExteriorSize)
+                : DuctComponent(network, local, duct.GasSize);
 
         string DuctComponent(string network, int local, int gasSize)
         {

@@ -19,6 +19,7 @@ public sealed partial class TwoStrokeSimulator
     private readonly GasEquation gas = new(N);
     private readonly TwoStrokeDuct inlet, outlet;
     private readonly double[] freshMixture;
+    private readonly double[]? partialReaction;
     private readonly string[] cdFaceNames;
     internal bool HasRadiatingExhaust { get; }
     private const int CdExposureScopeWidth = 5;
@@ -43,6 +44,7 @@ public sealed partial class TwoStrokeSimulator
     private readonly double dps, clearance, pistonArea, meanSpeed, open, close, soc, duration;
     private readonly double[] events;
     private double burnFuel;
+    private double burnSeedHeatPerKg = SpeciesThermodynamics.LowerHeatingValue;
     private bool burning;
     private readonly bool observeVisuals;
 
@@ -65,6 +67,11 @@ public sealed partial class TwoStrokeSimulator
         duration = c.Combustion.CrankDuration(rpm);
         freshMixture = c.DryMotoring ? TwoStrokeDuct.TailMixture(c)
             : Extended(SpeciesThermodynamics.FreshMixture(c.Combustion.AirFuelRatio));
+        if (c.Combustion.PartialOxidation is { } partial)
+        {
+            freshMixture = RestrictedOxidation.IntakeMixture(c.Combustion.AirFuelRatio, partial);
+            partialReaction = new double[N];
+        }
         inlet = TwoStrokeDuct.Intake(c, gas, freshMixture, profile);
         outlet = exhaustPrimary is null ? TwoStrokeDuct.Exhaust(c, gas, profile) : TwoStrokeDuct.Primary(c, exhaustPrimary, gas);
         outletOffset = IntakeOffset + inlet.Size;
@@ -155,6 +162,7 @@ public sealed partial class TwoStrokeSimulator
         Span<double> values = stackalloc double[Width];
         double volume = SliderCrank.At(c.Geometry, angle).VolumeM3;
         var initialMixture = c.DryMotoring ? freshMixture
+            : partialReaction is not null ? RestrictedOxidation.ReservoirProducts(c.Combustion.AirFuelRatio)
             : Extended(SpeciesThermodynamics.ExhaustMixture(Math.Max(c.Combustion.AirFuelRatio, SpeciesThermodynamics.StoichiometricAfr)));
         gas.Encode(values, initialMixture, c.Tail.PressurePa,
             c.DryMotoring ? c.Tail.TemperatureK : Math.Max(500, c.Tail.TemperatureK), 0, 0);
@@ -173,12 +181,14 @@ public sealed partial class TwoStrokeSimulator
     private double CrankcaseVolume(double cylinderVolume) =>
         c.CrankcaseMinimumM3 + c.Geometry.DisplacementM3 + clearance - cylinderVolume;
 
+    private double ReactionRatio(int species) => partialReaction?[species] ?? SpeciesThermodynamics.ReactionMassRatio(species);
+
     private void CylinderComposition(double angle, ReadOnlySpan<double> y, double volume, Span<double> masses, out double temperature)
     {
         double reacted = burning ? burnFuel * HeatRelease.Fraction((angle - soc) / duration, c.Combustion.WiebeExponent) : 0;
         for (int i = 0; i < N; i++)
         {
-            masses[i] = y[i] + y[Old + i] + reacted * SpeciesThermodynamics.ReactionMassRatio(i);
+            masses[i] = y[i] + y[Old + i] + reacted * ReactionRatio(i);
             if (masses[i] < -1e-13 || !double.IsFinite(masses[i]))
                 throw new NumericalStateException("Masa parcial no física en el cilindro 2T.");
         }
@@ -417,7 +427,7 @@ public sealed partial class TwoStrokeSimulator
         {
             CylinderSpeciesKg = c.Numerics.TraceCalibrationChannels ? SpeciesMasses.From(masses) : null,
             ReedLiftM = c.Reed.DynamicLeaf is null ? 0 : y[ReedLiftIndex],
-            HeatReleaseJPerDegree = observeVisuals ? (burning ? burnFuel * SpeciesThermodynamics.LowerHeatingValue *
+            HeatReleaseJPerDegree = observeVisuals ? (burning ? burnFuel * burnSeedHeatPerKg *
                 HeatRelease.RatePerDegree(angle, soc, duration, c.Combustion.WiebeExponent) : 0) : null,
             ReedEffectiveAreaM2 = observeVisuals ? reedArea : null,
             ExhaustEffectiveAreaM2 = observeVisuals ? exhaustArea : null,

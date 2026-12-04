@@ -25,11 +25,11 @@ internal sealed class DuctCoupling
     internal double StableTime { get; private set; }
     internal long CellEvaluations { get; private set; }
 
-    internal DuctCoupling(FourStrokeConfiguration config, double[] intake, double[] exhaust, int offset)
+    internal DuctCoupling(FourStrokeConfiguration config, double[] intake, double[] exhaust, int offset, double? freshAirFraction = null)
     {
         var path = config.Ducts!;
         gas = new GasEquation(intake.Length);
-        inlet = Create(path.Intake, config.Intake, config.IntakeValve, intake, 1 - intake[0], offset,
+        inlet = Create(path.Intake, config.Intake, config.IntakeValve, intake, freshAirFraction ?? (1 - intake[0]), offset,
             path.Scheme, path.IntakeBoundary, reservoirToPipeIsForward: false, path.IntakeEntranceAreaRatio);
         outlet = Create(path.Exhaust, config.Exhaust, config.ExhaustValve, exhaust, 0, inlet.Offset + inlet.Mesh.Size,
             path.Scheme, path.ExhaustBoundary, reservoirToPipeIsForward: true, path.ExhaustEntranceAreaRatio);
