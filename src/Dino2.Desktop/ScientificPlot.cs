@@ -27,6 +27,8 @@ public class ScientificPlot : FrameworkElement
     private Point? dragStart;
     private Rect dragView;
     private Point? cursor;
+    private double? referenceX;
+    private Point? referencePoint;
     private (PlotLine Line, Point Sample)[] readout = [];
     private Geometry?[] paths = [];
     private Rect pathArea, pathView;
@@ -39,6 +41,14 @@ public class ScientificPlot : FrameworkElement
     }
     public string XLabel { get; set; } = "RPM";
     internal Rect View => view;
+    internal event Action<double>? ReferenceRequested;
+
+    internal void SetReference(double? x, Point? point = null)
+    {
+        if (referenceX == x && referencePoint == point) return;
+        (referenceX, referencePoint) = (x, point);
+        InvalidateVisual();
+    }
 
     public ScientificPlot()
     {
@@ -49,8 +59,10 @@ public class ScientificPlot : FrameworkElement
         reset.Click += (_, _) => ResetView();
         var save = new MenuItem { Header = "Guardar gráfico PNG…" };
         save.Click += (_, _) => SaveImage();
-        ContextMenu = new ContextMenu { Items = { reset, save } };
-        ContextMenu.Opened += (_, _) => reset.IsEnabled = save.IsEnabled = !full.IsEmpty;
+        var csv = new MenuItem { Header = "Guardar datos del gráfico CSV…" };
+        csv.Click += (_, _) => SaveImage(csv: true);
+        ContextMenu = new ContextMenu { Items = { reset, save, csv } };
+        ContextMenu.Opened += (_, _) => reset.IsEnabled = save.IsEnabled = csv.IsEnabled = !full.IsEmpty;
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new PlotPeer(this);
@@ -177,6 +189,12 @@ public class ScientificPlot : FrameworkElement
     {
         if (full.IsEmpty || !Area.Contains(e.GetPosition(this))) return;
         Focus();
+        if (ReferenceRequested is { } setAngle && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            setAngle(view.X + (e.GetPosition(this).X - Area.Left) / Area.Width * view.Width);
+            e.Handled = true;
+            return;
+        }
         if (e.ClickCount == 2) { ResetView(); e.Handled = true; return; }
         if (view == full || !CaptureMouse()) return;
         dragStart = e.GetPosition(this);
@@ -311,6 +329,13 @@ public class ScientificPlot : FrameworkElement
             foreach (var (line, sample) in readout)
                 dc.DrawEllipse(Brushes.White, MakePen(line.Color, 2), Map(sample), 4, 4);
         }
+        if (referenceX is double xReference && xReference >= view.Left && xReference <= view.Right)
+        {
+            double pixel = Map(new Point(xReference, 0)).X;
+            dc.DrawLine(MakePen(Brushes.SteelBlue, 1.4, true), new(pixel, area.Top), new(pixel, area.Bottom));
+        }
+        if (referencePoint is Point mark && view.Contains(mark))
+            dc.DrawEllipse(Brushes.White, MakePen(Brushes.SteelBlue, 2), Map(mark), 4, 4);
         dc.Pop();
         if (cursor is Point at && readout.Length > 0) DrawReadout(dc, at, area);
         DrawLegend(dc, area.Bottom + 32);
@@ -406,15 +431,31 @@ public class ScientificPlot : FrameworkElement
         return brush;
     }
 
-    private void SaveImage()
+    private void SaveImage(bool csv = false)
     {
         if (full.IsEmpty || ActualWidth <= 0 || ActualHeight <= 0) return;
         var owner = Window.GetWindow(this);
-        var dialog = new SaveFileDialog { Filter = "Imagen PNG (*.png)|*.png", FileName = "grafico-dino2.png" };
+        var dialog = csv
+            ? new SaveFileDialog { Filter = "Datos CSV (*.csv)|*.csv", FileName = "grafico-dino2.csv" }
+            : new SaveFileDialog { Filter = "Imagen PNG (*.png)|*.png", FileName = "grafico-dino2.png" };
         if (dialog.ShowDialog(owner) != true) return;
-        try { ExportPng(dialog.FileName); }
+        try
+        {
+            if (csv) ExportCsv(dialog.FileName);
+            else ExportPng(dialog.FileName);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { MessageBox.Show(owner, ex.Message, "No se pudo guardar el gráfico", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    internal void ExportCsv(string path)
+    {
+        static string Quote(string text) => "\"" + text.Replace("\"", "\"\"") + "\"";
+        using var writer = new StreamWriter(path, false, new System.Text.UTF8Encoding(true));
+        writer.WriteLine($"serie,{Quote(XLabel)},{Quote(Caption)}");
+        foreach (var line in lines)
+            foreach (var point in line.Points.Where(Finite))
+                writer.WriteLine(FormattableString.Invariant($"{Quote(line.Name)},{point.X:R},{point.Y:R}"));
     }
 
     internal void ExportPng(string path)

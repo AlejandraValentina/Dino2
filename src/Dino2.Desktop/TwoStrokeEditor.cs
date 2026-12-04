@@ -11,6 +11,8 @@ public partial class TwoStrokeWindow
     internal sealed record Field(string Group, string Label, Func<TwoStrokeConfiguration, double> Read,
         Func<TwoStrokeConfiguration, double, TwoStrokeConfiguration> Set);
 
+    private readonly Dictionary<string, TechnicalReference> parameterReferences = [];
+
     private void BuildEditor()
     {
         var tabs = new Dictionary<string, StackPanel>();
@@ -62,17 +64,56 @@ public partial class TwoStrokeWindow
         Group("Resolución numérica").Children.Add(scheme);
         scheme.SelectionChanged += (_, _) => Edited();
 
-        var views = tabs.ToDictionary(item => item.Key, item => new ScrollViewer
+        var controls = inputs.ToDictionary(item => item.Key.Label, item => (Control)item.Value);
+        foreach (var (label, field) in reedLeafInputs) controls.Add(label, field);
+        const string modal = "Lámina modal";
+        const string schemeKey = "Esquema de conductos";
+        controls.Add(modal, dynamicReed);
+        controls.Add(schemeKey, scheme);
+        AutomationProperties.SetName(dynamicReed, modal);
+        var groups = inputs.Keys.ToDictionary(field => field.Label, field => field.Group);
+        foreach (var label in reedLeafInputs.Keys.Append(modal)) groups.Add(label, "Cárter, láminas y admisión");
+        groups.Add(schemeKey, "Resolución numérica");
+        void Focus(string key)
         {
-            Content = item.Value, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            ParametersGroup.SelectedItem = groups[key];
+            ParametersContent.UpdateLayout();
+            ParameterReference.Focus(controls[key]);
+        }
+        var views = tabs.ToDictionary(item => item.Key, item =>
+        {
+            var (id, header) = TwoStrokeReferenceFigures.Sections[item.Key];
+            var view = new TechnicalReference(id, header, key => controls[key], Focus);
+            parameterReferences.Add(item.Key, view);
+            return new ScrollViewer
+            {
+                Content = FourStrokeWindow.LayoutReference(item.Value, view, visualFirst: true),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
         });
         ParametersGroup.ItemsSource = views.Keys;
         ParametersGroup.SelectionChanged += (_, _) =>
         {
             if (ParametersGroup.SelectedItem is string name)
+            {
                 ParametersContent.Content = views[name];
+                RefreshParameterReference();
+            }
         };
         ParametersGroup.SelectedIndex = 0;
+    }
+
+    private void RefreshParameterReference(TwoStrokeConfiguration? configuration = null, bool alreadyValidated = false)
+    {
+        if (ParametersGroup.SelectedItem is not string group || !parameterReferences.TryGetValue(group, out var view)) return;
+        string? error = null;
+        if (!alreadyValidated)
+        {
+            try { configuration = CurrentConfiguration(); }
+            catch (ArgumentException ex) { error = ex.Message; }
+        }
+        TwoStrokeReferenceFigures.Draw(group, view, configuration, error);
     }
 
     internal static IReadOnlyList<Field> DefineFields()

@@ -18,15 +18,15 @@ internal sealed class TechnicalReference : Expander
     internal static readonly Brush Heat = BrushesFor("#A66026");
     internal static readonly Brush Air = BrushesFor("#EEF5F8");
 
-    private readonly IReadOnlyDictionary<string, TextBox> fields;
+    private readonly Func<string, Control> findField;
     private readonly Action<string> focusField;
     private readonly StackPanel body = new();
     private readonly Style targetStyle;
     private readonly Dictionary<Brush, Style> artworkStyles = [];
 
-    internal TechnicalReference(string id, string header, IReadOnlyDictionary<string, TextBox> fields, Action<string> focusField)
+    internal TechnicalReference(string id, string header, Func<string, Control> findField, Action<string> focusField)
     {
-        this.fields = fields;
+        this.findField = findField;
         this.focusField = focusField;
         Name = id + "Reference";
         AutomationProperties.SetAutomationId(this, Name);
@@ -43,6 +43,8 @@ internal sealed class TechnicalReference : Expander
     }
 
     internal void Clear() => body.Children.Clear();
+    internal void Append(UIElement element) => body.Children.Add(element);
+    internal Control Field(string key) => findField(key);
 
     internal void Caption(string text) => AddText(text, 12, FontWeights.SemiBold);
     internal void Note(string text) => AddText(text, 11, FontWeights.Normal);
@@ -77,7 +79,7 @@ internal sealed class TechnicalReference : Expander
 
     internal Button Target(string key, string caption, params Shape[] artwork)
     {
-        var field = fields[key];
+        var field = findField(key);
         var target = new Button { Content = caption, Style = targetStyle, ToolTip = AutomationProperties.GetName(field) };
         AutomationProperties.SetName(target, AutomationProperties.GetName(field));
         AutomationProperties.SetAutomationId(target, Name + "_" + key);

@@ -1,0 +1,39 @@
+<UserControl x:Class="Dino2.Desktop.CycleExplorer"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="clr-namespace:Dino2.Desktop">
+ <DockPanel Margin="8">
+  <StackPanel DockPanel.Dock="Top">
+   <WrapPanel Margin="0,0,0,3">
+    <Button x:Name="Playback" Content="Reproducir" Click="PlaybackClick"/>
+    <ComboBox x:Name="Speed" Width="80" Margin="4,0,8,0" AutomationProperties.Name="Velocidad de reproducción"
+              ToolTip="A 1×, un ciclo dura cuatro segundos de visualización."/>
+    <TextBlock Text="RPM" VerticalAlignment="Center" Margin="4,0"/>
+    <ComboBox x:Name="Rpm" Width="86" IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}"
+              AutomationProperties.Name="RPM del ciclo animado"/>
+    <TextBlock x:Name="AngleLabel" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
+   </WrapPanel>
+   <Slider x:Name="AngleControl" Minimum="0" Maximum="720" SmallChange="1" LargeChange="15"
+           ValueChanged="AngleChanged" AutomationProperties.Name="Ángulo del cigüeñal" Margin="0,0,0,5"/>
+   <TextBlock x:Name="SourceLabel" TextWrapping="Wrap" Margin="0,0,0,6"/>
+  </StackPanel>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel>
+    <local:CycleDrawing x:Name="Drawing" Height="258" AutomationProperties.Name="Cinemática y distribución angular"/>
+    <TextBlock x:Name="Readings" TextWrapping="Wrap" Margin="7,4,7,5" MinHeight="26"/>
+    <TextBlock x:Name="TrappedReading" TextWrapping="Wrap" Margin="7,0,7,5"/>
+    <TextBlock x:Name="TimingReading" TextWrapping="Wrap" Margin="7,0,7,5"/>
+    <WrapPanel>
+     <Button x:Name="PressureMetric" Content="Presión" Tag="Pressure" Click="MetricClick"/>
+     <Button x:Name="TemperatureMetric" Content="Temperatura" Tag="Temperature" Click="MetricClick"/>
+     <Button x:Name="FlowMetric" Content="Caudal" Tag="Flow" Click="MetricClick"/>
+     <Button x:Name="MassMetric" Content="Masa" Tag="Mass" Click="MetricClick"/>
+     <Button x:Name="HeatMetric" Content="Calor" Tag="Heat" Click="MetricClick"/>
+     <Button x:Name="AreaMetric" Content="Área" Tag="Area" Click="MetricClick"/>
+    </WrapPanel>
+    <TextBlock x:Name="MetricNote" TextWrapping="Wrap" Margin="4,2,4,2"/>
+    <local:ScientificPlot x:Name="Plot" Height="210" XLabel="Ángulo [°]"/>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
+</UserControl>

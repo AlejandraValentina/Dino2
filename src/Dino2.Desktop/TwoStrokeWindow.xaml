@@ -70,7 +70,7 @@
       </Grid>
     </Border>
     <Grid Margin="10,8,10,10">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="266" MinWidth="230"/><ColumnDefinition Width="8"/><ColumnDefinition MinWidth="380"/></Grid.ColumnDefinitions>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="298" MinWidth="230"/><ColumnDefinition Width="8"/><ColumnDefinition MinWidth="380"/></Grid.ColumnDefinitions>
       <GridSplitter Grid.Column="1" ToolTip="Arrastrar para redimensionar"/>
       <DockPanel x:Name="Editor" Background="White">
         <TextBlock x:Name="GeometrySummary" DockPanel.Dock="Bottom" Margin="10" TextWrapping="Wrap"/>
@@ -88,7 +88,12 @@
           </DockPanel>
         </TabItem>
         <TabItem Header="Resultados">
-          <DataGrid x:Name="ResultGrid" CanUserAddRows="False" IsReadOnly="True" AutoGenerateColumns="True" AutomationProperties.Name="Resultados por RPM 2T"/>
+          <DockPanel>
+            <Expander x:Name="ResultProvenance" DockPanel.Dock="Top" Header="Procedencia y resolución" Visibility="Collapsed" Margin="8,5">
+              <TextBlock x:Name="ResultSource" TextWrapping="Wrap" Margin="4,4,4,8"/>
+            </Expander>
+            <DataGrid x:Name="ResultGrid" CanUserAddRows="False" IsReadOnly="True" AutoGenerateColumns="True" AutomationProperties.Name="Resultados por RPM 2T"/>
+          </DockPanel>
         </TabItem>
         <TabItem x:Name="TwoStrokeABTab" Header="A / B">
           <DockPanel Margin="8">
@@ -109,16 +114,19 @@
               <Button x:Name="ExportCycleButton" Content="Exportar ciclo CSV…" Click="ExportTrace_Click"/>
             </WrapPanel>
             <TextBlock x:Name="TraceInfo" DockPanel.Dock="Top" TextWrapping="Wrap"/>
-            <ScrollViewer VerticalScrollBarVisibility="Auto"><Grid MinHeight="570"><Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto"><Grid MinHeight="720"><Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
               <local:ScientificPlot x:Name="PressurePlot" Caption="Presión de volúmenes [bar abs]" XLabel="Ángulo desde PMS [°]"/>
               <local:ScientificPlot x:Name="PortsPlot" Grid.Row="1" Caption="Presión junto a láminas y escape [bar abs]" XLabel="Ángulo desde PMS [°]"/>
               <local:ScientificPlot x:Name="TemperaturePlot" Grid.Row="2" Caption="Temperatura [K]" XLabel="Ángulo desde PMS [°]"/>
               <local:ScientificPlot x:Name="FlowPlot" Grid.Row="3" Caption="Caudal másico [g/s]" XLabel="Ángulo desde PMS [°]"/>
+              <local:ScientificPlot x:Name="PvPlot" Grid.Row="4" Caption="Presión absoluta [bar]" XLabel="Volumen [cm³]"/>
             </Grid></ScrollViewer>
           </DockPanel>
         </TabItem>
         <TabItem x:Name="TwoStrokeStudyTab" Header="Estudios 2T"><ContentControl x:Name="StudyHost"/></TabItem>
         <TabItem x:Name="MapTab" Header="Mapas Cd"><local:DischargeMapView x:Name="MapViewer" Loaded="MapViewer_Loaded"/></TabItem>
+        <TabItem x:Name="CycleMotionTab" Header="Motor en ciclo"><local:CycleExplorer x:Name="CycleMotion"/></TabItem>
+        <TabItem x:Name="DuctPressureTab" Header="Ondas 1D"><local:DuctPressureView x:Name="DuctPressure"/></TabItem>
       </TabControl>
     </Grid>
   </DockPanel>

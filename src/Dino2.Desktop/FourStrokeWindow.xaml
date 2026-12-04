@@ -160,6 +160,8 @@
           <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="Diagnostics" Margin="16" TextWrapping="Wrap" Text="Se mostrarán balances, convergencia, tiempos y limitaciones del cálculo."/></ScrollViewer>
         </TabItem>
         <TabItem x:Name="MapTab" Header="Mapas Cd"><local:DischargeMapView x:Name="MapViewer" Loaded="MapViewer_Loaded"/></TabItem>
+        <TabItem x:Name="CycleMotionTab" Header="Motor en ciclo"><local:CycleExplorer x:Name="CycleMotion"/></TabItem>
+        <TabItem x:Name="DuctPressureTab" Header="Ondas 1D"><local:DuctPressureView x:Name="DuctPressure"/></TabItem>
       </TabControl>
     </Grid>
   </DockPanel>

@@ -152,6 +152,17 @@ public partial class FourStrokeWindow : EngineDocument
         PortChart.Caption = "Presión junto a la válvula [bar]"; PortChart.XLabel = "Ángulo [°]";
         FlowChart.Caption = "Caudal hacia el cilindro [g/s]"; FlowChart.XLabel = "Ángulo [°]";
         PvChart.Caption = "Presión absoluta [bar]"; PvChart.XLabel = "Volumen [cm³]";
+        CycleMotion.BindRpm(TraceRpm);
+        DuctPressure.BindRpm(TraceRpm);
+        DuctPressure.AngleRequested += CycleMotion.Seek;
+        var angularPlots = new[] { PressureChart, TemperatureChart, PortChart, FlowChart };
+        foreach (var plot in angularPlots) plot.ReferenceRequested += CycleMotion.Seek;
+        CycleMotion.InspectionChanged += (angle, sample) =>
+        {
+            foreach (var plot in angularPlots) plot.SetReference(angle);
+            PvChart.SetReference(null, sample is null ? null : new Point(sample.Volume * 1e6, sample.Pressure / 1e5));
+            DuctPressure.Seek(angle);
+        };
         RefreshReferenceButton();
         DesktopLayout.FormatGrid(ResultGrid);
         DesktopLayout.FormatGrid(ComparisonGrid);
@@ -189,7 +200,7 @@ public partial class FourStrokeWindow : EngineDocument
                 scroll.Content = LayoutReference(panel, geometryReference, visualFirst: false);
             else if (FourStrokeReferenceFigures.Sections.TryGetValue(group.Key, out var section))
             {
-                var reference = new TechnicalReference(section.Id, section.Header, fields, FocusReferenceField);
+                var reference = new TechnicalReference(section.Id, section.Header, key => fields[key], FocusReferenceField);
                 technicalReferences.Add(group.Key, (tab, reference));
                 if (group.Key == FourStrokeReferenceFigures.ScaledCombustionGroup)
                 {
@@ -220,7 +231,7 @@ public partial class FourStrokeWindow : EngineDocument
         Closing += (_, e) => e.Cancel = !CanCloseDocument();
     }
 
-    private static Grid LayoutReference(StackPanel editors, FrameworkElement reference, bool visualFirst)
+    internal static Grid LayoutReference(StackPanel editors, FrameworkElement reference, bool visualFirst)
     {
         double referenceWidth = visualFirst ? 260 : 230;
         const double columnGap = 12;
@@ -407,7 +418,7 @@ public partial class FourStrokeWindow : EngineDocument
             var progress = new Progress<string>(message => { if (busy && !token.IsCancellationRequested) Status.Text = message; });
             if (original is not null && OriginalResult is null)
                 OriginalResult = await Task.Run(() => EngineSimulation.Run(original, token, progress), token);
-            CurrentResult = await Task.Run(() => EngineSimulation.Run(config, token, progress), token);
+            CurrentResult = await Task.Run(() => EngineSimulation.Run(config, token, progress, observeDuctPressure: true), token);
             RenderResults();
             Status.Text = $"{CurrentResult.Points.Count}/{config.Speeds.Values().Count()} RPM · {CurrentResult.ElapsedMilliseconds:F0} ms · {CurrentResult.Model}. Ver diagnósticos.";
             if (config.Ducts is { } path)
@@ -633,11 +644,15 @@ public partial class FourStrokeWindow : EngineDocument
                     traceSpeeds.Contains(3000) ? 3000 : traceSpeeds[0];
         }
         if (r?.Points.Count > 0) RenderTrace();
-        else { PressureChart.SetLines([]); PvChart.SetLines([]); TemperatureChart.SetLines([]); CycleDiagnostics.Text = ""; }
-        if (r?.Configuration.Ducts is null)
+        else
+        {
+            PressureChart.SetLines([]); PvChart.SetLines([]); TemperatureChart.SetLines([]); CycleDiagnostics.Text = "";
+            RenderMotion();
+        }
+        if (r?.Points.Count is not > 0)
         {
             PortChart.SetLines([]); FlowChart.SetLines([]);
-            PortCaption.Text = "Seleccione un modelo 1D y simule para ver la presión de los conductos.";
+            PortCaption.Text = "Simulá para consultar caudales. La presión interna de los conductos requiere un modelo 1D.";
         }
         Diagnostics.Text = BuildDiagnostics(r);
         if (r is not null)
@@ -672,35 +687,62 @@ public partial class FourStrokeWindow : EngineDocument
 
     private void RenderTrace()
     {
-        if (CurrentResult is null || TraceRpm.SelectedItem is not int rpm) return;
-        var p = CurrentResult.Points.Single(p => p.Rpm == rpm);
-        PressureChart.SetLines([new("Presión [bar]", p.Trace.Select(s => new Point(s.AngleDeg, s.PressurePa / 1e5)).ToArray(), Brushes.SteelBlue)]);
-        PvChart.SetLines([new("p-V", p.Trace.Select(s => new Point(s.VolumeM3 * 1e6, s.PressurePa / 1e5)).ToArray(), Brushes.DarkOrange)]);
-        TemperatureChart.SetLines([new("Cilindro", p.Trace.Select(s => new Point(s.AngleDeg, s.TemperatureK)).ToArray(), Brushes.SteelBlue)]);
-        if (p.GasDynamics is not null)
+        if (CurrentResult is null || TraceRpm.SelectedItem is not int rpm ||
+            CurrentResult.Points.FirstOrDefault(point => point.Rpm == rpm) is not { } p) return;
+        var originalPoint = OriginalResult?.Model == CurrentResult.Model ? OriginalResult?.Points.FirstOrDefault(q => q.Rpm == rpm) : null;
+        PlotLine[] CompareTrace(Func<CycleSample, Point> point, Brush brush)
         {
-            var pressures = new List<PlotLine>();
-            var flows = new List<PlotLine>();
-            void Add(FourStrokePoint point, string label, bool original)
+            var line = new PlotLine("Actual", p.Trace.Select(point).ToArray(), brush);
+            return originalPoint is { } a ? [new("A", a.Trace.Select(point).ToArray(), brush, Dashed: true), line] : [line];
+        }
+        PressureChart.SetLines(CompareTrace(s => new Point(s.AngleDeg, s.PressurePa / 1e5), Brushes.SteelBlue));
+        PvChart.SetLines(CompareTrace(s => new Point(s.VolumeM3 * 1e6, s.PressurePa / 1e5), Brushes.DarkOrange));
+        TemperatureChart.SetLines(CompareTrace(s => new Point(s.AngleDeg, s.TemperatureK), Brushes.SteelBlue));
+        var pressures = new List<PlotLine>();
+        var flows = new List<PlotLine>();
+        void Add(FourStrokePoint point, string label, bool original)
+        {
+            if (point.GasDynamics is not null)
             {
                 pressures.Add(new(label + " admisión", point.Trace.Select(s => new Point(s.AngleDeg, s.IntakePortPressurePa / 1e5)).ToArray(), Brushes.SteelBlue, original));
                 pressures.Add(new(label + " escape", point.Trace.Select(s => new Point(s.AngleDeg, s.ExhaustPortPressurePa / 1e5)).ToArray(), Brushes.DarkOrange, original));
-                flows.Add(new(label + " admisión", point.Trace.Select(s => new Point(s.AngleDeg, s.IntakeFlowKgPerS * 1000)).ToArray(), Brushes.SteelBlue, original));
-                flows.Add(new(label + " escape", point.Trace.Select(s => new Point(s.AngleDeg, s.ExhaustFlowKgPerS * 1000)).ToArray(), Brushes.DarkOrange, original));
             }
-            if (OriginalResult?.Points.FirstOrDefault(q => q.Rpm == rpm && q.GasDynamics is not null) is { } a)
-                Add(a, "A", true);
-            Add(p, "Actual", false);
-            PortChart.SetLines(pressures);
-            FlowChart.SetLines(flows);
-            PortCaption.Text = $"{rpm} RPM · Admisión en azul, escape en naranja, A en trazo discontinuo. Caudal negativo hacia el conducto.";
+            flows.Add(new(label + " admisión", point.Trace.Select(s => new Point(s.AngleDeg, s.IntakeFlowKgPerS * 1000)).ToArray(), Brushes.SteelBlue, original));
+            flows.Add(new(label + " escape", point.Trace.Select(s => new Point(s.AngleDeg, s.ExhaustFlowKgPerS * 1000)).ToArray(), Brushes.DarkOrange, original));
         }
+        if (originalPoint is { } a) Add(a, "A", true);
+        Add(p, "Actual", false);
+        PortChart.SetLines(pressures);
+        FlowChart.SetLines(flows);
+        PortCaption.Text = $"{rpm} RPM · Admisión en azul, escape en naranja, A en trazo discontinuo. Caudal negativo hacia el conducto.";
         CycleDiagnostics.Text = FormattableString.Invariant($"{p.Cycles} ciclos · residual masa {p.MassResidualKg:E2} kg · residual energía {p.EnergyResidualJ:E2} J · periodicidad {p.PeriodicError:E2}. Último ciclo periódico.");
         if (p.Chemistry is not null)
         {
             var species = p.Trace[^1].Composition;
             CycleDiagnostics.Text += FormattableString.CurrentCulture(
                 $" Cierre del ciclo [mg] · combustible {species.FuelKg * 1e6:G4} · O₂ {species.OxygenKg * 1e6:G4} · N₂ {species.NitrogenKg * 1e6:G4} · CO₂ {species.CarbonDioxideKg * 1e6:G4} · H₂O {species.WaterKg * 1e6:G4} · CO {species.CarbonMonoxideKg * 1e6:G4} · H₂ {species.HydrogenKg * 1e6:G4}.");
+        }
+        RenderMotion(p);
+    }
+
+    private void RenderMotion(FourStrokePoint? point = null)
+    {
+        try
+        {
+            var config = CurrentResult?.Configuration ?? ReadConfiguration(false);
+            config.Validate(false);
+            var a = point is not null && OriginalResult?.Model == CurrentResult?.Model
+                ? OriginalResult?.Points.FirstOrDefault(p => p.Rpm == point.Rpm) : null;
+            CycleMotion.Show(CyclePresentation.Build(config, point), 720,
+                a is null ? null : CyclePresentation.Build(OriginalResult!.Configuration, a));
+            DuctPressure.Show(point?.DuctPressure, 720, config.Ducts is null
+                ? "Los campos internos de presión se calculan con un modelo de conductos 1D."
+                : "Simulá este proyecto para registrar el campo de presión del último ciclo.");
+        }
+        catch (ArgumentException)
+        {
+            CycleMotion.Show(null, 720);
+            DuctPressure.Show(null, 720, "Corregí los parámetros para calcular el campo de presión.");
         }
     }
 

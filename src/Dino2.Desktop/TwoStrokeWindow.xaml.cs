@@ -42,6 +42,17 @@ public partial class TwoStrokeWindow : EngineDocument
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, CancelButton);
         DesktopLayout.FormatGrid(ResultGrid);
         DesktopLayout.FormatGrid(ComparisonGrid);
+        CycleMotion.BindRpm(TraceRpm);
+        DuctPressure.BindRpm(TraceRpm);
+        DuctPressure.AngleRequested += CycleMotion.Seek;
+        var angularPlots = new[] { PressurePlot, PortsPlot, TemperaturePlot, FlowPlot };
+        foreach (var plot in angularPlots) plot.ReferenceRequested += CycleMotion.Seek;
+        CycleMotion.InspectionChanged += (angle, sample) =>
+        {
+            foreach (var plot in angularPlots) plot.SetReference(angle);
+            PvPlot.SetReference(null, sample is null ? null : new Point(sample.Volume * 1e6, sample.Pressure / 1e5));
+            DuctPressure.Seek(angle);
+        };
         BuildEditor();
         Populate(template);
         studies = new(this);
@@ -412,7 +423,7 @@ public partial class TwoStrokeWindow : EngineDocument
                 var saved = original;
                 if (curve is not null && !TwoStrokeFiles.IsScientificallyCurrent(curve) && !historicalResults.Contains(curve))
                     historicalResults.Add(curve);
-                var result = await Task.Run(() => TwoStrokeSimulator.Sweep(config, progress: progress, cancellation: token));
+                var result = await Task.Run(() => TwoStrokeSimulator.Sweep(config, progress: progress, cancellation: token, observeDuctPressure: true));
                 if (saved == config) baseline = result;
                 curve = result;
                 template = config;
@@ -530,7 +541,7 @@ public partial class TwoStrokeWindow : EngineDocument
         comparisonEvidence = project.Resolution;
         RenderResolution();
         dirty = false;
-        ShowStatus("Proyecto 2T recuperado." + (curve is null ? "" : " " + Dino2.Core.ResultProvenance.Describe(curve.Provenance)));
+        ShowStatus("Proyecto 2T recuperado.");
         if (project.Current.Numerics.BoundaryNotice() is { } notice) Status.Text += " " + notice;
         if ((curve is not null && !CurrentRevision(curve)) || (baseline is not null && !CurrentRevision(baseline)))
             Status.Text += " Resultado de otra revisión. Recalculá antes de interpretarlo.";
@@ -585,6 +596,9 @@ public partial class TwoStrokeWindow : EngineDocument
         RemoveOriginalButton.IsEnabled = original is not null;
         RenderCurves(PowerPlot, TorquePlot, baseline, curve);
         ResultGrid.ItemsSource = curve?.Runs.Select(r => Describe(r)).ToArray();
+        ResultProvenance.Visibility = curve is null ? Visibility.Collapsed : Visibility.Visible;
+        ResultSource.Text = curve is null ? "" : "Periodicidad y resolución espacial son comprobaciones distintas. Curva absoluta sin contraste de malla.\n" +
+            Dino2.Core.ResultProvenance.Describe(curve.Provenance);
         bool historical = baseline is not null && curve is not null && !TwoStrokeFiles.CanCompare(baseline, curve);
         var pairs = Points(historical ? null : baseline).Join(Points(curve), a => a.Rpm, b => b.Rpm, (a, b) => new
         {
@@ -605,13 +619,12 @@ public partial class TwoStrokeWindow : EngineDocument
         catch (ArgumentException)
         {
             GeometrySummary.Text = "Revisá los campos del motor para actualizar la geometría.";
+            RefreshParameterReference(null, alreadyValidated: true);
             RenderTrace();
             return;
         }
-        GeometrySummary.Text = FormattableString.CurrentCulture($"{cfg.Geometry.DisplacementM3 * 1e6:F1} cm³ · Compresión geométrica {cfg.Geometry.CompressionRatio:G4} · Atrapada {cfg.TrappedCompressionRatio:F2} · Primaria {cfg.PrimaryCompressionRatio:F2}\nEscape abre {cfg.Exhaust.Opening(cfg.Geometry):F1}° · Transfers {cfg.Transfer.Opening(cfg.Geometry):F1}° después de PMS.");
-        if (curve is not null)
-            GeometrySummary.Text += "\nPeriodicidad y resolución espacial son comprobaciones distintas. Curva absoluta sin contraste de malla.\n" +
-                Dino2.Core.ResultProvenance.Describe(curve.Provenance);
+        GeometrySummary.Text = FormattableString.CurrentCulture($"{cfg.Geometry.DisplacementM3 * 1e6:F1} cm³ · Compresión atrapada {cfg.TrappedCompressionRatio:F2} · Primaria {cfg.PrimaryCompressionRatio:F2}");
+        RefreshParameterReference(cfg, alreadyValidated: true);
         RenderTrace();
     }
 
@@ -685,14 +698,29 @@ public partial class TwoStrokeWindow : EngineDocument
     private void RenderTrace()
     {
         var p = TracePoint();
+        try
+        {
+            var config = curve?.Configuration ?? CurrentConfiguration();
+            var a = p is not null && TwoStrokeFiles.CanCompare(baseline, curve)
+                ? Points(baseline).FirstOrDefault(point => point.Rpm == p.Rpm) : null;
+            CycleMotion.Show(CyclePresentation.Build(config, p, curve is not null && !CurrentRevision(curve)), 360,
+                a is null ? null : CyclePresentation.Build(baseline!.Configuration, a, false));
+            DuctPressure.Show(p?.DuctPressure, 360, "Simulá este proyecto para registrar el campo de presión del último ciclo. Las trazas históricas guardan señales de puerto.");
+        }
+        catch (ArgumentException)
+        {
+            CycleMotion.Show(null, 360);
+            DuctPressure.Show(null, 360, "Corregí los parámetros para calcular el campo de presión.");
+        }
         if (p is null)
         {
-            foreach (var plot in new[] { PressurePlot, PortsPlot, TemperaturePlot, FlowPlot }) plot.SetLines([]);
+            foreach (var plot in new[] { PressurePlot, PortsPlot, TemperaturePlot, FlowPlot, PvPlot }) plot.SetLines([]);
             TraceInfo.Text = "Simulá la configuración actual para inspeccionar el ciclo periódico.";
             return;
         }
         PlotLine Trace(string name, Brush brush, Func<TwoStrokeSample, double> y) =>
-            new(name, p.Trace.Select(s => new Point(s.AngleDeg, y(s))).ToArray(), brush);
+            new(name, p.Trace.Select(s => new Point(CyclePresentation.Wrap(s.AngleDeg, 360), y(s)))
+                .OrderBy(s => s.X).DistinctBy(s => s.X).ToArray(), brush);
         PressurePlot.SetLines([Trace("Cilindro", Blue, s => s.CylinderPressurePa / 1e5),
             Trace("Cárter", Orange, s => s.CrankcasePressurePa / 1e5)]);
         PortsPlot.SetLines([Trace("Admisión en láminas", Blue, s => s.IntakeValvePressurePa / 1e5),
@@ -700,6 +728,7 @@ public partial class TwoStrokeWindow : EngineDocument
         TemperaturePlot.SetLines([Trace("Cilindro", Blue, s => s.CylinderTemperatureK), Trace("Cárter", Orange, s => s.CrankcaseTemperatureK)]);
         FlowPlot.SetLines([Trace("Láminas", Blue, s => s.ReedKgPerS * 1000), Trace("Transfer hacia cilindro", Orange, s => s.TransferKgPerS * 1000),
             Trace("Escape saliente", Green, s => s.ExhaustOutKgPerS * 1000)]);
+        PvPlot.SetLines([new("Cilindro", p.Trace.Select(s => new Point(s.CylinderVolumeM3 * 1e6, s.CylinderPressurePa / 1e5)).ToArray(), Blue)]);
         var r = p.ResidualCompositionKg;
         TraceInfo.Text = $"Residuales al cierre [mg] · i-C₈H₁₈ {F(r.FuelKg * 1e6)} · O₂ {F(r.OxygenKg * 1e6)} · N₂ {F(r.NitrogenKg * 1e6)} · CO₂ {F(r.CarbonDioxideKg * 1e6)} · H₂O {F(r.WaterKg * 1e6)} · CO {F(r.CarbonMonoxideKg * 1e6)} · H₂ {F(r.HydrogenKg * 1e6)}";
     }

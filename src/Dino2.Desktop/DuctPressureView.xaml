@@ -1,0 +1,26 @@
+<UserControl x:Class="Dino2.Desktop.DuctPressureView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="clr-namespace:Dino2.Desktop">
+ <DockPanel Margin="8">
+  <StackPanel DockPanel.Dock="Top">
+   <WrapPanel>
+    <TextBlock Text="RPM" VerticalAlignment="Center" Margin="0,0,6,0"/>
+    <ComboBox x:Name="Rpm" Width="86" AutomationProperties.Name="RPM para mapa 1D"/>
+    <ComboBox x:Name="Side" Width="105" Margin="6,0" AutomationProperties.Name="Conducto" SelectionChanged="SideChanged">
+     <ComboBoxItem Content="Escape"/>
+     <ComboBoxItem Content="Admisión"/>
+    </ComboBox>
+    <Button x:Name="ExportCsvButton" Content="CSV del campo" Click="CsvClick"/>
+    <Button x:Name="ExportPngButton" Content="PNG del mapa" Click="PngClick"/>
+   </WrapPanel>
+   <TextBlock x:Name="Notice" TextWrapping="Wrap" Margin="0,5,0,6"/>
+  </StackPanel>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel>
+    <local:DuctPressureMap x:Name="Map" Height="310" AutomationProperties.Name="Mapa presión posición ángulo"/>
+    <local:ScientificPlot x:Name="Profile" Height="182" XLabel="Posición [m]"/>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
+</UserControl>
