@@ -1,0 +1,20 @@
+source,case,coordinate,metric,observed,model,difference,digitization_uncertainty,unit,scope
+EP2,Darmstadt motored wall-guided,800,diametro,86,,,,mm,geometría nominal publicada
+EP2,Darmstadt motored wall-guided,800,carrera,86,,,,mm,geometría nominal publicada
+EP2,Darmstadt motored wall-guided,800,cilindrada,499.6,499.55721421792737,-0.04278578207265,,cm³,modelo geométrico πD²S/4 con dimensiones nominales
+EP2,Darmstadt motored,800,régimen,800,,,,rpm,±7 rpm según tabla experimental
+EP2,Darmstadt motored,800,p_adm_abs,0.95,,,,bar,±0.002 bar
+EP2,Darmstadt motored,800,p_esc_abs,1,,,,bar,±0.016 bar
+EP2,Darmstadt motored,800,T_adm,22.9,,,,°C,±0.1 °C sensor de admisión 1
+EP2,Darmstadt motored,800,T_esc,43.7,,,,°C,±0.5 °C
+EP2,Darmstadt motored,800,flujo_másico_adm,11.5,,,,kg/h,±2% de la lectura
+EP2,Darmstadt motored,800,T_refrigerante,60,,,,°C,±1 °C; temperatura de refrigerante
+EP2,Darmstadt motored,800,IVO,-35,,,,° desde PMS de cruce,325° aTDC de combustión convertido
+EP2,Darmstadt motored,800,IVC,235,,,,° desde PMS de cruce,125° bTDC de combustión convertido
+EP2,Darmstadt motored,800,EVO,465,,,,° desde PMS de cruce,105° aTDC de combustión convertido
+EP2,Darmstadt motored,800,EVC,735,,,,° desde PMS de cruce,345° bTDC de combustión convertido
+EP3,Suzuki TS125 carga alta,4000,p_cil_apertura_escape_abs,2.9,,,,bar,lectura publicada en texto asociado a figuras 11–14; sin incertidumbre reportada allí
+EP3,Suzuki TS125 carga alta,4000,longitud_tubo_corto,0.4,,,,m,parámetro nominal de la prueba
+EP3,Suzuki TS125 carga alta,4000,longitud_tubo_largo,1.3,,,,m,parámetro nominal de la prueba
+EP4,Honda RS125 WOT,,rpm_min_ensayo,9000,,,,rpm,alcance publicado del estudio
+EP4,Honda RS125 WOT,,rpm_max_ensayo,13000,,,,rpm,alcance publicado del estudio
