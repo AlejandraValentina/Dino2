@@ -95,9 +95,11 @@ public static class MultiSimulator
                 var ducts = cylinder.Ducts!;
                 double Area(double diameter) => Math.PI * diameter * diameter / 4;
                 intake = new(shared.Intake, gas, ducts.Scheme, cylinder.Intake, fresh, 1 - fresh[0],
-                    Area(ducts.Intake.ReservoirDiameterM), phases.Length, degreesPerSecond, ducts.IntakeBoundary);
+                    Area(ducts.Intake.ReservoirDiameterM), phases.Length, degreesPerSecond, ducts.IntakeBoundary,
+                    entranceAreaRatio: ducts.IntakeEntranceAreaRatio);
                 exhaust = new(shared.Exhaust, gas, ducts.Scheme, cylinder.Exhaust, burned, 0,
-                    Area(ducts.Exhaust.ReservoirDiameterM), phases.Length, degreesPerSecond, ducts.ExhaustBoundary);
+                    Area(ducts.Exhaust.ReservoirDiameterM), phases.Length, degreesPerSecond, ducts.ExhaustBoundary,
+                    entranceAreaRatio: ducts.ExhaustEntranceAreaRatio);
                 size += intake.Dimension;
             }
             exhaustOffset = size;

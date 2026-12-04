@@ -29,11 +29,16 @@ public sealed record GasPath(DuctGeometry Intake, DuctGeometry Exhaust, double C
     void IJsonOnDeserializing.OnDeserializing() => exterior = ExteriorBoundary.UnspecifiedLegacy;
     public ExteriorBoundary? IntakeExterior { get; init; }
     public ExteriorBoundary? ExhaustExterior { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? IntakeEntranceAreaRatio { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExhaustEntranceAreaRatio { get; init; }
     public ExteriorBoundary IntakeBoundary => IntakeExterior ?? Exterior;
     public ExteriorBoundary ExhaustBoundary => ExhaustExterior ?? Exterior;
     public const string ModelId = "four-stroke-isooctane-ducts-v4";
     public const string MusclModelId = "four-stroke-isooctane-ducts-v4-muscl";
-    public string Identifier => Stage11Identifier + (PhysicalCoupling ? "-ports-v4" : "");
+    public string Identifier => Stage11Identifier + (PhysicalCoupling ? "-ports-v4" : "") +
+        (IntakeEntranceAreaRatio.HasValue || ExhaustEntranceAreaRatio.HasValue ? "-mouth-entrance-v1" : "");
     [JsonIgnore]
     public string Stage14BIdentifier => Stage11Identifier + (PhysicalCoupling ? "-ports-v3" : "");
     [JsonIgnore]
@@ -46,7 +51,9 @@ public sealed record GasPath(DuctGeometry Intake, DuctGeometry Exhaust, double C
         ? "LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico."
         : UsesLegacyExterior()
             ? "LEGACY / NO PREDICTIVO · algún extremo es adaptado; no representa una boca abierta real."
-            : "Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.";
+            : IntakeEntranceAreaRatio.HasValue || ExhaustEntranceAreaRatio.HasValue
+                ? "Boca con contracción cuasiestacionaria en el flujo entrante. Geometría efectiva experimental."
+                : "Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.";
     [JsonIgnore]
     public string Stage11Identifier => (Scheme == DuctScheme.Muscl ? MusclModelId : ModelId) +
         ((IntakeBoundary, ExhaustBoundary) switch
@@ -69,6 +76,8 @@ public sealed record GasPath(DuctGeometry Intake, DuctGeometry Exhaust, double C
             throw new ArgumentException("Se requieren ambos conductos y CFL entre 0,05 y 0,5.");
         Intake.Validate();
         Exhaust.Validate();
+        ReservoirBoundary.ValidateEntrance(IntakeBoundary, IntakeEntranceAreaRatio);
+        ReservoirBoundary.ValidateEntrance(ExhaustBoundary, ExhaustEntranceAreaRatio);
         if (Intake.Wall?.ThermalCapacity is not null || Exhaust.Wall?.ThermalCapacity is not null)
             throw new ArgumentException("La pared dinámica por celda requiere un conducto local 2T.");
     }

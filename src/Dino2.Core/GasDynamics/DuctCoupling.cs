@@ -15,7 +15,7 @@ internal sealed class DuctBoundary(double[] values, ExteriorBoundary coupling = 
 internal sealed class DuctCoupling
 {
     private sealed record End(DuctMesh Mesh, int Offset, PoppetValve Valve, double[] Reservoir, GasState Ambient,
-        ExteriorBoundary Mode, bool ReservoirToPipeIsForward);
+        ExteriorBoundary Mode, bool ReservoirToPipeIsForward, double? EntranceAreaRatio);
 
     private readonly GasEquation gas;
     private readonly End inlet, outlet;
@@ -30,20 +30,20 @@ internal sealed class DuctCoupling
         var path = config.Ducts!;
         gas = new GasEquation(intake.Length);
         inlet = Create(path.Intake, config.Intake, config.IntakeValve, intake, 1 - intake[0], offset,
-            path.Scheme, path.IntakeBoundary, reservoirToPipeIsForward: false);
+            path.Scheme, path.IntakeBoundary, reservoirToPipeIsForward: false, path.IntakeEntranceAreaRatio);
         outlet = Create(path.Exhaust, config.Exhaust, config.ExhaustValve, exhaust, 0, inlet.Offset + inlet.Mesh.Size,
-            path.Scheme, path.ExhaustBoundary, reservoirToPipeIsForward: true);
+            path.Scheme, path.ExhaustBoundary, reservoirToPipeIsForward: true, path.ExhaustEntranceAreaRatio);
         integralOffset = outlet.Offset + outlet.Mesh.Size;
         Courant = path.Courant;
     }
 
     private End Create(DuctGeometry geometry, Reservoir reservoir, PoppetValve valve, double[] fractions, double tag,
-        int offset, DuctScheme scheme, ExteriorBoundary mode, bool reservoirToPipeIsForward)
+        int offset, DuctScheme scheme, ExteriorBoundary mode, bool reservoirToPipeIsForward, double? entranceAreaRatio)
     {
         var mesh = new DuctMesh(geometry, gas, scheme);
         var state = new double[gas.Size];
         gas.Encode(state, fractions, reservoir.PressurePa, reservoir.TemperatureK, 0, tag);
-        return new(mesh, offset, valve, state, gas.Decode(state), mode, reservoirToPipeIsForward);
+        return new(mesh, offset, valve, state, gas.Decode(state), mode, reservoirToPipeIsForward, entranceAreaRatio);
     }
 
     internal void Initialize(Span<double> state)
@@ -84,7 +84,8 @@ internal sealed class DuctCoupling
         Span<double> boundary = stackalloc double[gas.Size];
         var ambientEnd = end.Mesh.BoundaryState(tube, false, boundary);
         if (exterior is null)
-            ReservoirBoundary.Flux(gas, end.Mode, end.Reservoir, end.Ambient, boundary, ambientEnd, outer);
+            ReservoirBoundary.Flux(gas, end.Mode, end.Reservoir, end.Ambient, boundary, ambientEnd, outer,
+                entranceAreaRatio: end.EntranceAreaRatio);
         else
             exterior.ToRunner(gas, boundary, ambientEnd, outer);
         for (int k = 0; k < gas.Size; k++) outer[k] *= end.Mesh.ReservoirArea;

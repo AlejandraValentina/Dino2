@@ -11,6 +11,8 @@ internal sealed class ManifoldVolume
     private readonly double volume, flowArea, degreesPerSecond;
     private readonly DuctBoundary exterior;
     private readonly ExteriorBoundary boundaryMode;
+    private readonly ExteriorBoundary mouthBoundary;
+    private readonly double? entranceAreaRatio;
     private readonly ReactiveRadiationBoundary? radiation;
     internal DuctBoundary Junction { get; }
     private int Integral => gas.Size + trunk.Size;
@@ -34,17 +36,21 @@ internal sealed class ManifoldVolume
 
     internal ManifoldVolume(ManifoldSide side, GasEquation gas, DuctScheme scheme, Reservoir reservoir,
         double[] mixture, double tag, double runnerArea, int cylinders, double degreesPerSecond,
-        ExteriorBoundary boundaryMode = ExteriorBoundary.HistoricalRiemann, bool radiating = false, bool radiationFlanged = false)
+        ExteriorBoundary boundaryMode = ExteriorBoundary.HistoricalRiemann, bool radiating = false, bool radiationFlanged = false,
+        ExteriorBoundary? mouthBoundary = null, double? entranceAreaRatio = null)
         : this(new DuctMesh(side.Trunk, gas, scheme), side.VolumeM3, gas, reservoir, mixture, tag,
-            runnerArea, cylinders, degreesPerSecond, boundaryMode, radiating, radiationFlanged) { }
+            runnerArea, cylinders, degreesPerSecond, boundaryMode, radiating, radiationFlanged, mouthBoundary: mouthBoundary,
+            entranceAreaRatio: entranceAreaRatio) { }
 
     internal ManifoldVolume(DuctMesh mesh, double volumeM3, GasEquation gas, Reservoir reservoir,
         double[] mixture, double tag, double runnerArea, int cylinders, double degreesPerSecond,
         ExteriorBoundary boundaryMode = ExteriorBoundary.HistoricalRiemann, bool radiating = false, bool radiationFlanged = false,
-        RadiationCoefficients? coefficients = null)
+        RadiationCoefficients? coefficients = null, ExteriorBoundary? mouthBoundary = null, double? entranceAreaRatio = null)
     {
         this.gas = gas;
         this.boundaryMode = boundaryMode;
+        this.mouthBoundary = mouthBoundary ?? boundaryMode;
+        this.entranceAreaRatio = entranceAreaRatio;
         this.degreesPerSecond = degreesPerSecond;
         volume = volumeM3;
         trunk = mesh;
@@ -88,7 +94,8 @@ internal sealed class ManifoldVolume
         Span<double> inner = stackalloc double[gas.Size];
         var outside = trunk.BoundaryState(tube, false, edge);
         if (radiation is null)
-            ReservoirBoundary.Flux(gas, boundaryMode, exterior.Values, exterior.State, edge, outside, outer);
+            ReservoirBoundary.Flux(gas, mouthBoundary, exterior.Values, exterior.State, edge, outside, outer,
+                entranceAreaRatio: entranceAreaRatio);
         else
         {
             var acoustic = radiation.Flux(edge, outside, outer, state[RadiationStateIndex]);

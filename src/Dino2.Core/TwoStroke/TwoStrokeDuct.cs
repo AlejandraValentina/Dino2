@@ -5,7 +5,8 @@ namespace Dino2.Core.TwoStroke;
 
 internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] ghost, GasState reservoir,
     ExteriorBoundary boundaryMode, TwoStrokeProfile? profile, double reedWorkLength = 0,
-    bool requireMapCertificate = false, ReactiveRadiationBoundary? radiation = null)
+    bool requireMapCertificate = false, ReactiveRadiationBoundary? radiation = null, ExteriorBoundary? mouthBoundary = null,
+    double? entranceAreaRatio = null)
 {
     internal int Size => mesh.Size;
     internal int GasSize => mesh.GasSize;
@@ -42,13 +43,15 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     internal static TwoStrokeDuct Intake(TwoStrokeConfiguration c, GasEquation gas, double[] fractions, TwoStrokeProfile? profile) =>
         Create(new(c.IntakeDuct, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), gas, fractions,
             c.Intake.PressurePa, c.Intake.TemperatureK, 1, c.Numerics.Exterior, profile, c.ReedWorkLengthM,
-            c.Numerics.CdPolicy == CdMapPolicy.Certified);
+            c.Numerics.CdPolicy == CdMapPolicy.Certified, mouthBoundary: c.Numerics.IntakeMouth,
+            entranceAreaRatio: c.Numerics.IntakeEntranceAreaRatio);
 
     internal static TwoStrokeDuct Exhaust(TwoStrokeConfiguration c, GasEquation gas, TwoStrokeProfile? profile)
         => Create(ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), gas, TailMixture(c), c.Tail.PressurePa,
             c.Tail.TemperatureK, 0, c.Numerics.Exterior, profile,
             requireMapCertificate: c.Numerics.CdPolicy == CdMapPolicy.Certified,
-            radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged);
+            radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged,
+            mouthBoundary: c.Numerics.ExhaustMouth, entranceAreaRatio: c.Numerics.ExhaustEntranceAreaRatio);
 
     internal static TwoStrokeDuct Primary(TwoStrokeConfiguration c, DuctGeometry primary, GasEquation gas) =>
         Create(new(primary, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), gas, TailMixture(c),
@@ -68,13 +71,15 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
 
     private static TwoStrokeDuct Create(DuctMesh mesh, GasEquation gas, double[] fractions, double p, double t, double tag,
         ExteriorBoundary boundaryMode, TwoStrokeProfile? profile, double reedWorkLength = 0,
-        bool requireMapCertificate = false, bool radiating = false, bool radiationFlanged = false)
+        bool requireMapCertificate = false, bool radiating = false, bool radiationFlanged = false,
+        ExteriorBoundary? mouthBoundary = null, double? entranceAreaRatio = null)
     {
         var ghost = new double[gas.Size];
         var boundary = gas.Encode(ghost, fractions, p, t, 0, tag);
         ReactiveRadiationBoundary? radiationBoundary = radiating ? new(gas, mesh.ReservoirArea, fractions, p, t,
             boundary.Density, boundary.SoundSpeed, radiationFlanged) : null;
-        return new(mesh, gas, ghost, boundary, boundaryMode, profile, reedWorkLength, requireMapCertificate, radiationBoundary);
+        return new(mesh, gas, ghost, boundary, boundaryMode, profile, reedWorkLength, requireMapCertificate, radiationBoundary,
+            mouthBoundary, entranceAreaRatio);
     }
 
     // Positive flux enters the engine. The single port flux is also the duct right boundary.
@@ -129,7 +134,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             acousticPowerOut = acoustic.AcousticPowerOutW;
         }
         else if (exterior is null)
-            ReservoirBoundary.Flux(gas, boundaryMode, ghost, reservoir, face, left, outer);
+            ReservoirBoundary.Flux(gas, mouthBoundary ?? boundaryMode, ghost, reservoir, face, left, outer,
+                entranceAreaRatio: entranceAreaRatio);
         else
             exterior.ToRunner(gas, face, left, outer);
         for (int i = 0; i < outer.Length; i++) outer[i] *= mesh.ReservoirArea;

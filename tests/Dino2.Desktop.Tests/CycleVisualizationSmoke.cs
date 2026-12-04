@@ -206,6 +206,12 @@ internal static class CycleVisualizationSmoke
             var archive = PressureFieldFiles.Load(path);
             Check(archive.Rpm == rpm && archive.PeriodDeg == period && archive.Frames.Count == frames &&
                 archive.Frames.All(f => (f.Transfers?.Count ?? 0) == branches), name + ": archive round trip");
+            var reopened = new DuctPressureView();
+            reopened.ShowArchive(archive);
+            string reopenedCsv = Path.Combine(output, name + "-reopened.csv");
+            reopened.ExportCsv(reopenedCsv);
+            Check(reopened.FrameCount > 55 && File.ReadLines(reopenedCsv).Skip(1).All(line =>
+                line.StartsWith($"{rpm},", StringComparison.Ordinal)), name + ": Desktop reopens with archived RPM and map");
             var node = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
             node["Sha256"] = new string('0',64);
             string corrupt = path + ".corrupt";

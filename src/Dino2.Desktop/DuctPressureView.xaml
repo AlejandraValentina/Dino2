@@ -14,6 +14,7 @@
     <Button x:Name="ExportCsvButton" Content="CSV del campo" Click="CsvClick"/>
     <Button x:Name="ExportPngButton" Content="PNG del mapa" Click="PngClick"/>
     <Button x:Name="ArchiveButton" Content="Guardar campo 1D" Click="ArchiveClick" IsEnabled="False"/>
+    <Button x:Name="OpenArchiveButton" Content="Abrir campo 1D" Click="OpenArchiveClick"/>
    </WrapPanel>
    <TextBlock x:Name="Notice" TextWrapping="Wrap" Margin="0,5,0,6"/>
   </StackPanel>

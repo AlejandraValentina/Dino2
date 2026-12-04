@@ -173,8 +173,17 @@ public partial class TwoStrokeWindow
         Add(numerics, "Celdas escape", c => c.Expansion.Cells, (c,v) => c with { Expansion = c.Expansion with { Cells = Integer(v) } });
         Add(numerics, "Paso máximo [°]", c => c.Numerics.MaximumStepDeg, (c,v) => c with { Numerics = c.Numerics with { MaximumStepDeg = v } });
         Add(numerics, "CFL", c => c.Numerics.Courant, (c,v) => c with { Numerics = c.Numerics with { Courant = v } });
-        Add(numerics, "Boca exterior · 1 presión · 0 legacy · 2 ausente", c => (int)c.Numerics.Exterior,
+        Add(numerics, "Acoplamiento 1D · 1 físico · 0 legacy · 2 ausente", c => (int)c.Numerics.Exterior,
             (c,v) => c with { Numerics = c.Numerics with { Exterior = (ExteriorBoundary)Integer(v) } });
+        Add(numerics, "Boca de admisión · −1 hereda · 1 presión · 0 legacy", c => (int?)c.Numerics.IntakeMouth ?? -1,
+            (c,v) => c with { Numerics = c.Numerics with { IntakeMouth = Mouth(v) } });
+        Add(numerics, "Boca de escape · −1 hereda · 1 presión · 0 legacy", c => (int?)c.Numerics.ExhaustMouth ?? -1,
+            (c,v) => c with { Numerics = c.Numerics with { ExhaustMouth = Mouth(v) } });
+        static ExteriorBoundary? Mouth(double value) => Integer(value) == -1 ? null : (ExteriorBoundary)Integer(value);
+        Add(numerics, "Área contraída / área de boca de admisión · 0 desactiva", c => c.Numerics.IntakeEntranceAreaRatio ?? 0,
+            (c,v) => c with { Numerics = c.Numerics with { IntakeEntranceAreaRatio = v == 0 ? null : v } });
+        Add(numerics, "Área contraída / área de boca de escape · 0 desactiva", c => c.Numerics.ExhaustEntranceAreaRatio ?? 0,
+            (c,v) => c with { Numerics = c.Numerics with { ExhaustEntranceAreaRatio = v == 0 ? null : v } });
         static DuctWall? WallRoughness(DuctWall? wall, double value) => value == -1 ? null :
             new(value / 1e6, wall?.TemperatureK) { ThermalCapacity = wall?.ThermalCapacity };
         static DuctWall? WallTemperature(DuctWall? wall, double value) => value == 0 && wall is null ? null :

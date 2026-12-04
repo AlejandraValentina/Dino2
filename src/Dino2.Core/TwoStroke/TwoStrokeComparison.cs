@@ -15,6 +15,8 @@ public static class TwoStrokeComparison
         if (pa.Rpm != pb.Rpm || !a.Speeds.Values().Contains(pa.Rpm) || !b.Speeds.Values().Contains(pb.Rpm))
             throw new ArgumentException("El contraste requiere el mismo régimen en A y B.");
         if (a.Numerics.Scheme != b.Numerics.Scheme || a.Numerics.Exterior != b.Numerics.Exterior ||
+            a.Numerics.IntakeMouthBoundary != b.Numerics.IntakeMouthBoundary ||
+            a.Numerics.ExhaustMouthBoundary != b.Numerics.ExhaustMouthBoundary ||
             a.Combustion.DurationDeg.HasValue != b.Combustion.DurationDeg.HasValue || a.Numerics.Courant != b.Numerics.Courant ||
             a.Numerics.MaximumStepDeg != b.Numerics.MaximumStepDeg || a.Numerics.PeriodicTolerance != b.Numerics.PeriodicTolerance)
             throw new ArgumentException("Usá el mismo esquema, CFL, paso máximo y tolerancia periódica en A y B.");

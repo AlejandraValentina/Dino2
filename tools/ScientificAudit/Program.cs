@@ -13,8 +13,8 @@ using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history"))
-    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history directorio_salida");
+if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt"))
+    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history|mouths|transfers|convergence-4t|entrance|entropy|darmstadt directorio_salida");
 Directory.CreateDirectory(output);
 if (mode is "bench" or "bench-fixed")
 {
@@ -26,10 +26,33 @@ if (mode == "history")
     WritePeriodicHistory(output);
     return;
 }
+if (mode == "entrance")
+{
+    MouthBench.Run(output);
+    return;
+}
+if (mode == "entropy")
+{
+    WriteEntropy(output);
+    return;
+}
+if (mode == "darmstadt")
+{
+    DarmstadtBench.Run(output);
+    return;
+}
 
 using var csv = new StreamWriter(Path.Combine(output, mode + "-runs.csv"), false, new UTF8Encoding(false));
 AuditRow.WriteHeader(csv);
-var cases = mode switch { "4t" => Four().ToArray(), "2t" => Two().ToArray(), _ => Multi().ToArray() };
+var cases = (mode switch
+{
+    "4t" => Four(),
+    "2t" => Two(),
+    "mouths" => Mouths(output),
+    "transfers" => Two().Where(item => item.Family is "transfer_1d" or "transfer_time"),
+    "convergence-4t" => Four().Where(item => item.Family is "time" or "entrance" || item.Family == "mesh" && item.Variant == "base"),
+    _ => Multi()
+}).ToArray();
 var gate = new object();
 Parallel.ForEach(cases, new ParallelOptions { MaxDegreeOfParallelism = 3 }, item =>
 {
@@ -83,6 +106,36 @@ static void WritePeriodicHistory(string output)
     }
 }
 
+static void WriteEntropy(string output)
+{
+    const int rpm = 3000;
+    var baseline = ThermochemicalOptions.EquilibriumExample with { Speeds = new(rpm, rpm, 1), Ducts = null };
+    using var csv = File.CreateText(Path.Combine(output, "entropy-cycle-4t.csv"));
+    csv.WriteLine("case,max_step_deg,relative_tolerance,trace_samples,deltaS_J_K,intake_J_K,exhaust_J_K,wall_to_gas_J_K,thermal_generation_J_K,closed_internal_J_K,exchange_internal_J_K,total_generation_J_K,mass_quadrature_kg,energy_residual_J,gross_work_J,pumping_signed_J,net_work_J,friction_J,brake_work_J,CA10_deg,CA50_deg,CA90_deg");
+    foreach (bool insulated in new[] { false, true })
+    foreach (double step in new[] { .5, .25, .125 })
+    {
+        var c = baseline with
+        {
+            Solver = baseline.Solver with { MaximumStepDeg = step, RelativeTolerance = 2e-8 },
+            Thermal = insulated ? baseline.Thermal with { HohenbergMultiplier = 0 } : baseline.Thermal
+        };
+        var p = ReactiveSimulator.Simulate(c, rpm);
+        var s = OpenCycleEntropy.FromReservoirCycle(c, p);
+        var chemistry = p.Chemistry!;
+        csv.WriteLine(string.Join(",", new object?[] { insulated ? "adiabatic" : "wall", step, c.Solver.RelativeTolerance,
+            p.Trace.Count, s.StorageChangeJPerK, s.IntakeNetJPerK, s.ExhaustNetJPerK, s.WallToGasJPerK,
+            s.HeatTransferProductionJPerK, s.ClosedInternalProductionJPerK, s.GasExchangeInternalProductionJPerK,
+            s.TotalProductionJPerK, s.MassQuadratureResidualKg, p.EnergyResidualJ, p.GrossWorkJ, p.PumpingWorkJ,
+            p.NetWorkJ, p.FrictionWorkJ, p.NetWorkJ - p.FrictionWorkJ, chemistry.Ca10Deg, chemistry.Ca50Deg, chemistry.Ca90Deg }
+            .Select(AuditRow.Cell)));
+        if (s.TotalProductionJPerK <= 0 || s.ClosedInternalProductionJPerK <= 0 ||
+            Math.Abs(s.TotalProductionJPerK - s.ClosedInternalProductionJPerK - s.GasExchangeInternalProductionJPerK -
+                s.HeatTransferProductionJPerK) > 1e-10 || insulated && s.HeatTransferProductionJPerK != 0)
+            throw new InvalidOperationException("Open-cycle entropy identities failed.");
+    }
+}
+
 static IEnumerable<AuditCase> Four()
 {
     var path = GasPath.RecoveryExample;
@@ -126,6 +179,14 @@ static IEnumerable<AuditCase> Four()
         {
             Ducts = fixedMesh.Ducts! with { Courant = b.Ducts!.Courant / factor },
             Solver = b.Solver with { MaximumStepDeg = b.Solver.MaximumStepDeg / factor }
+        });
+    }
+    foreach (int scale in new[] { 1, 2, 4 })
+    {
+        var resolved = Mesh(b, scale);
+        yield return Case("entrance", "intake-exhaust-0.6", scale, rpm, resolved with
+        {
+            Ducts = resolved.Ducts! with { IntakeEntranceAreaRatio = .6, ExhaustEntranceAreaRatio = .6 }
         });
     }
     foreach (int speed in new[] { 1500, 4500, 6000 })
@@ -200,6 +261,12 @@ static IEnumerable<AuditCase> Two()
         yield return Case("transfer_1d", "base", scale, rpm, Mesh(portCase, scale));
         yield return Case("transfer_1d", "ramales_+15%", scale, rpm, Mesh(longer, scale));
     }
+    foreach (int factor in new[] { 1, 2, 4 })
+    {
+        var n = b.Numerics with { MaximumStepDeg = b.Numerics.MaximumStepDeg / factor, Courant = b.Numerics.Courant / factor };
+        yield return Case("transfer_time", "base", factor, rpm, Mesh(portCase, 2) with { Numerics = n });
+        yield return Case("transfer_time", "ramales_+15%", factor, rpm, Mesh(longer, 2) with { Numerics = n });
+    }
     yield return Case("domain", "rica_phi_1.05", 1, rpm,
         b with { Combustion = b.Combustion with { AirFuelRatio = SpeciesThermodynamics.StoichiometricAfr / 1.05 } });
     yield return Case("physics", "sin_pared_cilindro", 2, rpm, Mesh(b, 2) with { Thermal = b.Thermal with { HohenbergMultiplier = 0 } });
@@ -221,6 +288,53 @@ static IEnumerable<AuditCase> Two()
     }
     yield return Case("initial", "frio", 1, 4000, b);
     yield return Case("initial", "frio", 1, 6000, b);
+}
+
+static IEnumerable<AuditCase> Mouths(string output)
+{
+    const int rpm = 5000;
+    var b = TwoStrokeConfiguration.RecoveryExample;
+    b = b with { Speeds = new(rpm, rpm, 1), IntakeDuct = b.IntakeDuct with { Cells = 2 * b.IntakeDuct.Cells },
+        Expansion = b.Expansion with { Cells = 2 * b.Expansion.Cells } };
+    var modes = new[] { ExteriorBoundary.PressureReservoir, ExteriorBoundary.HistoricalRiemann };
+    foreach (var ports in modes)
+    foreach (var intake in modes)
+    foreach (var exhaust in modes)
+    {
+        static string Name(ExteriorBoundary mode) => mode == ExteriorBoundary.PressureReservoir ? "pressure" : "legacy";
+        string name = $"{Name(ports)}-{Name(intake)}-{Name(exhaust)}";
+        var c = b with { Numerics = b.Numerics with
+        {
+            Exterior = ports, IntakeMouth = intake == ports ? null : intake, ExhaustMouth = exhaust == ports ? null : exhaust
+        } };
+        yield return new("factorial", name, 2, rpm, c, () =>
+        {
+            var run = TwoStrokeSimulator.Sweep(c, trace: true).Runs.Single();
+            if (run.Point is { } p)
+            {
+                using var trace = File.CreateText(Path.Combine(output, name + ".trace.csv"));
+                trace.WriteLine("angle_deg,cylinder_Pa,crankcase_Pa,intake_face_Pa,exhaust_face_Pa,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,fresh_cylinder_kg,cylinder_volume_m3");
+                foreach (var sample in p.Trace)
+                    trace.WriteLine(FormattableString.Invariant($"{sample.AngleDeg:R},{sample.CylinderPressurePa:R},{sample.CrankcasePressurePa:R},{sample.IntakeValvePressurePa:R},{sample.ExhaustPortPressurePa:R},{sample.ReedKgPerS:R},{sample.TransferKgPerS:R},{sample.ExhaustOutKgPerS:R},{sample.FreshCylinderKg:R},{sample.CylinderVolumeM3:R}"));
+            }
+            return ToRow(run, c);
+        });
+    }
+    foreach (int scale in new[] { 1, 2, 4 })
+    {
+        var mesh = b with { IntakeDuct = b.IntakeDuct with { Cells = b.IntakeDuct.Cells * scale / 2 },
+            Expansion = b.Expansion with { Cells = b.Expansion.Cells * scale / 2 } };
+        if (scale != 2)
+            yield return new("entrance", "pressure", scale, rpm, mesh, () => TwoRow(mesh));
+        foreach (double ratio in scale == 2 ? new[] { .55, .60, .65 } : new[] { .60 })
+        {
+            var c = mesh with
+            {
+                Numerics = mesh.Numerics with { IntakeEntranceAreaRatio = ratio, ExhaustEntranceAreaRatio = ratio }
+            };
+            yield return new("entrance", "intake-exhaust-" + ratio.ToString("0.00"), scale, rpm, c, () => TwoRow(c));
+        }
+    }
 }
 
 static IEnumerable<AuditCase> Multi()

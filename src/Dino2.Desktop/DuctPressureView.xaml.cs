@@ -21,6 +21,7 @@ public partial class DuctPressureView : UserControl
     private int selectedFrame = -1;
     private bool updatingSides;
     private Func<PressureFieldData>? archiveFactory;
+    private PressureFieldData? loadedArchive;
     private string unavailable = "";
     internal event Action<double>? AngleRequested;
     internal int FrameCount => shown.Length;
@@ -80,6 +81,7 @@ public partial class DuctPressureView : UserControl
         Map.Visibility = Profile.Visibility = shown.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ExportCsvButton.IsEnabled = ExportPngButton.IsEnabled = shown.Length > 0;
         Notice.Text = shown.Length == 0 ? unavailable :
+            (loadedArchive is { } saved ? $"Archivo · {saved.Rpm} RPM · ciclo de {saved.PeriodDeg}° · {saved.Provenance?.NumericalRevision ?? saved.Model}. " : "") +
             (branch >= 0 ? $"Transfer {branch + 1}: desde el cárter hacia el cilindro."
                 : exhaust ? "Escape: desde el motor hacia la salida." : "Admisión: desde el depósito hacia el motor.") +
             " Presión absoluta en centros de celda del último ciclo. Clic en el mapa para sincronizar el ángulo.";
@@ -109,7 +111,7 @@ public partial class DuctPressureView : UserControl
         using var writer = new StreamWriter(path, false, new System.Text.UTF8Encoding(true));
         writer.WriteLine("rpm,angulo_deg,tiempo_desde_PMS_ms,celda,centro_m,presion_Pa,conducto");
         string duct = Side.SelectedIndex switch { 0 => "exhaust", 1 => "intake", _ => $"transfer_{Side.SelectedIndex - 1}" };
-        int? rpm = Rpm.SelectedItem as int?;
+        int? rpm = loadedArchive?.Rpm ?? Rpm.SelectedItem as int?;
         foreach (var (sampleAngle, values) in shown)
             for (int i = 0; i < values.Length; i++)
                 writer.WriteLine(FormattableString.Invariant($"{rpm},{sampleAngle:R},{(rpm is > 0 ? sampleAngle * 1000 / (6 * rpm.Value) : (double?)null):R},{i + 1},{(i + .5) * step:R},{values[i]:R},{duct}"));
@@ -130,6 +132,39 @@ public partial class DuctPressureView : UserControl
         try { ExportArchive(dialog.FileName); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
         { MessageBox.Show(owner, error.Message, "No se pudo guardar el campo", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    internal void ShowArchive(PressureFieldData archive)
+    {
+        loadedArchive = archive;
+        Rpm.ItemsSource = new[] { archive.Rpm };
+        Rpm.SelectedIndex = 0;
+        OpenArchiveButton.Visibility = Visibility.Collapsed;
+        AngleRequested += Seek;
+        Show(archive.Frames, archive.PeriodDeg, "", () => archive);
+    }
+
+    private void OpenArchiveClick(object sender, RoutedEventArgs e)
+    {
+        var owner = Window.GetWindow(this);
+        var dialog = new OpenFileDialog { Filter = "Campo de presión Dino2 (*.pressure.json)|*.pressure.json" };
+        if (dialog.ShowDialog(owner) != true) return;
+        try
+        {
+            var archive = PressureFieldFiles.Load(dialog.FileName);
+            var view = new DuctPressureView();
+            view.ShowArchive(archive);
+            new Window
+            {
+                Owner = owner, Title = $"Campo 1D guardado · {Path.GetFileName(dialog.FileName)}",
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Width = 850, Height = 680, MinWidth = 520, MinHeight = 420, Content = view
+            }.Show();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        {
+            MessageBox.Show(owner, error.Message, "No se pudo abrir el campo", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void CsvClick(object sender, RoutedEventArgs e) => Save(csv: true);

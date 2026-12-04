@@ -216,10 +216,27 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     public long EffectiveMaximumStepAttempts => MaximumStepAttempts == 0 ? 2_000_000 : MaximumStepAttempts;
     private ExteriorBoundary exterior = ExteriorBoundary.PressureReservoir;
     public ExteriorBoundary Exterior { get => exterior; init => exterior = value; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ExteriorBoundary? IntakeMouth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ExteriorBoundary? ExhaustMouth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? IntakeEntranceAreaRatio { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExhaustEntranceAreaRatio { get; init; }
+    [JsonIgnore]
+    public ExteriorBoundary IntakeMouthBoundary => IntakeMouth ?? Exterior;
+    [JsonIgnore]
+    public ExteriorBoundary ExhaustMouthBoundary => ExhaustMouth ?? Exterior;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public TwoStrokeIntegrator Integrator { get; init; } = TwoStrokeIntegrator.Heun;
     void IJsonOnDeserializing.OnDeserializing() => exterior = ExteriorBoundary.UnspecifiedLegacy;
-    public string? BoundaryNotice() => Exterior switch
+    public string? BoundaryNotice() => IntakeEntranceAreaRatio.HasValue || ExhaustEntranceAreaRatio.HasValue
+        ? "Boca con contracción cuasiestacionaria en el flujo entrante. Geometría efectiva experimental."
+        : IntakeMouth.HasValue || ExhaustMouth.HasValue
+        ? $"Acoplamiento interno: {Exterior}. Boca de admisión: {IntakeMouthBoundary}. " +
+          $"Boca de escape: {(RadiatingExhaust ? "radiación lineal de pequeña señal" : ExhaustMouthBoundary)}. Configuración de investigación."
+        : Exterior switch
     {
         ExteriorBoundary.PressureReservoir => RadiatingExhaust
             ? "Escape radiativo lineal de pequeña señal y base congelada; no validado para ciclos encendidos."
@@ -264,6 +281,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     public string Revision => Stage15BRevision +
+        (Numerics.IntakeMouth.HasValue || Numerics.ExhaustMouth.HasValue ? "-independent-mouths-v1" : "") +
+        (Numerics.IntakeEntranceAreaRatio.HasValue || Numerics.ExhaustEntranceAreaRatio.HasValue ? "-mouth-entrance-v1" : "") +
         (Transfer.DischargeMap is null && Transfer.ReverseDischargeMap is null ? "" : "-transfer-map-aggregate-v2") +
         (IndependentTransfers is null ? "" : "-branch-marker-v1-transfer-events-v2") +
         (IntakeDuct.Wall?.ThermalCapacity is not null || Expansion.Wall?.ThermalCapacity is not null ||
@@ -426,6 +445,13 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             !Enum.IsDefined(Numerics.CdPolicy) || !Enum.IsDefined(Numerics.Scheme) ||
             !Enum.IsDefined(Numerics.Exterior) || !Enum.IsDefined(Numerics.Integrator))
             throw new ArgumentException("Se requieren de 3 a 2000 ciclos y un esquema 1D válido.");
+        if (Numerics.IntakeMouth is not (null or ExteriorBoundary.HistoricalRiemann or ExteriorBoundary.PressureReservoir) ||
+            Numerics.ExhaustMouth is not (null or ExteriorBoundary.HistoricalRiemann or ExteriorBoundary.PressureReservoir))
+            throw new ArgumentException("Cada boca independiente requiere depósito de presión o contorno histórico explícito.");
+        ReservoirBoundary.ValidateEntrance(Numerics.IntakeMouthBoundary, Numerics.IntakeEntranceAreaRatio);
+        ReservoirBoundary.ValidateEntrance(Numerics.ExhaustMouthBoundary, Numerics.ExhaustEntranceAreaRatio);
+        if (Numerics.RadiatingExhaust && (Numerics.ExhaustMouth.HasValue || Numerics.ExhaustEntranceAreaRatio.HasValue))
+            throw new ArgumentException("La radiación lineal y la condición independiente de la boca de escape son excluyentes.");
         if (Speeds.Start < 500 || Speeds.End > 10000 || Speeds.End < Speeds.Start || Speeds.Step is < 1 or > 10000 ||
             (Speeds.End - Speeds.Start) / Speeds.Step + 1 > 100)
             throw new ArgumentException("Rango 2T: 500–10000 RPM, fin ≥ inicio, paso positivo y hasta 100 puntos.");

@@ -98,6 +98,12 @@ internal sealed record EngineParameter(string Key, string Group, string Label,
         yield return new("ExhaustBoundary", "Conductos", "Boca de escape · 1 presión · 0 legacy · 2 ausente",
             c => (int)(c.Ducts ?? GasPath.Example).ExhaustBoundary,
             (c, v) => c.Ducts is null ? c : c with { Ducts = c.Ducts with { ExhaustExterior = (ExteriorBoundary)(int)v } }, Integer: true);
+        yield return new("IntakeEntranceArea", "Conductos", "Área contraída / área de boca de admisión · 0 desactiva",
+            c => c.Ducts?.IntakeEntranceAreaRatio ?? 0,
+            (c, v) => c.Ducts is null ? c : c with { Ducts = c.Ducts with { IntakeEntranceAreaRatio = v == 0 ? null : v } });
+        yield return new("ExhaustEntranceArea", "Conductos", "Área contraída / área de boca de escape · 0 desactiva",
+            c => c.Ducts?.ExhaustEntranceAreaRatio ?? 0,
+            (c, v) => c.Ducts is null ? c : c with { Ducts = c.Ducts with { ExhaustEntranceAreaRatio = v == 0 ? null : v } });
         yield return new("Courant", "Conductos", "CFL", c => (c.Ducts ?? GasPath.Example).Courant,
             (c, v) => c.Ducts is null ? c : c with { Ducts = c.Ducts with { Courant = v } });
     }

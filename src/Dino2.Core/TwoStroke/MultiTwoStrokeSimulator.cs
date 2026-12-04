@@ -226,7 +226,8 @@ public sealed partial class TwoStrokeSimulator
             {
                 intake = new(new DuctMesh(a.Trunk, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), a.VolumeM3,
                     gas, c.Intake, members[0].Cylinder.freshMixture, 1,
-                    Area(c.IntakeDuct.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior);
+                    Area(c.IntakeDuct.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior,
+                    mouthBoundary: c.Numerics.IntakeMouth, entranceAreaRatio: c.Numerics.IntakeEntranceAreaRatio);
                 size += intake.Dimension;
             }
             exhaustOffset = size;
@@ -235,7 +236,8 @@ public sealed partial class TwoStrokeSimulator
                 exhaust = new(TwoStrokeDuct.ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), e.JunctionVolumeM3,
                     gas, c.Tail, TwoStrokeDuct.TailMixture(c), 0,
                     Area(e.Primary.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior,
-                    radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged, coefficients: e.Radiation);
+                    radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged, coefficients: e.Radiation,
+                    mouthBoundary: c.Numerics.ExhaustMouth, entranceAreaRatio: c.Numerics.ExhaustEntranceAreaRatio);
                 size += exhaust.Dimension;
             }
             y = new double[size]; candidate = new double[size]; before = new double[size];
