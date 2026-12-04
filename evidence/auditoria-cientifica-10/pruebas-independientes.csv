@@ -1,0 +1,28 @@
+check,observed,upper_limit,status
+"dh/dT frente a cp, relativo",2.050285744957283e-10,2e-06,PASS
+"h-u frente a RT, relativo",1.6046718498653508e-14,1e-10,PASS
+"Empalme cp en 1000 K, relativo",1.0029683497811331e-08,0.005,PASS
+Balance C H O N por kg de combustible,2.220446049250313e-16,1e-10,PASS
+Relación volumétrica PMS/PMI del cilindro,0.0,1e-12,PASS
+Derivada de volumen vía diferencia centrada,1.018397586052281e-10,1e-07,PASS
+Precompresión volumétrica del cárter,4.440892098500626e-16,1e-12,PASS
+"Alzada de válvula a mitad de fase, desplazada 720°",0.0,1e-12,PASS
+Área efectiva de válvula al cierre,0.0,1e-12,PASS
+"Integral Wiebe, fracción",5.83625903161078e-09,1e-06,PASS
+"Raíz de compresión isoentrópica, K",1.6993908502627164e-06,0.001,PASS
+"Metghalchi–Keck 3A, m/s",0.0,1e-12,PASS
+"Reflexión MUSCL 192, fixed_pressure",0.02402899457026597,0.05,PASS
+"Error llegada, fixed_pressure, s",1.0050581133663056e-05,2e-05,PASS
+"Velocidad de retorno relativa, fixed_pressure",0.010284819394081324,0.02,PASS
+"Reflexión MUSCL 192, matched_legacy",0.00016989750676392533,0.05,PASS
+"Reflexión MUSCL 192, rigid",0.02386967091096648,0.05,PASS
+"Error llegada, rigid, s",1.0043910371358537e-05,2e-05,PASS
+"Velocidad de retorno relativa, rigid",0.010218953597084801,0.02,PASS
+Reflexión expansión compacta MUSCL 1536,0.022574537807674044,0.05,PASS
+Transmisión expansión compacta MUSCL 1536,0.005266958788408105,0.025,PASS
+Balance relativo de masa en tubo,4.199777436733233e-15,1e-12,PASS
+Balance relativo de energía en tubo,1.0659366180333602e-14,1e-12,PASS
+Reconstrucción de residual en banco de combustión,2.914335439641036e-16,1e-12,PASS
+"Admite 19,9% y rechaza 20,1% de residual",0,0,PASS
+Corte de 10 ciclos sigue fuera de periodicidad,0,0,PASS
+"2T con tolerancia estricta, residual final",4.265629376998259e-06,5e-06,PASS

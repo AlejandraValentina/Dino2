@@ -1,0 +1,3 @@
+base: Periodic, 27 ciclos, residual 1.8755889451188557E-05
+solo_10_ciclos: NonConverged, 10 ciclos, residual 0.03356563800824987
+tolerancia_dividida_10: Periodic, 30 ciclos, residual 4.265629376998259E-06

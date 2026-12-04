@@ -1,0 +1,6 @@
+multi mesh/ramales_independientes/1 3000: Converged 20842.495740517632 W
+multi mesh/ramales_independientes/2 3000: Converged 20851.738962486175 W
+multi mesh/colectores_compartidos/1 3000: Converged 21302.293620070668 W
+multi mesh/colectores_compartidos/2 3000: Converged 21308.984911237927 W
+multi mesh/ramales_independientes/4 3000: Converged 20860.558154239603 W
+multi mesh/colectores_compartidos/4 3000: Converged 21311.663898239527 W

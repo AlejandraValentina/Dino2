@@ -1,0 +1,104 @@
+source,case,coordinate,metric,observed,model,difference,digitization_uncertainty,unit,scope
+EP1,"tubo sin brida, M≈0, datos digitizados",0.007692307692307692,modulo_R,0.9976568465897673,0.9999704152972825,0.002313568707515201,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.007692307692307692,correccion_extremo,0.6719912649627953,0.6132954501998014,-0.0586958147629939,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.007692307692307692,fase_menos_R,-0.010338327153273773,-0.009435314618458483,0.0009030125348152909,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.015384615384615384,modulo_R,0.9987620578778135,0.9998816743403693,0.0011196164625558724,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.015384615384615384,correccion_extremo,0.6436716538617064,0.6132818031384157,-0.0303898507232907,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.015384615384615384,fase_menos_R,-0.019805281657283274,-0.01887020932733587,0.0009350723299474048,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.02403846153846154,modulo_R,0.9981440077173908,0.9997111806816477,0.0015671729642569021,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.02403846153846154,correccion_extremo,0.6374420038613551,0.6132555850407301,-0.024186418820625,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.02403846153846154,fase_menos_R,-0.03064625018564207,-0.02948344158849664,0.0011628085971454316,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.038461538461538464,modulo_R,0.998080556337179,0.9992610394829555,0.0011804831457765674,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.038461538461538464,correccion_extremo,0.6312661707632601,0.6131863718681902,-0.018079798895069832,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.038461538461538464,fase_menos_R,-0.04855893621255847,-0.047168182451399254,0.0013907537611592136,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.05384615384615385,modulo_R,0.9970773869346734,0.998552922920873,0.0014755359861996498,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.05384615384615385,correccion_extremo,0.6345594179466452,0.6130775175423242,-0.021481900404320964,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.05384615384615385,fase_menos_R,-0.06833716808656179,-0.06602373265840415,0.002313435428157637,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.061538461538461535,modulo_R,0.996614939294042,0.998110988045279,0.001496048751236989,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.061538461538461535,correccion_extremo,0.6094091019319376,0.6130095970870552,0.0036004951551175113,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.061538461538461535,fase_menos_R,-0.07500419716085387,-0.07544733502609909,-0.0004431378652452189,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.08365384615384615,modulo_R,0.9927174584985601,0.9965162815952953,0.003798823096735182,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.08365384615384615,correccion_extremo,0.6521653483650028,0.6127646075290283,-0.03940074083597456,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.08365384615384615,fase_menos_R,-0.10911227943799086,-0.10252023241351049,0.006592047024480366,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.09086538461538461,modulo_R,0.9920190589636688,0.9958929731337616,0.0038739141700927515,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.09086538461538461,correccion_extremo,0.6475022348823467,0.6126688930082199,-0.03483334187412679,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.09086538461538461,fase_menos_R,-0.11767107922381108,-0.11134078921014764,0.006330290013663434,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.0985576923076923,modulo_R,0.9901449333638263,0.9951725515541393,0.005027618190313055,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.0985576923076923,correccion_extremo,0.6349658860781868,0.6125582956887191,-0.022407590389467713,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.0985576923076923,fase_menos_R,-0.12516154485195027,-0.12074466405402637,0.0044168807979239055,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.10625,modulo_R,0.9900741660404483,0.9943950872560074,0.004320921215559159,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.10625,correccion_extremo,0.635035777588131,0.6124389772585261,-0.02259680032960487,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.10625,fase_menos_R,-0.13494510273747784,-0.1301432826674368,0.004801820070041041,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.11394230769230769,modulo_R,0.9894544769085768,0.9935609191408172,0.004106442232240437,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.11394230769230769,correccion_extremo,0.636681057335454,0.6123109980715435,-0.02437005926391045,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.11394230769230769,fase_menos_R,-0.14508981787356018,-0.13953625629130367,0.005553561582256505,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.12163461538461537,modulo_R,0.9893052563847996,0.9926704097226206,0.0033651533378209475,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.12163461538461537,correccion_extremo,0.6399013435254796,0.6121744226982737,-0.027726920827205848,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.12163461538461537,fase_menos_R,-0.1556683076076407,-0.14892320090640696,0.0067451067012337385,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.12884615384615383,modulo_R,0.987194980947306,0.9917847305086765,0.004589749561370593,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.12884615384615383,correccion_extremo,0.6399664775136816,0.6120386372574149,-0.02792784025626671,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.12884615384615383,fase_menos_R,-0.16491443843621795,-0.15771764883171843,0.007196789604499515,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.14375000000000002,modulo_R,0.9862684226005686,0.9897999445911024,0.003531521990533859,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.14375000000000002,correccion_extremo,0.6432508694796246,0.6117345243473455,-0.03151634513227908,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.14375000000000002,fase_menos_R,-0.1849346249753921,-0.17587367574986187,0.009060949225530218,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.15096153846153845,modulo_R,0.9858832874976747,0.9887656165625602,0.0028823290648855027,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.15096153846153845,correccion_extremo,0.6464653092538941,0.6115761412433662,-0.03488916801052788,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.15096153846153845,fase_menos_R,-0.19518279529396418,-0.1846489503369394,0.01053384495702478,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.15865384615384615,modulo_R,0.9836161515604024,0.9876097597628727,0.0039936082024703,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.15865384615384615,correccion_extremo,0.649683553886685,0.6113992294195072,-0.03828432446717778,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.15865384615384615,fase_menos_R,-0.20614958921404425,-0.19400167856580516,0.012147910648239085,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1658653846153846,modulo_R,0.9846427682537767,0.9864772840034687,0.0018345157496919562,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1658653846153846,correccion_extremo,0.6497479220602261,0.6112259791279994,-0.03852194293222677,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1658653846153846,fase_menos_R,-0.2155413779911327,-0.20276246422996133,0.012778913761171379,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.17307692307692307,modulo_R,0.9833946780908707,0.9852979547946502,0.001903276703779544,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.17307692307692307,correccion_extremo,0.6372169068669009,0.611045648718558,-0.02617125814834287,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.17307692307692307,fase_menos_R,-0.22057508314623492,-0.21151580147950086,0.00905928166673406,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.18028846153846154,modulo_R,0.9837938134998755,0.9840722089793432,0.00027839547946773013,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.18028846153846154,correccion_extremo,0.6372822088675618,0.6108583161272905,-0.02642389274027135,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.18028846153846154,fase_menos_R,-0.22978925800513045,-0.22026141206512875,0.009527845940001695,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1875,modulo_R,0.9824671504216513,0.982800498518088,0.00033334809643670305,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1875,correccion_extremo,0.640495867768595,0.6106640620046468,-0.02983180576394817,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1875,fase_menos_R,-0.24018595041322313,-0.22899902325174257,0.011186927161480564,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1942307692307692,modulo_R,0.980276987136291,0.9815725099099851,0.0012955227736941577,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1942307692307692,correccion_extremo,0.6468528646096099,0.6104765868398992,-0.03637627776971064,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.1942307692307692,fase_menos_R,-0.25127745894450226,-0.2371466741185762,0.014130784825926057,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.20096153846153844,modulo_R,0.9791850015338426,0.9803052780717029,0.0011202765378602875,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.20096153846153844,correccion_extremo,0.6484870804031762,0.6102832245331772,-0.03820385586999897,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.20096153846153844,fase_menos_R,-0.2606419227005073,-0.24528691139891157,0.015355011301595722,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.20817307692307693,modulo_R,0.9751905431264914,0.978904437780723,0.003713894654231553,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.20817307692307693,correccion_extremo,0.6485515105351567,0.6100695991438146,-0.03848191139134205,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.20817307692307693,fase_menos_R,-0.27002192698242583,-0.25400013118199205,0.01602179580043378,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.21490384615384614,modulo_R,0.9708030628795594,0.9775572044875787,0.006754141608019237,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.21490384615384614,correccion_extremo,0.6533328289324355,0.6098642720563877,-0.04346855687604778,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.21490384615384614,fase_menos_R,-0.2808074755123064,-0.2621243553934666,0.01868312011883977,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.2221153846153846,modulo_R,0.9708095058468502,0.9760716070895001,0.005262101242649919,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.2221153846153846,correccion_extremo,0.650249659555152,0.6096379984996984,-0.04061166105545366,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.2221153846153846,fase_menos_R,-0.28886090645623097,-0.2708199570258275,0.018040949430403463,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.22932692307692307,modulo_R,0.970031310121091,0.9745429435789109,0.004511633457819908,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.22932692307692307,correccion_extremo,0.6503139420531054,0.6094053210227148,-0.04090862103039061,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.22932692307692307,fase_menos_R,-0.29826899073012625,-0.27950609435368745,0.018762896376438798,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.23653846153846153,modulo_R,0.9698023238267692,0.9729717577196504,0.003169433892881157,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.23653846153846153,correccion_extremo,0.6503782148260212,0.6091663367944193,-0.04121187803160187,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.23653846153846153,fase_menos_R,-0.30767892470615615,-0.28818253625274454,0.019496388453411617,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.24423076923076925,modulo_R,0.9683966962102997,0.9712495832351994,0.0028528870248997196,0.00025,1,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.24423076923076925,correccion_extremo,0.6315678008834387,0.608904580759776,-0.02266322012366262,0.005,radios,"contraste del modelo espectral de componente, sin ajuste"
+EP1,"tubo sin brida, M≈0, datos digitizados",0.24423076923076925,fase_menos_R,-0.30849657966229505,-0.29742646829419833,0.011070111368096713,,rad,"contraste del modelo espectral de componente, sin ajuste"
+EP2,Darmstadt motored wall-guided,800,diametro,86,,,,mm,geometría nominal publicada
+EP2,Darmstadt motored wall-guided,800,carrera,86,,,,mm,geometría nominal publicada
+EP2,Darmstadt motored wall-guided,800,cilindrada,499.6,499.55721421792737,-0.04278578207265,,cm³,modelo geométrico πD²S/4 con dimensiones nominales
+EP2,Darmstadt motored,800,régimen,800,,,,rpm,±7 rpm según tabla experimental
+EP2,Darmstadt motored,800,p_adm_abs,0.95,,,,bar,±0.002 bar
+EP2,Darmstadt motored,800,p_esc_abs,1,,,,bar,±0.016 bar
+EP2,Darmstadt motored,800,T_adm,22.9,,,,°C,±0.1 °C sensor de admisión 1
+EP2,Darmstadt motored,800,T_esc,43.7,,,,°C,±0.5 °C
+EP2,Darmstadt motored,800,flujo_másico_adm,11.5,,,,kg/h,±2% de la lectura
+EP2,Darmstadt motored,800,T_refrigerante,60,,,,°C,±1 °C; temperatura de refrigerante
+EP2,Darmstadt motored,800,IVO,-35,,,,° desde PMS de cruce,325° aTDC de combustión convertido
+EP2,Darmstadt motored,800,IVC,235,,,,° desde PMS de cruce,125° bTDC de combustión convertido
+EP2,Darmstadt motored,800,EVO,465,,,,° desde PMS de cruce,105° aTDC de combustión convertido
+EP2,Darmstadt motored,800,EVC,735,,,,° desde PMS de cruce,345° bTDC de combustión convertido
+EP3,Suzuki TS125 carga alta,4000,p_cil_apertura_escape_abs,2.9,,,,bar,lectura publicada en texto asociado a figuras 11–14; sin incertidumbre reportada allí
+EP3,Suzuki TS125 carga alta,4000,longitud_tubo_corto,0.4,,,,m,parámetro nominal de la prueba
+EP3,Suzuki TS125 carga alta,4000,longitud_tubo_largo,1.3,,,,m,parámetro nominal de la prueba
+EP4,Honda RS125 WOT,,rpm_min_ensayo,9000,,,,rpm,alcance publicado del estudio
+EP4,Honda RS125 WOT,,rpm_max_ensayo,13000,,,,rpm,alcance publicado del estudio

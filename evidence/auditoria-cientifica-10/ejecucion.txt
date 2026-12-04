@@ -1,0 +1,9 @@
+Dino2 · Etapa 10 · Evidencia de ejecución
+Fecha local 2026-12-04 (America/Montevideo)
+Base de producción 9713de65043c77516bf361c78f9c5587f072dec0; padre a1a33f4
+Windows x64 · .NET SDK 10.0.404 · Python 3.11.0 · Matplotlib 3.9.3
+Campañas bench, 4t, 2t, multi y history ejecutadas con el arnés auxiliar (código de salida 0).
+Regresión de scripts/verify.ps1 ejecutada completa, incluida Desktop y reproducciones CLI (código de salida 0).
+27 verificaciones independientes aprobaron; se conservaron los rechazos y la corrida sin periodicidad esperados del dominio.
+Entrada experimental EP1 examples/acoustic-eindhoven-digitized.csv
+SHA-256 7627E163DB1348B1B552F97C47A442E7151E0F54225686FC53A66658A8CB3BF2
