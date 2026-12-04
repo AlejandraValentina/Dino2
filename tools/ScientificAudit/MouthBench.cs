@@ -1,4 +1,5 @@
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Thermochemistry;
 
 internal static class MouthBench
 {
@@ -46,7 +47,45 @@ internal static class MouthBench
             Require(baseFlux.SequenceEqual(flow) && flow[0] <= 0, "rest, subsonic and supersonic discharge identities");
             if (flow[0] < 0) Require(Math.Abs(flow[gas.Tag] / flow[0] - .25) < 1e-12, "outward donor tag");
         }
+        CheckReactiveGas(output);
         Console.WriteLine("ENTRANCE_BENCH=PASS");
+    }
+
+    private static void CheckReactiveGas(string output)
+    {
+        const double p0 = 101325, t0 = 300;
+        var gas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+        double[] air = [0, .232, .768, 0, 0, 0, 0];
+        double[] hot = [.. SpeciesThermodynamics.ExhaustMixture(SpeciesThermodynamics.StoichiometricAfr), 0, 0];
+        var reservoir = new double[gas.Size];
+        var edge = new double[gas.Size];
+        var flow = new double[gas.Size];
+        var ambient = gas.Encode(reservoir, air, p0, t0, 0, .88);
+        using var csv = File.CreateText(Path.Combine(output, "entrance-reactive.csv"));
+        csv.WriteLine("interior_Pa,interior_T_K,interior_u_m_s,ratio,face_Pa,face_T_K,mass_flux_kg_m2_s,enthalpy_error_J_kg,entropy_rise_inlet_J_kg_K");
+        foreach (var (p, t, u) in new[] { (91000.0, 750.0, 0.0), (78000.0, 900.0, 25.0), (141000.0, 1050.0, -40.0) })
+        {
+            var interior = gas.Encode(edge, hot, p, t, u, .05);
+            double[] unrestricted = new double[gas.Size];
+            ReservoirBoundary.Flux(gas, ExteriorBoundary.PressureReservoir, reservoir, ambient, edge, interior, unrestricted);
+            foreach (double alpha in new[] { 1.0, .6 })
+            {
+                double faceP = ReservoirBoundary.Flux(gas, ExteriorBoundary.PressureReservoir, reservoir, ambient,
+                    edge, interior, flow, entranceAreaRatio: alpha);
+                double j = flow.Take(gas.SpeciesCount).Sum();
+                double faceU = (flow[gas.Momentum] - faceP) / j, faceDensity = j / faceU;
+                double[] fractions = flow.Take(gas.SpeciesCount).Select(m => m / j).ToArray();
+                double faceT = faceP / (faceDensity * SpeciesThermodynamics.GasConstant(fractions));
+                double excessH = SpeciesThermodynamics.Enthalpy(fractions, faceT) + .5 * faceU * faceU - flow[gas.Energy] / j;
+                double? excessS = j > 0 ? ThermodynamicDiagnostics.MixtureEntropy(fractions, faceT, faceP) -
+                    ThermodynamicDiagnostics.MixtureEntropy(air, t0, p0) : null;
+                var expected = j > 0 ? air : hot;
+                Require(fractions.Zip(expected).Max(pair => Math.Abs(pair.First - pair.Second)) < 1e-10 &&
+                    Math.Abs(excessH) < .1 && excessS is not < -1e-6 &&
+                    (j > 0 || unrestricted.SequenceEqual(flow)), "reactive-gas donor and energy across flow reversal");
+                csv.WriteLine(FormattableString.Invariant($"{p:R},{t:R},{u:R},{alpha:R},{faceP:R},{faceT:R},{j:R},{excessH:R},{excessS:R}"));
+            }
+        }
     }
 
     private static void Require(bool condition, string name)

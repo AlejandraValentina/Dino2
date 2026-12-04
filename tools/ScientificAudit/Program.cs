@@ -13,8 +13,8 @@ using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt" or "finite-wave" or "entrance-time" or "mouth-projects"))
-    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history|mouths|transfers|convergence-4t|entrance|entropy|darmstadt|finite-wave|entrance-time|mouth-projects directorio_salida");
+if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt" or "finite-wave" or "entrance-time" or "mouth-projects" or "2t-phase" or "pressure-archives"))
+    throw new ArgumentException("Uso: Audit 4t|2t|multi|bench|bench-fixed|history|mouths|transfers|convergence-4t|entrance|entropy|darmstadt|finite-wave|entrance-time|mouth-projects|2t-phase|pressure-archives directorio_salida");
 Directory.CreateDirectory(output);
 if (mode is "bench" or "bench-fixed")
 {
@@ -51,6 +51,16 @@ if (mode == "mouth-projects")
     WriteMouthProjects(output);
     return;
 }
+if (mode == "pressure-archives")
+{
+    foreach (string file in new[] { "2t.pressure.json", "4t.pressure.json" })
+    {
+        var field = PressureFieldFiles.Load(Path.Combine(output, file));
+        Console.WriteLine($"{file}: {field.Rpm} RPM, {field.PeriodDeg}°, {field.Frames.Count} marcos, " +
+            $"{field.Frames[0].Transfers?.Count ?? 0} ramales, {field.Provenance?.Build ?? "sin build"}");
+    }
+    return;
+}
 
 using var csv = new StreamWriter(Path.Combine(output, mode + "-runs.csv"), false, new UTF8Encoding(false));
 AuditRow.WriteHeader(csv);
@@ -62,6 +72,7 @@ var cases = (mode switch
     "transfers" => Two().Where(item => item.Family is "transfer_1d" or "transfer_time"),
     "convergence-4t" => Four().Where(item => item.Family is "time" or "entrance" || item.Family == "mesh" && item.Variant == "base"),
     "entrance-time" => EntranceTime(),
+    "2t-phase" => TwoStrokePhasing(),
     _ => Multi()
 }).ToArray();
 var gate = new object();
@@ -154,6 +165,22 @@ static IEnumerable<AuditCase> EntranceTime()
         yield return b with { Family = "2T", Variant = "pressure" };
         var modified = c with { Numerics = c.Numerics with { IntakeEntranceAreaRatio = .6, ExhaustEntranceAreaRatio = .6 } };
         yield return new("2T", "contraction", b.Level, b.Rpm, modified, () => TwoRow(modified));
+    }
+}
+
+static IEnumerable<AuditCase> TwoStrokePhasing()
+{
+    var b = TwoStrokeConfiguration.RecoveryExample;
+    double referenceDuration = b.Combustion.CrankDuration(5000);
+    foreach (int rpm in new[] { 4000, 5000, 6000 })
+    foreach (bool crank in new[] { false, true })
+    {
+        var c = b with
+        {
+            Speeds = new(rpm, rpm, 1),
+            Combustion = b.Combustion with { DurationDeg = crank ? referenceDuration : null }
+        };
+        yield return new("prescribed", crank ? "crank" : "time", 1, rpm, c, () => TwoRow(c));
     }
 }
 
@@ -455,6 +482,8 @@ static AuditRow ToRow(TwoStrokeRun run, TwoStrokeConfiguration c)
     if (run.Point is not { } p)
         return new() { Status = run.Status.ToString(), Detail = run.Failure, Cycles = run.Convergence?.Cycles,
             Periodic = run.Convergence?.Residual, Steps = run.Convergence?.AcceptedSteps, Rejected = run.Convergence?.RejectedSteps };
+    var timing = PrescribedBurnTiming.From(c.Combustion.AdvanceDeg, c.Combustion.DelayS, c.Combustion.DurationS,
+        c.Combustion.DurationDeg, c.Combustion.WiebeExponent, p.Rpm);
     return new()
     {
         Status = "Periodic", IndicatedPowerW = p.IndicatedPowerW, BrakePowerW = p.ShaftPowerW, TorqueNm = p.ShaftTorqueNm,
@@ -467,6 +496,9 @@ static AuditRow ToRow(TwoStrokeRun run, TwoStrokeConfiguration c)
         Filling = p.ChargingEfficiency, Efficiency = p.FuelMassKg > 0 ? p.ShaftPowerW * 60 / p.Rpm / (p.FuelMassKg * SpeciesThermodynamics.LowerHeatingValue) : null,
         ResidualFraction = p.ResidualMassKg / (p.ResidualMassKg + p.FreshTrappedKg),
         BurnDurationDeg = c.Combustion.CrankDuration(p.Rpm),
+        Ca10Deg = p.FuelBurnedKg > 0 ? timing.Ca10Deg : null,
+        Ca50Deg = p.FuelBurnedKg > 0 ? timing.Ca50Deg : null,
+        Ca90Deg = p.FuelBurnedKg > 0 ? timing.Ca90Deg : null,
         Cycles = p.Cycles, Periodic = p.PeriodicError, Steps = p.TotalAcceptedSteps, Rejected = p.TotalRejectedSteps,
         MassResidualKg = p.Balance.MassKg, EnergyResidualJ = p.Balance.EnergyJ, SpeciesResidualKg = p.Balance.SpeciesKg.ToArray(true).Max(Math.Abs),
         FreshTrappedKg = p.FreshTrappedKg, MarkerResidualKg = p.FreshAccountingResidualKg, Scavenging = p.ScavengingEfficiency,
@@ -509,6 +541,9 @@ internal sealed class AuditRow
     public double? ResidualFraction { get; init; }
     public double? SocT { get; init; }
     public double? BurnDurationDeg { get; init; }
+    public double? Ca10Deg { get; init; }
+    public double? Ca50Deg { get; init; }
+    public double? Ca90Deg { get; init; }
     public bool? CorrelationExtrapolated { get; init; }
     public double? Cycles { get; init; }
     public double? Periodic { get; init; }

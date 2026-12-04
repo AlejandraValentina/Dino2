@@ -29,7 +29,7 @@ def rows(name):
 
 def write_csv(name, fields, records):
     with (root / name).open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
+        writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(fields)
         writer.writerows(records)
 
@@ -191,14 +191,14 @@ factorial_table = table(("Puertos / admisión / escape", "kW", "Fresco atrapado 
                           format_num(float(r["FreshShortKg"]) * 1e6, 2))
                          for r in sorted(factorial.values(), key=power, reverse=True)])
 trace_html = table(("Ejecución", "Código de salida"),
-                   [(key, exit_code(key)) for key in ("mouths", "convergence-4t", "transfers", "entrance-time", "scavenging",
+                   [(key, exit_code(key)) for key in ("mouths", "convergence-4t", "transfers", "entrance-time", "scavenging", "2t-phase",
                                                        "regression", "cycle-smoke", "publish", "portable-integrity",
                                                        "portable-smoke", "historical-ui")])
 refs = "".join(f'<li><a href="{html.escape(row["url"], quote=True)}">{html.escape(row["id"] + " · " + row["fuente"])}</a></li>'
                for row in rows("bibliografia.csv"))
 if {r["id"] for r in rows("hallazgos.csv")} != {f"AC-{i:02d}" for i in range(1, 13)}:
     raise ValueError("Findings matrix must cover all twelve audit findings")
-for path in (root / "pressure-fields").glob("*.pressure.json"):
+for path in (root / "pressure-fields").rglob("*.pressure.json"):
     field = json.loads(path.read_text(encoding="utf-8-sig"))
     if hashlib.sha256(field["Payload"].encode("utf-8")).hexdigest().upper() != field["Sha256"]:
         raise ValueError(f"Pressure field SHA-256 mismatch: {path}")
@@ -210,11 +210,19 @@ for token, content in {
     "REGRESSION": trace_html, "REFERENCES": refs,
 }.items():
     template = template.replace("{{" + token + "}}", content)
-(root / "informe.html").write_text(template, encoding="utf-8")
+(root / "informe.html").write_text(template, encoding="utf-8", newline="\n")
 
 manifest = {"schema": 1, "audited_baseline": "742ae2e", "windows_source": args.source, "files": {}}
+text_suffixes = {".csv", ".txt", ".log", ".json", ".md", ".sha256", ".html"}
 for path in sorted(root.rglob("*")):
     if path.is_file() and path.name != "manifest.json":
+        raw = path.read_bytes()
+        data = raw.replace(b"\r\n", b"\n") if path.suffix in text_suffixes else raw
+        if path.suffix == ".log":
+            data = b"\n".join(line.rstrip(b" \t") for line in data.split(b"\n"))
+        if data != raw:
+            path.write_bytes(data)
         manifest["files"][path.relative_to(root).as_posix()] = {
-            "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-(root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+(root / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                    encoding="utf-8", newline="\n")
