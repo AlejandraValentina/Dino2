@@ -643,6 +643,227 @@ RSA125-disco-cd-retorno,rotaryIntake.outerRadiusM,0.061,estimado,"dimensiones in
 RSA125-disco-cd-retorno,rotaryIntake.windowWidthDeg,43,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
 RSA125-disco-cd-retorno,rotaryIntake.forwardCd,0.75,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
 RSA125-disco-cd-retorno,rotaryIntake.reverseCd,0.55,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-mesh2,geometry.boreM,0.054,documentado,datos Thiel/Overmars
+RSA125-disco-mesh2,geometry.strokeM,0.0545,documentado,datos Thiel/Overmars
+RSA125-disco-mesh2,geometry.rodLengthM,0.12,documentado,datos Thiel/Overmars
+RSA125-disco-mesh2,geometry.compressionRatio,15.496753417357638,estimado,conversión del volumen declarado al volumen de referencia del modelo
+RSA125-disco-mesh2,crankcaseMinimumM3,0.0005501829530765508,estimado,conversión del volumen declarado al volumen de referencia del modelo
+RSA125-disco-mesh2,intake.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,intake.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,tail.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,tail.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,reed.throatM2,0.0012,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,reed.perimeterM,0.22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,reed.limitM,0.006,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,reed.stiffnessNPerM,650,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,reed.openingPressurePa,40,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,reed.cd,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,transfer.roofM,0.04094412296688593,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,transfer.heightM,0.013455877033114069,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,transfer.widthM,0.105,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,transfer.throatM2,0.0014,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,transfer.cd,0.73,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,exhaust.roofM,0.02653097354396114,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,exhaust.heightM,0.02786902645603886,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,exhaust.widthM,0.046,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,exhaust.throatM2,0.0012,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-mesh2,exhaust.cd,0.74,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,intakeDuct.lengthM,0.14,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,intakeDuct.reservoirDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,intakeDuct.valveDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,intakeDuct.cells,48,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,intakeDuct.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.inletDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.headerM,0.14662499999999995,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.diffuserM,0.23287499999999992,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.bellyDiameterM,0.075,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.bellyM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.coneM,0.17249999999999993,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.stingerDiameterM,0.018,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.stingerM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.cells,128,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,expansion.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,freshExtractionRatio,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.advanceDeg,22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.delayS,0.00016,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.durationS,0.0011,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.airFuelRatio,13.2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.burnFraction,0.96,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.wiebeExponent,2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.productEquilibrium,true,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,combustion.durationDeg,35,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,thermal.wallTemperatureK,440,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,thermal.hohenbergMultiplier,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,friction.constantPa,42000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,friction.peakPressureFactor,0.004,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,friction.speedPaPerMPerS,4500,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,friction.speedSquaredPaPerM2PerS2,45,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-mesh2,speeds.start,13000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,speeds.end,13000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,speeds.step,1000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,numerics.maximumStepDeg,0.325,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,numerics.courant,0.3,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,numerics.periodicTolerance,0.0002,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,numerics.maximumCycles,160,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,numerics.scheme,1,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,numerics.exterior,1,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,numerics.researchHighSpeed,true,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-mesh2,rotaryIntake.opensDeg,-142.5,documentado,"datos Thiel/Overmars, inicio –142,5° y cierre +88°"
+RSA125-disco-mesh2,rotaryIntake.closesDeg,88,documentado,"datos Thiel/Overmars, inicio –142,5° y cierre +88°"
+RSA125-disco-mesh2,rotaryIntake.innerRadiusM,0.021,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-mesh2,rotaryIntake.outerRadiusM,0.061,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-mesh2,rotaryIntake.windowWidthDeg,43,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-mesh2,rotaryIntake.forwardCd,0.75,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-mesh2,rotaryIntake.reverseCd,0.75,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-radial,geometry.boreM,0.054,documentado,datos Thiel/Overmars
+RSA125-disco-radial,geometry.strokeM,0.0545,documentado,datos Thiel/Overmars
+RSA125-disco-radial,geometry.rodLengthM,0.12,documentado,datos Thiel/Overmars
+RSA125-disco-radial,geometry.compressionRatio,15.496753417357638,estimado,conversión del volumen declarado al volumen de referencia del modelo
+RSA125-disco-radial,crankcaseMinimumM3,0.0005501829530765508,estimado,conversión del volumen declarado al volumen de referencia del modelo
+RSA125-disco-radial,intake.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,intake.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,tail.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,tail.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,reed.throatM2,0.0012,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,reed.perimeterM,0.22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,reed.limitM,0.006,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,reed.stiffnessNPerM,650,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,reed.openingPressurePa,40,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,reed.cd,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,transfer.roofM,0.04094412296688593,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,transfer.heightM,0.013455877033114069,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,transfer.widthM,0.105,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,transfer.throatM2,0.0014,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,transfer.cd,0.73,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,exhaust.roofM,0.02653097354396114,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,exhaust.heightM,0.02786902645603886,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,exhaust.widthM,0.046,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,exhaust.throatM2,0.0012,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-radial,exhaust.cd,0.74,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,intakeDuct.lengthM,0.14,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,intakeDuct.reservoirDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,intakeDuct.valveDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,intakeDuct.cells,24,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,intakeDuct.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.inletDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.headerM,0.14662499999999995,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.diffuserM,0.23287499999999992,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.bellyDiameterM,0.075,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.bellyM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.coneM,0.17249999999999993,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.stingerDiameterM,0.018,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.stingerM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.cells,64,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,expansion.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,freshExtractionRatio,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.advanceDeg,22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.delayS,0.00016,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.durationS,0.0011,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.airFuelRatio,13.2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.burnFraction,0.96,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.wiebeExponent,2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.productEquilibrium,true,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,combustion.durationDeg,35,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,thermal.wallTemperatureK,440,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,thermal.hohenbergMultiplier,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,friction.constantPa,42000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,friction.peakPressureFactor,0.004,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,friction.speedPaPerMPerS,4500,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,friction.speedSquaredPaPerM2PerS2,45,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-radial,speeds.start,13000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,speeds.end,13000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,speeds.step,1000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.maximumStepDeg,0.325,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.courant,0.3,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.periodicTolerance,0.0002,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.maximumCycles,160,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.scheme,1,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.exterior,1,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.researchHighSpeed,true,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.exhaustRadialMouth.cells,8,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.exhaustRadialMouth.farRadiusRatio,8,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.exhaustRadialMouth.endCorrectionRatio,0.6133,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.exhaustRadialMouth.matchMonopole,false,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,numerics.exhaustRadialMouth.secondOrder,true,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-radial,rotaryIntake.opensDeg,-142.5,documentado,"datos Thiel/Overmars, inicio –142,5° y cierre +88°"
+RSA125-disco-radial,rotaryIntake.closesDeg,88,documentado,"datos Thiel/Overmars, inicio –142,5° y cierre +88°"
+RSA125-disco-radial,rotaryIntake.innerRadiusM,0.021,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-radial,rotaryIntake.outerRadiusM,0.061,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-radial,rotaryIntake.windowWidthDeg,43,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-radial,rotaryIntake.forwardCd,0.75,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-radial,rotaryIntake.reverseCd,0.75,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-time2,geometry.boreM,0.054,documentado,datos Thiel/Overmars
+RSA125-disco-time2,geometry.strokeM,0.0545,documentado,datos Thiel/Overmars
+RSA125-disco-time2,geometry.rodLengthM,0.12,documentado,datos Thiel/Overmars
+RSA125-disco-time2,geometry.compressionRatio,15.496753417357638,estimado,conversión del volumen declarado al volumen de referencia del modelo
+RSA125-disco-time2,crankcaseMinimumM3,0.0005501829530765508,estimado,conversión del volumen declarado al volumen de referencia del modelo
+RSA125-disco-time2,intake.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,intake.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,tail.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,tail.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,reed.throatM2,0.0012,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,reed.perimeterM,0.22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,reed.limitM,0.006,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,reed.stiffnessNPerM,650,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,reed.openingPressurePa,40,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,reed.cd,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,transfer.roofM,0.04094412296688593,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,transfer.heightM,0.013455877033114069,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,transfer.widthM,0.105,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,transfer.throatM2,0.0014,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,transfer.cd,0.73,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,exhaust.roofM,0.02653097354396114,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,exhaust.heightM,0.02786902645603886,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,exhaust.widthM,0.046,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,exhaust.throatM2,0.0012,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+RSA125-disco-time2,exhaust.cd,0.74,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,intakeDuct.lengthM,0.14,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,intakeDuct.reservoirDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,intakeDuct.valveDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,intakeDuct.cells,24,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,intakeDuct.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.inletDiameterM,0.042,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.headerM,0.14662499999999995,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.diffuserM,0.23287499999999992,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.bellyDiameterM,0.075,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.bellyM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.coneM,0.17249999999999993,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.stingerDiameterM,0.018,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.stingerM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.cells,64,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,expansion.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,freshExtractionRatio,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.advanceDeg,22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.delayS,0.00016,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.durationS,0.0011,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.airFuelRatio,13.2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.burnFraction,0.96,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.wiebeExponent,2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.productEquilibrium,true,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,combustion.durationDeg,35,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,thermal.wallTemperatureK,440,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,thermal.hohenbergMultiplier,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,friction.constantPa,42000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,friction.peakPressureFactor,0.004,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,friction.speedPaPerMPerS,4500,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,friction.speedSquaredPaPerM2PerS2,45,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+RSA125-disco-time2,speeds.start,13000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,speeds.end,13000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,speeds.step,1000,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,numerics.maximumStepDeg,0.1625,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,numerics.courant,0.15,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,numerics.periodicTolerance,0.0002,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,numerics.maximumCycles,160,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,numerics.scheme,1,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,numerics.exterior,1,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,numerics.researchHighSpeed,true,estimado,control de ensayo o discretización fijado por campaña
+RSA125-disco-time2,rotaryIntake.opensDeg,-142.5,documentado,"datos Thiel/Overmars, inicio –142,5° y cierre +88°"
+RSA125-disco-time2,rotaryIntake.closesDeg,88,documentado,"datos Thiel/Overmars, inicio –142,5° y cierre +88°"
+RSA125-disco-time2,rotaryIntake.innerRadiusM,0.021,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-time2,rotaryIntake.outerRadiusM,0.061,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-time2,rotaryIntake.windowWidthDeg,43,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-time2,rotaryIntake.forwardCd,0.75,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
+RSA125-disco-time2,rotaryIntake.reverseCd,0.75,estimado,"dimensiones internas y Cd sin medición, hipótesis de sensibilidad"
 RSA125-disco,geometry.boreM,0.054,documentado,datos Thiel/Overmars
 RSA125-disco,geometry.strokeM,0.0545,documentado,datos Thiel/Overmars
 RSA125-disco,geometry.rodLengthM,0.12,documentado,datos Thiel/Overmars
@@ -2261,6 +2482,76 @@ X30-Junior-PROXY-time2,numerics.maximumCycles,160,estimado,control de ensayo o d
 X30-Junior-PROXY-time2,numerics.scheme,1,estimado,control de ensayo o discretización fijado por campaña
 X30-Junior-PROXY-time2,numerics.exterior,1,estimado,control de ensayo o discretización fijado por campaña
 X30-Junior-PROXY-time2,numerics.researchHighSpeed,true,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,geometry.boreM,0.054,documentado,ficha IAME y figs. 7–8
+X30-Junior-PROXY-uv-radial,geometry.strokeM,0.054,documentado,ficha IAME y figs. 7–8
+X30-Junior-PROXY-uv-radial,geometry.rodLengthM,0.102,documentado,ficha IAME y figs. 7–8
+X30-Junior-PROXY-uv-radial,geometry.compressionRatio,13.749684165073793,estimado,conversión del volumen declarado al volumen de referencia del modelo
+X30-Junior-PROXY-uv-radial,crankcaseMinimumM3,0.00014,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,intake.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,intake.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,tail.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,tail.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,reed.throatM2,0.0005725552611167398,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,reed.perimeterM,0.22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,reed.limitM,0.006,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,reed.stiffnessNPerM,650,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,reed.openingPressurePa,40,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,reed.cd,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,transfer.roofM,0.04207394371748149,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,transfer.heightM,0.011826056282518507,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,transfer.widthM,0.0885,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,transfer.throatM2,0.0014,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,transfer.cd,0.73,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,exhaust.roofM,0.03122566053730802,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,exhaust.heightM,0.02267433946269198,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,exhaust.widthM,0.0365,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,exhaust.throatM2,0.0004047078196170712,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Junior-PROXY-uv-radial,exhaust.cd,0.74,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,intakeDuct.lengthM,0.08,documentado,"cuerpo del Tillotson HW27A, fig. 9; el valor de 80 mm del proxy es aproximado"
+X30-Junior-PROXY-uv-radial,intakeDuct.reservoirDiameterM,0.027,documentado,"cuerpo del Tillotson HW27A, fig. 9; el valor de 80 mm del proxy es aproximado"
+X30-Junior-PROXY-uv-radial,intakeDuct.valveDiameterM,0.0291,documentado,"cuerpo del Tillotson HW27A, fig. 9; el valor de 80 mm del proxy es aproximado"
+X30-Junior-PROXY-uv-radial,intakeDuct.cells,12,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,intakeDuct.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.inletDiameterM,0.039,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.headerM,0.14662499999999995,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.diffuserM,0.23287499999999992,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.bellyDiameterM,0.075,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.bellyM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.coneM,0.17249999999999993,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.stingerDiameterM,0.018,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.stingerM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.cells,32,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,expansion.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,freshExtractionRatio,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,combustion.advanceDeg,22,documentado,"consigna de la simulación publicada, no medición"
+X30-Junior-PROXY-uv-radial,combustion.delayS,0.00016,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,combustion.durationS,0.0011,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,combustion.airFuelRatio,12.77842460945,estimado,λ de la simulación publicada multiplicado por AFR estequiométrico de iso-octano
+X30-Junior-PROXY-uv-radial,combustion.burnFraction,0.96,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,combustion.wiebeExponent,2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,combustion.productEquilibrium,true,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,combustion.durationDeg,35,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,thermal.wallTemperatureK,440,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,thermal.hohenbergMultiplier,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,friction.constantPa,42000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,friction.peakPressureFactor,0.004,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,friction.speedPaPerMPerS,4500,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,friction.speedSquaredPaPerM2PerS2,45,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Junior-PROXY-uv-radial,speeds.start,11500,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,speeds.end,11500,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,speeds.step,1000,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.maximumStepDeg,0.65,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.courant,0.3,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.periodicTolerance,0.0002,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.maximumCycles,160,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.scheme,1,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.exterior,1,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.researchHighSpeed,true,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.exhaustRadialMouth.cells,8,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.exhaustRadialMouth.farRadiusRatio,8,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.exhaustRadialMouth.endCorrectionRatio,0.6133,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.exhaustRadialMouth.matchMonopole,false,estimado,control de ensayo o discretización fijado por campaña
+X30-Junior-PROXY-uv-radial,numerics.exhaustRadialMouth.secondOrder,true,estimado,control de ensayo o discretización fijado por campaña
 X30-Junior-PROXY-uv,geometry.boreM,0.054,documentado,ficha IAME y figs. 7–8
 X30-Junior-PROXY-uv,geometry.strokeM,0.054,documentado,ficha IAME y figs. 7–8
 X30-Junior-PROXY-uv,geometry.rodLengthM,0.102,documentado,ficha IAME y figs. 7–8
@@ -3051,6 +3342,76 @@ X30-Senior-PROXY-time2,numerics.maximumCycles,160,estimado,control de ensayo o d
 X30-Senior-PROXY-time2,numerics.scheme,1,estimado,control de ensayo o discretización fijado por campaña
 X30-Senior-PROXY-time2,numerics.exterior,1,estimado,control de ensayo o discretización fijado por campaña
 X30-Senior-PROXY-time2,numerics.researchHighSpeed,true,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,geometry.boreM,0.054,documentado,ficha IAME y figs. 7–8
+X30-Senior-PROXY-uv-radial,geometry.strokeM,0.054,documentado,ficha IAME y figs. 7–8
+X30-Senior-PROXY-uv-radial,geometry.rodLengthM,0.102,documentado,ficha IAME y figs. 7–8
+X30-Senior-PROXY-uv-radial,geometry.compressionRatio,13.749684165073793,estimado,conversión del volumen declarado al volumen de referencia del modelo
+X30-Senior-PROXY-uv-radial,crankcaseMinimumM3,0.00014,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,intake.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,intake.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,tail.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,tail.temperatureK,300,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,reed.throatM2,0.0005725552611167398,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,reed.perimeterM,0.22,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,reed.limitM,0.006,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,reed.stiffnessNPerM,650,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,reed.openingPressurePa,40,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,reed.cd,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,transfer.roofM,0.04207394371748149,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,transfer.heightM,0.011826056282518507,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,transfer.widthM,0.0885,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,transfer.throatM2,0.0014,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,transfer.cd,0.73,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,exhaust.roofM,0.03122566053730802,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,exhaust.heightM,0.02267433946269198,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,exhaust.widthM,0.0365,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,exhaust.throatM2,0.001194590606527519,estimado,ventanas agregadas reconstruidas; sin perfiles por posición ni mapas Cd medidos
+X30-Senior-PROXY-uv-radial,exhaust.cd,0.74,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,intakeDuct.lengthM,0.08,documentado,"cuerpo del Tillotson HW27A, fig. 9; el valor de 80 mm del proxy es aproximado"
+X30-Senior-PROXY-uv-radial,intakeDuct.reservoirDiameterM,0.027,documentado,"cuerpo del Tillotson HW27A, fig. 9; el valor de 80 mm del proxy es aproximado"
+X30-Senior-PROXY-uv-radial,intakeDuct.valveDiameterM,0.0291,documentado,"cuerpo del Tillotson HW27A, fig. 9; el valor de 80 mm del proxy es aproximado"
+X30-Senior-PROXY-uv-radial,intakeDuct.cells,12,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,intakeDuct.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.inletDiameterM,0.039,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.headerM,0.14662499999999995,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.diffuserM,0.23287499999999992,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.bellyDiameterM,0.075,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.bellyM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.coneM,0.17249999999999993,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.stingerDiameterM,0.018,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.stingerM,0.11212499999999996,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.cells,32,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,expansion.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,freshExtractionRatio,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,combustion.advanceDeg,22,documentado,"consigna de la simulación publicada, no medición"
+X30-Senior-PROXY-uv-radial,combustion.delayS,0.00016,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,combustion.durationS,0.0011,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,combustion.airFuelRatio,12.77842460945,estimado,λ de la simulación publicada multiplicado por AFR estequiométrico de iso-octano
+X30-Senior-PROXY-uv-radial,combustion.burnFraction,0.96,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,combustion.wiebeExponent,2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,combustion.productEquilibrium,true,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,combustion.durationDeg,35,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,thermal.wallTemperatureK,440,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,thermal.hohenbergMultiplier,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,friction.constantPa,42000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,friction.peakPressureFactor,0.004,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,friction.speedPaPerMPerS,4500,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,friction.speedSquaredPaPerM2PerS2,45,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+X30-Senior-PROXY-uv-radial,speeds.start,11500,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,speeds.end,11500,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,speeds.step,1000,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.maximumStepDeg,0.65,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.courant,0.3,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.periodicTolerance,0.0002,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.maximumCycles,160,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.scheme,1,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.exterior,1,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.researchHighSpeed,true,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.exhaustRadialMouth.cells,8,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.exhaustRadialMouth.farRadiusRatio,8,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.exhaustRadialMouth.endCorrectionRatio,0.6133,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.exhaustRadialMouth.matchMonopole,false,estimado,control de ensayo o discretización fijado por campaña
+X30-Senior-PROXY-uv-radial,numerics.exhaustRadialMouth.secondOrder,true,estimado,control de ensayo o discretización fijado por campaña
 X30-Senior-PROXY-uv,geometry.boreM,0.054,documentado,ficha IAME y figs. 7–8
 X30-Senior-PROXY-uv,geometry.strokeM,0.054,documentado,ficha IAME y figs. 7–8
 X30-Senior-PROXY-uv,geometry.rodLengthM,0.102,documentado,ficha IAME y figs. 7–8

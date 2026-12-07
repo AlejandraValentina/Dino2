@@ -4,6 +4,7 @@ param(
     [string]$ReferenceCli
 )
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 $Cli = (Resolve-Path -LiteralPath $Cli).Path
 if ($ReferenceCli) { $ReferenceCli = (Resolve-Path -LiteralPath $ReferenceCli).Path }
 New-Item -ItemType Directory -Path $Output -Force | Out-Null

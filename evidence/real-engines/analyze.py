@@ -52,7 +52,7 @@ def power(row):
 def variant_group(name):
     if any(x in name for x in ("mesh2", "time2")):
         return "discretización"
-    if any(x in name for x in ("-uv", "-jet", "-mezcla", "extraction-ratio")):
+    if any(x in name for x in ("-uv", "-jet", "-mezcla", "-radial", "extraction-ratio")):
         return "formulación"
     if any(x in name for x in ("Cd", "sens-air", "sens-inlet", "sens-advance", "sens-duration", "transfer-cd", "cd-retorno")):
         return "paramétrica"
