@@ -219,6 +219,35 @@ internal static class UxWorkflowReplay
         finally { window.Close(); }
     }
 
+    internal static async Task VerifyLongReopen(string directory, string legacyPath)
+    {
+        var window = new FourStrokeWindow(() => true);
+        window.Show();
+        try
+        {
+            window.LoadFrom(legacyPath);
+            await window.SimulateAsync();
+            var first = window.CurrentResult;
+            if (first?.Complete != true || first.Points.Count != 7)
+                throw new InvalidOperationException("El barrido histórico no publicó los siete regímenes esperados.");
+            string archive = Path.Combine(directory, "t01-450cc-con-curvas.dino2");
+            window.SaveTo(archive);
+            var stopwatch = Stopwatch.StartNew();
+            window.LoadFrom(archive);
+            stopwatch.Stop();
+            var repeat = window.CurrentResult;
+            if (repeat?.Points.Select(p => (p.Rpm, p.BrakePowerW, p.PeakPressurePa))
+                .SequenceEqual(first.Points.Select(p => (p.Rpm, p.BrakePowerW, p.PeakPressurePa))) != true)
+                throw new InvalidOperationException("La reapertura cambió regímenes o resultados físicos.");
+            File.WriteAllLines(Path.Combine(directory, "t11-reapertura-450cc.csv"), [
+                "regimenes,archivo_bytes,calculo_ms,reapertura_ms,paridad",
+                FormattableString.Invariant($"7,{new FileInfo(archive).Length},{first.ElapsedMilliseconds:F3},{stopwatch.Elapsed.TotalMilliseconds:F3},exacta")
+            ]);
+            Console.WriteLine("PASS T11 · barrido histórico de siete regímenes reabierto con potencia y presión idénticas");
+        }
+        finally { window.Close(); }
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern nint FindWindow(string? className, string title);
     [System.Runtime.InteropServices.DllImport("user32.dll")]

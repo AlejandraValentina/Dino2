@@ -1,0 +1,21 @@
+﻿fase,prueba,salida,alcance,registro
+0,publish-r4,0,Publicación autocontenida Windows x64,artifacts/ux-phase0/publish-r4.log
+0,integrity-r4,0,SHA-256 de los 706 archivos y del ZIP,artifacts/ux-phase0/integrity-r4.log
+0,portable-r4-cli,0,CLI nativa 4T,artifacts/ux-phase0/portable-r4-cli.log
+0,desktop-r4,0,Regresión Desktop completa en el código de la distribución final,artifacts/ux-phase0/desktop-r4.log
+0,ux-final,0,Prueba focalizada de la fase,artifacts/ux-phase0/ux-final.log
+0,core-base,0,Bloques científicos de verify.ps1 completados antes de llegar a Desktop. Los arreglos posteriores solo cambiaron Desktop.,artifacts/ux-phase0/regression.log
+1,publish-r4,0,Publicación autocontenida Windows x64,artifacts/ux-phase1/publish-r4.log
+1,integrity-r4,0,SHA-256 de los 706 archivos y del ZIP,artifacts/ux-phase1/integrity-r4.log
+1,portable-r4-cli,0,CLI nativa 4T,artifacts/ux-phase1/portable-r4-cli.log
+1,desktop-r4,0,Regresión Desktop completa en el código de la distribución final,artifacts/ux-phase1/desktop-r4.log
+1,ux-final,0,Prueba focalizada de la fase,artifacts/ux-phase1/ux-final.log
+1,core-base,0,Bloques científicos de verify.ps1 completados antes de llegar a Desktop. Los arreglos posteriores solo cambiaron Desktop.,artifacts/ux-phase1/regression.log
+1,portable-r4-2t,0,CLI nativa 2T,artifacts/ux-phase1/portable-r4-2t.log
+1,portable-r4-otto,0,CLI nativa Otto,artifacts/ux-phase1/portable-r4-otto.log
+1,recovery-native-r4,0,Recuperación del portable tras terminar el proceso,artifacts/ux-phase1/recovery-native-r4.log
+1,report-export,0,Informe HTML con gráfico PNG embebido,artifacts/ux-phase1/report-export.log
+1,retry,0,Recálculo de variantes con ajustes compartidos,artifacts/ux-phase1/retry.log
+1,wizard,0,Creación 4T y guardado Ctrl+S,artifacts/ux-phase1/wizard.log
+1,long-reopen,0,Reapertura del 450 cm³ con siete RPM,artifacts/ux-phase1/long-reopen.log
+1,fault-isolation,0,Inyección de fallo durante la publicación de resultados,artifacts/ux-phase1/fault-isolation.log

@@ -23,6 +23,8 @@ internal static class Program
         if (args is ["--ux-retry", var retryOutput]) return RunWpf(retryOutput, UxWorkflowReplay.VerifyRetry);
         if (args is ["--ux-wizard", var wizardOutput]) return RunWpf(wizardOutput, UxWorkflowReplay.VerifyWizard);
         if (args is ["--ux-report", var reportOutput]) return RunWpf(reportOutput, UxWorkflowReplay.ExportFixtureReport);
+        if (args is ["--ux-long-reopen", var longOutput, var legacy4t])
+            return RunWpf(longOutput, output => UxWorkflowReplay.VerifyLongReopen(output, legacy4t));
         if (args is ["--capture-4t", var captureOutput]) return CaptureFourStroke(captureOutput);
         if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);

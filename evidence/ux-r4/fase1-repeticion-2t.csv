@@ -1,0 +1,5 @@
+flujo,alcance,interacciones_automatizadas,calculo_ms,estado,detalle
+T2,2T 6000–10000 RPM y cámara 90/220 mm,2,15245.67,completado,"Curva 2T: 5/5 regímenes periódicos · 15,14 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada."
+T3,4 cilindros en línea a 6000/8000/10000 RPM,2,27491.32,ejecutado,"6000: Converged 38696.67 W / 8000: Converged 969.88 W / 10000: Converged -27196.58 W"
+T7,techo/altura de transfers con barrido 6000–10000,,54561.06,ejecutado,Evaluadas 16/16; inadmisibles detectadas antes de simular 6
+T8,ránking de potencia del estudio T7,,,ejecutado,Candidato 3; 7720.908 W; máximo del barrido
