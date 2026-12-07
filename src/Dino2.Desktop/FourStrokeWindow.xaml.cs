@@ -268,7 +268,8 @@ public partial class FourStrokeWindow : EngineDocument
     {
         bool compact = Commands.ActualWidth is > 0 and < 1020;
         ToggleValveTools.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
-        PhysicsBar.Visibility = !compact || compactValveToolsOpen ? Visibility.Visible : Visibility.Collapsed;
+        var toolsVisibility = !compact || compactValveToolsOpen ? Visibility.Visible : Visibility.Collapsed;
+        PhysicsBar.Visibility = ValveProfileInfo.Visibility = toolsVisibility;
     }
 
     private void ToggleValveTools_Click(object sender, RoutedEventArgs e)
