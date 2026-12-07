@@ -18,6 +18,7 @@ public partial class MulticylinderWindow : EngineDocument
     private static readonly Brush[] CylinderColors = [Brushes.SteelBlue, Brushes.IndianRed, Brushes.SeaGreen, Brushes.DarkViolet];
     private static readonly EngineParameter[] Parameters = EngineParameter.All
         .Where(p => p.Key is not ("Lhv" or "LocalTolerance")).ToArray();
+    private string? projectPath;
     private readonly Dictionary<string, TextBox> engine = [];
     private readonly Dictionary<string, TextBox> collector = [];
     private readonly ComboBox cylinderCount = new() { Name = "MultiCylinderCount" };
@@ -43,6 +44,7 @@ public partial class MulticylinderWindow : EngineDocument
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.F5, System.Windows.Input.ModifierKeys.None, MultiCalculate);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.O, System.Windows.Input.ModifierKeys.Control, MultiOpen);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control, MultiSave);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, SaveAsButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Control, MultiExport);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, MultiCancel);
         BuildEditor();
@@ -54,7 +56,16 @@ public partial class MulticylinderWindow : EngineDocument
         initialized = true;
         Populate(template);
         Render();
-        Closing += (_, e) => e.Cancel = !CanCloseDocument();
+        ConfigureRecovery("multi4", () => dirty,
+            path => RecoveryStore.Write(path, Snapshot()), path =>
+            {
+                var project = RecoveryStore.Read<MultiProject>(path);
+                project.Current.Validate();
+                Restore(project);
+                MarkModified();
+                UpdateTitle();
+            }, message => MultiStatusText.Text = message);
+        Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
     }
 
     internal override bool CanCloseDocument()
@@ -68,7 +79,7 @@ public partial class MulticylinderWindow : EngineDocument
         return ConfirmDiscard();
     }
 
-    private bool ConfirmDiscard() => !dirty || (confirmDiscard?.Invoke() ?? DesktopLayout.ConfirmDiscard(DialogOwner, "Multicilíndrico 4T"));
+    private bool ConfirmDiscard() => !dirty || (confirmDiscard?.Invoke() ?? DesktopLayout.ConfirmChanges(DialogOwner, Title, () => SaveProject(false)));
 
     private void BuildEditor()
     {
@@ -130,17 +141,18 @@ public partial class MulticylinderWindow : EngineDocument
             RegisterName(box.Name, box);
             fields.Add(key, box);
             FieldValidation.Attach(box, text => FieldValidation.CurrentOrInvariant(text));
-            Label(panel, caption, box);
+            var (presentation, target) = ParameterControl.Build(caption, box);
+            Label(panel, ParameterControl.Label(caption), target, presentation);
             box.TextChanged += (_, _) => Changed();
         }
     }
 
-    private static void Label(Panel panel, string caption, Control input)
+    private static void Label(Panel panel, string caption, Control input, FrameworkElement? presentation = null)
     {
         panel.Children.Add(new Label { Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap },
             Target = input, Padding = new Thickness(0, 8, 0, 2) });
         System.Windows.Automation.AutomationProperties.SetName(input, caption);
-        panel.Children.Add(input);
+        panel.Children.Add(presentation ?? input);
     }
 
     private void ResetPhases()
@@ -265,12 +277,23 @@ public partial class MulticylinderWindow : EngineDocument
     private void Changed()
     {
         if (populating || !initialized) return;
-        dirty = true;
+        MarkModified();
         currentResult = null;
         differences = null;
         UpdateTopology();
         Render();
-        MultiStatusText.Text = "Configuración editada. A se conserva.";
+        ValidateInputState();
+        if (MultiCalculate.IsEnabled) MultiStatusText.Text = "Configuración editada. A se conserva.";
+    }
+
+    private void ValidateInputState()
+    {
+        try { ReadEditor(); MultiCalculate.IsEnabled = true; }
+        catch (ArgumentException error)
+        {
+            MultiCalculate.IsEnabled = false;
+            MultiStatusText.Text = "Revisá la configuración: " + error.Message;
+        }
     }
 
     private async Task ExecuteAsync<T>(Func<CancellationToken, IProgress<string>, T> work, Action<T> show)
@@ -320,7 +343,7 @@ public partial class MulticylinderWindow : EngineDocument
             currentResult = result.b;
             originalResult = result.solvedA;
             differences = null;
-            dirty = true;
+            MarkModified();
             MultiStatusText.Text = $"Cálculo completado · {result.b.Points.Count(p => p.Status == MultiStatus.Converged)}/{result.b.Points.Count} RPM periódicas · {result.b.ElapsedMilliseconds / 1000:F2} s";
             if (config.Cylinder.Ducts?.BoundaryNotice() is { } notice) MultiStatusText.Text += " · " + notice;
         });
@@ -334,17 +357,18 @@ public partial class MulticylinderWindow : EngineDocument
         original = currentResult.Configuration;
         originalResult = currentResult;
         differences = null;
-        dirty = true;
+        MarkModified();
         Render();
         MultiStatusText.Text = "Configuración y curva guardadas como A.";
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
+        if (!ConfirmRemoveReference()) return;
         original = null;
         originalResult = null;
         differences = null;
-        dirty = true;
+        MarkModified();
         Render();
     }
 
@@ -359,6 +383,7 @@ public partial class MulticylinderWindow : EngineDocument
         differences = project.Differences;
         RestoreStudy(project.Study);
         dirty = false;
+        UpdateTitle();
         Render();
         MultiStatusText.Text = "Proyecto multicilíndrico abierto.";
         if (project.Current.Cylinder.Ducts?.BoundaryNotice() is { } notice) MultiStatusText.Text += " " + notice;
@@ -377,20 +402,59 @@ public partial class MulticylinderWindow : EngineDocument
         await LoadProjectAsync(dialog.FileName);
     }
 
-    internal Task LoadProjectAsync(string path) => ExecuteAsync((_, _) => MultiFiles.Load(path), Restore);
+    internal Task LoadProjectAsync(string path) => ExecuteAsync((_, _) => MultiFiles.Load(path), project =>
+    {
+        projectPath = Path.GetFullPath(path);
+        Restore(project);
+        ClearRecovery();
+    });
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private void MarkModified()
+    {
+        dirty = true;
+        UpdateTitle();
+    }
+
+    private void UpdateTitle() => Title = "Dino2 · Multicilíndrico 4T · " +
+        (projectPath is null ? "Sin nombre" : Path.GetFileName(projectPath)) + (dirty ? " *" : "");
+
+    private bool ConfirmRemoveReference() => original is not null &&
+        MessageBox.Show(DialogOwner, "¿Quitar la referencia A del proyecto?", "Referencia A",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ConfirmDiscard()) return;
+        projectPath = null;
+        Restore(new(MultiConfiguration.Example(2)));
+        ClearRecovery();
+        MarkModified();
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e) => SaveProject(false);
+    private void SaveAs_Click(object sender, RoutedEventArgs e) => SaveProject(true);
+
+    private bool SaveProject(bool saveAs)
     {
         try
         {
             var project = Snapshot();
-            var dialog = new SaveFileDialog { Filter = "Proyecto multicilíndrico 4T (*.json)|*.json", FileName = "motor-multicilindrico.json" };
-            if (dialog.ShowDialog(DialogOwner) != true) return;
-            MultiFiles.Save(dialog.FileName, project);
+            string? path = saveAs ? null : projectPath;
+            if (path is null)
+            {
+                var dialog = new SaveFileDialog { Filter = "Proyecto Multicilíndrico 4T (*.json)|*.json", FileName = "motor-multicilindrico.json" };
+                if (dialog.ShowDialog(DialogOwner) != true) return false;
+                path = dialog.FileName;
+            }
+            MultiFiles.Save(path, project);
+            projectPath = Path.GetFullPath(path);
             dirty = false;
-            MultiStatusText.Text = "Proyecto multicilíndrico guardado.";
+            UpdateTitle();
+            ClearRecovery(explicitSave: true);
+            MultiStatusText.Text = "Proyecto guardado.";
+            return true;
         }
-        catch (Exception ex) when (IsInputError(ex)) { Message(ex); }
+        catch (Exception ex) when (IsInputError(ex)) { Message(ex); return false; }
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
@@ -402,7 +466,7 @@ public partial class MulticylinderWindow : EngineDocument
             var mono = FourStrokeFiles.Load(dialog.FileName).Current;
             if (mono.Ducts is null) throw new ArgumentException("La importación requiere un 4T termoquímico con ramales 1D.");
             Restore(new(MultiConfiguration.Example((int)cylinderCount.SelectedItem) with { Cylinder = mono }));
-            dirty = true;
+            MarkModified();
         }
         catch (Exception ex) when (IsInputError(ex)) { Message(ex); }
     }

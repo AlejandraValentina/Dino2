@@ -50,8 +50,10 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
 
         var axisOne = AxisLine("Parámetro 1", out first, out firstStart, out firstEnd, out firstStep);
         var axisTwo = AxisLine("Parámetro 2", out second, out secondStart, out secondEnd, out secondStep);
-        first.ItemsSource = TwoStrokeParameters.All;
-        second.ItemsSource = new object[] { "Sin segundo parámetro" }.Concat(TwoStrokeParameters.All).ToArray();
+        UpdateAxes();
+        baseSource.SelectionChanged += (_, _) => UpdateAxes();
+        first.DropDownOpened += (_, _) => UpdateAxes();
+        second.DropDownOpened += (_, _) => UpdateAxes();
         inputs.Children.Add(axisOne);
         inputs.Children.Add(axisTwo);
 
@@ -168,6 +170,24 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         parent.Children.Add(button);
     }
 
+    private void UpdateAxes()
+    {
+        TwoStrokeConfiguration? basis;
+        try { basis = ReadBase(); }
+        catch (ArgumentException) { basis = null; }
+        var available = TwoStrokeParameters.All.Where(p => basis is null ? p.Id < TwoStrokeParameter.TransferLength1 :
+            TwoStrokeParameters.Applies(p.Id, basis)).ToArray();
+        if (first.ItemsSource is TwoStrokeParameterSpec[] previous && previous.SequenceEqual(available)) return;
+        var a = first.SelectedItem;
+        var b = second.SelectedItem;
+        first.ItemsSource = available;
+        second.ItemsSource = new object[] { "Sin segundo parámetro" }.Concat(available).ToArray();
+        if (a is not null) first.SelectedItem = a;
+        if (first.SelectedIndex < 0) first.SelectedIndex = 0;
+        if (b is not null) second.SelectedItem = b;
+        if (second.SelectedIndex < 0) second.SelectedIndex = 0;
+    }
+
     private void FillSelected(ComboBox box, TextBox start, TextBox end, TextBox step)
     {
         start.IsEnabled = end.IsEnabled = step.IsEnabled = box.SelectedItem is TwoStrokeParameterSpec;
@@ -216,7 +236,9 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private void Preview()
     {
         var preview = ReadPlan();
-        summary.Text = $"{preview.Variants.Count - 1} variantes · {preview.OperatingPoints} simulaciones RPM distintas, incluida A del estudio.";
+        int rejected = preview.Variants.Count(v => !TwoStrokeStudy.Admissible(v.Configuration));
+        summary.Text = $"{preview.Variants.Count - 1} variantes · {preview.OperatingPoints} combinaciones variante/RPM, incluida A. " +
+            $"{rejected} variantes inadmisibles según las reglas del motor antes de ejecutar.";
     }
 
     private async Task ExecuteStudy()

@@ -19,6 +19,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     private MultiTwoStrokeSweep? curve, baseline;
     private TwoStrokeComparisonEvidence? contrast;
     private CancellationTokenSource? operation;
+    private string? projectPath;
     private readonly Func<bool>? confirm;
     private bool initializing = true, populating, dirty, changingRpm;
     private readonly Dictionary<TwoStrokeWindow.Field, TextBox> editor = [];
@@ -44,6 +45,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.F5, System.Windows.Input.ModifierKeys.None, M2Run);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.O, System.Windows.Input.ModifierKeys.Control, M2Open);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control, M2Save);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, SaveAsButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Control, M2Export);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, M2Cancel);
         BuildEditor();
@@ -54,7 +56,16 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         initializing = false;
         Populate(template);
         Render();
-        Closing += (_, e) => e.Cancel = !CanCloseDocument();
+        ConfigureRecovery("multi2", () => dirty,
+            path => RecoveryStore.Write(path, Snapshot()), path =>
+            {
+                var project = RecoveryStore.Read<MultiTwoStrokeProject>(path);
+                project.Current.Validate();
+                Restore(project);
+                MarkModified();
+                UpdateTitle();
+            }, message => M2Status.Text = message);
+        Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
     }
 
     internal override bool CanCloseDocument()
@@ -65,7 +76,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         return false;
     }
 
-    private bool CanDiscard() => !dirty || (confirm?.Invoke() ?? DesktopLayout.ConfirmDiscard(DialogOwner, "Multicilíndrico 2T"));
+    private bool CanDiscard() => !dirty || (confirm?.Invoke() ?? DesktopLayout.ConfirmChanges(DialogOwner, Title, () => SaveProject(false)));
 
     private void BuildEditor()
     {
@@ -128,7 +139,9 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             var box = new TextBox();
             editor.Add(field, box);
             FieldValidation.Attach(box, FieldValidation.Flexible);
-            Label(Group(field.Group), field.Label, box);
+            var (presentation, target) = ParameterControl.Build(field.Label, box);
+            var panel = Group(field.Group);
+            Label(panel, ParameterControl.Label(field.Label), target, presentation);
             box.TextChanged += (_, _) => Edited();
         }
         Group("Combustión y pérdidas").Children.Add(equilibrium);
@@ -156,12 +169,12 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         EditorGroups.SelectedIndex = 0;
     }
 
-    private static void Label(Panel panel, string name, Control input)
+    private static void Label(Panel panel, string name, Control input, FrameworkElement? presentation = null)
     {
         AutomationProperties.SetName(input, name);
         panel.Children.Add(new Label { Content = new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap },
             Target = input, Padding = new Thickness(0, 7, 0, 3) });
-        panel.Children.Add(input);
+        panel.Children.Add(presentation ?? input);
     }
 
     private static string Text(double value) => value.ToString("R", CultureInfo.CurrentCulture);
@@ -320,12 +333,23 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     private void Edited()
     {
         if (initializing || populating) return;
-        dirty = true;
+        MarkModified();
         curve = null;
         contrast = null;
         RenderTopology();
         Render();
-        M2Status.Text = "Configuración editada. A se conserva.";
+        ValidateInputState();
+        if (M2Run.IsEnabled) M2Status.Text = "Configuración editada. A se conserva.";
+    }
+
+    private void ValidateInputState()
+    {
+        try { ReadEditor(); M2Run.IsEnabled = true; }
+        catch (ArgumentException error)
+        {
+            M2Run.IsEnabled = false;
+            M2Status.Text = "Revisá la configuración: " + error.Message;
+        }
     }
 
     private async Task Execute<T>(Func<CancellationToken, IProgress<string>, T> work, Action<T> show)
@@ -367,7 +391,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             curve = result.b;
             baseline = result.solved;
             contrast = null;
-            dirty = true;
+            MarkModified();
             M2Status.Text = $"Cálculo terminado · {curve.Runs.Count(r => r.Point is not null)}/{curve.Runs.Count} RPM periódicas.";
             if (curve.Configuration.Cylinder.Numerics.BoundaryNotice() is { } notice) M2Status.Text += " " + notice;
         });
@@ -379,13 +403,14 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     private void Keep_Click(object sender, RoutedEventArgs e)
     {
         if (curve is null) return;
-        original = curve.Configuration; baseline = curve; contrast = null; dirty = true;
+        original = curve.Configuration; baseline = curve; contrast = null; MarkModified();
         M2Status.Text = "Configuración conservada como A.";
         Render();
     }
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        original = null; baseline = null; contrast = null; dirty = true;
+        if (!ConfirmRemoveReference()) return;
+        original = null; baseline = null; contrast = null; MarkModified();
         Render();
     }
 
@@ -396,6 +421,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         original = project.Original; curve = project.Curve; baseline = project.Baseline; contrast = project.Contrast;
         RestoreStudy(project.Study);
         dirty = false;
+        UpdateTitle();
         Render();
         M2Status.Text = "Proyecto 2T multicilíndrico abierto." +
             (curve is null ? "" : " " + Dino2.Core.ResultProvenance.Describe(curve.Provenance));
@@ -410,7 +436,12 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         if (file is null || !CanDiscard()) return;
         await LoadProjectAsync(file);
     }
-    internal Task LoadProjectAsync(string file) => Execute((_, _) => TwoStrokeFiles.LoadMulti(file), Restore);
+    internal Task LoadProjectAsync(string file) => Execute((_, _) => TwoStrokeFiles.LoadMulti(file), project =>
+    {
+        projectPath = Path.GetFullPath(file);
+        Restore(project);
+        ClearRecovery();
+    });
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
         string? file = OpenProject();
@@ -423,7 +454,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             var config = new MultiTwoStrokeConfiguration(c, layout);
             config.Validate();
             Restore(new(config));
-            dirty = true;
+            MarkModified();
             M2Status.Text = "Motor importado con admisión y escape independientes.";
         });
     }
@@ -432,18 +463,52 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         var dialog = new OpenFileDialog { Filter = "Proyecto 2T (*.json)|*.json" };
         return dialog.ShowDialog(DialogOwner) == true ? dialog.FileName : null;
     }
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private void MarkModified()
+    {
+        dirty = true;
+        UpdateTitle();
+    }
+
+    private void UpdateTitle() => Title = "Dino2 · Multicilíndrico 2T · " +
+        (projectPath is null ? "Sin nombre" : Path.GetFileName(projectPath)) + (dirty ? " *" : "");
+
+    private bool ConfirmRemoveReference() => original is not null &&
+        MessageBox.Show(DialogOwner, "¿Quitar la referencia A del proyecto?", "Referencia A",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanDiscard()) return;
+        projectPath = null;
+        Restore(new(MultiTwoStrokeConfiguration.Example(exterior: ExteriorBoundary.PressureReservoir)));
+        ClearRecovery();
+        MarkModified();
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e) => SaveProject(false);
+    private void SaveAs_Click(object sender, RoutedEventArgs e) => SaveProject(true);
+
+    private bool SaveProject(bool saveAs)
     {
         try
         {
             var project = Snapshot();
-            var dialog = new SaveFileDialog { Filter = "Proyecto 2T (*.json)|*.json", FileName = "motor-multicilindrico-2t.json" };
-            if (dialog.ShowDialog(DialogOwner) != true) return;
-            TwoStrokeFiles.SaveMulti(dialog.FileName, project);
+            string? path = saveAs ? null : projectPath;
+            if (path is null)
+            {
+                var dialog = new SaveFileDialog { Filter = "Proyecto Multicilíndrico 2T (*.json)|*.json", FileName = "motor-multicilindrico-2t.json" };
+                if (dialog.ShowDialog(DialogOwner) != true) return false;
+                path = dialog.FileName;
+            }
+            TwoStrokeFiles.SaveMulti(path, project);
+            projectPath = Path.GetFullPath(path);
             dirty = false;
-            M2Status.Text = "Proyecto 2T multicilíndrico guardado.";
+            UpdateTitle();
+            ClearRecovery(explicitSave: true);
+            M2Status.Text = "Proyecto guardado.";
+            return true;
         }
-        catch (Exception ex) when (Expected(ex)) { Message(ex); }
+        catch (Exception ex) when (Expected(ex)) { Message(ex); return false; }
     }
 
     private void Export(string name, Action<string> write)

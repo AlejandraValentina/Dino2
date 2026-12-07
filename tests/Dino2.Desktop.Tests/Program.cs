@@ -15,7 +15,8 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
-        if (args is ["--shell-smoke", var smokeOutput]) return RunShellSmoke(smokeOutput);
+        if (args is ["--shell-smoke", var smokeOutput]) return RunWpf(smokeOutput, ShellSmoke.Run);
+        if (args is ["--ux-phase0", var uxOutput]) return RunWpf(uxOutput, UxPhase0Smoke.Run);
         if (args is ["--capture-4t", var captureOutput]) return CaptureFourStroke(captureOutput);
         if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);
@@ -130,7 +131,7 @@ internal static class Program
         return exit;
     }
 
-    private static int RunShellSmoke(string output)
+    private static int RunWpf(string output, Func<string, Task> run)
     {
         Directory.CreateDirectory(Path.GetFullPath(output));
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -143,7 +144,7 @@ internal static class Program
         {
             try
             {
-                await ShellSmoke.Run(Path.GetFullPath(output));
+                await run(Path.GetFullPath(output));
                 exit = 0;
             }
             catch (Exception e) { Console.Error.WriteLine(e); }

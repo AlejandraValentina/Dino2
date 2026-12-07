@@ -15,6 +15,7 @@ public partial class MainWindow : EngineDocument
     private readonly List<TextBox> inputs = [];
     private bool populating;
     private bool dirty;
+    private string? projectPath;
     internal OttoResult? Result { get; private set; }
 
     public MainWindow()
@@ -25,6 +26,7 @@ public partial class MainWindow : EngineDocument
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.F5, System.Windows.Input.ModifierKeys.None, CalculateButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.O, System.Windows.Input.ModifierKeys.Control, OpenButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control, SaveButton);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, SaveAsButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Control, ExportButton);
         string[] labels = ["Diámetro [mm]", "Carrera [mm]", "Relación de compresión [–]",
             "Presión inicial absoluta [kPa]", "Temperatura inicial [K]", "Calor aportado [kJ/kg aire]",
@@ -45,13 +47,24 @@ public partial class MainWindow : EngineDocument
             {
                 if (populating) return;
                 dirty = true;
-                Title = "Dino2 · configuración modificada *";
+                UpdateProjectTitle();
                 ClearResults();
                 Status.Text = "Configuración modificada: vuelva a calcular. Cambios sin guardar.";
             };
         }
         Populate(OttoConfiguration.Example);
-        Closing += (_, e) => { if (!ConfirmDiscard()) e.Cancel = true; };
+        ConfigureRecovery("otto", () => dirty,
+            path => RecoveryStore.Write(path, new RecoveryDraft(projectPath, inputs.Select(input => input.Text).ToArray())),
+            path =>
+            {
+                var draft = RecoveryStore.Read<RecoveryDraft>(path);
+                if (draft.Fields.Length != inputs.Count) throw new InvalidDataException("Borrador Otto incompatible.");
+                projectPath = draft.Path;
+                for (int i = 0; i < inputs.Count; i++) inputs[i].Text = draft.Fields[i];
+                dirty = true;
+                UpdateProjectTitle();
+            }, message => Status.Text = message);
+        Closing += (_, e) => { e.Cancel = !ConfirmDiscard(); if (!e.Cancel) ClearRecovery(); };
     }
 
     private void Populate(OttoConfiguration c)
@@ -122,7 +135,9 @@ public partial class MainWindow : EngineDocument
     {
         ConfigurationFile.Save(path, ReadConfiguration());
         dirty = false;
-        Title = "Dino2 · " + Path.GetFileName(path);
+        projectPath = Path.GetFullPath(path);
+        UpdateProjectTitle();
+        ClearRecovery(explicitSave: true);
         Status.Text = "Configuración guardada: " + path;
     }
 
@@ -130,29 +145,52 @@ public partial class MainWindow : EngineDocument
     {
         var config = ConfigurationFile.Load(path); // Validate completely before replacing the editor.
         Populate(config);
-        Title = "Dino2 · " + Path.GetFileName(path);
+        projectPath = Path.GetFullPath(path);
+        UpdateProjectTitle();
+        ClearRecovery();
         Status.Text = "Configuración recuperada. Pulse Calcular para regenerar los resultados.";
     }
 
     internal override bool CanCloseDocument() => ConfirmDiscard();
 
-    private bool ConfirmDiscard() => !dirty || MessageBox.Show(DialogOwner,
-        "Hay cambios de configuración sin guardar. ¿Desea descartarlos?", "Dino2",
-        MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    private sealed record RecoveryDraft(string? Path, string[] Fields);
+
+    private void UpdateProjectTitle() => Title = "Dino2 · Otto ideal · " +
+        (projectPath is null ? "Sin nombre" : Path.GetFileName(projectPath)) + (dirty ? " *" : "");
+
+    private bool ConfirmDiscard() => !dirty || DesktopLayout.ConfirmChanges(DialogOwner, Title, () => SaveProject(false));
 
     private void Example_Click(object sender, RoutedEventArgs e)
     {
         if (!ConfirmDiscard()) return;
         Populate(OttoConfiguration.Example);
-        Title = "Dino2 · ejemplo ilustrativo";
-        Status.Text = "Ejemplo ilustrativo cargado; no representa un motor medido.";
+        projectPath = null;
+        ClearRecovery();
+        dirty = true;
+        UpdateProjectTitle();
+        Status.Text = "Proyecto nuevo a partir de la plantilla Otto ideal.";
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e) => Guard(() =>
+    private void Save_Click(object sender, RoutedEventArgs e) => SaveProject(false);
+    private void SaveAs_Click(object sender, RoutedEventArgs e) => SaveProject(true);
+
+    private bool SaveProject(bool saveAs)
     {
-        var dialog = new SaveFileDialog { Filter = "Configuración Dino2 (*.json)|*.json", FileName = "motor.json" };
-        if (dialog.ShowDialog(DialogOwner) == true) SaveTo(dialog.FileName);
-    });
+        bool saved = false;
+        Guard(() =>
+        {
+            string? path = saveAs ? null : projectPath;
+            if (path is null)
+            {
+                var dialog = new SaveFileDialog { Filter = "Configuración Dino2 (*.json)|*.json", FileName = "motor.json" };
+                if (dialog.ShowDialog(DialogOwner) != true) return;
+                path = dialog.FileName;
+            }
+            SaveTo(path);
+            saved = true;
+        });
+        return saved;
+    }
 
     private void Open_Click(object sender, RoutedEventArgs e) => Guard(() =>
     {

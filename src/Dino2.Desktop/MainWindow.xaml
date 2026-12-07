@@ -9,17 +9,18 @@
     <Border DockPanel.Dock="Top" Background="{StaticResource Dino2.Brushes.Panel}" BorderBrush="{StaticResource Dino2.Brushes.Border}" BorderThickness="0,0,0,1">
       <WrapPanel Style="{StaticResource Dino2.CommandBar}">
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Archivo">
-          <Button Click="Example_Click" ToolTip="Cargar el ejemplo ilustrativo">
-            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDocumentOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Ejemplo"/></StackPanel></Button>
-          <Button x:Name="OpenButton" Click="Open_Click" ToolTip="Abrir configuración (Ctrl+O)">
+          <Button Click="Example_Click" ToolTip="Cargar el ejemplo ilustrativo" AutomationProperties.Name="Nuevo proyecto">
+            <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDocumentOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Nuevo proyecto"/></StackPanel></Button>
+          <Button x:Name="OpenButton" Click="Open_Click" ToolTip="Abrir configuración (Ctrl+O)" AutomationProperties.Name="Abrir…">
             <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FolderOpenOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Abrir…"/></StackPanel></Button>
-          <Button x:Name="SaveButton" Click="Save_Click" ToolTip="Guardar configuración (Ctrl+S)">
+          <Button x:Name="SaveButton" Click="Save_Click" ToolTip="Guardar configuración (Ctrl+S)" AutomationProperties.Name="Guardar como…">
             <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ContentSaveOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Guardar como…"/></StackPanel></Button>
-          <Button x:Name="ExportButton" Click="Export_Click" IsEnabled="False" ToolTip="Exportar resultados a CSV (Ctrl+E)">
+          <Button x:Name="SaveAsButton" Content="Guardar como…" Click="SaveAs_Click" ToolTip="Ctrl+Mayús+S"/>
+          <Button x:Name="ExportButton" Click="Export_Click" IsEnabled="False" ToolTip="Exportar resultados a CSV (Ctrl+E)" AutomationProperties.Name="Exportar CSV…">
             <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="FileDelimitedOutline" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Exportar CSV…"/></StackPanel></Button>
         </StackPanel>
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Cálculo"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
-          <Button x:Name="CalculateButton" Click="Calculate_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" ToolTip="Calcular el ciclo (F5)">
+          <Button x:Name="CalculateButton" Click="Calculate_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" ToolTip="Calcular el ciclo (F5)" AutomationProperties.Name="Calcular">
             <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Calculator" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Calcular"/></StackPanel></Button>
         </StackPanel>
       </WrapPanel>

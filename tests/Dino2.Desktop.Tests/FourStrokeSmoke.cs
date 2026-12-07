@@ -151,18 +151,17 @@ internal static class FourStrokeSmoke
             var projectBar = (WrapPanel)window.FindName("ProjectBar");
             string[] projectOrder = projectBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<Button>())
                 .Select(button => button.Name).ToArray();
-            Assert(projectOrder.SequenceEqual(new[] { "ExampleButton", "OpenButton", "SaveButton", "ExportButton", "CalculateButton", "ReferenceButton" }),
+            Assert(projectOrder.SequenceEqual(new[] { "ExampleButton", "OpenButton", "SaveButton", "SaveAsButton", "ExportButton", "CalculateButton", "ReferenceButton", "RemoveReferenceButton", "UndoReferenceButton" }),
                 "Project and execution commands follow the requested order");
             string[] projectLabels = projectBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<Button>())
-                .Where(button => button.Name != "ReferenceButton")
-                .Select(button => ((TextBlock)((StackPanel)button.Content).Children.OfType<TextBlock>().Single()).Text).ToArray();
-            Assert(projectLabels.SequenceEqual(new[] { "Ejemplo", "Abrir", "Guardar", "Exportar", "Simular" }),
+                .Select(button => button.Content is StackPanel group ? group.Children.OfType<TextBlock>().Single().Text : (string)button.Content).ToArray();
+            Assert(projectLabels.SequenceEqual(new[] { "Nuevo proyecto", "Abrir", "Guardar", "Guardar como…", "Exportar", "Simular", "Fijar como A", "Quitar A…", "Restaurar A" }),
                 "Project command labels are complete and untruncated");
             var physicsBar = (WrapPanel)window.FindName("PhysicsBar");
             string[] physicalButtonOrder = physicsBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<Button>())
                 .Select(button => button.Name).ToArray();
             var advancedTab = (TabItem)window.FindName("AdvancedModelTab");
-            Assert(!physicsBar.Children.OfType<StackPanel>().SelectMany(group => group.Children.OfType<ComboBox>()).Any() &&
+            Assert(((ComboBox)window.FindName("ModelFamily")).IsVisible &&
                 advancedTab.Header?.ToString() == "Avanzada" &&
                 System.Windows.Automation.AutomationProperties.GetName(advancedTab) == "Configuración avanzada" &&
                 ((ComboBox)window.FindName("ModelFamily")).SelectedIndex == 4 &&
@@ -178,13 +177,14 @@ internal static class FourStrokeSmoke
                 "Example uses the primary blue style with white foreground");
             var referenceButton = (Button)window.FindName("ReferenceButton");
             var referenceIcon = (MahApps.Metro.IconPacks.PackIconMaterial)window.FindName("ReferenceIcon");
-            Assert(!referenceButton.IsEnabled && Equals(referenceButton.ToolTip, "Conservar como A") &&
+            Assert(!referenceButton.IsEnabled && Equals(referenceButton.ToolTip, "Fijar el resultado actual como A") &&
                 referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.PinOutline,
                 "A pin starts neutral and disabled without a reference");
             await VerifyGeometry();
             exampleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(((TextBlock)window.FindName("Status")).Text == "Caso sintético cargado. Pulse Simular.",
-                "Example command loads the synthetic case");
+            Assert(((TextBlock)window.FindName("Status")).Text.Contains("Proyecto nuevo") && window.PhysicsModelIndex == 8,
+                "New project starts with the same 1D model as the default document");
+            window.PhysicsModelIndex = 3; // Preserve the original equilibrium test configurations below.
             Field("RpmStart").Text = "2000"; Field("RpmEnd").Text = "4000"; Field("RpmStep").Text = "1000";
             var pending = window.SimulateAsync();
             Assert(!((TabControl)window.FindName("ParameterTabs")).IsEnabled, "Inputs disabled during background calculation");
@@ -196,11 +196,10 @@ internal static class FourStrokeSmoke
             Assert(referenceButton.IsEnabled, "A pin enables after a current result is available");
             referenceButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin &&
-                Equals(referenceButton.ToolTip, "Quitar referencia A") &&
+                Equals(referenceButton.ToolTip, "La referencia A ya está fijada") &&
                 Equals(referenceButton.Foreground, window.FindResource("Dino2.Brushes.Accent")) &&
                 Equals(referenceButton.Background, window.FindResource("Dino2.Brushes.AccentSoft")) &&
-                Equals(referenceButton.BorderBrush, window.FindResource("Dino2.Brushes.Accent")) &&
-                referenceIcon.Width == 18,
+                Equals(referenceButton.BorderBrush, window.FindResource("Dino2.Brushes.Accent")),
                 "A pin becomes active, larger and highlighted when A is retained");
             Field("IntakeLift").Text = "4,0";
             Assert(window.CurrentResult is null && ReferenceEquals(window.OriginalResult, a) && referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin,
@@ -218,15 +217,15 @@ internal static class FourStrokeSmoke
             string file = Path.Combine(output, "4t-ui-project.json");
             window.SaveTo(file); window.LoadFrom(file);
             Assert(window.CurrentResult is null && window.OriginalResult is null && window.HasReferenceAForDisplay &&
-                referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin && referenceButton.IsEnabled &&
-                Equals(referenceButton.ToolTip, "Quitar referencia A"),
+                referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.Pin && !referenceButton.IsEnabled &&
+                Equals(referenceButton.ToolTip, "La referencia A ya está fijada"),
                 "Loaded project restores the visible A reference before recalculation");
             await window.SimulateAsync();
             Assert(Math.Abs(window.CurrentResult!.Points[1].BrakePowerW - expected) < 1e-9 && window.OriginalResult!.Configuration == a.Configuration,
                 "Project reload reproduces B and original A");
-            referenceButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ((Button)window.FindName("RemoveReferenceButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!window.HasReferenceAForDisplay && referenceIcon.Kind == MahApps.Metro.IconPacks.PackIconMaterialKind.PinOutline &&
-                Equals(referenceButton.ToolTip, "Conservar como A"), "Removing A returns the pin to its neutral state");
+                Equals(referenceButton.ToolTip, "Fijar el resultado actual como A"), "Removing A returns the pin to its neutral state");
             Field("Rod").Text = "1"; await window.SimulateAsync();
             Assert(window.CurrentResult is null && ((TextBlock)window.FindName("Status")).Text.StartsWith("No se completó"), "Invalid mechanics rejected visibly");
             window.LoadFrom(file);

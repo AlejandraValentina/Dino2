@@ -73,7 +73,7 @@ internal sealed class TransferFaceEditorWindow : Window
         grid.SelectionUnit = DataGridSelectionUnit.FullRow;
         grid.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         grid.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        AddColumn("L [m]", nameof(TransferFaceRow.LengthM), 74);
+        AddColumn("Longitud [mm]", nameof(TransferFaceRow.LengthMillimetres), 105);
         AddColumn("D cárter [m]", nameof(TransferFaceRow.CaseDiameterM), 86);
         AddColumn("D cilindro [m]", nameof(TransferFaceRow.CylinderDiameterM), 90);
         AddColumn("Celdas", nameof(TransferFaceRow.Cells), 66);
@@ -198,6 +198,7 @@ internal sealed class TransferFaceEditorWindow : Window
         private readonly TransferDuctPath template;
         private PistonPort caseTemplate, cylinderTemplate;
         public double LengthM { get; set; }
+        public double LengthMillimetres { get => LengthM * 1000; set => LengthM = value / 1000; }
         public double CaseDiameterM { get; set; }
         public double CylinderDiameterM { get; set; }
         public int Cells { get; set; }

@@ -24,14 +24,18 @@ public partial class TwoStrokeWindow
             return panel;
         }
 
+        var controls = new Dictionary<string, Control>();
         foreach (var field in DefineFields())
         {
             string label = field.Label;
             var input = new TextBox();
-            AutomationProperties.SetName(input, label);
+            var (editor, target) = ParameterControl.Build(label, input);
+            string displayLabel = ParameterControl.Label(label);
+            AutomationProperties.SetName(input, displayLabel);
+            controls.Add(label, target);
             var panel = Group(field.Group);
-            panel.Children.Add(new Label { Content = label, Target = input, Padding = new Thickness(0, 6, 0, 3) });
-            panel.Children.Add(input);
+            panel.Children.Add(new Label { Content = displayLabel, Target = target, Padding = new Thickness(0, 6, 0, 3) });
+            panel.Children.Add(editor);
             inputs.Add(field, input);
             FieldValidation.Attach(input, FieldValidation.Flexible);
             input.TextChanged += (_, _) => Edited();
@@ -64,7 +68,6 @@ public partial class TwoStrokeWindow
         Group("Resolución numérica").Children.Add(scheme);
         scheme.SelectionChanged += (_, _) => Edited();
 
-        var controls = inputs.ToDictionary(item => item.Key.Label, item => (Control)item.Value);
         foreach (var (label, field) in reedLeafInputs) controls.Add(label, field);
         const string modal = "Lámina modal";
         const string schemeKey = "Esquema de conductos";
@@ -87,7 +90,7 @@ public partial class TwoStrokeWindow
             parameterReferences.Add(item.Key, view);
             return new ScrollViewer
             {
-                Content = FourStrokeWindow.LayoutReference(item.Value, view, visualFirst: true),
+                Content = FourStrokeWindow.LayoutReference(item.Value, view, visualFirst: false),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
@@ -131,7 +134,7 @@ public partial class TwoStrokeWindow
         Add(engine, "RPM inicio", c => c.Speeds.Start, (c,v) => c with { Speeds = c.Speeds with { Start = Integer(v) } });
         Add(engine, "RPM fin", c => c.Speeds.End, (c,v) => c with { Speeds = c.Speeds with { End = Integer(v) } });
         Add(engine, "RPM paso", c => c.Speeds.Step, (c,v) => c with { Speeds = c.Speeds with { Step = Integer(v) } });
-        foreach (var spec in TwoStrokeParameters.All)
+        foreach (var spec in TwoStrokeParameters.All.Where(p => p.Id < TwoStrokeParameter.TransferLength1))
         {
             string group = spec.Id switch
             {

@@ -76,6 +76,10 @@ public partial class ShellWindow : MetroWindow
                     return;
                 }
         };
+        Closed += (_, _) =>
+        {
+            foreach (var entry in Entries) entry.Document?.ClearRecovery();
+        };
     }
 
     /// <summary>Ancho de ventana por debajo del cual el panel lateral muestra solo íconos.</summary>

@@ -23,6 +23,9 @@ public partial class TwoStrokeWindow : EngineDocument
     private TwoStrokeComparisonEvidence? comparisonEvidence;
     private CancellationTokenSource? operation;
     private bool populating, dirty;
+    private string? projectPath;
+    private (TwoStrokeConfiguration Configuration, TwoStrokeSweep? Result, TwoStrokeComparisonEvidence? Evidence)? removedReference;
+    private Field? invalidField;
     private readonly Dictionary<Field, TextBox> inputs = [];
     private CheckBox equilibrium = null!;
     private CheckBox dynamicReed = null!;
@@ -37,7 +40,8 @@ public partial class TwoStrokeWindow : EngineDocument
         DesktopLayout.Fit(this);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.F5, System.Windows.Input.ModifierKeys.None, CalculateButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.O, System.Windows.Input.ModifierKeys.Control, OpenTwoStroke);
-        DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control, SaveTwoStroke);
+         DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control, SaveTwoStroke);
+        DesktopLayout.Shortcut(this, System.Windows.Input.Key.S, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, SaveAsTwoStroke);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Control, ExportButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, CancelButton);
         DesktopLayout.FormatGrid(ResultGrid);
@@ -57,7 +61,8 @@ public partial class TwoStrokeWindow : EngineDocument
         Populate(template);
         studies = new(this);
         StudyHost.Content = studies;
-        Closing += (_, e) => e.Cancel = !CanCloseDocument();
+        ConfigureRecovery("2t", () => dirty && operation is null, SaveRecovery, RestoreRecovery, ShowStatus);
+        Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
     }
 
     internal override bool CanCloseDocument()
@@ -71,9 +76,46 @@ public partial class TwoStrokeWindow : EngineDocument
         return CanDiscard() && studies.ConfirmDiscard();
     }
 
-    private bool CanDiscard() => !dirty ||
-        MessageBox.Show(DialogOwner, "¿Descartar los cambios del proyecto 2T?", "Dino2", MessageBoxButton.YesNo,
-            MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    private bool CanDiscard() => !dirty || DesktopLayout.ConfirmChanges(DialogOwner, Title, () => SaveProject(saveAs: false));
+
+    private void UpdateProjectTitle() => Title = "Dino2 · Motor 2T · " +
+        (projectPath is null ? "Sin nombre" : Path.GetFileName(projectPath)) + (dirty ? " *" : "");
+
+    private void ValidateInputs()
+    {
+        invalidField = null;
+        string? message = null;
+        foreach (var (field, input) in inputs)
+        {
+            string? format = FieldValidation.Flexible(input.Text);
+            FieldValidation.SetIsInvalid(input, format is not null);
+            FieldValidation.SetMessage(input, format);
+        }
+        try { CurrentConfiguration(); }
+        catch (ArgumentException ex)
+        {
+            message = ex.Message;
+            invalidField = inputs.Keys.FirstOrDefault(field => ex.Message.Contains(field.Label, StringComparison.CurrentCultureIgnoreCase));
+            if (invalidField is null && ex.Message.Contains("RPM", StringComparison.OrdinalIgnoreCase))
+                invalidField = inputs.Keys.FirstOrDefault(field => field.Label.Contains("RPM fin", StringComparison.OrdinalIgnoreCase));
+            if (invalidField is { } key)
+            {
+                FieldValidation.SetIsInvalid(inputs[key], true);
+                FieldValidation.SetMessage(inputs[key], message);
+            }
+        }
+        CalculateButton.IsEnabled = message is null;
+        InputProblem.Content = message;
+        InputProblem.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void InputProblem_Click(object sender, RoutedEventArgs e)
+    {
+        if (invalidField is not { } field) return;
+        ParametersGroup.SelectedItem = field.Group;
+        ParametersContent.UpdateLayout();
+        ParameterReference.Focus(inputs[field]);
+    }
 
     internal bool IsEditorFieldEnabled(string label) => inputs.Single(item => item.Key.Label == label).Value.IsEnabled;
 
@@ -123,7 +165,7 @@ public partial class TwoStrokeWindow : EngineDocument
         }
         curve = result;
         Populate(variant.Configuration);
-        dirty = true;
+        dirty = true; UpdateProjectTitle();
         Analysis.SelectedIndex = 0;
         ShowStatus("Variante aplicada. Simulá para obtener la traza angular.");
     }
@@ -178,6 +220,7 @@ public partial class TwoStrokeWindow : EngineDocument
                 : "Transfers 1D por cara desactivados. ") +
             "Anchos múltiples se representan como agregado.";
         populating = false;
+        ValidateInputs();
         ClearResolution();
         Render();
     }
@@ -259,7 +302,7 @@ public partial class TwoStrokeWindow : EngineDocument
         template = configuration with { Reed = reed };
         template.Validate();
         Populate(template);
-        dirty = true;
+        dirty = true; UpdateProjectTitle();
         ShowStatus($"Mapa Cd de láminas importado: {imported.Source}, {map.Metadata.Direction}, {map.Points.Count} puntos, SHA-256 {imported.Sha256[..12]}…");
     }
 
@@ -293,7 +336,7 @@ public partial class TwoStrokeWindow : EngineDocument
         template = transfer ? configuration with { Transfer = updated } : configuration with { Exhaust = updated };
         template.Validate();
         Populate(template);
-        dirty = true;
+        dirty = true; UpdateProjectTitle();
         ShowStatus($"Mapa Cd {(transfer ? "de transfer 0D" : "de escape ports-v4 1D")} importado: {imported.Source}, {map.Metadata.Direction}, {map.Points.Count} puntos, SHA-256 {imported.Sha256[..12]}…");
     }
 
@@ -323,7 +366,7 @@ public partial class TwoStrokeWindow : EngineDocument
                 }).ToArray()) : null
         };
         Populate(template);
-        dirty = true;
+        dirty = true; UpdateProjectTitle();
         ShowStatus("Se usa Cd constante en transfer y escape.");
     }
 
@@ -341,7 +384,7 @@ public partial class TwoStrokeWindow : EngineDocument
             template = transfer ? configuration with { Transfer = updated } : configuration with { Exhaust = updated };
             template.Validate();
             Populate(template);
-            dirty = true;
+            dirty = true; UpdateProjectTitle();
             ShowStatus($"Contorno {(transfer ? "de transfer" : "de escape")} importado: {imported.Source}, SHA-256 {imported.Sha256[..12]}… · la curva conserva CD constante.");
         });
     }
@@ -349,10 +392,11 @@ public partial class TwoStrokeWindow : EngineDocument
     private void Edited()
     {
         if (populating) return;
-        dirty = true;
+        dirty = true; UpdateProjectTitle();
         curve = null;
         ClearResolution();
         Render();
+        ValidateInputs();
         ShowStatus("Configuración modificada. Simulá para actualizar la curva.");
     }
 
@@ -362,31 +406,47 @@ public partial class TwoStrokeWindow : EngineDocument
         original = null;
         baseline = curve = null;
         Populate(TwoStrokeConfiguration.RecoveryExample);
-        dirty = false;
-        ShowStatus("Ejemplo 2T cargado.");
+        removedReference = null;
+        projectPath = null;
+        ClearRecovery();
+        dirty = true;
+        UpdateProjectTitle();
+        ShowStatus("Proyecto nuevo a partir de la plantilla 2T.");
     }
 
     private void Keep_Click(object sender, RoutedEventArgs e)
     {
-        if (curve is null) return;
+        if (curve is null || original is not null) return;
         original = curve.Configuration;
         baseline = curve;
         ClearResolution();
-        dirty = true;
+        dirty = true; UpdateProjectTitle();
         Render();
         ShowStatus(TwoStrokeFiles.IsScientificallyCurrent(curve) ? "Curva original A conservada." : "Referencia A histórica conservada para inspección. Recalculá A antes de comparar.");
     }
 
     private void RemoveOriginal_Click(object sender, RoutedEventArgs e)
     {
-        if (original is null) return;
+        if (original is null || MessageBox.Show(DialogOwner, "¿Quitar la referencia A del proyecto?", "Referencia A",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        removedReference = (original, baseline, comparisonEvidence);
         original = null;
         baseline = null;
         ClearResolution();
-        dirty = true;
+        dirty = true; UpdateProjectTitle();
         Render();
         ShowStatus("Se quitó la referencia A del proyecto 2T.");
     }
+    private void UndoOriginal_Click(object sender, RoutedEventArgs e)
+    {
+        if (original is not null || removedReference is not { } prior) return;
+        (original, baseline, comparisonEvidence) = prior;
+        removedReference = null;
+        dirty = true;
+        UpdateProjectTitle();
+        Render();
+    }
+
     private async void RecalculateOriginal_Click(object sender, RoutedEventArgs e) => await Guard(async () =>
     {
         if (original is null) return;
@@ -394,7 +454,7 @@ public partial class TwoStrokeWindow : EngineDocument
         {
             if (baseline is not null && !historicalResults.Contains(baseline)) historicalResults.Add(baseline);
             var result = await Task.Run(() => TwoStrokeSimulator.Sweep(original, cancellation: token));
-            baseline = result; dirty = true; Render();
+            baseline = result; dirty = true; UpdateProjectTitle(); Render();
             ShowStatus("Curva A recalculada con la revisión vigente. El resultado anterior queda en el historial.");
         });
     });
@@ -427,14 +487,14 @@ public partial class TwoStrokeWindow : EngineDocument
                 if (saved == config) baseline = result;
                 curve = result;
                 template = config;
-                dirty = true;
+                dirty = true; UpdateProjectTitle();
                 Render();
                 ShowStatus($"Curva 2T: {result.Runs.Count(r => r.Point is not null)}/{result.Runs.Count} regímenes periódicos · {clock.Elapsed.TotalSeconds:F2} s.");
                 if (config.Numerics.BoundaryNotice() is { } notice) Status.Text += " " + notice;
             }
             catch (OperationCanceledException)
             {
-                if (pending.Count > 0) { curve = new(config, pending.ToArray(), config.Revision) { Provenance = stamp }; dirty = true; }
+                if (pending.Count > 0) { curve = new(config, pending.ToArray(), config.Revision) { Provenance = stamp }; dirty = true; UpdateProjectTitle(); }
                 Render();
                 ShowStatus($"Cálculo cancelado. {pending.Count} regímenes procesados.");
             }
@@ -454,7 +514,7 @@ public partial class TwoStrokeWindow : EngineDocument
             var progress = new Progress<string>(ShowStatus);
             var result = await Task.Run(() => TwoStrokeComparison.Verify(a, b, pa, pb, token, progress));
             comparisonEvidence = new(rpm, result);
-            dirty = true;
+            dirty = true; UpdateProjectTitle();
             RenderResolution();
             ShowStatus("Contraste A/B terminado.");
         });
@@ -528,7 +588,10 @@ public partial class TwoStrokeWindow : EngineDocument
     {
         var project = await Task.Run(() => TwoStrokeFiles.Load(path), token);
         token.ThrowIfCancellationRequested();
-            RestoreProject(project);
+        RestoreProject(project);
+        projectPath = Path.GetFullPath(path);
+        UpdateProjectTitle();
+        ClearRecovery();
     });
 
     internal void RestoreProject(TwoStrokeProject project)
@@ -548,15 +611,65 @@ public partial class TwoStrokeWindow : EngineDocument
             Status.Text += " Resultado de otra revisión. Recalculá antes de interpretarlo.";
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e) => Guard(() =>
+    private void Save_Click(object sender, RoutedEventArgs e) => SaveProject(saveAs: false);
+    private void SaveAs_Click(object sender, RoutedEventArgs e) => SaveProject(saveAs: true);
+
+    private bool SaveProject(bool saveAs)
     {
-        var current = CurrentConfiguration();
-        string? path = Choose(true, "Proyecto Dino2 2T (*.json)|*.json", "motor-2t.dino2.json");
-        if (path is null) return;
-        TwoStrokeFiles.Save(path, new(current, original, curve?.Configuration == current ? curve : null, baseline, comparisonEvidence, historicalResults.ToArray()));
-        dirty = false;
-        ShowStatus("Proyecto 2T guardado.");
-    });
+        bool saved = false;
+        Guard(() =>
+        {
+            var current = CurrentConfiguration();
+            string? path = saveAs || projectPath is null
+                ? Choose(true, "Proyecto Dino2 2T (*.json)|*.json", "motor-2t.dino2.json") : projectPath;
+            if (path is null) return;
+            TwoStrokeFiles.Save(path, Snapshot(current));
+            projectPath = Path.GetFullPath(path);
+            dirty = false;
+            UpdateProjectTitle();
+            ClearRecovery(explicitSave: true);
+            ShowStatus("Proyecto 2T guardado.");
+            saved = true;
+        });
+        return saved;
+    }
+
+    private TwoStrokeProject Snapshot(TwoStrokeConfiguration current) =>
+        new(current, original, curve?.Configuration == current ? curve : null, baseline, comparisonEvidence, historicalResults.ToArray());
+
+    private sealed record RecoveryDraft(string? Path, TwoStrokeProject Project, Dictionary<string, string> Fields,
+        Dictionary<string, string> ReedFields, bool Equilibrium, bool DynamicReed, DuctScheme Scheme);
+
+    private void SaveRecovery(string path)
+    {
+        TwoStrokeConfiguration current;
+        try { current = CurrentConfiguration(); }
+        catch (ArgumentException) { current = template; }
+        RecoveryStore.Write(path, new RecoveryDraft(projectPath, Snapshot(current),
+            inputs.ToDictionary(p => p.Key.Label, p => p.Value.Text),
+            reedLeafInputs.ToDictionary(p => p.Key, p => p.Value.Text),
+            equilibrium.IsChecked == true, dynamicReed.IsChecked == true, (DuctScheme)scheme.SelectedItem));
+    }
+
+    private void RestoreRecovery(string path)
+    {
+        var draft = RecoveryStore.Read<RecoveryDraft>(path);
+        draft.Project.Current.Validate();
+        projectPath = draft.Path;
+        RestoreProject(draft.Project);
+        populating = true;
+        foreach (var (field, input) in inputs)
+            if (draft.Fields.TryGetValue(field.Label, out string? value)) input.Text = value;
+        foreach (var (name, input) in reedLeafInputs)
+            if (draft.ReedFields.TryGetValue(name, out string? value)) input.Text = value;
+        equilibrium.IsChecked = draft.Equilibrium;
+        dynamicReed.IsChecked = draft.DynamicReed;
+        scheme.SelectedItem = draft.Scheme;
+        populating = false;
+        ValidateInputs();
+        dirty = true;
+        UpdateProjectTitle();
+    }
 
     private void Export_Click(object sender, RoutedEventArgs e) => Guard(() =>
     {
@@ -591,10 +704,12 @@ public partial class TwoStrokeWindow : EngineDocument
 
     private void Render()
     {
-        KeepButton.IsEnabled = curve is not null;
+        KeepButton.IsEnabled = curve is not null && original is null;
+        UndoOriginalButton.IsEnabled = original is null && removedReference.HasValue;
         ExportButton.IsEnabled = curve is not null;
         RecalculateOriginalButton.IsEnabled = original is not null && baseline is not null && !TwoStrokeFiles.IsScientificallyCurrent(baseline) && operation is null;
         RemoveOriginalButton.IsEnabled = original is not null;
+        UndoOriginalButton.IsEnabled = original is null && removedReference.HasValue;
         RenderCurves(PowerPlot, TorquePlot, baseline, curve);
         ResultGrid.ItemsSource = curve?.Runs.Select(r => Describe(r)).ToArray();
         ResultProvenance.Visibility = curve is null ? Visibility.Collapsed : Visibility.Visible;
