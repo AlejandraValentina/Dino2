@@ -17,6 +17,7 @@ internal static class Program
         if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
         if (args is ["--shell-smoke", var smokeOutput]) return RunWpf(smokeOutput, ShellSmoke.Run);
         if (args is ["--ux-phase0", var uxOutput]) return RunWpf(uxOutput, UxPhase0Smoke.Run);
+        if (args is ["--ux-phase1", var workspaceOutput]) return RunWpf(workspaceOutput, UxPhase1Smoke.Run);
         if (args is ["--capture-4t", var captureOutput]) return CaptureFourStroke(captureOutput);
         if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);

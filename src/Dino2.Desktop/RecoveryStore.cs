@@ -8,11 +8,17 @@ internal static class RecoveryStore
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter() }
     };
 
-    internal static string PathFor(string module) => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dino2", "Recovery", module + ".json");
+    internal static string PathFor(string module)
+    {
+        string? directory = Environment.GetEnvironmentVariable("DINO2_RECOVERY_DIRECTORY");
+        if (directory is null || !Path.IsPathFullyQualified(directory))
+            directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dino2", "Recovery");
+        return Path.Combine(directory, module + ".json");
+    }
 
     internal static void Write<T>(string path, T value)
     {

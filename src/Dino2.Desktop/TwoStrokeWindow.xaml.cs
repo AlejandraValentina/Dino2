@@ -91,7 +91,16 @@ public partial class TwoStrokeWindow : EngineDocument
             FieldValidation.SetIsInvalid(input, format is not null);
             FieldValidation.SetMessage(input, format);
         }
-        try { CurrentConfiguration(); }
+        try
+        {
+            var config = CurrentConfiguration();
+            TwoStrokeModelStatus.Text = "Cárter 0D · admisión y escape 1D · " +
+                (config.Reed.DynamicLeaf is null ? "láminas cuasiestáticas" : "láminas modales") + " · " +
+                (config.DryMotoring ? "arrastre sin combustión" : config.Combustion.ProductEquilibrium ?
+                    "combustión prescrita con equilibrio UV" : "combustión prescrita con productos congelados") + " · " +
+                (config.IndependentTransfers is null ? "transfer agregado" : $"{config.IndependentTransfers.Paths.Count} ramas de transfer 1D") +
+                ". Validación experimental pendiente.";
+        }
         catch (ArgumentException ex)
         {
             message = ex.Message;
@@ -825,10 +834,11 @@ public partial class TwoStrokeWindow : EngineDocument
             var config = curve?.Configuration ?? CurrentConfiguration();
             var a = p is not null && TwoStrokeFiles.CanCompare(baseline, curve)
                 ? Points(baseline).FirstOrDefault(point => point.Rpm == p.Rpm) : null;
-            CycleMotion.Show(CyclePresentation.Build(config, p, curve is not null && !CurrentRevision(curve)), 360,
+            var cycle = CyclePresentation.Build(config, p, curve is not null && !CurrentRevision(curve));
+            CycleMotion.Show(cycle, 360,
                 a is null ? null : CyclePresentation.Build(baseline!.Configuration, a, false));
             DuctPressure.Show(p?.DuctPressure, 360, "Simulá este proyecto para registrar el campo de presión del último ciclo. Las trazas históricas guardan señales de puerto.",
-                p?.DuctPressure is not null ? () => PressureFieldFiles.Create(config, p, curve?.Provenance) : null);
+                p?.DuctPressure is not null ? () => PressureFieldFiles.Create(config, p, curve?.Provenance) : null, cycle.Events);
         }
         catch (ArgumentException)
         {

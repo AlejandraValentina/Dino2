@@ -136,12 +136,13 @@
             <DataGrid x:Name="ComparisonGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" MinColumnWidth="125" RowHeight="30" ColumnHeaderHeight="35"/>
           </DockPanel>
         </TabItem>
-        <TabItem Header="Ciclo">
+        <TabItem x:Name="EngineCycleTab" Header="Ciclo">
           <ScrollViewer VerticalScrollBarVisibility="Auto"><Grid Background="White" Margin="8" MinHeight="530">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Orientation="Horizontal" Margin="8">
               <TextBlock Text="RPM del ciclo actual: " VerticalAlignment="Center"/>
-              <ComboBox x:Name="TraceRpm" Width="120" SelectionChanged="TraceRpm_Changed"/>
+              <ComboBox x:Name="TraceRpm" Width="90" SelectionChanged="TraceRpm_Changed" AutomationProperties.Name="RPM del ciclo actual"/>
+              <CheckBox x:Name="PvLog" Content="p–V logarítmico" Checked="PvLog_Changed" Unchecked="PvLog_Changed" Margin="8,2,0,0"/>
             </StackPanel>
             <local:ScientificPlot x:Name="PressureChart" Grid.Row="1"/>
             <local:ScientificPlot x:Name="PvChart" Grid.Row="2"/>
@@ -159,6 +160,7 @@
             </Grid></ScrollViewer>
           </DockPanel>
         </TabItem>
+        <TabItem x:Name="WorkshopTab" Header="Proyecto y variantes"><ContentControl x:Name="WorkshopHost"/></TabItem>
         <TabItem x:Name="StudyTab" Header="Estudios">
           <local:StudyPanel x:Name="Studies"/>
         </TabItem>

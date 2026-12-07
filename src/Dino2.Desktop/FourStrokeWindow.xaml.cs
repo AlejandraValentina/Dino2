@@ -145,6 +145,12 @@ public partial class FourStrokeWindow : EngineDocument
     {
         this.confirmDiscard = confirmDiscard;
         InitializeComponent();
+        workshopPanel = new FourStrokeWorkspacePanel(this);
+        WorkshopHost.Content = workshopPanel;
+        workshopPanel.Display(null);
+        PowerChart.SelectReferenceOnClick = TorqueChart.SelectReferenceOnClick = workshopPanel.Overlay.SelectReferenceOnClick = true;
+        PowerChart.ReferenceRequested += SelectWorkRpm;
+        TorqueChart.ReferenceRequested += SelectWorkRpm;
         DesktopLayout.Fit(this);
         DesktopLayout.Shortcut(this, Key.F5, ModifierKeys.None, CalculateButton);
         DesktopLayout.Shortcut(this, Key.O, ModifierKeys.Control, OpenButton);
@@ -167,7 +173,9 @@ public partial class FourStrokeWindow : EngineDocument
         CycleMotion.InspectionChanged += (angle, sample) =>
         {
             foreach (var plot in angularPlots) plot.SetReference(angle);
-            PvChart.SetReference(null, sample is null ? null : new Point(sample.Volume * 1e6, sample.Pressure / 1e5));
+            if (workshop is not null && !renderWorkshop) workshop = workshop with
+            { Display = workshop.Display with { SelectedAngle = angle, SelectedRpm = TraceRpm.SelectedItem as int? } };
+            PvChart.SetReference(null, sample is null ? null : new Point(sample.Volume * 1e6, PvPressure(sample.Pressure)));
             DuctPressure.Seek(angle);
         };
         RefreshReferenceButton();
@@ -336,7 +344,9 @@ public partial class FourStrokeWindow : EngineDocument
             return;
         }
 
-        var geometry = new CylinderGeometry(bore / 1000, stroke / 1000, rod / 1000, compression);
+        double NativeMetres(string key, double value) => ParameterUnits.For(EngineParameter.All.First(p => p.Key == key),
+            workshop?.Display).FromDisplay(value) / 1000;
+        var geometry = new CylinderGeometry(NativeMetres("Bore", bore), NativeMetres("Stroke", stroke), NativeMetres("Rod", rod), compression);
         try
         {
             FourStrokeConfiguration.ValidateGeometry(geometry);
@@ -371,7 +381,13 @@ public partial class FourStrokeWindow : EngineDocument
         populating = true;
         editorTemplate = configuration;
         ShowModel(ModelIndex(configuration));
-        foreach (var p in EngineParameter.All) fields[p.Key].Text = (p.Get(configuration) * p.Scale).ToString("R", CultureInfo.CurrentCulture);
+        foreach (var parameter in EngineParameter.All)
+        {
+            var units = ParameterUnits.For(parameter, workshop?.Display);
+            ((TextBlock)((Label)FindName("Label_" + parameter.Key)).Content).Text = units.Label;
+            System.Windows.Automation.AutomationProperties.SetName(fields[parameter.Key], units.Label);
+            fields[parameter.Key].Text = units.ToDisplay(parameter.Get(configuration) * parameter.Scale).ToString("R", CultureInfo.CurrentCulture);
+        }
         foreach(var parameter in EngineParameter.All.Where(p=>p.Group=="Comb. v2")) fields[parameter.Key].IsEnabled=configuration.Thermochemistry?.BurnLaw==BurnLaw.ConditionScaledWiebe;
         foreach (var parameter in EngineParameter.All.Where(p => p.Group == "Conductos"))
             fields[parameter.Key].IsEnabled = configuration.Ducts is not null;
@@ -464,7 +480,9 @@ public partial class FourStrokeWindow : EngineDocument
             throw new ArgumentException("Número inválido en " + parameter.Label);
         if (parameter.Integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue))
             throw new ArgumentException("Se requiere un entero en " + parameter.Label);
-        return value == parameter.Get(config) * parameter.Scale ? config : parameter.Set(config, value / parameter.Scale);
+        var units = ParameterUnits.For(parameter, workshop?.Display);
+        return value == units.ToDisplay(parameter.Get(config) * parameter.Scale) ? config :
+            parameter.Set(config, units.FromDisplay(value) / parameter.Scale);
     }
 
     internal async Task SimulateAsync()
@@ -473,6 +491,7 @@ public partial class FourStrokeWindow : EngineDocument
         try
         {
             var config = ReadConfiguration(); // Immutable input captured before leaving the UI thread.
+            if (workshop is not null) GetWorkshop();
             cancellation = new CancellationTokenSource();
             busy = true; Commands.IsEnabled = ParameterTabs.IsEnabled = PhysicsModel.IsEnabled = false; CancelButton.IsEnabled = true;
             CurrentResult = null; RenderResults();
@@ -481,6 +500,7 @@ public partial class FourStrokeWindow : EngineDocument
             if (original is not null && OriginalResult is null)
                 OriginalResult = await Task.Run(() => EngineSimulation.Run(original, token, progress), token);
             CurrentResult = await Task.Run(() => EngineSimulation.Run(config, token, progress, observeDuctPressure: true), token);
+            MarkModified();
             RenderResults();
             Status.Text = $"{CurrentResult.Points.Count}/{config.Speeds.Values().Count()} RPM · {CurrentResult.ElapsedMilliseconds:F0} ms · {CurrentResult.Model}. Ver diagnósticos.";
             if (config.Ducts is { } path)
@@ -606,8 +626,8 @@ public partial class FourStrokeWindow : EngineDocument
         ReferenceButton.Foreground = (Brush)FindResource(hasA ? "Dino2.Brushes.Accent" : "Dino2.Brushes.Text");
         ReferenceButton.Background = (Brush)FindResource(hasA ? "Dino2.Brushes.AccentSoft" : "Dino2.Brushes.Panel");
         ReferenceButton.BorderBrush = (Brush)FindResource(hasA ? "Dino2.Brushes.Accent" : "Dino2.Brushes.Border");
-        ReferenceButton.IsEnabled = !hasA && CurrentResult is not null && !busy;
-        RemoveReferenceButton.IsEnabled = hasA && !busy;
+        ReferenceButton.IsEnabled = workshop is null && !hasA && CurrentResult is not null && !busy;
+        RemoveReferenceButton.IsEnabled = workshop is null && hasA && !busy;
         UndoReferenceButton.IsEnabled = !hasA && removedReference.HasValue && !busy;
     }
 
@@ -646,8 +666,8 @@ public partial class FourStrokeWindow : EngineDocument
             var points = r.Points.ToDictionary(p => p.Rpm);
             Point[] Plot(Func<FourStrokePoint, double> ordinate) => r.Configuration.Speeds.Values().Select(rpm =>
                 new Point(rpm, points.TryGetValue(rpm, out var p) ? ordinate(p) : double.NaN)).ToArray();
-            lines.Add(new(name + " indicada", Plot(p => power ? p.IndicatedPowerW / 1000 : p.IndicatedTorqueNm), color, true));
-            lines.Add(new(name + " cigüeñal", Plot(p => power ? p.BrakePowerW / 1000 : p.BrakeTorqueNm), color));
+            lines.Add(new(name + " indicada", Plot(p => power ? p.IndicatedPowerW / 1000 : DisplayTorque(p.IndicatedTorqueNm)), color, true));
+            lines.Add(new(name + " cigüeñal", Plot(p => power ? p.BrakePowerW / 1000 : DisplayTorque(p.BrakeTorqueNm)), color));
         }
         Explicit(OriginalResult, "A", Brushes.SteelBlue);
         Explicit(CurrentResult, original is null ? "Actual" : "B", Brushes.DarkOrange);
@@ -677,6 +697,7 @@ public partial class FourStrokeWindow : EngineDocument
     private void RenderResultViews()
     {
         PowerChart.SetLines(SweepLines(true));
+        TorqueChart.Caption = "Par al cigüeñal [" + (workshop?.Display.Torque ?? "N·m") + "]";
         TorqueChart.SetLines(SweepLines(false));
         RefreshReferenceButton();
         ExportButton.IsEnabled = CurrentResult is not null && !busy;
@@ -768,6 +789,7 @@ public partial class FourStrokeWindow : EngineDocument
                 Diagnostics.Text = string.Join("\n", r.Failures.Select(f => $"{f.Rpm} RPM · {f.Kind} · {f.Message}")) + "\n\n" + Diagnostics.Text;
         }
         RefreshTechnicalReference();
+        RefreshWorkshop();
     }
 
     private static string BuildDiagnostics(FourStrokeResult? r)
@@ -791,6 +813,20 @@ public partial class FourStrokeWindow : EngineDocument
         RefreshTechnicalReference();
     }
 
+    private double DisplayTorque(double nm) => workshop is { } project ? EngineeringReport.Torque(nm, project.Display) : nm;
+
+    private double DisplayPressure(double pascal) => pascal / (workshop?.Display.Pressure switch
+    {
+        "psi" => 6894.757293168, "kPa" => 1000, _ => 100000
+    });
+
+    private double PvPressure(double pascal) => PvLog?.IsChecked == true ? Math.Log10(DisplayPressure(pascal)) : DisplayPressure(pascal);
+
+    private void PvLog_Changed(object sender, RoutedEventArgs e)
+    {
+        if (CurrentResult is not null) RenderTrace();
+    }
+
     private void RenderTrace()
     {
         if (CurrentResult is null || TraceRpm.SelectedItem is not int rpm ||
@@ -801,9 +837,14 @@ public partial class FourStrokeWindow : EngineDocument
             var line = new PlotLine("Actual", p.Trace.Select(point).ToArray(), brush);
             return originalPoint is { } a ? [new("A", a.Trace.Select(point).ToArray(), brush, Dashed: true), line] : [line];
         }
-        PressureChart.SetLines(CompareTrace(s => new Point(s.AngleDeg, s.PressurePa / 1e5), Brushes.SteelBlue));
-        PvChart.SetLines(CompareTrace(s => new Point(s.VolumeM3 * 1e6, s.PressurePa / 1e5), Brushes.DarkOrange));
-        TemperatureChart.SetLines(CompareTrace(s => new Point(s.AngleDeg, s.TemperatureK), Brushes.SteelBlue));
+        string pressure = workshop?.Display.Pressure ?? "bar";
+        string temperature = workshop?.Display.Temperature ?? "K";
+        PressureChart.Caption = $"Presión absoluta [{pressure}]";
+        PvChart.Caption = (PvLog?.IsChecked == true ? "log₁₀ de presión" : "Presión absoluta") + $" [{pressure}]";
+        TemperatureChart.Caption = $"Temperatura [{temperature}]";
+        PressureChart.SetLines(CompareTrace(s => new Point(s.AngleDeg, DisplayPressure(s.PressurePa)), Brushes.SteelBlue));
+        PvChart.SetLines(CompareTrace(s => new Point(s.VolumeM3 * 1e6, PvPressure(s.PressurePa)), Brushes.DarkOrange));
+        TemperatureChart.SetLines(CompareTrace(s => new Point(s.AngleDeg, temperature == "°C" ? s.TemperatureK - 273.15 : s.TemperatureK), Brushes.SteelBlue));
         var pressures = new List<PlotLine>();
         var flows = new List<PlotLine>();
         void Add(FourStrokePoint point, string label, bool original)
@@ -839,12 +880,13 @@ public partial class FourStrokeWindow : EngineDocument
             config.Validate(false);
             var a = point is not null && OriginalResult?.Model == CurrentResult?.Model
                 ? OriginalResult?.Points.FirstOrDefault(p => p.Rpm == point.Rpm) : null;
-            CycleMotion.Show(CyclePresentation.Build(config, point), 720,
+            var cycle = CyclePresentation.Build(config, point);
+            CycleMotion.Show(cycle, 720,
                 a is null ? null : CyclePresentation.Build(OriginalResult!.Configuration, a));
             DuctPressure.Show(point?.DuctPressure, 720, config.Ducts is null
                 ? "Los campos internos de presión se calculan con un modelo de conductos 1D."
                 : "Simulá este proyecto para registrar el campo de presión del último ciclo.",
-                point?.DuctPressure is not null ? () => PressureFieldFiles.Create(config, point, CurrentResult?.Provenance) : null);
+                point?.DuctPressure is not null ? () => PressureFieldFiles.Create(config, point, CurrentResult?.Provenance) : null, cycle.Events);
         }
         catch (ArgumentException)
         {
@@ -883,6 +925,7 @@ public partial class FourStrokeWindow : EngineDocument
             var progress = new Progress<string>(message => { if (busy && !token.IsCancellationRequested) Status.Text = message; });
             meshFailure = null;
             Resolution = await Task.Run(() => DuctResolution.Evaluate(a, b, rpm, token, progress), token);
+            if (workshop is not null) MarkModified();
             Status.Text = $"Contraste de malla completado a {rpm} RPM.";
         }
         catch (OperationCanceledException) { Status.Text = "Contraste de malla cancelado. Las curvas base siguen disponibles."; }
@@ -925,7 +968,10 @@ public partial class FourStrokeWindow : EngineDocument
 
     internal void SaveTo(string path)
     {
-        FourStrokeFiles.Save(path, new(ReadConfiguration(), original)); dirty = false;
+        if (Path.GetExtension(path).Equals(".dino2", StringComparison.OrdinalIgnoreCase))
+            EngineeringProjectFiles.Save(path, GetWorkshop());
+        else FourStrokeFiles.Save(path, new(ReadConfiguration(), original));
+        dirty = false;
         projectPath = Path.GetFullPath(path);
         UpdateProjectTitle();
         ClearRecovery(explicitSave: true);
@@ -933,20 +979,37 @@ public partial class FourStrokeWindow : EngineDocument
     }
     internal void LoadFrom(string path)
     {
-        var project = FourStrokeFiles.Load(path);
-        original = project.Original; OriginalResult = null; Populate(project.Current); dirty = false;
+        if (Path.GetExtension(path).Equals(".dino2", StringComparison.OrdinalIgnoreCase))
+        {
+            var integrated = EngineeringProjectFiles.Load(path);
+            UseWorkshop(integrated, false);
+            Status.Text = "Proyecto integrado recuperado con sus configuraciones y resultados compatibles.";
+        }
+        else
+        {
+            var project = FourStrokeFiles.Load(path);
+            workshop = null;
+            original = project.Original;
+            OriginalResult = null;
+            Populate(project.Current);
+            workshopPanel?.Display(null);
+            Status.Text = "Proyecto 4T recuperado. Pulse Simular para reconstruir las curvas A y actual.";
+            if (project.Current.Ducts?.BoundaryNotice() is { } notice) Status.Text += " " + notice;
+        }
+        dirty = false;
         projectPath = Path.GetFullPath(path);
         removedReference = null;
         UpdateProjectTitle();
         ClearRecovery();
-        Status.Text = "Proyecto recuperado. Pulse Simular para reconstruir las curvas A y actual.";
-        if (project.Current.Ducts?.BoundaryNotice() is { } notice) Status.Text += " " + notice;
     }
     private sealed record RecoveryDraft(string? Path, FourStrokeConfiguration Template, FourStrokeConfiguration? Original,
-        Dictionary<string, string> Fields);
+        Dictionary<string, string> Fields, EngineeringProject? Project = null, StoredFourStrokeResult? Result = null,
+        StoredFourStrokeResult? Reference = null);
 
     private void SaveRecovery(string path) => RecoveryStore.Write(path, new RecoveryDraft(projectPath,
-        TryRecoveryConfiguration(), original, fields.ToDictionary(p => p.Key, p => p.Value.Text)));
+        TryRecoveryConfiguration(), original, fields.ToDictionary(p => p.Key, p => p.Value.Text), workshop,
+        CurrentResult is { } current ? StoredFourStrokeResult.From(current) : null,
+        OriginalResult is { } baseline ? StoredFourStrokeResult.From(baseline) : null));
 
     private FourStrokeConfiguration TryRecoveryConfiguration()
     {
@@ -959,11 +1022,25 @@ public partial class FourStrokeWindow : EngineDocument
         var draft = RecoveryStore.Read<RecoveryDraft>(path);
         draft.Template.Validate(false); // The file may contain invalid numbers only as raw editor text.
         projectPath = draft.Path;
-        original = draft.Original;
-        OriginalResult = null;
-        Populate(draft.Template);
+        if (draft.Project is { } integrated)
+        {
+            EngineeringProjectFiles.Validate(integrated);
+            UseWorkshop(integrated, false);
+        }
+        else
+        {
+            workshop = null;
+            original = draft.Original;
+            OriginalResult = original is not null && draft.Reference?.Matches(original) == true ? draft.Reference.Result : null;
+            Populate(draft.Template);
+        }
+        populating = true;
         foreach (var (key, value) in draft.Fields)
             if (fields.TryGetValue(key, out var input)) input.Text = value;
+        populating = false;
+        if (draft.Result?.Matches(draft.Template) == true) CurrentResult = draft.Result.Result;
+        ValidateInputs();
+        RenderResults();
         MarkModified();
     }
 
@@ -974,6 +1051,8 @@ public partial class FourStrokeWindow : EngineDocument
     private void Example_Click(object sender, RoutedEventArgs e)
     {
         if (!ConfirmDiscard()) return;
+        workshop = null;
+        workshopPanel?.Display(null);
         original = null; OriginalResult = null; removedReference = null;
         Populate(NewEngineConfiguration());
         projectPath = null;
@@ -984,7 +1063,7 @@ public partial class FourStrokeWindow : EngineDocument
     private void Open_Click(object sender, RoutedEventArgs e) => Guard(() =>
     {
         if (!ConfirmDiscard()) return;
-        var dialog = new OpenFileDialog { Filter = "Proyecto 4T (*.json)|*.json" };
+        var dialog = new OpenFileDialog { Filter = "Proyectos Dino2 (*.dino2;*.json)|*.dino2;*.json|Proyecto integrado (*.dino2)|*.dino2|Proyecto histórico (*.json)|*.json" };
         if (dialog.ShowDialog(DialogOwner) == true) LoadFrom(dialog.FileName);
     });
     private void Save_Click(object sender, RoutedEventArgs e) => GuardSave(saveAs: false);
@@ -997,10 +1076,12 @@ public partial class FourStrokeWindow : EngineDocument
             string? path = saveAs ? null : projectPath;
             if (path is null)
             {
-                var dialog = new SaveFileDialog { Filter = "Proyecto 4T (*.json)|*.json", FileName = "motor-4t.json" };
+                var dialog = new SaveFileDialog { Filter = "Proyecto integrado (*.dino2)|*.dino2|Proyecto histórico A/B (*.json)|*.json", FileName = "motor-4t" };
                 if (dialog.ShowDialog(DialogOwner) != true) return false;
                 path = dialog.FileName;
             }
+            if (workshop is not null && Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase) &&
+                !Confirm("Guardar en formato histórico", "El archivo JSON conserva solo la configuración actual y A. ¿Guardar en este formato?")) return false;
             SaveTo(path);
             return true;
         }

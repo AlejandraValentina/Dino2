@@ -14,7 +14,7 @@ internal static class ParameterControl
 
     internal static string Label(string label)
     {
-        int marker = label.IndexOf(" · ", StringComparison.Ordinal);
+        int marker = label.LastIndexOf(" · ", StringComparison.Ordinal);
         if (marker >= 0 && (label[(marker + 3)..].StartsWith('0') || label[(marker + 3)..].StartsWith('1') ||
             label[(marker + 3)..].StartsWith('−'))) return label[..marker];
         int codes = label.IndexOf(" (0 ", StringComparison.Ordinal);

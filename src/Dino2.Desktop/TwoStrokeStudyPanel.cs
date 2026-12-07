@@ -384,7 +384,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         host.ShowStatus("Estudio 2T recuperado.");
     }
 
-    internal bool ConfirmDiscard() => !unsavedRun || DesktopLayout.ConfirmDiscard(host.DialogOwner, "el estudio 2T");
+    internal bool ConfirmDiscard() => !unsavedRun || DesktopLayout.ConfirmChanges(host.DialogOwner, "Estudio 2T", () => { host.Guard(Save); return !unsavedRun; });
 
     private void Save()
     {

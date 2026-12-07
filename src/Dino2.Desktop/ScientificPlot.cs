@@ -42,6 +42,7 @@ public class ScientificPlot : FrameworkElement
     public string XLabel { get; set; } = "RPM";
     internal Rect View => view;
     internal event Action<double>? ReferenceRequested;
+    internal bool SelectReferenceOnClick { get; set; }
 
     internal void SetReference(double? x, Point? point = null)
     {
@@ -189,7 +190,7 @@ public class ScientificPlot : FrameworkElement
     {
         if (full.IsEmpty || !Area.Contains(e.GetPosition(this))) return;
         Focus();
-        if (ReferenceRequested is { } setAngle && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        if (ReferenceRequested is { } setAngle && (SelectReferenceOnClick || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)))
         {
             setAngle(view.X + (e.GetPosition(this).X - Area.Left) / Area.Width * view.Width);
             e.Handled = true;

@@ -56,7 +56,7 @@
       <Border Style="{StaticResource Dino2.Notice}">
         <DockPanel>
           <ic:PackIconMaterial Kind="AlertOutline" Width="16" Height="16" Margin="0,1,8,0" Foreground="{StaticResource Dino2.Brushes.WarningEdge}" VerticalAlignment="Top"/>
-          <TextBlock TextWrapping="Wrap" Text="Monocilíndrico · láminas · cárter 0D · admisión y escape 1D · 360°. Ejemplo sintético. Wiebe prescrita, láminas cuasiestáticas y pérdidas estimadas. Resultados sin validación experimental."/>
+          <TextBlock x:Name="TwoStrokeModelStatus" TextWrapping="Wrap" Text="Motor 2T"/>
         </DockPanel>
       </Border>
       <Button x:Name="InputProblem" Click="InputProblem_Click" Visibility="Collapsed" HorizontalAlignment="Left"/>

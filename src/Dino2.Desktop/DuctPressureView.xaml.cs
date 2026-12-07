@@ -17,6 +17,7 @@ public partial class DuctPressureView : UserControl
     private IReadOnlyList<DuctPressureFrame> frames = [];
     private (double Angle, float[] Values)[] shown = [];
     private int period;
+    private IReadOnlyList<CycleEvent> cycleEvents = [];
     private double step, angle;
     private int selectedFrame = -1;
     private bool updatingSides;
@@ -41,13 +42,15 @@ public partial class DuctPressureView : UserControl
     }
 
     internal void Show(IReadOnlyList<DuctPressureFrame>? data, int cyclePeriod, string missingReason,
-        Func<PressureFieldData>? createArchive = null)
+        Func<PressureFieldData>? createArchive = null, IReadOnlyList<CycleEvent>? events = null)
     {
         archiveFactory = data is { Count: > 0 } ? createArchive : null;
         ArchiveButton.IsEnabled = archiveFactory is not null;
         period = cyclePeriod;
         unavailable = missingReason;
-        if (ReferenceEquals(frames, data)) return;
+        bool sameEvents = ReferenceEquals(cycleEvents, events) || events is not null && cycleEvents.SequenceEqual(events);
+        cycleEvents = events ?? [];
+        if (ReferenceEquals(frames, data) && sameEvents) return;
         frames = data ?? [];
         int old = Side.SelectedIndex;
         updatingSides = true;
@@ -85,6 +88,8 @@ public partial class DuctPressureView : UserControl
             (branch >= 0 ? $"Transfer {branch + 1}: desde el cárter hacia el cilindro."
                 : exhaust ? "Escape: desde el motor hacia la salida." : "Admisión: desde el depósito hacia el motor.") +
             " Presión absoluta en centros de celda del último ciclo. Clic en el mapa para sincronizar el ángulo.";
+        string eventName = branch >= 0 ? $"Transfer {branch + 1}" : exhaust ? "Escape" : "Admisión";
+        Map.SetEvents(cycleEvents.Where(item => item.Name == eventName).ToArray());
         Map.Show(shown, step, period);
         selectedFrame = -1;
         Seek(angle);
