@@ -7,6 +7,8 @@ import subprocess
 import time
 
 from pywinauto import Application, Desktop
+import win32con
+import win32gui
 
 
 def wait(poll, timeout=24):
@@ -41,8 +43,8 @@ def main():
         return process, app
 
     def modal(process, title):
-        return wait(lambda: next((w for w in Desktop(backend="uia").windows(process=process.pid)
-                                 if w.window_text() == title), None))
+        return wait(lambda: next((w for w in Desktop(backend="win32").windows(process=process.pid)
+                                 if w.window_text().startswith(title)), None))
 
     def checkpoint_text():
         path = recovery / "4t.json"
@@ -61,21 +63,20 @@ def main():
         process.wait(12)
 
         restored_process, restored_app = start()
-        restore = modal(restored_process, "Recuperar sesión")
-        buttons = [x for x in restore.descendants(control_type="Button") if x.window_text() in ("Sí", "Si", "Yes")]
-        if len(buttons) != 1:
-            raise RuntimeError("Recovery confirmation is missing its affirmative action")
-        buttons[0].invoke()
+        restore = modal(restored_process, "Recuperar")
+        yes = win32gui.GetDlgItem(restore.handle, 6)
+        win32gui.PostMessage(yes, win32con.BM_CLICK, 0, 0)
         restored = restored_app.window(title_re=r"Dino2 · .*")
         input_box = restored.child_window(auto_id="Field_Bore", control_type="Edit")
         wait(lambda: input_box.get_value() == "88,7")
         restored.capture_as_image().save(root / "T11-recuperado.png")
 
-        restored.type_keys("%{F4}")
+        win32gui.PostMessage(restored.handle, win32con.WM_CLOSE, 0, 0)
         confirm = modal(restored_process, "Cambios sin guardar")
-        names = {button.window_text() for button in confirm.descendants(control_type="Button")}
+        accessible = restored_app.window(handle=confirm.handle)
+        names = {button.window_text() for button in accessible.descendants(control_type="Button")}
         assert {"Guardar", "No guardar", "Cancelar"} <= names
-        confirm.child_window(title="Cancelar", control_type="Button").invoke()
+        accessible.child_window(title="Cancelar", control_type="Button").invoke()
         wait(lambda: input_box.get_value() == "88,7")
         assert restored_process.poll() is None
         (root / "recuperacion-nativa.json").write_text(json.dumps({

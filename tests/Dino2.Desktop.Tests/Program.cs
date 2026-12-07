@@ -15,9 +15,14 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
+        if (args is ["--ui-polish", var polishOutput]) return RunWpf(polishOutput, _ => { UiPolishSmoke.Run(); return Task.CompletedTask; });
         if (args is ["--shell-smoke", var smokeOutput]) return RunWpf(smokeOutput, ShellSmoke.Run);
         if (args is ["--ux-phase0", var uxOutput]) return RunWpf(uxOutput, UxPhase0Smoke.Run);
         if (args is ["--ux-phase1", var workspaceOutput]) return RunWpf(workspaceOutput, UxPhase1Smoke.Run);
+        if (args is ["--ux-replay", var replayOutput]) return RunWpf(replayOutput, UxWorkflowReplay.Run);
+        if (args is ["--ux-retry", var retryOutput]) return RunWpf(retryOutput, UxWorkflowReplay.VerifyRetry);
+        if (args is ["--ux-wizard", var wizardOutput]) return RunWpf(wizardOutput, UxWorkflowReplay.VerifyWizard);
+        if (args is ["--ux-report", var reportOutput]) return RunWpf(reportOutput, UxWorkflowReplay.ExportFixtureReport);
         if (args is ["--capture-4t", var captureOutput]) return CaptureFourStroke(captureOutput);
         if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);
