@@ -375,8 +375,11 @@ public sealed partial class TwoStrokeSimulator
             rate[Outer + i] = (outerIntake[i] + outerExhaust[i]) / dps;
         }
         double workC = pc * piston.VolumeDerivativeM3PerDeg, workK = -pk * piston.VolumeDerivativeM3PerDeg;
-        double heat = c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(vc, pc, tc, meanSpeed)
-            * piston.WettedAreaM2 * (tc - c.Thermal.WallTemperatureK) / dps;
+        double heat = c.ChamberWalls is { } walls
+            ? c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(vc, pc, tc, meanSpeed) *
+                walls.AreaTemperatureDifference(c.Geometry.BoreM, travel, tc) / dps
+            : c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(vc, pc, tc, meanSpeed) *
+                piston.WettedAreaM2 * (tc - c.Thermal.WallTemperatureK) / dps;
         rate[Uc] = ((transferDucts is null ? transferH : transferCylinderSource[gas.Energy]) + exhaustFlux[gas.Energy]) / dps - workC - heat;
         double dtZone = double.PositiveInfinity;
         if (zoned)
@@ -431,6 +434,22 @@ public sealed partial class TwoStrokeSimulator
             }
         }
         for (int i = IntakeOffset; i < rate.Length; i++) rate[i] /= dps;
+        CycleFlux energyRates = default;
+        if (observeCycleEnergy)
+        {
+            double freshFuelOut = 0;
+            if (exhaustMass < 0 && fresh > 0)
+                freshFuelOut = zoned
+                    ? -exhaustMass * (1 - jetExhaustShare) * (y[0] - y[JetOffset]) / zones.Bulk.MassKg
+                        - signedJetOut * y[JetOffset]
+                    : -exhaustTag * y[0] / fresh;
+            energyRates = new(Math.Max(0, reedFlux[0]), Math.Max(0, -reedFlux[0]),
+                freshFuelOut, exhaustFlux[0] * enteringTag,
+                ProjectSpecies(exhaustFlux, FormationDatum) - exhaustFlux[gas.Energy],
+                outerIntake[gas.Energy] - ProjectSpecies(outerIntake, FormationDatum),
+                ProjectSpecies(outerExhaust, FormationDatum) - outerExhaust[gas.Energy],
+                ProjectSpecies(outerIntake, OxidationPotential), -ProjectSpecies(outerExhaust, OxidationPotential));
+        }
         sample = new(angle, pc, tc, pk, tk, inletMass, transfer, -exhaustMass, vc, vk, fresh, mc,
             pReed, pExhaust)
         {
@@ -439,6 +458,8 @@ public sealed partial class TwoStrokeSimulator
             HeatReleaseJPerDegree = observeVisuals ? (burning ? burnFuel * burnSeedHeatPerKg *
                 HeatRelease.RatePerDegree(angle, soc, duration, c.Combustion.WiebeExponent) : 0) : null,
             FreshIntakeKgPerS = c.Numerics.ResearchHighSpeed ? reedFlux[gas.Tag] : null,
+            FreshExhaustOutKgPerS = observeVisuals ? -exhaustTag : null,
+            EnergyRates = energyRates,
             ReedEffectiveAreaM2 = observeVisuals ? reedArea : null,
             ExhaustEffectiveAreaM2 = observeVisuals ? exhaustArea : null,
             TransferEffectiveAreaM2 = observeVisuals && transferDucts is null ? aggregateTransferArea : null,

@@ -176,9 +176,9 @@ if (args.Length == 4 && args[0] == "--calibrate-csv")
     catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
 }
 
-if (args.Length is < 2 or > 4)
+if (args.Length is < 2 or > 5 || (args.Length == 5 && args[0] != "--2t"))
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json [arranques evaluacionesPorPunto] | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json [arranques evaluacionesPorPunto] | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --2t proyecto.json curva.csv traza.csv presion.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try
@@ -332,12 +332,14 @@ try
         TwoStrokeFiles.Save(args[1], new(TwoStrokeConfiguration.RecoveryExample, null));
         return 0;
     }
-    if (args[0] == "--2t" && args.Length >= 3)
+    if (args[0] == "--2t" && args.Length is >= 3 and <= 5)
     {
         var project = TwoStrokeFiles.Load(args[1]);
         if (project.Current.Numerics.BoundaryNotice() is { } notice) Console.Error.WriteLine(notice);
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        var current = TwoStrokeSimulator.Sweep(project.Current, args.Length == 4);
+        bool pressureMap = args.Length == 5;
+        var current = TwoStrokeSimulator.Sweep(project.Current, trace: args.Length >= 4, observeDuctPressure: pressureMap);
+        if (pressureMap) TwoStrokeFiles.ExportExhaustPressure(args[4], current);
         TwoStrokeFiles.Export(args[2], current);
         foreach (var run in current.Runs.Where(r => r.RestartState is not null))
         {
@@ -345,7 +347,13 @@ try
             TwoStrokeFiles.SaveRestart(restartPath, run.RestartState!);
             Console.Error.WriteLine($"Work budget exhausted; compatible EVO restart saved to {restartPath}");
         }
-        if (args.Length == 4 && current.Runs.FirstOrDefault(r => r.Point is not null)?.Point is { } p)
+        if (pressureMap)
+        {
+            foreach (var run in current.Runs)
+                if (run.Point is { } point)
+                    TwoStrokeFiles.ExportTrace(Path.ChangeExtension(args[3], $".{run.Rpm}.csv"), point, current.Provenance);
+        }
+        else if (args.Length == 4 && current.Runs.FirstOrDefault(r => r.Point is not null)?.Point is { } p)
             TwoStrokeFiles.ExportTrace(args[3], p, current.Provenance);
         if (project.Original is not null)
         {

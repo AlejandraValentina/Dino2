@@ -258,6 +258,16 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     };
 }
 
+/// <summary>Gas-wetted areas and uniform wall temperatures by surface. Head area includes its squish band.</summary>
+public sealed record TwoStrokeChamberWalls(double HeadAreaM2, double PistonAreaM2, double LinerAtTdcM2,
+    double HeadTemperatureK, double PistonTemperatureK, double LinerTemperatureK)
+{
+    internal double AreaTemperatureDifference(double boreM, double travelM, double gasTemperatureK) =>
+        HeadAreaM2 * (gasTemperatureK - HeadTemperatureK) +
+        PistonAreaM2 * (gasTemperatureK - PistonTemperatureK) +
+        (LinerAtTdcM2 + Math.PI * boreM * travelM) * (gasTemperatureK - LinerTemperatureK);
+}
+
 public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double CrankcaseMinimumM3,
     Reservoir Intake, Reservoir Tail, Reed Reed, PistonPort Transfer, PistonPort Exhaust,
     DuctGeometry IntakeDuct, ExpansionChamber Expansion, double FreshExtractionRatio,
@@ -287,6 +297,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public bool DryMotoring { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RotaryIntake? RotaryIntake { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeChamberWalls? ChamberWalls { get; init; }
     [JsonIgnore]
     public string Stage15BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
         (Numerics.CdPolicy == CdMapPolicy.Certified ? "-cd-certified-v1" : "") +
@@ -308,6 +320,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
         (DryMotoring ? "-dry-motoring-v1" : "") +
+        (ChamberWalls is null ? "" : "-measured-chamber-walls-v1") +
         (RotaryIntake is null ? "" : "-rotary-intake-v1") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
         (IntakeDuct.InteriorSections is not null ||
@@ -474,6 +487,16 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Combustion.WiebeExponent, 1, 5, "Exponente Wiebe");
         Check(Thermal.WallTemperatureK, 260, 700, "Temperatura de pared");
         Check(Thermal.HohenbergMultiplier, 0, 3, "Factor Hohenberg");
+        if (ChamberWalls is { } walls)
+        {
+            double projectedArea = Geometry.DisplacementM3 / Geometry.StrokeM;
+            Check(walls.HeadAreaM2, projectedArea, 5 * projectedArea, "Área mojada de culata");
+            Check(walls.PistonAreaM2, projectedArea, 5 * projectedArea, "Área mojada de corona");
+            Check(walls.LinerAtTdcM2, 0, Math.PI * Geometry.BoreM * Geometry.StrokeM, "Área de camisa expuesta en PMS");
+            Check(walls.HeadTemperatureK, 260, 700, "Temperatura de culata");
+            Check(walls.PistonTemperatureK, 260, 700, "Temperatura de corona");
+            Check(walls.LinerTemperatureK, 260, 700, "Temperatura de camisa");
+        }
         Check(Friction.ConstantPa, 0, 300000, "Fricción constante");
         Check(Friction.PeakPressureFactor, 0, .1, "Fricción por presión");
         Check(Friction.SpeedPaPerMPerS, 0, 30000, "Fricción lineal");

@@ -6,14 +6,20 @@ namespace Dino2.Core.TwoStroke;
 
 public sealed partial class TwoStrokeSimulator
 {
-    private TwoStrokeSample WithPhysicalTrace(TwoStrokeSample sample, ReadOnlySpan<double> state) =>
-        sample with
+    private TwoStrokeSample WithPhysicalTrace(TwoStrokeSample sample, ReadOnlySpan<double> state)
+    {
+        GasState? exhaustCell = observeVisuals ? gas.Decode(state.Slice(outletOffset + (outlet.Cells - 1) * Width, Width)) : null;
+        return sample with
         {
             IntakeWallMeanTemperatureK = inlet.MeanWallTemperature(state.Slice(IntakeOffset, inlet.Size)),
             ExpansionWallMeanTemperatureK = outlet.MeanWallTemperature(state.Slice(outletOffset, outlet.Size)),
             TransferBranches = c.Numerics.TraceCalibrationChannels ? transferDucts?.ObserveBranches(state[transferOffset..]) : null,
-            TransferFaceAreas = observeVisuals ? transferDucts?.ObserveAreas() : null
+            EnergyRates = default,
+            TransferFaceAreas = observeVisuals ? transferDucts?.ObserveAreas() : null,
+            ExhaustCellTemperatureK = exhaustCell?.Temperature,
+            ExhaustCellSoundSpeedMPerS = exhaustCell is { } cell ? cell.SoundSpeed : null
         };
+    }
 
     private TwoStrokePoint Run(bool trace, CancellationToken token, double[]? seed,
         out double[]? periodicState, out TwoStrokeConvergence? diagnostic, int? cycleLimit = null,
@@ -77,7 +83,10 @@ public sealed partial class TwoStrokeSimulator
             double supportReactionImpulse = 0;
             var trappedSpecies = default(SpeciesMasses);
             var residualSpecies = default(SpeciesMasses);
-            bool record = trace && streak == requiredPeriodicCycles - 1;
+            observeCycleEnergy = streak == requiredPeriodicCycles - 1;
+            CycleFlux cycleFlux = default;
+            double fuelAtIgnition = 0, oxygenAtIgnition = 0, chemicalAtIgnition = 0;
+            bool record = trace && observeCycleEnergy;
             var samples = new List<TwoStrokeSample>();
             List<DuctPressureFrame>? pressure = record && observeVisuals ? [] : null;
             void ObservePressure(bool last = false)
@@ -111,6 +120,7 @@ public sealed partial class TwoStrokeSimulator
                         Math.Min(c.Numerics.MaximumStepDeg, .98 * limit)));
                     TwoStrokeSample last;
                     double supportImpulseIncrement = 0;
+                    CycleFlux energyIncrement = default;
                     string? cause = null;
                     ModelDomainException? interfaceDomain = null;
                     while (true)
@@ -137,6 +147,8 @@ public sealed partial class TwoStrokeSimulator
                                     rejected++;
                                     continue;
                                 }
+                                if (observeCycleEnergy)
+                                    energyIncrement = (h / (2 * dps)) * (first.EnergyRates + last.EnergyRates);
                                 supportImpulseIncrement = h / dps * .5 *
                                     (first.SupportReactionForceN + last.SupportReactionForceN);
                                 for (int i = 0; i < dimension; i++) candidate[i] = state[i] + h * .5 * (k1[i] + k2[i]);
@@ -171,6 +183,9 @@ public sealed partial class TwoStrokeSimulator
                                 for (int i = 0; i < dimension; i++)
                                     candidate[i] = state[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
                                 if (ShortenReedImpact(state, candidate, ref h)) { rejected++; continue; }
+                                if (observeCycleEnergy)
+                                    energyIncrement = (h / (6 * dps)) * (first.EnergyRates +
+                                        2 * stage2.EnergyRates + 2 * stage3.EnergyRates + last.EnergyRates);
                                 supportImpulseIncrement = h / (6 * dps) *
                                     (first.SupportReactionForceN + 2 * stage2.SupportReactionForceN +
                                      2 * stage3.SupportReactionForceN + last.SupportReactionForceN);
@@ -205,6 +220,7 @@ public sealed partial class TwoStrokeSimulator
 
                     (state, candidate) = (candidate, state);
                     supportReactionImpulse += supportImpulseIncrement;
+                    if (observeCycleEnergy) cycleFlux += energyIncrement;
                     peakP = Math.Max(peakP, Math.Max(first.CylinderPressurePa, last.CylinderPressurePa));
                     peakT = Math.Max(peakT, Math.Max(first.CylinderTemperatureK, last.CylinderTemperatureK));
                     angle += h;
@@ -231,6 +247,9 @@ public sealed partial class TwoStrokeSimulator
                         state[Old + i] += state[i];
                         state[i] = 0;
                     }
+                    fuelAtIgnition = state[Old];
+                    oxygenAtIgnition = state[Old + 1];
+                    if (observeCycleEnergy) chemicalAtIgnition = ProjectSpecies(state.AsSpan(Old, N), OxidationPotential);
                     burnFuel = c.Combustion.BurnFraction * Math.Max(0,
                         Math.Min(state[Old], state[Old + 1] / -SpeciesThermodynamics.ReactionMassRatio(1)));
                     if (partialReaction is not null && c.Combustion.BurnFraction > 0)
@@ -388,6 +407,9 @@ public sealed partial class TwoStrokeSimulator
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
                 {
                     CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly(),
+                    CycleEnergy = BuildCycleEnergy(cycleFlux, state, inventory, finalInventory, chemistry,
+                        final - initial, fuelAtIgnition, oxygenAtIgnition, chemicalAtIgnition,
+                        balance.ReedDissipatedEnergyJ, radiationClosure, peakP),
                     Oxidation = socResidual is double carryover
                         ? new(carryover, burnFuel * burnSeedHeatPerKg,
                             RestrictedOxidation.FormationRelease(chemistry))

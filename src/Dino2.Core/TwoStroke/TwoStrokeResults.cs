@@ -28,6 +28,14 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     public double? HeatReleaseJPerDegree { get; init; }
     [JsonIgnore]
     public double? FreshIntakeKgPerS { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? FreshExhaustOutKgPerS { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExhaustCellTemperatureK { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExhaustCellSoundSpeedMPerS { get; init; }
+    [JsonIgnore]
+    internal CycleFlux EnergyRates { get; init; }
     [JsonIgnore]
     public double? ReedEffectiveAreaM2 { get; init; }
     [JsonIgnore]
@@ -119,6 +127,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeOxidationDiagnostics? Oxidation { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeCycleEnergy? CycleEnergy { get; init; }
     [JsonIgnore]
     public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

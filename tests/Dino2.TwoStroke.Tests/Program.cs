@@ -385,6 +385,27 @@ Near(pointA.FreshTrappedKg, pointA.FreshDeliveredKg + pointA.FreshExhaustReturnK
     pointA.FreshTransferReturnKg - pointA.FreshExhaustOutKg, 1e-13, "scavenging accounting");
 Near(pointA.ShaftPowerW, pointA.ShaftTorqueNm * 2 * Math.PI * pointA.Rpm / 60, 1e-10, "one revolution per cycle");
 Balance(pointA);
+var energy = pointA.CycleEnergy ?? throw new Exception("Cycle energy missing");
+Near(energy.SensibleClosureJ, pointA.Balance.EnergyJ, 1e-9, "sensible and formation-inclusive conservation agree");
+Near(energy.FuelAdmittedKg - energy.FuelIntakeReturnedKg, pointA.FuelMassKg, 1e-13, "bidirectional fuel quadrature");
+Near(energy.IntakeChemicalNetJ - energy.TailChemicalNetJ - energy.ChemicalPotentialChangeJ,
+    energy.FrozenChemicalReleaseJ, 1e-9, "chemical potential and frozen chemistry agree");
+Near(energy.MechanicalConstantJ + energy.MechanicalPressureJ + energy.MechanicalLinearJ + energy.MechanicalQuadraticJ,
+    (pointA.IndicatedPowerW - pointA.ShaftPowerW) * 60 / pointA.Rpm, 1e-10, "FMEP terms sum to shaft loss");
+Check(energy.FreshFuelExhaustedKg > energy.FreshFuelExhaustReturnedKg &&
+    energy.OxygenAtIgnitionKg > 0 && energy.FuelAtIgnitionKg >= pointA.FuelBurnedKg, "fresh fuel and ignition inventory");
+{
+    var geometry = config.Geometry;
+    var tdc = SliderCrank.At(geometry, 0);
+    double area = geometry.DisplacementM3 / geometry.StrokeM;
+    var walls = new TwoStrokeChamberWalls(area, area, tdc.WettedAreaM2 - 2 * area, 440, 440, 440);
+    foreach (double angle in new[] { 0d, 90d, 180d, 270d })
+    {
+        var position = SliderCrank.At(geometry, angle);
+        Near(walls.AreaTemperatureDifference(geometry.BoreM, (position.VolumeM3 - tdc.VolumeM3) / area, 1000),
+            position.WettedAreaM2 * (1000 - 440), 1e-14, "legacy wall limit at equal temperatures and areas");
+    }
+}
 Near(pointA.FreshAccountingResidualKg, 0, 1e-13, "net fresh accounting");
 Near(pointA.DeliveryRatio * pointA.TrappingPerTransferDelivery!.Value, pointA.ChargingEfficiency, 1e-13, "charge and delivery identity");
 var pointRepeat = TwoStrokeSimulator.Simulate(config with { Numerics = config.Numerics with { MaximumStepAttempts = 2_000_001 } }, 5000, false);
