@@ -65,6 +65,23 @@ public partial class TwoStrokeWindow : EngineDocument
         Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
     }
 
+    internal override IEnumerable<WorkspaceProperty> WorkspaceProperties() =>
+        inputs.Select(item =>
+        {
+            var field = item.Key;
+            var spec = TwoStrokeParameters.All.FirstOrDefault(p => p.ToString() == field.Label);
+            return new WorkspaceProperty(field.Group, ParameterControl.Label(field.Label), () =>
+            {
+                ParametersGroup.SelectedItem = field.Group;
+                ParametersContent.UpdateLayout();
+                ParameterReference.Focus(item.Value);
+            }, spec is null ? null : () =>
+            {
+                Analysis.SelectedItem = TwoStrokeStudyTab;
+                studies.AssignFirstAxis(spec);
+            });
+        });
+
     internal override bool CanCloseDocument()
     {
         if (operation is not null)

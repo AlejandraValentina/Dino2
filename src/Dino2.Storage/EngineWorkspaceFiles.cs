@@ -2,7 +2,10 @@ using Dino2.Core.TwoStroke;
 
 namespace Dino2.Storage;
 
-public sealed record EngineVariant<T>(Guid Id, string Name, int Color, T Snapshot, bool Archived = false, bool NumericalOverride = false);
+public sealed record EngineVariant<T>(Guid Id, string Name, int Color, T Snapshot, bool Archived = false, bool NumericalOverride = false)
+{
+    public string DisplayName => Name + (Archived ? " · archivada" : "") + (NumericalOverride ? " · ajustes propios" : "");
+}
 public sealed record EngineWorkspace<T>(int Version, string Model, Guid Reference, Guid Active,
     IReadOnlyList<EngineVariant<T>> Variants, IReadOnlyList<EngineeringAttachment> Attachments, EngineeringDisplay Display)
     where T : class

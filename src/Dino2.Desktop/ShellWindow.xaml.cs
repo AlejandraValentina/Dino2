@@ -252,6 +252,29 @@ public partial class ShellWindow : MetroWindow
             if (doc.FindName(key) is System.Windows.Controls.Primitives.Selector selector)
             { Add(geometry,new(selector.Items,item => selector.SelectedItem = item)); break; }
         }
+        if (query.Length > 0)
+        {
+            var fields = new TreeViewItem { Header = "Propiedades encontradas", IsExpanded = true };
+            foreach (var property in doc.WorkspaceProperties().Where(p => p.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase) ||
+                p.Group.Contains(query,StringComparison.CurrentCultureIgnoreCase)))
+            {
+                var item = new TreeViewItem { Header = property.Name, ToolTip = property.Group, Tag = (Action)(() =>
+                {
+                    ShowEditor_Click(this,new RoutedEventArgs());
+                    property.Focus();
+                }) };
+                if (property.UseAsAxis is { } use)
+                {
+                    var menu = new ContextMenu();
+                    var axis = new MenuItem { Header = "Usar como primer eje del estudio" };
+                    axis.Click += (_,_) => { ShowEditor_Click(this,new RoutedEventArgs()); use(); };
+                    menu.Items.Add(axis);
+                    item.ContextMenu = menu;
+                }
+                fields.Items.Add(item);
+            }
+            if (fields.Items.Count > 0) root.Items.Add(fields);
+        }
         foreach (string key in new[] { "AnalysisTabs", "Analysis", "Pages", "CalibrationPages" })
         {
             if (doc.FindName(key) is TabControl selector)

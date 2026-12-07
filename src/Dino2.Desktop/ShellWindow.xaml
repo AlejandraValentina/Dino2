@@ -86,8 +86,8 @@
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
       <DockPanel Margin="6" Grid.Column="0">
-        <TextBox DockPanel.Dock="Top" x:Name="ParameterQuery" AutomationProperties.Name="Buscar grupo del proyecto"
-                 ToolTip="Buscar en los grupos de parámetros y resultados" TextChanged="ParameterQuery_Changed"/>
+        <TextBox DockPanel.Dock="Top" x:Name="ParameterQuery" AutomationProperties.Name="Buscar propiedades del proyecto"
+                 ToolTip="Buscar parámetros, grupos y resultados" TextChanged="ParameterQuery_Changed"/>
         <TreeView x:Name="ProjectTree" AutomationProperties.Name="Árbol del proyecto"/>
       </DockPanel>
       <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" AutomationProperties.Name="Ancho del árbol del proyecto"/>

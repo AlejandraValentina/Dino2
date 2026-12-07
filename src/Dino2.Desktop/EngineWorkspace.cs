@@ -130,6 +130,7 @@ internal static class EngineWorkspace
             Button("Cambiar excepción numérica", () => Change(v => project!.Replace(v with { NumericalOverride = !v.NumericalOverride })));
             Button("Calcular pendientes", () => _ = Run());
             Button("Vincular archivo…", Attach);
+            Button("Extraer archivo vinculado…", Extract);
             Button("Informe HTML…", Export);
             var header = new StackPanel();
             header.Children.Add(commands);
@@ -143,7 +144,7 @@ internal static class EngineWorkspace
             System.Windows.Automation.AutomationProperties.SetName(list,"Variantes del proyecto");
             var template = new DataTemplate();
             var label = new FrameworkElementFactory(typeof(TextBlock));
-            label.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(EngineVariant<T>.Name)));
+            label.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(EngineVariant<T>.DisplayName)));
             template.VisualTree = label;
             list.ItemTemplate = template;
             Children.Add(list);
@@ -376,13 +377,45 @@ internal static class EngineWorkspace
             var variant = Selected();
             var dialog = new OpenFileDialog { Filter = "Estudio, campaña o campo de presión|*.json" };
             if (dialog.ShowDialog(editor.DialogOwner) != true) return;
-            var kind = MessageBox.Show(editor.DialogOwner,"Sí para campo 1D. No para estudio. Cancelar para campaña.",
-                "Identificar archivo",MessageBoxButton.YesNoCancel) switch
-            { MessageBoxResult.Yes => EngineeringAttachmentKind.PressureField, MessageBoxResult.No => EngineeringAttachmentKind.Study,
-                _ => EngineeringAttachmentKind.CalibrationCampaign };
+            var type = new ComboBox { ItemsSource = Enum.GetValues<EngineeringAttachmentKind>(), SelectedIndex = 0, MinWidth = 240 };
+            System.Windows.Automation.AutomationProperties.SetName(type,"Tipo de archivo vinculado");
+            var box = new StackPanel { Margin = new Thickness(12) };
+            box.Children.Add(new Label { Content = "Tipo de archivo vinculado", Target = type });
+            box.Children.Add(type);
+            var accept = new Button { Content = "Vincular", IsDefault = true };
+            box.Children.Add(accept);
+            box.Children.Add(new Button { Content = "Cancelar", IsCancel = true });
+            var prompt = new Window { Owner = editor.DialogOwner, Title = "Vincular evidencia", Content = box,
+                SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+            accept.Click += (_,_) => prompt.DialogResult = true;
+            if (prompt.ShowDialog() != true || type.SelectedItem is not EngineeringAttachmentKind kind) return;
             if (kind == EngineeringAttachmentKind.PressureField) PressureFieldFiles.Load(dialog.FileName);
             Set(project! with { Attachments = [.. project!.Attachments, EngineeringAttachment.From(dialog.FileName,kind,variant.Id,
                 EngineeringProjectFiles.Fingerprint(inputs(variant.Snapshot)))] });
+        }
+
+        private void Extract()
+        {
+            var variant = Selected();
+            var assets = project!.Attachments.Where(x => x.Variant == variant.Id).ToArray();
+            if (assets.Length == 0) throw new ArgumentException("Esta variante no tiene archivos vinculados.");
+            var list = new ListBox { ItemsSource = assets, DisplayMemberPath = "Name", SelectedIndex = 0, MinWidth = 270 };
+            System.Windows.Automation.AutomationProperties.SetName(list,"Archivos de la variante");
+            var content = new StackPanel { Margin = new Thickness(12) };
+            content.Children.Add(list);
+            var save = new Button { Content = "Guardar copia…", IsDefault = true };
+            content.Children.Add(save);
+            content.Children.Add(new Button { Content = "Cancelar", IsCancel = true });
+            var dialog = new Window { Owner = editor.DialogOwner, Title = "Archivos de la variante", Content = content,
+                SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+            save.Click += (_,_) =>
+            {
+                if (list.SelectedItem is not EngineeringAttachment attachment) return;
+                var chooser = new SaveFileDialog { FileName = attachment.Name };
+                if (chooser.ShowDialog(dialog) != true) return;
+                Guard(() => { File.WriteAllBytes(chooser.FileName,attachment.Content); dialog.DialogResult = true; });
+            };
+            dialog.ShowDialog();
         }
 
         private void Refresh()

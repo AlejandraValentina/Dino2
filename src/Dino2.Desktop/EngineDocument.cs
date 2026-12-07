@@ -7,6 +7,8 @@ using MahApps.Metro.Controls;
 
 namespace Dino2.Desktop;
 
+internal sealed record WorkspaceProperty(string Group, string Name, Action Focus, Action? UseAsAxis = null);
+
 /// <summary>
 /// Simulador de un tipo de motor. Puede mostrarse como ventana independiente (lo usan las pruebas)
 /// o cederle su contenido a <see cref="ShellWindow"/>, que lo aloja junto a los demás motores.
@@ -108,4 +110,13 @@ public class EngineDocument : MetroWindow
     /// si hay cambios sin guardar pide confirmación.
     /// </summary>
     internal virtual bool CanCloseDocument() => true;
+
+    internal virtual IEnumerable<WorkspaceProperty> WorkspaceProperties() => [];
+
+    internal static void SelectTab(System.Windows.Controls.TabControl tabs, string header)
+    {
+        var item = tabs.Items.OfType<System.Windows.Controls.TabItem>().FirstOrDefault(t => Equals(t.Header,header));
+        if (item is not null) tabs.SelectedItem = item;
+        tabs.UpdateLayout();
+    }
 }

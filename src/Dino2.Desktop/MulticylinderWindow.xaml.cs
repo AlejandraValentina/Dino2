@@ -68,6 +68,18 @@ public partial class MulticylinderWindow : EngineDocument
         Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
     }
 
+    internal override IEnumerable<WorkspaceProperty> WorkspaceProperties() =>
+        Parameters.Select(p => new WorkspaceProperty(p.Group, ParameterControl.Label(p.Label), () =>
+        {
+            SelectTab(Editor,p.Group);
+            ParameterReference.Focus(engine[p.Key]);
+        })).Concat(collector.Select(item => new WorkspaceProperty("Colectores",
+            System.Windows.Automation.AutomationProperties.GetName(item.Value), () =>
+            {
+                SelectTab(Editor,"Colectores");
+                ParameterReference.Focus(item.Value);
+            })));
+
     internal override bool CanCloseDocument()
     {
         if (cancellation is not null)

@@ -173,6 +173,15 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         parent.Children.Add(button);
     }
 
+    internal void AssignFirstAxis(TwoStrokeParameterSpec spec)
+    {
+        UpdateAxes();
+        if (!first.Items.Contains(spec)) return;
+        first.SelectedItem = spec;
+        displays.SelectedIndex = 0;
+        firstStart.Focus();
+    }
+
     private void UpdateAxes()
     {
         TwoStrokeConfiguration? basis;

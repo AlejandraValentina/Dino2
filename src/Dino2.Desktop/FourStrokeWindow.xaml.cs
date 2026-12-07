@@ -375,6 +375,13 @@ public partial class FourStrokeWindow : EngineDocument
         }
     }
 
+    internal override IEnumerable<WorkspaceProperty> WorkspaceProperties() =>
+        EngineParameter.All.Select(p => new WorkspaceProperty(p.Group, ParameterControl.Label(p.Label), () =>
+        {
+            SelectTab(ParameterTabs,p.Group);
+            ParameterReference.Focus(visibleFields[p.Key]);
+        }));
+
     internal override bool CanCloseDocument()
     {
         if (Studies.IsBusy) { Studies.Cancel(); Status.Text = "Cancelando el estudio."; return false; }
