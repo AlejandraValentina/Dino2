@@ -458,7 +458,7 @@ public partial class FourStrokeWindow : EngineDocument
             {
                 inputIssueField = fields[match.Key];
                 FieldValidation.SetIsInvalid(inputIssueField, true);
-                FieldValidation.SetMessage(inputIssueField, inputIssue);
+                if (FieldValidation.GetMessage(inputIssueField) is null) FieldValidation.SetMessage(inputIssueField, inputIssue);
             }
         }
         InputProblem.Content = inputIssue;

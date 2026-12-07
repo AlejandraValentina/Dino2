@@ -110,7 +110,7 @@ public partial class TwoStrokeWindow : EngineDocument
             if (invalidField is { } key)
             {
                 FieldValidation.SetIsInvalid(inputs[key], true);
-                FieldValidation.SetMessage(inputs[key], message);
+                if (FieldValidation.GetMessage(inputs[key]) is null) FieldValidation.SetMessage(inputs[key], message);
             }
         }
         CalculateButton.IsEnabled = message is null;
