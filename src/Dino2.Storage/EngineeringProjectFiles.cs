@@ -91,14 +91,14 @@ public sealed record EngineeringProject(int Version, Guid Reference, Guid Active
 
 public static class EngineeringProjectFiles
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         RespectRequiredConstructorParameters = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         IgnoreReadOnlyProperties = true, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static string Fingerprint(FourStrokeConfiguration configuration) =>
+    public static string Fingerprint<T>(T configuration) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(configuration, Options)));
 
     public static JsonElement Inputs(FourStrokeConfiguration configuration) =>
@@ -107,6 +107,11 @@ public static class EngineeringProjectFiles
     public static void Save(string path, EngineeringProject project)
     {
         Validate(project);
+        WriteArchive(path, project);
+    }
+
+    internal static void WriteArchive<T>(string path, T project)
+    {
         string destination = Path.GetFullPath(path);
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -133,6 +138,13 @@ public static class EngineeringProjectFiles
 
     public static EngineeringProject Load(string path)
     {
+        var project = ReadArchive<EngineeringProject>(path);
+        Validate(project);
+        return project;
+    }
+
+    internal static T ReadArchive<T>(string path)
+    {
         using var file = File.OpenRead(path);
         using var archive = new ZipArchive(file, ZipArchiveMode.Read);
         var payloadEntry = archive.GetEntry("project.json");
@@ -145,10 +157,8 @@ public static class EngineeringProjectFiles
         if (Convert.ToHexString(SHA256.HashData(payload.GetBuffer().AsSpan(0, checked((int)payload.Length)))) != expected.ReadToEnd())
             throw new InvalidDataException("La huella SHA-256 del proyecto integrado no coincide.");
         payload.Position = 0;
-        var project = JsonSerializer.Deserialize<EngineeringProject>(payload, Options) ??
+        return JsonSerializer.Deserialize<T>(payload, Options) ??
             throw new InvalidDataException("Proyecto integrado vacío.");
-        Validate(project);
-        return project;
     }
 
     public static void Validate(EngineeringProject project)
@@ -173,14 +183,24 @@ public static class EngineeringProjectFiles
         if (project.MeshChecks?.Any(v => v is null || v.Check is null || v.Check.Rpm <= 0 ||
             v.ReferenceSha256 is not { Length: 64 } || v.VariantSha256 is not { Length: 64 }) == true)
             throw new InvalidDataException("Contraste de malla sin vínculo válido.");
-        if (project.Display.Power is not ("kW" or "HP") || project.Display.Length is not ("mm" or "in") ||
-            project.Display.Pressure is not ("bar" or "kPa" or "psi") || project.Display.Temperature is not ("K" or "°C") ||
-            project.Display.Torque is not ("N·m" or "lbf·ft"))
+        ValidateDisplay(project.Display);
+        ValidateAttachments(project.Attachments, project.Variants.Select(v => v.Id).ToHashSet());
+    }
+
+    internal static void ValidateDisplay(EngineeringDisplay display)
+    {
+        if (display.Power is not ("kW" or "HP") || display.Length is not ("mm" or "in") ||
+            display.Pressure is not ("bar" or "kPa" or "psi") || display.Temperature is not ("K" or "°C") ||
+            display.Torque is not ("N·m" or "lbf·ft"))
             throw new InvalidDataException("Unidades del proyecto incompatibles.");
-        foreach (var item in project.Attachments)
+    }
+
+    internal static void ValidateAttachments(IEnumerable<EngineeringAttachment> attachments, HashSet<Guid> ids)
+    {
+        foreach (var item in attachments)
         {
             if (item?.Content is null || string.IsNullOrWhiteSpace(item.Name) || item.Name != Path.GetFileName(item.Name) ||
-                !Enum.IsDefined(item.Kind) || !project.Variants.Any(v => v.Id == item.Variant) ||
+                !Enum.IsDefined(item.Kind) || !ids.Contains(item.Variant) ||
                 item.InputSha256 is not { Length: 64 } || Convert.ToHexString(SHA256.HashData(item.Content)) != item.Sha256)
                 throw new InvalidDataException("Un archivo adjunto perdió su vínculo o no coincide con la huella guardada.");
         }

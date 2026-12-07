@@ -79,6 +79,29 @@
         </ListBox>
       </DockPanel>
     </Border>
-    <ContentControl x:Name="Workspace" Focusable="False" IsTabStop="False"/>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition x:Name="InspectorColumn" Width="0"/>
+        <ColumnDefinition x:Name="InspectorHandle" Width="0"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <DockPanel Margin="6" Grid.Column="0">
+        <TextBox DockPanel.Dock="Top" x:Name="ParameterQuery" AutomationProperties.Name="Buscar grupo del proyecto"
+                 ToolTip="Buscar en los grupos de parámetros y resultados" TextChanged="ParameterQuery_Changed"/>
+        <TreeView x:Name="ProjectTree" AutomationProperties.Name="Árbol del proyecto"/>
+      </DockPanel>
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" AutomationProperties.Name="Ancho del árbol del proyecto"/>
+      <DockPanel Grid.Column="2">
+        <WrapPanel DockPanel.Dock="Top" Margin="6,4">
+          <Button x:Name="ShowTreeButton" Content="Árbol del proyecto" Click="ShowTree_Click"/>
+          <Button x:Name="ShowProjectButton" Content="Proyecto y variantes" Click="ShowProject_Click"/>
+          <Button x:Name="ShowEditorButton" Content="Configuración y análisis" Click="ShowEditor_Click"/>
+        </WrapPanel>
+        <Grid>
+          <ContentControl x:Name="IntegratedWorkspace" Visibility="Collapsed" Focusable="False" IsTabStop="False"/>
+          <ContentControl x:Name="Workspace" Focusable="False" IsTabStop="False"/>
+        </Grid>
+      </DockPanel>
+    </Grid>
   </DockPanel>
 </mah:MetroWindow>

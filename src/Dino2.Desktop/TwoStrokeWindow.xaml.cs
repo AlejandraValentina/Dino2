@@ -643,6 +643,8 @@ public partial class TwoStrokeWindow : EngineDocument
         return saved;
     }
 
+    internal TwoStrokeProject WorkspaceSnapshot() => Snapshot(CurrentConfiguration());
+
     private TwoStrokeProject Snapshot(TwoStrokeConfiguration current) =>
         new(current, original, curve?.Configuration == current ? curve : null, baseline, comparisonEvidence, historicalResults.ToArray());
 
