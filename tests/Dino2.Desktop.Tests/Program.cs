@@ -14,6 +14,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--ux-phase2", var workspace2]) return RunWpf(workspace2, Phase2Smoke.Run);
         if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
         if (args is ["--ui-polish", var polishOutput]) return RunWpf(polishOutput, _ => { UiPolishSmoke.Run(); return Task.CompletedTask; });
         if (args is ["--shell-smoke", var smokeOutput]) return RunWpf(smokeOutput, ShellSmoke.Run);

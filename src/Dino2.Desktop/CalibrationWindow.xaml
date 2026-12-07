@@ -6,6 +6,7 @@
     <Border DockPanel.Dock="Top" Background="{StaticResource Dino2.Brushes.Panel}" BorderBrush="{StaticResource Dino2.Brushes.Border}" BorderThickness="0,0,0,1">
       <WrapPanel Style="{StaticResource Dino2.CommandBar}">
         <StackPanel x:Name="CampaignActions" Style="{StaticResource Dino2.CommandGroup}">
+          <Button Content="Crear campaña desde CSV…" Click="CreateCampaign_Click"/>
           <Button Content="Abrir campaña física…" Click="OpenPhysical_Click"/>
           <Button Content="Abrir campaña JSON…" Click="Open_Click"/>
           <Button x:Name="RunButton" Content="Ajustar" Click="Run_Click" IsEnabled="False" Style="{StaticResource Dino2.Button.Primary}"/>

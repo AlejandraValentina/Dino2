@@ -20,6 +20,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private readonly TextBox bandStart, bandEnd, lowStart, lowEnd, lowLoss;
     private readonly TextBlock summary = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
     private readonly DataGrid rows = Grid("Candidatos 2T");
+    private readonly Grid heatMap = new() { Margin = new Thickness(6) };
     private readonly DataGrid diagnostics = Grid("Resultados de candidato por RPM");
     private readonly ScientificPlot power = new() { Caption = "Potencia [kW]" };
     private readonly ScientificPlot torque = new() { Caption = "Par [N·m]" };
@@ -116,6 +117,8 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         System.Windows.Controls.Grid.SetRow(torque, 1);
         curves.Children.Add(torque);
         displays.Items.Add(new TabItem { Header = "Curva seleccionada", Content = curves });
+        displays.Items.Add(new TabItem { Header = "Mapa 2D", Content = new ScrollViewer
+        { Content = heatMap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } });
         displays.Items.Add(new TabItem { Header = "Diagnósticos RPM", Content = diagnostics });
         rows.SelectionChanged += (_, _) => ShowCandidate();
         first.SelectionChanged += (_, _) => FillSelected(first, firstStart, firstEnd, firstStep);
@@ -299,6 +302,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         if (plan is null || run is null)
         {
             rows.ItemsSource = null;
+            heatMap.Children.Clear();
             ShowCandidate();
             return;
         }
@@ -322,10 +326,56 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
             .ThenByDescending(x => x.Candidate.Objetivo is double value ? plan.Definition.Objective.Preference(value) : double.NegativeInfinity)
             .Select(x => x.Candidate).ToArray();
         rows.ItemsSource = table;
+        RenderHeatMap(table);
         rows.SelectedItem = table.FirstOrDefault(row => row.Id == previous) ?? table.FirstOrDefault();
         summary.Text = $"{run.Evaluations.Count}/{plan.Variants.Count} evaluadas · {plan.Definition.Objective.Unit} · " +
             string.Join(" / ", plan.Definition.Axes.Select(a => TwoStrokeParameters.Get(a.Parameter))) + " · orden preliminar en malla base.";
         if (HistoricalRun(run)) summary.Text += " Estudio histórico. Ejecutalo de nuevo para verificar con el solver actual.";
+    }
+
+    private void RenderHeatMap(Candidate[] table)
+    {
+        heatMap.Children.Clear();
+        heatMap.RowDefinitions.Clear();
+        heatMap.ColumnDefinitions.Clear();
+        if (plan is null || plan.Definition.Axes.Count != 2)
+        {
+            heatMap.Children.Add(new TextBlock { Text = "Elegí dos ejes para construir el mapa." });
+            return;
+        }
+        var variants = plan.Variants.Skip(1).ToArray();
+        var x = variants.Select(v => v.Values[0]).Distinct().Order().ToArray();
+        var y = variants.Select(v => v.Values[1]).Distinct().OrderDescending().ToArray();
+        foreach (var _ in x.Prepend(0)) heatMap.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        foreach (var _ in y.Prepend(0)) heatMap.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void Add(FrameworkElement element, int row, int column)
+        {
+            System.Windows.Controls.Grid.SetRow(element,row);
+            System.Windows.Controls.Grid.SetColumn(element,column);
+            heatMap.Children.Add(element);
+        }
+        for (int i=0;i<x.Length;i++) Add(new TextBlock { Text = TwoStrokeWindow.F(x[i]), Margin = new Thickness(6) },0,i+1);
+        for (int i=0;i<y.Length;i++) Add(new TextBlock { Text = TwoStrokeWindow.F(y[i]), Margin = new Thickness(6) },i+1,0);
+        var scores = table.Where(c => c.Id > 0 && c.Objetivo.HasValue).Select(c => c.Objetivo!.Value).ToArray();
+        double lower = scores.DefaultIfEmpty().Min(), upper = scores.DefaultIfEmpty().Max();
+        var indexed = table.ToDictionary(c => c.Id);
+        foreach (var variant in variants)
+        {
+            indexed.TryGetValue(variant.Id,out var cell);
+            double? score = cell?.Objetivo;
+            string content = score is { } number ? number.ToString("G5",System.Globalization.CultureInfo.CurrentCulture) : cell?.Estado ?? "Pendiente";
+            var button = new Button { Margin = new Thickness(2), Content = content, MinWidth = 70, IsEnabled = cell is not null,
+                ToolTip = cell is null ? "Candidato pendiente" : cell.Resolución + " · " + cell.Diagnóstico };
+            if (score is { } s)
+            {
+                double f = upper > lower ? (s-lower)/(upper-lower) : .5;
+                button.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(
+                    (byte)(230 - 100*f),(byte)(243 - 40*f),(byte)(247 - 13*f)));
+            }
+            AutomationProperties.SetName(button,$"{variant.Values[0]:G5} / {variant.Values[1]:G5} · {content}");
+            button.Click += (_,_) => { rows.SelectedItem = cell; displays.SelectedIndex = 2; };
+            Add(button,Array.IndexOf(y,variant.Values[1])+1,Array.IndexOf(x,variant.Values[0])+1);
+        }
     }
 
     private static bool HistoricalRun(TwoStrokeStudyRun run) =>
