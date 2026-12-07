@@ -152,6 +152,7 @@ public partial class FourStrokeWindow : EngineDocument
         PowerChart.ReferenceRequested += SelectWorkRpm;
         TorqueChart.ReferenceRequested += SelectWorkRpm;
         DesktopLayout.Fit(this);
+        Commands.SizeChanged += (_, _) => RefreshValveTools();
         DesktopLayout.Shortcut(this, Key.F5, ModifierKeys.None, CalculateButton);
         DesktopLayout.Shortcut(this, Key.O, ModifierKeys.Control, OpenButton);
         DesktopLayout.Shortcut(this, Key.S, ModifierKeys.Control, SaveButton);
@@ -259,6 +260,21 @@ public partial class FourStrokeWindow : EngineDocument
         Populate(NewEngineConfiguration());
         ConfigureRecovery("4t", () => dirty, SaveRecovery, RestoreRecovery, message => Status.Text = message);
         Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
+    }
+
+    private bool compactValveToolsOpen;
+
+    private void RefreshValveTools()
+    {
+        bool compact = Commands.ActualWidth is > 0 and < 1020;
+        ToggleValveTools.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        PhysicsBar.Visibility = !compact || compactValveToolsOpen ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ToggleValveTools_Click(object sender, RoutedEventArgs e)
+    {
+        compactValveToolsOpen = !compactValveToolsOpen;
+        RefreshValveTools();
     }
 
     internal static Grid LayoutReference(StackPanel editors, FrameworkElement reference, bool visualFirst)

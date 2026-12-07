@@ -51,6 +51,8 @@
                 <ComboBoxItem Content="Wiebe prescrita"/>
                 <ComboBoxItem Content="Wiebe escalada (estimada)"/>
                 </ComboBox>
+                <Button x:Name="ToggleValveTools" Content="Perfiles y mapas" Click="ToggleValveTools_Click"
+                        Visibility="Collapsed" Margin="8,0,0,0"/>
               </WrapPanel>
         <WrapPanel x:Name="PhysicsBar" Style="{StaticResource Dino2.CommandBar}" AutomationProperties.Name="Configuración física">
           <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Perfiles de válvula"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
