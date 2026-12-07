@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -61,12 +62,27 @@ internal static class UxPhase0Smoke
                 log.WriteLine(FormattableString.Invariant($"{i},{scenario.Speeds.Values().Count()},{clock.Elapsed.TotalMilliseconds:F3},{grid.Items.Count},{comparisons.Items.Count}"));
             }
             Console.WriteLine($"PASS T04 · 24 cálculos, cambios de documentos, malla de resultados y unidad · {firstClock.Elapsed.TotalSeconds:F1} s");
+            var items = DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty, typeof(DataGrid));
+            var resultBeforeFault = four.CurrentResult;
+            EventHandler injected = (_, _) => throw new InvalidOperationException("Fallo de presentación inducido durante la publicación.");
+            items.AddValueChanged(grid, injected);
+            try
+            {
+                four.KeepOriginal();
+                Check(Find<TextBlock>(four, "PresentationProblem").Visibility == Visibility.Visible &&
+                    ReferenceEquals(four.CurrentResult, resultBeforeFault), "Presentation failure is visible and leaves the calculated result intact");
+                Check(ReferenceEquals(shell.Select(1), alternate), "Presentation failure leaves the other document intact");
+            }
+            finally { items.RemoveValueChanged(grid, injected); }
+            shell.Select(0);
+            four.KeepOriginal();
+            Check(Find<TextBlock>(four, "PresentationProblem").Visibility == Visibility.Collapsed, "Result view can render again after a presentation error");
             string save = Path.Combine(output, "draft.json");
             RecoveryStore.Write(save, new[] { "12000", "valor en edición" });
             Check(RecoveryStore.Read<string[]>(save).SequenceEqual(new[] { "12000", "valor en edición" }), "Draft preserves invalid editor text");
             byte[] prior = File.ReadAllBytes(save);
-            try { RecoveryStore.Write(save, new[] { double.NaN }); }
-            catch (ArgumentException) { }
+            try { RecoveryStore.Write(save, new Action(() => { })); }
+            catch (NotSupportedException) { }
             Check(prior.SequenceEqual(File.ReadAllBytes(save)), "Failed autosave preserves prior checkpoint");
             var two = TwoStrokeConfiguration.RecoveryExample;
             var path = new TransferDuctPath(new DuctGeometry(.15, .03, .028, 16), 1);
