@@ -305,7 +305,11 @@ internal static class EngineWorkspace
             project = next;
             modified = true;
             Refresh();
-            if (Application.Current is App && !preserveOlderRecovery) Guard(() => EngineWorkspaceFiles.Save(recovery,next));
+            if (Application.Current is App && !preserveOlderRecovery) Guard(() =>
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(recovery)!);
+                EngineWorkspaceFiles.Save(recovery,next);
+            });
         }
 
         private void Recover()
