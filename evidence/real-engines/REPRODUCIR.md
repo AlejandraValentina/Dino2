@@ -26,7 +26,7 @@ Para regenerar el CSV de banco, descargue el PDF del [artículo de Ortenzi y Bos
 
 ## Distribución verificada
 
-**Dino2-real-engines-win-x64-release.zip**, compilado desde el árbol limpio de **ec8f1a1**, se encuentra en el directorio **artifacts** del área de trabajo de la campaña. Archivo autosuficiente Windows x64 con Desktop y CLI. Se verificaron los 706 archivos del manifiesto tras extraer el ZIP y se ejecutaron desde el CLI extraído LJ465Q segmentado y X30 Junior con plano a 32,3 mm. Ambos devolvieron código 0.
+**Dino2-real-engines-win-x64-release.zip**, compilado desde el árbol limpio de **ec8f1a1**, se encuentra en el directorio **artifacts** del área de trabajo de la campaña. Archivo autosuficiente Windows x64 con Desktop y CLI. Se verificaron los 706 archivos del manifiesto tras extraer el ZIP y se ejecutaron desde el CLI extraído LJ465Q segmentado y X30 Junior con plano a 32,3 mm. Ambos devolvieron código 0. La prueba Desktop desde el ZIP verificó el runtime incluido, referencias 4T y Otto, y el guardado, la reapertura y la exportación de proyecto. La regresión integral de ec8f1a1 pasó en un árbol limpio. Véanse los [registros de verificación](verification/).
 
 ~~~text
 1e0d8ba78992f3988c4248e0a68a0bbc23066f7e78614a6fd75940f266d66cfc  Dino2-real-engines-win-x64-release.zip

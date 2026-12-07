@@ -283,6 +283,103 @@ LJ465Q-mesh2time2,manifolds.exhaust.trunk.valveDiameterM,0.068,heredado,archivo 
 LJ465Q-mesh2time2,manifolds.exhaust.trunk.cells,16,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
 LJ465Q-mesh2time2,manifolds.exhaust.trunk.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
 LJ465Q-mesh2time2,manifolds.exhaust.volumeM3,0.0014,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.geometry.boreM,0.0655,documentado,"Jiang et al., tabla 1"
+LJ465Q-pared-f026,cylinder.geometry.strokeM,0.078,documentado,"Jiang et al., tabla 1"
+LJ465Q-pared-f026,cylinder.geometry.rodLengthM,0.135,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.geometry.compressionRatio,9,documentado,"Jiang et al., tabla 1"
+LJ465Q-pared-f026,cylinder.intake.pressurePa,100000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.intake.temperatureK,320,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.exhaust.pressurePa,105000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.exhaust.temperatureK,800,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.intakeValve.diameterM,0.032,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.intakeValve.maximumLiftM,0.008,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.intakeValve.count,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.intakeValve.dischargeCoefficient,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.intakeValve.opensDeg,-14,documentado,"Jiang et al., §3.2, fases referidas a PMS de admisión"
+LJ465Q-pared-f026,cylinder.intakeValve.closesDeg,230,documentado,"Jiang et al., §3.2, fases referidas a PMS de admisión"
+LJ465Q-pared-f026,cylinder.exhaustValve.diameterM,0.028,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.exhaustValve.maximumLiftM,0.007,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.exhaustValve.count,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.exhaustValve.dischargeCoefficient,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.exhaustValve.opensDeg,488,documentado,"Jiang et al., §3.2, fases referidas a PMS de admisión"
+LJ465Q-pared-f026,cylinder.exhaustValve.closesDeg,732,documentado,"Jiang et al., §3.2, fases referidas a PMS de admisión"
+LJ465Q-pared-f026,cylinder.combustion.sparkAdvanceDeg,20,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.combustion.ignitionDelayS,0.0003,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.combustion.durationS,0.002,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.combustion.airFuelRatio,15.033440717137054,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.combustion.lowerHeatingValueJPerKg,44650141.231121376,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.combustion.heatReleaseEfficiency,0.98,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.combustion.wiebeExponent,2,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.combustion.durationDeg,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermal.wallTemperatureK,450,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermal.hohenbergMultiplier,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.friction.constantPa,50000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.friction.peakPressureFactor,0.006,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.friction.speedPaPerMPerS,9000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.friction.speedSquaredPaPerM2PerS2,45,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.speeds.start,5200,estimado,control de ensayo o discretización fijado por campaña
+LJ465Q-pared-f026,cylinder.speeds.end,5200,estimado,control de ensayo o discretización fijado por campaña
+LJ465Q-pared-f026,cylinder.speeds.step,100,estimado,control de ensayo o discretización fijado por campaña
+LJ465Q-pared-f026,cylinder.solver.maximumStepDeg,0.25,estimado,control de ensayo o discretización fijado por campaña
+LJ465Q-pared-f026,cylinder.solver.relativeTolerance,2e-07,estimado,control de ensayo o discretización fijado por campaña
+LJ465Q-pared-f026,cylinder.solver.periodicTolerance,0.0004,estimado,control de ensayo o discretización fijado por campaña
+LJ465Q-pared-f026,cylinder.solver.maximumCycles,40,estimado,control de ensayo o discretización fijado por campaña
+LJ465Q-pared-f026,cylinder.thermochemistry.burnLaw,"""PrescribedWiebe""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.referenceTemperatureK,650,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.referencePressurePa,2000000,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.referenceResidualFraction,0.05,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.referenceMeanPistonSpeedMPerS,8,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.referenceBoreM,0.08,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.turbulenceToPistonSpeed,0.3,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.combustionEvidence.status,"""Estimated""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.combustionEvidence.source,"""Metghalchi-Keck 1982 + duración de referencia y turbulencia asumidas""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.combustionEvidence.calibrationDataset,"""""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.combustionEvidence.applicableRange,"""Iso-octano; phi 0.8–1; sin validación de motor""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.heatTransferEvidence.status,"""Estimated""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.heatTransferEvidence.source,"""Hohenberg 1979; multiplicador transferido, no calibrado""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.heatTransferEvidence.calibrationDataset,"""""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.heatTransferEvidence.applicableRange,"""Correlación de otro tipo de motor; sin rango validado propio""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.frictionEvidence.status,"""Estimated""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.frictionEvidence.source,"""Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.frictionEvidence.calibrationDataset,"""""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.frictionEvidence.applicableRange,"""Sin ensayos de fricción del motor objetivo""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.referenceEquivalenceRatio,1,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.thermochemistry.products,"""ClosedCycleEquilibrium""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.intake.lengthM,0.23,medido,"dimensión de campo publicada por Jiang et al., tablas 1–2"
+LJ465Q-pared-f026,cylinder.ducts.intake.reservoirDiameterM,0.037,medido,"dimensión de campo publicada por Jiang et al., tablas 1–2"
+LJ465Q-pared-f026,cylinder.ducts.intake.valveDiameterM,0.03,medido,"dimensión de campo publicada por Jiang et al., tablas 1–2"
+LJ465Q-pared-f026,cylinder.ducts.intake.cells,16,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.intake.wall.roughnessM,8.407735862839886e-05,estimado,"coeficiente 0,026 de Jiang et al. interpretado como Darcy a Re=100000, Haaland"
+LJ465Q-pared-f026,cylinder.ducts.intake.wall.temperatureK,null,medido,"dimensión de campo publicada por Jiang et al., tablas 1–2"
+LJ465Q-pared-f026,cylinder.ducts.intake.interiorSections.0.positionM,0.055,estimado,fig. 5 y tabla 2; el cono se representa de 37 a 30 mm (35 mm nominal)
+LJ465Q-pared-f026,cylinder.ducts.intake.interiorSections.0.diameterM,0.037,estimado,fig. 5 y tabla 2; el cono se representa de 37 a 30 mm (35 mm nominal)
+LJ465Q-pared-f026,cylinder.ducts.intake.interiorSections.1.positionM,0.12,estimado,fig. 5 y tabla 2; el cono se representa de 37 a 30 mm (35 mm nominal)
+LJ465Q-pared-f026,cylinder.ducts.intake.interiorSections.1.diameterM,0.03,estimado,fig. 5 y tabla 2; el cono se representa de 37 a 30 mm (35 mm nominal)
+LJ465Q-pared-f026,cylinder.ducts.exhaust.lengthM,0.52,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.exhaust.reservoirDiameterM,0.038,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.exhaust.valveDiameterM,0.034,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.exhaust.cells,16,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.exhaust.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.courant,0.225,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.scheme,"""Muscl""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.exterior,"""PressureReservoir""",heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.intakeExterior,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,cylinder.ducts.exhaustExterior,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,phases.cylinder2Deg,540,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,phases.cylinder3Deg,180,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,phases.cylinder4Deg,360,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.intake.trunk.lengthM,0.38,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.intake.trunk.reservoirDiameterM,0.066,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.intake.trunk.valveDiameterM,0.07,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.intake.trunk.cells,16,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.intake.trunk.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.intake.volumeM3,0.0024,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.exhaust.trunk.lengthM,0.7,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.exhaust.trunk.reservoirDiameterM,0.06,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.exhaust.trunk.valveDiameterM,0.068,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.exhaust.trunk.cells,16,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.exhaust.trunk.wall,null,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
+LJ465Q-pared-f026,manifolds.exhaust.volumeM3,0.0014,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo
 LJ465Q-segmentos,cylinder.geometry.boreM,0.0655,documentado,"Jiang et al., tabla 1"
 LJ465Q-segmentos,cylinder.geometry.strokeM,0.078,documentado,"Jiang et al., tabla 1"
 LJ465Q-segmentos,cylinder.geometry.rodLengthM,0.135,heredado,archivo de entrada o ejemplo de Dino2; sin identificación para el motor objetivo

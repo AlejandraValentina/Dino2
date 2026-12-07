@@ -17,3 +17,4 @@ geometría,LJ465Q 5200,cono continuo frente a tres tramos; malla y paso refinado
 geometría,X30 Senior 11500,55/60/72.3/80 mm,12.143/12.512/12.175/12.249 kW,diferencia cercana a la banda de discretización
 discretización,RSA125 13000,doblar malla o reducir CFL y paso a la mitad,+0.242 kW espacial y +0.003 kW temporal,retorno fresco 4.90–5.01 mg/ciclo
 formulación,X30 11500 y RSA125 13000,boca de escape depósito o exterior radial de etapa 12,"−0.268 kW Senior, −0.070 kW Junior y +3.653 kW RSA",sin ondas de boca medidas para resolver el contorno
+paramétrica,LJ465Q 5200,admisión con rugosidad equivalente al f de 0.026 publicado,−0.086 kW,"interpretación Darcy, Re de referencia estimado"

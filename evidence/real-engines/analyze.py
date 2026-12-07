@@ -54,7 +54,7 @@ def variant_group(name):
         return "discretización"
     if any(x in name for x in ("-uv", "-jet", "-mezcla", "-radial", "extraction-ratio")):
         return "formulación"
-    if any(x in name for x in ("Cd", "sens-air", "sens-inlet", "sens-advance", "sens-duration", "transfer-cd", "cd-retorno")):
+    if any(x in name for x in ("Cd", "sens-air", "sens-inlet", "sens-advance", "sens-duration", "transfer-cd", "cd-retorno", "pared-f026")):
         return "paramétrica"
     if any(x in name for x in ("geometry", "diameter", "thickness", "position", "montaje", "trazado", "ramales", "segmentos", "transfer-width", "-disco")):
         return "geometría"
@@ -79,6 +79,8 @@ def provenance(name, key):
     if key.startswith(("speeds.", "numerics.", "cylinder.speeds.", "cylinder.solver.")):
         return "estimado", "control de ensayo o discretización fijado por campaña"
     if name.startswith("LJ"):
+        if key.endswith("roughnessM") and name.endswith("pared-f026"):
+            return "estimado", "coeficiente 0,026 de Jiang et al. interpretado como Darcy a Re=100000, Haaland"
         if key in ("cylinder.geometry.boreM", "cylinder.geometry.strokeM", "cylinder.geometry.compressionRatio"):
             return "documentado", "Jiang et al., tabla 1"
         if key.endswith(("opensDeg", "closesDeg")):
