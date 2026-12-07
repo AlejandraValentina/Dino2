@@ -44,7 +44,7 @@ public sealed class MultiTwoStrokeStudy
         if (c.SharedIntake is { } intake)
             waveStep = Math.Max(waveStep, intake.Trunk.Cells / intake.Trunk.LengthM);
         return cells / 44 * Math.Max(waveStep / 86, .65 / basis.Numerics.MaximumStepDeg) * .44 / basis.Numerics.Courant *
-            basis.Numerics.MaximumCycles / 100 * basis.Speeds.Values().Sum(r => 5000.0 / r);
+            basis.Numerics.MaximumCycles / 100 * basis.SpeedValues().Sum(r => 5000.0 / r);
     }
 
     public MultiTwoStrokeStudyRun Run(int workers = 1, CancellationToken token = default, IProgress<string>? progress = null)

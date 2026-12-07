@@ -4,17 +4,37 @@ using System.Text.Json.Serialization;
 
 namespace Dino2.Core.GasDynamics;
 
+/// <summary>Interior endpoint of a conical segment, measured from the reservoir.</summary>
+public sealed record DuctSection(double PositionM, double DiameterM);
+
 public sealed record DuctGeometry(double LengthM, double ReservoirDiameterM, double ValveDiameterM, int Cells)
 {
     public DuctWall? Wall { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<DuctSection>? InteriorSections { get; init; }
+
     internal void Validate()
     {
-        if (!double.IsFinite(LengthM) || LengthM is < .08 or > 3 ||
+        if (!double.IsFinite(LengthM) || LengthM is < .02 or > 3 || LengthM / Cells < .00025 ||
             !double.IsFinite(ReservoirDiameterM) || ReservoirDiameterM is < .015 or > .15 ||
             !double.IsFinite(ValveDiameterM) || ValveDiameterM is < .015 or > .15 ||
             Cells is < 8 or > 256)
-            throw new ArgumentException("Conducto: longitud 0,08–3 m, diámetros 15–150 mm y 8–256 celdas.");
-        Wall?.Validate(Math.Min(ReservoirDiameterM, ValveDiameterM));
+            throw new ArgumentException("Conducto: longitud 0,02–3 m, celdas ≥0,25 mm, diámetros 15–150 mm y 8–256 celdas.");
+        double minimumDiameter = Math.Min(ReservoirDiameterM, ValveDiameterM);
+        if (InteriorSections is { } sections)
+        {
+            if (sections.Count is < 1 or > 64) throw new ArgumentException("Se requieren de 1 a 64 estaciones interiores.");
+            double previous = 0;
+            foreach (var station in sections)
+            {
+                if (station is null || !double.IsFinite(station.PositionM + station.DiameterM) ||
+                    station.PositionM <= previous || station.PositionM >= LengthM || station.DiameterM is < .015 or > .15)
+                    throw new ArgumentException("Las estaciones interiores del conducto deben tener posición creciente y diámetro 15–150 mm.");
+                previous = station.PositionM;
+                minimumDiameter = Math.Min(minimumDiameter, station.DiameterM);
+            }
+        }
+        Wall?.Validate(minimumDiameter);
     }
 }
 
@@ -268,6 +288,9 @@ internal sealed partial class DuctMesh
     private readonly GasEquation equation;
     private readonly bool boundedPassiveTag;
     private readonly DuctWall? wall;
+    private readonly double[]? cellWidths;
+    private readonly DuctRestriction? restriction;
+    private readonly int restrictionFace;
     internal int Cells { get; }
     internal int GasSize => Cells * equation.Size;
     internal int Size => GasSize + (wall?.ThermalCapacity is null ? 0 : Cells);
@@ -276,9 +299,18 @@ internal sealed partial class DuctMesh
     internal float[] ObservePressure(ReadOnlySpan<double> state, bool reverse = false)
     {
         var pressure = new float[Cells];
+        int source = 0;
+        double edge = cellWidths?[0] ?? Dx;
         for (int cell = 0; cell < Cells; cell++)
+        {
+            if (cellWidths is null) source = cell;
+            else
+            {
+                while (source < Cells - 1 && (cell + .5) * Dx > edge) edge += cellWidths[++source];
+            }
             pressure[reverse ? Cells - cell - 1 : cell] = (float)equation.Decode(
-                state.Slice(cell * equation.Size, equation.Size)).Pressure;
+                state.Slice(source * equation.Size, equation.Size)).Pressure;
+        }
         return pressure;
     }
     internal double ValveArea => area[^1];
@@ -331,22 +363,59 @@ internal sealed partial class DuctMesh
         for (int i = 0; i <= Cells; i++) area[i] = Area(Diameter((double)i / Cells));
         for (int i = 0; i < Cells; i++)
             volume[i] = Dx / 6 * (area[i] + 4 * Area(Diameter((i + .5) / Cells)) + area[i + 1]);
+        if (geometry.InteriorSections is { } sections)
+        {
+            DuctSection[] stations = [new(0, geometry.ReservoirDiameterM), .. sections,
+                new(geometry.LengthM, geometry.ValveDiameterM)];
+            double Profile(double x)
+            {
+                int i = 1;
+                while (i < stations.Length - 1 && x > stations[i].PositionM) i++;
+                var a = stations[i - 1];
+                var b = stations[i];
+                return a.DiameterM + (b.DiameterM - a.DiameterM) * (x - a.PositionM) / (b.PositionM - a.PositionM);
+            }
+            SetProfile(Profile, stations.Select(s => s.PositionM).ToArray(), null);
+        }
     }
 
     internal DuctMesh(DuctGeometry geometry, GasEquation equation, DuctScheme scheme,
         Func<double, double> diameterAtM, IReadOnlyList<double> knots, bool boundedPassiveTag = false,
-        bool dynamicWall = false)
+        bool dynamicWall = false, DuctRestriction? restriction = null)
         : this(geometry, equation, scheme, boundedPassiveTag, dynamicWall)
+    {
+        this.restriction = restriction;
+        if (restriction is not null)
+        {
+            double x = restriction.PositionFromReservoirM;
+            restrictionFace = Math.Clamp((int)Math.Round(x / Dx), 1, Cells - 1);
+            cellWidths = new double[Cells];
+            cellWidths.AsSpan(0, restrictionFace).Fill(x / restrictionFace);
+            cellWidths.AsSpan(restrictionFace).Fill((geometry.LengthM - x) / (Cells - restrictionFace));
+            if (scheme == DuctScheme.Muscl)
+            {
+                cellLeftDistance = cellWidths.Select(v => .5 * v).ToArray();
+                cellRightDistance = cellLeftDistance;
+            }
+        }
+        SetProfile(diameterAtM, knots, cellWidths);
+    }
+
+    private void SetProfile(Func<double, double> diameterAtM, IReadOnlyList<double> knots, double[]? widths)
     {
         double Area(double x)
         {
             double d = diameterAtM(x);
             return Math.PI / 4 * d * d;
         }
-        for (int i = 0; i <= Cells; i++) area[i] = Area(i * Dx);
+        double edge = 0;
+        area[0] = Area(0);
         for (int i = 0; i < Cells; i++)
         {
-            double left = i * Dx, right = (i + 1) * Dx;
+            double left = edge;
+            edge = widths is null ? (i + 1) * Dx : edge + widths[i];
+            double right = edge;
+            area[i + 1] = Area(right);
             double Integrate(double a, double b) => (b - a) / 6 * (Area(a) + 4 * Area((a + b) / 2) + Area(b));
             volume[i] = 0;
             foreach (double knot in knots)
@@ -396,9 +465,15 @@ internal sealed partial class DuctMesh
     {
         if (wall?.ThermalCapacity is not { } thermal) return 0;
         double sum = 0;
-        foreach (double temperature in state.Slice(GasSize, Cells))
-            sum += temperature - wall.TemperatureK!.Value;
-        return thermal.HeatCapacityJPerMK * Dx * sum;
+        if (cellWidths is null)
+        {
+            foreach (double temperature in state.Slice(GasSize, Cells))
+                sum += temperature - wall.TemperatureK!.Value;
+            return thermal.HeatCapacityJPerMK * Dx * sum;
+        }
+        for (int i = 0; i < Cells; i++)
+            sum += (state[GasSize + i] - wall.TemperatureK!.Value) * cellWidths[i];
+        return thermal.HeatCapacityJPerMK * sum;
     }
     // Boundary fluxes are integrated over face area in SI, internal fluxes share one face value.
     internal double Rates(ReadOnlySpan<double> state, Span<double> rate,
@@ -427,10 +502,16 @@ internal sealed partial class DuctMesh
             cflTime = Math.Min(cflTime, volume[i] / (Math.Max(area[i], area[i + 1]) *
                 (Math.Abs(left.Velocity) + left.SoundSpeed)));
             GasState right = default;
+            double? downstreamMomentum = null;
             if (i + 1 < Cells)
             {
                 var qr = state.Slice(offset + width, width);
-                if (faces is null)
+                if (restriction is not null && i + 1 == restrictionFace)
+                {
+                    right = centers is null ? equation.Decode(qr) : centers[i + 1];
+                    downstreamMomentum = restriction.Flux(equation, area[i + 1], q, left, qr, right, rightFlux);
+                }
+                else if (faces is null)
                 {
                     right = equation.Decode(qr);
                     equation.Flux(q, left, qr, right, rightFlux);
@@ -441,7 +522,8 @@ internal sealed partial class DuctMesh
                     int face = 2 * i + 1;
                     equation.Flux(FaceValues(face), faces[face], FaceValues(face + 1), faces[face + 1], rightFlux);
                 }
-                for (int k = 0; k < width; k++) rightFlux[k] *= area[i + 1];
+                if (!downstreamMomentum.HasValue)
+                    for (int k = 0; k < width; k++) rightFlux[k] *= area[i + 1];
             }
             else rightBoundary.CopyTo(rightFlux);
 
@@ -450,7 +532,8 @@ internal sealed partial class DuctMesh
             double force = left.Pressure * (area[i + 1] - area[i]);
             if (wall is not null)
             {
-                double diameter = Math.Sqrt(4 * volume[i] / (Math.PI * Dx));
+                double length = cellWidths?[i] ?? Dx;
+                double diameter = Math.Sqrt(4 * volume[i] / (Math.PI * length));
                 double? wallTemperature = wall.ThermalCapacity is null ? null : state[GasSize + i];
                 if (wallTemperature is double temperature)
                     PortThermodynamics.RequireTemperature(temperature, "pared dinámica del conducto");
@@ -459,8 +542,8 @@ internal sealed partial class DuctMesh
                 rate[offset + equation.Energy] += heat;
                 if (wall.ThermalCapacity is { } thermal)
                 {
-                    double capacity = thermal.HeatCapacityJPerMK * Dx;
-                    double ambientConductance = thermal.AmbientConductanceWPerMK * Dx;
+                    double capacity = thermal.HeatCapacityJPerMK * length;
+                    double ambientConductance = thermal.AmbientConductanceWPerMK * length;
                     double ambientHeat = ambientConductance * (wall.TemperatureK!.Value - wallTemperature!.Value);
                     rate[GasSize + i] = (ambientHeat - heat * volume[i]) / capacity;
                     wallHeat += ambientHeat;
@@ -473,6 +556,11 @@ internal sealed partial class DuctMesh
             rate[offset + equation.Momentum] += force * inverseVolume;
             wallForce += force;
             rightFlux.CopyTo(leftFlux);
+            if (downstreamMomentum is double momentumFlux)
+            {
+                wallForce += momentumFlux - rightFlux[equation.Momentum];
+                leftFlux[equation.Momentum] = momentumFlux;
+            }
             left = right;
         }
         return faces is not null ? Math.Min(cflTime, faceCflTime) : cflTime;

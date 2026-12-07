@@ -67,6 +67,11 @@ public sealed record RpmRange(int Start, int End, int Step)
     public IEnumerable<int> Values()
     {
         Validate();
+        return Enumerate();
+    }
+
+    internal IEnumerable<int> Enumerate()
+    {
         for (int rpm = Start; rpm <= End; rpm += Step) yield return rpm;
     }
 }

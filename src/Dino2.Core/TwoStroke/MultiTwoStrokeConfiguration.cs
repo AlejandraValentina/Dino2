@@ -75,6 +75,8 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
             (PeriodicVerificationCycles < 2 || PeriodicVerificationCycles > Cylinder.Numerics.MaximumCycles))
             throw new ArgumentException("La verificación periódica requiere entre dos ciclos y el presupuesto total.");
         Phases.Validate(360);
+        if (SharedExhaust is not null && Cylinder.Expansion.Restriction is not null)
+            throw new ArgumentException("La restricción localizada requiere el escape individual de cada cilindro.");
         SharedIntake?.Validate();
         if (SharedExhaust is { } e)
         {
@@ -118,6 +120,6 @@ public sealed record MultiTwoStrokeRun(int Rpm, TwoStrokeRunStatus Status, Multi
 public sealed record MultiTwoStrokeSweep(MultiTwoStrokeConfiguration Configuration, IReadOnlyList<MultiTwoStrokeRun> Runs)
 {
     public ResultProvenance? Provenance { get; init; }
-    public bool Complete => Runs.Count == Configuration.Cylinder.Speeds.Values().Count() &&
+    public bool Complete => Runs.Count == Configuration.Cylinder.SpeedValues().Count() &&
         Runs.All(r => r.Status == TwoStrokeRunStatus.Periodic);
 }

@@ -49,7 +49,7 @@ public sealed partial class TwoStrokeSimulator
         if (!configuration.Cylinder.Numerics.RadiatingExhaust || configuration.SharedExhaust is not { Radiation: not null } exhaust)
             throw new ArgumentException("A calibrated active shared exhaust is required.", nameof(configuration));
         var defaultLoad = configuration with { SharedExhaust = exhaust with { Radiation = null } };
-        if (!warmStart.IsCompatible(defaultLoad, warmStart.Rpm) || !configuration.Cylinder.Speeds.Values().Contains(warmStart.Rpm))
+        if (!warmStart.IsCompatible(defaultLoad, warmStart.Rpm) || !configuration.Cylinder.SpeedValues().Contains(warmStart.Rpm))
             throw new ArgumentException("Radiation warm start is incompatible with the default load, geometry, operating point or phases.", nameof(warmStart));
         var initial = warmStart with
         {
@@ -67,7 +67,7 @@ public sealed partial class TwoStrokeSimulator
         control.Validate();
         if (control.SharedExhaust is null || control.Cylinder.Numerics.RadiatingExhaust)
             throw new ArgumentException("La comparación requiere un escape común convencional.", nameof(control));
-        int rpm = control.Cylinder.Speeds.Values().Single();
+        int rpm = control.Cylinder.SpeedValues().Single();
         control.Cylinder.ValidateOperatingPoint(rpm);
         var timer = Stopwatch.StartNew();
         var cycle = new JointCycle(control, rpm, 1, 1);
@@ -124,7 +124,7 @@ public sealed partial class TwoStrokeSimulator
     {
         configuration.Validate();
         var results = new List<MultiTwoStrokeRun>();
-        foreach (int rpm in configuration.Cylinder.Speeds.Values())
+        foreach (int rpm in configuration.Cylinder.SpeedValues())
         {
             cancellation.ThrowIfCancellationRequested();
             var timer = Stopwatch.StartNew();

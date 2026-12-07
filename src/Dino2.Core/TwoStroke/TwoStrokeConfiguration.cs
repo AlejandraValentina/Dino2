@@ -157,6 +157,8 @@ public sealed record ExpansionChamber(double InletDiameterM, double HeaderM, dou
     double BellyM, double ConeM, double StingerDiameterM, double StingerM, int Cells)
 {
     public DuctWall? Wall { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DuctRestriction? Restriction { get; init; }
     public double LengthM => HeaderM + DiffuserM + BellyM + ConeM + StingerM;
     internal double[] MeshKnots() => [0, StingerM, StingerM + ConeM, StingerM + ConeM + BellyM, LengthM - HeaderM, LengthM];
     public double DiameterFromTail(double x)
@@ -216,6 +218,8 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     public double EffectiveTraceSampleStepDeg => TraceSampleStepDeg ?? 1;
     [JsonIgnore]
     public long EffectiveMaximumStepAttempts => MaximumStepAttempts == 0 ? 2_000_000 : MaximumStepAttempts;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ResearchHighSpeed { get; init; }
     private ExteriorBoundary exterior = ExteriorBoundary.PressureReservoir;
     public ExteriorBoundary Exterior { get => exterior; init => exterior = value; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -281,6 +285,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public double ReedWorkLengthM { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DryMotoring { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RotaryIntake? RotaryIntake { get; init; }
     [JsonIgnore]
     public string Stage15BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
         (Numerics.CdPolicy == CdMapPolicy.Certified ? "-cd-certified-v1" : "") +
@@ -301,7 +307,11 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
-        (DryMotoring ? "-dry-motoring-v1" : "");
+        (DryMotoring ? "-dry-motoring-v1" : "") +
+        (RotaryIntake is null ? "" : "-rotary-intake-v1") +
+        (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
+        (IntakeDuct.InteriorSections is null ? "" : "-duct-sections-v1") +
+        (Numerics.ResearchHighSpeed ? "-research-rpm-v1" : "");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -371,6 +381,13 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Reed.OpeningPressurePa, 0, 3000, "Umbral de láminas");
         Check(Reed.Cd, .1, 1, "Cd de láminas");
         Reed.DynamicLeaf?.Validate();
+        if (RotaryIntake is { } disk)
+        {
+            disk.Validate();
+            if (Numerics.Exterior != ExteriorBoundary.PressureReservoir || Reed.DynamicLeaf is not null ||
+                Reed.DischargeMap is not null || Reed.ReverseDischargeMap is not null)
+                throw new ArgumentException("El disco rotativo requiere ports-v4 y excluye la lámina dinámica y sus mapas.");
+        }
         if (!(ReedWorkLengthM >= 0 && ReedWorkLengthM <= IntakeDuct.LengthM) ||
             (ReedWorkLengthM > 0 && Reed.DynamicLeaf is null))
             throw new ArgumentException("La longitud de trabajo de lámina debe caber en la admisión y requiere una lámina dinámica.");
@@ -433,6 +450,12 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Expansion.BellyDiameterM, Expansion.InletDiameterM, .18, "Diámetro central");
         if (Expansion.Cells is < 12 or > 256) throw new ArgumentException("Escape: 12–256 celdas.");
         Expansion.Wall?.Validate(Expansion.StingerDiameterM);
+        if (Expansion.Restriction is { } restriction)
+        {
+            restriction.Validate(Expansion.LengthM);
+            if (restriction.DiameterM >= Expansion.DiameterFromTail(restriction.PositionFromReservoirM))
+                throw new ArgumentException("El diámetro de la restricción debe ser inferior al del conducto.");
+        }
         Check(FreshExtractionRatio, .2, 5, "Preferencia de extracción de mezcla fresca");
         Check(Combustion.AdvanceDeg, -10, 50, "Avance");
         Check(Combustion.DelayS, 0, .002, "Demora de encendido");
@@ -474,9 +497,21 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             throw new ArgumentException("La boca radial sustituye la condición de depósito, contracción o radiación de esa boca.");
         if (Numerics.RadiatingExhaust && (Numerics.ExhaustMouth.HasValue || Numerics.ExhaustEntranceAreaRatio.HasValue))
             throw new ArgumentException("La radiación lineal y la condición independiente de la boca de escape son excluyentes.");
-        if (Speeds.Start < 500 || Speeds.End > 10000 || Speeds.End < Speeds.Start || Speeds.Step is < 1 or > 10000 ||
+        ValidateSpeedRange();
+    }
+
+    public IEnumerable<int> SpeedValues()
+    {
+        ValidateSpeedRange();
+        return Speeds.Enumerate();
+    }
+
+    private void ValidateSpeedRange()
+    {
+        int maximumRpm = Numerics.ResearchHighSpeed ? 16000 : 10000;
+        if (Speeds.Start < 500 || Speeds.End > maximumRpm || Speeds.End < Speeds.Start || Speeds.Step is < 1 or > 10000 ||
             (Speeds.End - Speeds.Start) / Speeds.Step + 1 > 100)
-            throw new ArgumentException("Rango 2T: 500–10000 RPM, fin ≥ inicio, paso positivo y hasta 100 puntos.");
+            throw new ArgumentException($"Rango 2T: 500–{maximumRpm} RPM, fin ≥ inicio, paso positivo y hasta 100 puntos.");
     }
 
     private static void ValidateWidthProfile(PistonPort port)

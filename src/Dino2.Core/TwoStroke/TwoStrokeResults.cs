@@ -27,6 +27,8 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     [JsonIgnore]
     public double? HeatReleaseJPerDegree { get; init; }
     [JsonIgnore]
+    public double? FreshIntakeKgPerS { get; init; }
+    [JsonIgnore]
     public double? ReedEffectiveAreaM2 { get; init; }
     [JsonIgnore]
     public double? TransferEffectiveAreaM2 { get; init; }
@@ -166,7 +168,7 @@ public sealed record TwoStrokeSweep(TwoStrokeConfiguration Configuration, IReadO
 {
     public string ModelId => TwoStrokeConfiguration.ModelId;
     public ResultProvenance? Provenance { get; init; }
-    public bool Complete => Runs.Count == Configuration.Speeds.Values().Count() && Runs.All(run => run.Point is not null);
+    public bool Complete => Runs.Count == Configuration.SpeedValues().Count() && Runs.All(run => run.Point is not null);
 }
 
 public sealed partial class TwoStrokeSimulator
@@ -191,7 +193,7 @@ public sealed partial class TwoStrokeSimulator
     {
         configuration.Validate();
         var results = new List<TwoStrokeRun>();
-        foreach (int rpm in configuration.Speeds.Values())
+        foreach (int rpm in configuration.SpeedValues())
         {
             cancellation.ThrowIfCancellationRequested();
             var run = Solve(configuration, rpm, trace, cancellation, null, out _, observeDuctPressure: observeDuctPressure);
@@ -219,7 +221,7 @@ public sealed partial class TwoStrokeSimulator
         IEnumerable<int> sequence, CancellationToken cancellation = default)
     {
         configuration.Validate();
-        var allowedSpeeds = configuration.Speeds.Values().ToHashSet();
+        var allowedSpeeds = configuration.SpeedValues().ToHashSet();
         var results = new List<TwoStrokeRun>();
         double[]? seed = null;
         foreach (int rpm in sequence)

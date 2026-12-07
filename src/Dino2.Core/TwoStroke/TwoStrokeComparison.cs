@@ -12,7 +12,7 @@ public static class TwoStrokeComparison
     {
         if (a.Revision != b.Revision)
             throw new ArgumentException("La verificación A/B requiere el mismo operador científico en ambas configuraciones.");
-        if (pa.Rpm != pb.Rpm || !a.Speeds.Values().Contains(pa.Rpm) || !b.Speeds.Values().Contains(pb.Rpm))
+        if (pa.Rpm != pb.Rpm || !a.SpeedValues().Contains(pa.Rpm) || !b.SpeedValues().Contains(pb.Rpm))
             throw new ArgumentException("El contraste requiere el mismo régimen en A y B.");
         if (a.Numerics.Scheme != b.Numerics.Scheme || a.Numerics.Exterior != b.Numerics.Exterior ||
             a.Numerics.IntakeMouthBoundary != b.Numerics.IntakeMouthBoundary ||

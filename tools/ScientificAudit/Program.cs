@@ -13,7 +13,7 @@ using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt" or "finite-wave" or "entrance-time" or "mouth-projects" or "2t-phase" or "pressure-archives" or "radial" or "oxidation" or "radial-bench" or "geometry12" or "stage12-projects" or "radial-geometry"))
+if (args is not [var mode, var output] || mode is not ("4t" or "2t" or "multi" or "bench" or "bench-fixed" or "history" or "mouths" or "transfers" or "convergence-4t" or "entrance" or "entropy" or "darmstadt" or "finite-wave" or "entrance-time" or "mouth-projects" or "2t-phase" or "pressure-archives" or "radial" or "oxidation" or "radial-bench" or "geometry12" or "stage12-projects" or "radial-geometry" or "real-duct"))
     throw new ArgumentException("Uso: Audit modo directorio_salida");
 Directory.CreateDirectory(output);
 if (mode == "stage12-projects")
@@ -22,6 +22,11 @@ if (mode == "stage12-projects")
     var mouth = (TwoStrokeConfiguration)RadialCases().Single(x => x.Variant == "physical-pressure-radial").Configuration;
     FourStrokeFiles.Save(Path.Combine(output, "4t-oxidacion.json"), new(rich, null));
     TwoStrokeFiles.Save(Path.Combine(output, "2t-boca-radial.json"), new(mouth, null));
+    return;
+}
+if (mode == "real-duct")
+{
+    RealDuctBench.Run(output);
     return;
 }
 if (mode == "radial-bench")

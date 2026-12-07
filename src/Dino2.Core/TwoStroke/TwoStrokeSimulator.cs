@@ -99,6 +99,12 @@ public sealed partial class TwoStrokeSimulator
                 AddFaceEvents(path.CylinderFace ?? c.Transfer, path.CylinderPhaseDeg);
             }
         }
+        if (c.RotaryIntake is { } disk)
+        {
+            foreach (double edge in new[] { disk.OpensDeg, disk.OpensDeg + disk.WindowWidthDeg,
+                disk.ClosesDeg - disk.WindowWidthDeg, disk.ClosesDeg, disk.OpensDeg + disk.DurationDeg / 2 })
+                breaks.Add(open + RotaryIntake.Wrap(edge - open));
+        }
         events = breaks.Distinct().Order().ToArray();
 
         void AddFaceEvents(PistonPort face, double phaseDeg)
@@ -262,11 +268,14 @@ public sealed partial class TwoStrokeSimulator
         bool mappedReed = c.Reed.DischargeMap is not null || c.Reed.ReverseDischargeMap is not null;
         if (mappedReed && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
             throw new InvalidOperationException("El mapa Cd de láminas requiere la interfaz de presión ports-v4.");
+        var disk = c.RotaryIntake;
+        double diskArea = disk?.GeometricAreaM2(angle) ?? 0;
         double dtI = inlet.Rates(y.Slice(IntakeOffset, inlet.Size), rate.Slice(IntakeOffset, inlet.Size), k,
-            caseDonor, 0, c.Reed, outerIntake, reedFlux, out double pReed, out double intakeHeat, out double intakeSupportReaction,
+            caseDonor, diskArea, disk is null ? c.Reed : null, outerIntake, reedFlux, out double pReed, out double intakeHeat, out double intakeSupportReaction,
             0, out _, out _, out _, out var reedMapTrace, out double? reedArea, intakeBoundary,
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex],
-            c.Reed.DynamicLeaf is null ? double.NaN : y[ReedVelocityIndex], mappedReed: mappedReed ? c.Reed : null);
+            c.Reed.DynamicLeaf is null ? double.NaN : y[ReedVelocityIndex], mappedReed: mappedReed ? c.Reed : null,
+            forwardCd: disk?.ForwardCd ?? 1, reverseCd: disk?.ReverseCd ?? 1);
         bool mappedExhaust = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null;
         if (mappedExhaust && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
             throw new InvalidOperationException("El mapa Cd del escape 2T requiere la interfaz de presión ports-v4.");
@@ -429,6 +438,7 @@ public sealed partial class TwoStrokeSimulator
             ReedLiftM = c.Reed.DynamicLeaf is null ? 0 : y[ReedLiftIndex],
             HeatReleaseJPerDegree = observeVisuals ? (burning ? burnFuel * burnSeedHeatPerKg *
                 HeatRelease.RatePerDegree(angle, soc, duration, c.Combustion.WiebeExponent) : 0) : null,
+            FreshIntakeKgPerS = c.Numerics.ResearchHighSpeed ? reedFlux[gas.Tag] : null,
             ReedEffectiveAreaM2 = observeVisuals ? reedArea : null,
             ExhaustEffectiveAreaM2 = observeVisuals ? exhaustArea : null,
             TransferEffectiveAreaM2 = observeVisuals && transferDucts is null ? aggregateTransferArea : null,

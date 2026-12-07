@@ -59,7 +59,7 @@ internal static class TwoStrokeReferenceFigures
         var spacing = Arrow(sweep, Ink, 22, 7, 65, 7, both: true);
         if (c is not null)
         {
-            var runs = c.Speeds.Values().ToArray();
+            var runs = c.SpeedValues().ToArray();
             double span = Math.Max(1, c.Speeds.End - c.Speeds.Start);
             foreach (var rpm in runs) Dot(sweep, Intake, 15 + 190 * (rpm - c.Speeds.Start) / span, 23, runs.Length < 24 ? 2.2 : 1.1);
             Label(sweep, $"{c.Speeds.Start}", 7, 31, size: 10);

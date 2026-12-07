@@ -92,7 +92,7 @@ public static class PressureFieldFiles
             var config = data.Configuration.Deserialize<TwoStrokeConfiguration>(Options)
                 ?? throw new InvalidDataException("Missing 2T configuration.");
             config.Validate();
-            if (data.Model != TwoStrokeConfiguration.ModelId || !config.Speeds.Values().Contains(data.Rpm))
+            if (data.Model != TwoStrokeConfiguration.ModelId || !config.SpeedValues().Contains(data.Rpm))
                 throw new InvalidDataException("Incompatible 2T pressure field configuration.");
             intake = config.IntakeDuct;
             exhaustCells = config.Expansion.Cells;

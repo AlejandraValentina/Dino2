@@ -90,7 +90,7 @@ public static partial class TwoStrokeFiles
     {
         if (sweep is null) return;
         if (c is null || c != sweep.Configuration || sweep.Runs is null || sweep.Runs.Any(r => r is null) ||
-            !c.Cylinder.Speeds.Values().SequenceEqual(sweep.Runs.Select(r => r.Rpm)))
+            !c.Cylinder.SpeedValues().SequenceEqual(sweep.Runs.Select(r => r.Rpm)))
             throw new InvalidDataException("Curva multicilíndrica incompatible con su configuración.");
         if (sweep.Provenance is { } provenance &&
             (provenance.PhysicsModel != MultiTwoStrokeConfiguration.ModelId || provenance.ResultSchema != 1 ||

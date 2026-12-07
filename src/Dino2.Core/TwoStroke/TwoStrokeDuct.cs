@@ -71,7 +71,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
 
     internal static DuctMesh ExpansionMesh(ExpansionChamber e, GasEquation gas, DuctScheme scheme, bool dynamicWall = false) =>
         new(new DuctGeometry(e.LengthM, e.StingerDiameterM, e.InletDiameterM, e.Cells) { Wall = e.Wall }, gas,
-            scheme, e.DiameterFromTail, e.MeshKnots(), boundedPassiveTag: true, dynamicWall: dynamicWall);
+            scheme, e.DiameterFromTail, e.MeshKnots(), boundedPassiveTag: true, dynamicWall: dynamicWall, restriction: e.Restriction);
 
     internal static double[] TailMixture(TwoStrokeConfiguration c)
     {
@@ -122,7 +122,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         out double? effectiveAperture,
         DuctBoundary? exterior = null, double dynamicReedLiftM = double.NaN,
         double dynamicReedVelocityMps = double.NaN, PistonPort? mappedPort = null,
-        double pistonTravelM = double.NaN, Reed? mappedReed = null)
+        double pistonTravelM = double.NaN, Reed? mappedReed = null, double forwardCd = 1, double reverseCd = 1)
     {
         dischargeTrace = null;
         effectiveAperture = 0;
@@ -208,7 +208,13 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             else
             {
                 effectiveAperture = aperture;
-                facePressure = reed is null
+                if (forwardCd != 1 || reverseCd != 1)
+                {
+                    facePressure = PortBoundary.DirectionalFlux(gas, mesh.ValveArea, aperture, donor, plenum,
+                        face, right, inner, forwardCd, reverseCd, out var direction);
+                    effectiveAperture = aperture * (direction?.FlowFromReservoir == true ? reverseCd : forwardCd);
+                }
+                else facePressure = reed is null
                     ? PortBoundary.Flux(gas, mesh.ValveArea, aperture, donor, plenum, face, right, inner)
                     : dynamicReed
                         ? PortBoundary.Flux(gas, mesh.ValveArea, aperture, donor, plenum, face, right, inner)

@@ -309,9 +309,14 @@ internal static partial class PortBoundary
             Temperature = state.Temperature * factor, Velocity = 0 };
     }
 
+    internal static double DirectionalFlux(GasEquation gas, double totalArea, double openArea, ReadOnlySpan<double> chamber,
+        GasState reservoir, ReadOnlySpan<double> edge, GasState pipe, Span<double> flux,
+        double forwardCd, double reverseCd, out PortTrace? trace) =>
+        Flux(gas, totalArea, openArea * forwardCd, chamber, reservoir, edge, pipe, flux, out trace, true, openArea * reverseCd);
+
     private static double Flux(GasEquation gas, double totalArea, double openArea, ReadOnlySpan<double> chamber,
         GasState reservoir, ReadOnlySpan<double> edge, GasState pipe, Span<double> flux, out PortTrace? trace,
-        bool allowReservoirFeed)
+        bool allowReservoirFeed, double? reverseOpenArea = null)
     {
         trace = null;
         if (!(totalArea > 0 && openArea >= 0 && double.IsFinite(openArea) && double.IsFinite(totalArea)))
@@ -357,7 +362,11 @@ internal static partial class PortBoundary
                 wave.Certify(wall);
                 return WallFlux(gas, totalArea, wall.Pressure, flux);
             }
-            if (feeding) thermo = new(reservoir, chamber, gas.SpeciesCount);
+            if (feeding)
+            {
+                thermo = new(reservoir, chamber, gas.SpeciesCount);
+                if (reverseOpenArea is double reverseArea) alpha = Math.Min(1, reverseArea / totalArea);
+            }
             solution = feeding ? Supply(reservoir, thermo, wave, wall, alpha) :
                 Discharge(intoTube, pipeThermo, wave, reservoir.Pressure, wall, alpha);
         }

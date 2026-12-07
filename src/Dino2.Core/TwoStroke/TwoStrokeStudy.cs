@@ -80,7 +80,7 @@ public sealed class TwoStrokeStudy
             throw new ArgumentException("Elegí uno o dos parámetros 2T distintos.");
         var basis = definition.Base;
         basis.Validate();
-        var speeds = basis.Speeds.Values().ToArray();
+        var speeds = basis.SpeedValues().ToArray();
         if (speeds[^1] != basis.Speeds.End) throw new ArgumentException("El paso debe alcanzar la última RPM.");
         definition.Objective.Validate(speeds, true);
         var axes = definition.Axes.ToArray();
@@ -153,7 +153,7 @@ public sealed class TwoStrokeStudy
         foreach (var path in transfers) density = Math.Max(density, path.Geometry.Cells / path.Geometry.LengthM);
         return cells / 44 * density / 86 *
             Math.Max(1, .65 / c.Numerics.MaximumStepDeg) * .44 / c.Numerics.Courant *
-            c.Numerics.MaximumCycles / 100.0 * c.Speeds.Values().Sum(r => 5000.0 / r);
+            c.Numerics.MaximumCycles / 100.0 * c.SpeedValues().Sum(r => 5000.0 / r);
     }
 
     public TwoStrokeStudyRun Run(int workers = 1, CancellationToken token = default, IProgress<TwoStrokeStudyProgress>? progress = null)
@@ -230,7 +230,7 @@ public sealed class TwoStrokeStudy
             ? new[] { candidateId, referenceId, 0 }.Distinct().ToArray() : [candidateId, referenceId];
         var coarse = ids.ToDictionary(id => id, id => run.Evaluations.SingleOrDefault(r => r.Id == id && r.Status == StudyStatus.Completed)
             ?? throw new ArgumentException("El contraste requiere curvas periódicas completas."));
-        if (ids.Length * Definition.Base.Speeds.Values().Count() * 2 > StudyPlan.MaximumVerificationPoints ||
+        if (ids.Length * Definition.Base.SpeedValues().Count() * 2 > StudyPlan.MaximumVerificationPoints ||
             ids.Sum(id => Work(Variants[id].Configuration)) * 20 > 600)
             throw new ArgumentException("El refinamiento supera el límite de costo. Reducí el rango de RPM o la malla base.");
         var clock = Stopwatch.StartNew();

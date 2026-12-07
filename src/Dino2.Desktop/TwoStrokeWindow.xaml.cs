@@ -415,7 +415,7 @@ public partial class TwoStrokeWindow : EngineDocument
                 pending.Add(run);
                 curve = new(config, pending.ToArray(), config.Revision) { Provenance = stamp };
                 Render();
-                ShowStatus($"{run.Rpm} RPM · {StateLabel(run.Status)} · {pending.Count}/{config.Speeds.Values().Count()}");
+                ShowStatus($"{run.Rpm} RPM · {StateLabel(run.Status)} · {pending.Count}/{config.SpeedValues().Count()}");
             });
             try
             {
