@@ -1,0 +1,3 @@
+id,rpm,observable,unit,measured,standardUncertainty,channel,plane,specimenId,installationId,sessionId,conditionId,clockReference,pmsReference,cycle,reduction,partition
+fit,3000,brake_power_w,W,10000,50,brake_power_w,solver-derived,fixture,testbench,fit-1,steady-3000,solver-clock,solver-PMS,periodic,mean,calibration
+hold,4000,brake_power_w,W,11000,50,brake_power_w,solver-derived,fixture,testbench,hold-1,steady-4000,solver-clock,solver-PMS,periodic,mean,validation

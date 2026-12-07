@@ -1,0 +1,38 @@
+{
+  "CandidateId": 3,
+  "ReferenceId": 0,
+  "Verdict": 4,
+  "ObservedBand": null,
+  "Levels": [
+    {
+      "Scale": 1,
+      "CandidateScore": 7720.907890026012,
+      "ReferenceScore": 7372.65495197623,
+      "Advantage": 348.25293804978173,
+      "CandidateLowMarginNm": null,
+      "ReferenceLowMarginNm": null,
+      "Error": null
+    },
+    {
+      "Scale": 2,
+      "CandidateScore": null,
+      "ReferenceScore": 7281.627647970765,
+      "Advantage": null,
+      "CandidateLowMarginNm": null,
+      "ReferenceLowMarginNm": null,
+      "Error": "2T a 9000 RPM: cambio 8,079E-004 tras 160 ciclos. Componente dominante: escape \u00B7 celda 1 \u00B7 momento."
+    },
+    {
+      "Scale": 4,
+      "CandidateScore": 7615.282196749305,
+      "ReferenceScore": 7331.063788513717,
+      "Advantage": 284.21840823558796,
+      "CandidateLowMarginNm": null,
+      "ReferenceLowMarginNm": null,
+      "Error": null
+    }
+  ],
+  "Milliseconds": 503074.7552,
+  "Workers": 1,
+  "NumericalRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4"
+}

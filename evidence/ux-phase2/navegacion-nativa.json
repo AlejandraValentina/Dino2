@@ -1,0 +1,16 @@
+{
+  "tree": true,
+  "topology": true,
+  "search": [
+    "Motor 4T",
+    "Motor y componentes",
+    "Configuración y análisis",
+    "Proyecto y variantes",
+    "Propiedades encontradas",
+    "Relación de compresión"
+  ],
+  "integrated_two_stroke": true,
+  "integrated_recovery": true,
+  "persisted_layout": true,
+  "session": "UI Automation"
+}

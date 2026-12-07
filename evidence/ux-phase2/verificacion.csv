@@ -1,0 +1,18 @@
+﻿prueba,salida,alcance,registro
+publish-r4,0,Publicación autocontenida desde el commit de distribución,artifacts/ux-phase2/publish-r4.log
+integrity-r4,0,Huella ZIP y 706 archivos,artifacts/ux-phase2/integrity-r4.log
+regression,0,Regresión íntegra del primer bloque. Core y Storage idénticos en la distribución,artifacts/ux-phase2/regression.log
+desktop-r4,0,Regresión Desktop con el esquema de topología de la distribución,artifacts/ux-phase2/desktop-r4.log
+topology-final,0,"Paridad de resultados de tres formatos, conversión de magnitudes y esquema en cuatro motores",artifacts/ux-phase2/topology-final.log
+native-layout,0,Portable. Borrador integrado 2T tras salida forzada y disposición tras cierre normal,artifacts/ux-phase2/native-layout.log
+recovery-final,0,Portable. Borrador de editor 4T tras salida forzada y cierre cancelado,artifacts/ux-phase2/recovery-final.log
+heat-map,0,"Mapa 2T. 15 combinaciones, seis inadmisibles y acceso a curva",artifacts/ux-phase2/heat-map.log
+replay,0,"Flujos T2, T3, T7 y T8",artifacts/ux-phase2/replay.log
+replay-4t,0,"Flujos T5, T6, T9 acotado, T10, T11 y T12",artifacts/ux-phase2/replay-4t.log
+ux-phase0,0,Estrés y aislamiento de presentación,artifacts/ux-phase2/ux-phase0.log
+ux-wizard,0,Asistente 4T y guardado rápido,artifacts/ux-phase2/ux-wizard.log
+ux-retry,0,Corrección y recálculo con numérica compartida,artifacts/ux-phase2/ux-retry.log
+t09-original,0,Contraste original 2T. Fallo de periodicidad registrado y sin banda,artifacts/ux-phase2/t09-original.log
+portable-r4-otto,0,CLI portable Otto,artifacts/ux-phase2/portable-r4-otto.log
+portable-r4-4t,0,CLI portable 4T,artifacts/ux-phase2/portable-r4-4t.log
+portable-r4-2t,0,CLI portable 2T,artifacts/ux-phase2/portable-r4-2t.log
