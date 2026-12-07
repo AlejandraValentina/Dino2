@@ -1,0 +1,109 @@
+﻿{
+    "format":  "dino2-two-stroke-project-v1",
+    "project":  {
+                    "current":  {
+                                    "geometry":  {
+                                                     "boreM":  0.054,
+                                                     "strokeM":  0.054,
+                                                     "rodLengthM":  0.102,
+                                                     "compressionRatio":  13.749684165073793,
+                                                     "displacementM3":  0.00012481704692344928
+                                                 },
+                                    "crankcaseMinimumM3":  0.00014,
+                                    "intake":  {
+                                                   "pressurePa":  100000,
+                                                   "temperatureK":  300
+                                               },
+                                    "tail":  {
+                                                 "pressurePa":  100000,
+                                                 "temperatureK":  300
+                                             },
+                                    "reed":  {
+                                                 "throatM2":  0.00057255526111673976,
+                                                 "perimeterM":  0.22,
+                                                 "limitM":  0.006,
+                                                 "stiffnessNPerM":  650,
+                                                 "openingPressurePa":  40,
+                                                 "cd":  0.7
+                                             },
+                                    "transfer":  {
+                                                     "roofM":  0.042073943717481493,
+                                                     "heightM":  0.011826056282518507,
+                                                     "widthM":  0.0885,
+                                                     "throatM2":  0.0014,
+                                                     "cd":  0.73,
+                                                     "maximumGeometricAreaM2":  0.0005719999999999998
+                                                 },
+                                    "exhaust":  {
+                                                    "roofM":  0.03122566053730802,
+                                                    "heightM":  0.02267433946269198,
+                                                    "widthM":  0.0365,
+                                                    "throatM2":  0.0011945906065275189,
+                                                    "cd":  0.74,
+                                                    "maximumGeometricAreaM2":  0.0007919999999999998
+                                                },
+                                    "intakeDuct":  {
+                                                       "lengthM":  0.08,
+                                                       "reservoirDiameterM":  0.027,
+                                                       "valveDiameterM":  0.0291,
+                                                       "cells":  12,
+                                                       "wall":  null
+                                                   },
+                                    "expansion":  {
+                                                      "inletDiameterM":  0.039,
+                                                      "headerM":  0.146624999999999941350,
+                                                      "diffuserM":  0.232874999999999906850,
+                                                      "bellyDiameterM":  0.075,
+                                                      "bellyM":  0.112124999999999955150,
+                                                      "coneM":  0.17249999999999993100,
+                                                      "stingerDiameterM":  0.018,
+                                                      "stingerM":  0.112124999999999955150,
+                                                      "cells":  32,
+                                                      "wall":  null,
+                                                      "lengthM":  0.9
+                                                  },
+                                    "freshExtractionRatio":  1,
+                                    "combustion":  {
+                                                       "advanceDeg":  22,
+                                                       "delayS":  0.00016,
+                                                       "durationS":  0.0011,
+                                                       "airFuelRatio":  12.77842460945,
+                                                       "burnFraction":  0.96,
+                                                       "wiebeExponent":  2,
+                                                       "productEquilibrium":  true,
+                                                       "durationDeg":  35,
+                                                       "experimentalRichChemistry":  true
+                                                   },
+                                    "thermal":  {
+                                                    "wallTemperatureK":  440,
+                                                    "hohenbergMultiplier":  1
+                                                },
+                                    "friction":  {
+                                                     "constantPa":  42000,
+                                                     "peakPressureFactor":  0.004,
+                                                     "speedPaPerMPerS":  4500,
+                                                     "speedSquaredPaPerM2PerS2":  45
+                                                 },
+                                    "speeds":  {
+                                                   "start":  11500,
+                                                   "end":  11500,
+                                                   "step":  1000
+                                               },
+                                    "numerics":  {
+                                                     "maximumStepDeg":  0.65,
+                                                     "courant":  0.3,
+                                                     "periodicTolerance":  0.0002,
+                                                     "maximumCycles":  160,
+                                                     "scheme":  1,
+                                                     "exterior":  1,
+                                                     "exteriorExpansionLengthM":  0.2,
+                                                     "exteriorExpansionSlope":  0.75
+                                                 },
+                                    "revision":  "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4",
+                                    "trappedCompressionRatio":  6.688073394495415,
+                                    "primaryCompressionRatio":  1.693428038463607
+                                },
+                    "original":  null
+                },
+    "model":  "two-stroke-reed-expansion-isooctane-v1"
+}

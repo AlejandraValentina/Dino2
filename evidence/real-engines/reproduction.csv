@@ -1,0 +1,5 @@
+case,rpm,experimental_kw,science_unmodified_kw,science_bridge_kw,bridge_difference_kw,unmodified_log
+LJ465Q-PROXY,5200,40.43157156855573,40.43157156855573,40.43157156855573,0.0,Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+X30-Senior-PROXY,11500,12.93762939590454,,12.249058117589955,-0.6885712783145852,"Rango 2T: 500–10000 RPM, fin ≥ inicio, paso positivo y hasta 100 puntos."
+X30-Junior-PROXY,11500,9.809244015504232,,9.82053496799342,0.011290952489188655,"Rango 2T: 500–10000 RPM, fin ≥ inicio, paso positivo y hasta 100 puntos."
+RSA125-repeticion,13000,15.606152650201606,,15.617226252459604,0.011073602257997806,"Rango 2T: 500–10000 RPM, fin ≥ inicio, paso positivo y hasta 100 puntos."

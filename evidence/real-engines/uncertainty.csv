@@ -1,0 +1,17 @@
+group,condition,variation,observed_range,limitation
+discretización,X30 Senior 11500,"malla x2, paso y CFL /2",0.386 kW,máximo delta observado; dos mallas
+discretización,X30 Junior 11500,"malla x2, paso y CFL /2",0.110 kW,máximo delta observado; dos mallas
+discretización,banco de tubo con placa,"36, 72, 144 celdas; CFL .3 y .15",reflexión 30.3 a 37.2 Pa entre 72 y 144,orden asintótico no identificado
+geometría,X30 Junior 11500,plano localizado entre 85 y 45 mm; diámetro 22.7 a 24.7 mm,+0.529 y +0.544 kW,variaciones locales; la brida real lleva a límite UV
+geometría,X30 Senior/Junior 11500,escape heredado a perfil aproximado figura 9,+0.971/+0.854 kW,dimensiones y posición cambian conjuntamente
+geometría,RSA125 13000,transfer agregado a cinco ramales,+2.083 kW; +7.65 puntos de atrapamiento,volúmenes y áreas estimados
+paramétrica,X30 Senior 11500,"AFR, avance, duración y EGR frío",−1.129 a +0.873 kW,"sensibilidades individuales, sin distribución"
+paramétrica,X30 Junior 11500,Cd directo e inverso,Cd directo 0.60 fuera del dominio; Cd inverso +0.002 kW,Cd sin banco; efecto inverso bajo la resolución
+formulación,RSA125 13000,jet en volumen mezclado y con acceso directo,20.656 a 16.468 kW,la geometría es la misma en ambos escenarios
+formulación,X30 y RSA,mezcla rica UV y cierre acústico,−0.689 a +0.011 kW de puente frente al operador anterior,cambio conjunto; dos formulaciones físicas diferentes
+experimental,X30,lectura de la figura 10,±0.20 kW de lectura,incertidumbre de banco y plano no publicada
+experimental,LJ465Q,nominal 38.5 kW y figuras 6–8,sin incertidumbre de banco,nominal excluido de validación
+experimental,RSA125,54 hp en caja reportados,sin error trazable,"cigüeñal inferido, comparación cuantitativa excluida"
+discretización,LJ465Q 5200,malla x2; paso y CFL /2,máximo delta observado 0.028 kW,2 mallas de colector
+geometría,LJ465Q 5200,cono continuo frente a tres tramos; malla y paso refinados,+0.419 kW con tramos,radio de curva y pérdidas sin medición
+geometría,X30 Senior 11500,55/60/72.3/80 mm,12.143/12.512/12.175/12.249 kW,diferencia cercana a la banda de discretización

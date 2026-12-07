@@ -1,0 +1,101 @@
+{
+  "format": "dino2-two-stroke-project-v1",
+  "project": {
+    "current": {
+      "geometry": {
+        "boreM": 0.054,
+        "strokeM": 0.054,
+        "rodLengthM": 0.102,
+        "compressionRatio": 13.749684165073793
+      },
+      "crankcaseMinimumM3": 0.00014,
+      "intake": {
+        "pressurePa": 100000,
+        "temperatureK": 300
+      },
+      "tail": {
+        "pressurePa": 100000,
+        "temperatureK": 300
+      },
+      "reed": {
+        "throatM2": 0.0005725552611167398,
+        "perimeterM": 0.22,
+        "limitM": 0.006,
+        "stiffnessNPerM": 650,
+        "openingPressurePa": 40,
+        "cd": 0.7
+      },
+      "transfer": {
+        "roofM": 0.04207394371748149,
+        "heightM": 0.011826056282518507,
+        "widthM": 0.0885,
+        "throatM2": 0.0014,
+        "cd": 0.73
+      },
+      "exhaust": {
+        "roofM": 0.03122566053730802,
+        "heightM": 0.02267433946269198,
+        "widthM": 0.0365,
+        "throatM2": 0.001194590606527519,
+        "cd": 0.74
+      },
+      "intakeDuct": {
+        "lengthM": 0.0723,
+        "reservoirDiameterM": 0.027,
+        "valveDiameterM": 0.0291,
+        "cells": 12,
+        "wall": null
+      },
+      "expansion": {
+        "inletDiameterM": 0.039,
+        "headerM": 0.14662499999999995,
+        "diffuserM": 0.23287499999999992,
+        "bellyDiameterM": 0.075,
+        "bellyM": 0.11212499999999996,
+        "coneM": 0.17249999999999993,
+        "stingerDiameterM": 0.018,
+        "stingerM": 0.11212499999999996,
+        "cells": 32,
+        "wall": null
+      },
+      "freshExtractionRatio": 1,
+      "combustion": {
+        "advanceDeg": 22,
+        "delayS": 0.00016,
+        "durationS": 0.0011,
+        "airFuelRatio": 12.77842460945,
+        "burnFraction": 0.96,
+        "wiebeExponent": 2,
+        "productEquilibrium": true,
+        "durationDeg": 35,
+        "partialOxidation": {}
+      },
+      "thermal": {
+        "wallTemperatureK": 440,
+        "hohenbergMultiplier": 1
+      },
+      "friction": {
+        "constantPa": 42000,
+        "peakPressureFactor": 0.004,
+        "speedPaPerMPerS": 4500,
+        "speedSquaredPaPerM2PerS2": 45
+      },
+      "speeds": {
+        "start": 6500,
+        "end": 16000,
+        "step": 500
+      },
+      "numerics": {
+        "maximumStepDeg": 0.65,
+        "courant": 0.3,
+        "periodicTolerance": 0.0002,
+        "maximumCycles": 160,
+        "scheme": 1,
+        "exterior": 1,
+        "researchHighSpeed": true
+      }
+    },
+    "original": null
+  },
+  "model": "two-stroke-reed-expansion-isooctane-v1"
+}

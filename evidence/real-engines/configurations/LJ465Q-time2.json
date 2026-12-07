@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "model": "four-stroke-inline-isooctane-manifolds-v1",
+  "project": {
+    "current": {
+      "cylinder": {
+        "geometry": {
+          "boreM": 0.0655,
+          "strokeM": 0.078,
+          "rodLengthM": 0.135,
+          "compressionRatio": 9
+        },
+        "intake": {
+          "pressurePa": 100000,
+          "temperatureK": 320
+        },
+        "exhaust": {
+          "pressurePa": 105000,
+          "temperatureK": 800
+        },
+        "intakeValve": {
+          "diameterM": 0.032,
+          "maximumLiftM": 0.008,
+          "count": 1,
+          "dischargeCoefficient": 0.7,
+          "opensDeg": -14,
+          "closesDeg": 230
+        },
+        "exhaustValve": {
+          "diameterM": 0.028,
+          "maximumLiftM": 0.007,
+          "count": 1,
+          "dischargeCoefficient": 0.7,
+          "opensDeg": 488,
+          "closesDeg": 732
+        },
+        "combustion": {
+          "sparkAdvanceDeg": 20,
+          "ignitionDelayS": 0.0003,
+          "durationS": 0.002,
+          "airFuelRatio": 15.033440717137054,
+          "lowerHeatingValueJPerKg": 44650141.231121376,
+          "heatReleaseEfficiency": 0.98,
+          "wiebeExponent": 2,
+          "durationDeg": null
+        },
+        "thermal": {
+          "wallTemperatureK": 450,
+          "hohenbergMultiplier": 1
+        },
+        "friction": {
+          "constantPa": 50000,
+          "peakPressureFactor": 0.006,
+          "speedPaPerMPerS": 9000,
+          "speedSquaredPaPerM2PerS2": 45
+        },
+        "speeds": {
+          "start": 5200,
+          "end": 5200,
+          "step": 100
+        },
+        "solver": {
+          "maximumStepDeg": 0.25,
+          "relativeTolerance": 2e-07,
+          "periodicTolerance": 0.0004,
+          "maximumCycles": 40
+        },
+        "thermochemistry": {
+          "burnLaw": "PrescribedWiebe",
+          "referenceTemperatureK": 650,
+          "referencePressurePa": 2000000,
+          "referenceResidualFraction": 0.05,
+          "referenceMeanPistonSpeedMPerS": 8,
+          "referenceBoreM": 0.08,
+          "turbulenceToPistonSpeed": 0.3,
+          "combustionEvidence": {
+            "status": "Estimated",
+            "source": "Metghalchi-Keck 1982 + duración de referencia y turbulencia asumidas",
+            "calibrationDataset": "",
+            "applicableRange": "Iso-octano; phi 0.8–1; sin validación de motor"
+          },
+          "heatTransferEvidence": {
+            "status": "Estimated",
+            "source": "Hohenberg 1979; multiplicador transferido, no calibrado",
+            "calibrationDataset": "",
+            "applicableRange": "Correlación de otro tipo de motor; sin rango validado propio"
+          },
+          "frictionEvidence": {
+            "status": "Estimated",
+            "source": "Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen",
+            "calibrationDataset": "",
+            "applicableRange": "Sin ensayos de fricción del motor objetivo"
+          },
+          "referenceEquivalenceRatio": 1,
+          "products": "ClosedCycleEquilibrium"
+        },
+        "ducts": {
+          "intake": {
+            "lengthM": 0.23,
+            "reservoirDiameterM": 0.037,
+            "valveDiameterM": 0.03,
+            "cells": 8,
+            "wall": null,
+            "interiorSections": [
+              {
+                "positionM": 0.055,
+                "diameterM": 0.037
+              },
+              {
+                "positionM": 0.12,
+                "diameterM": 0.03
+              }
+            ]
+          },
+          "exhaust": {
+            "lengthM": 0.52,
+            "reservoirDiameterM": 0.038,
+            "valveDiameterM": 0.034,
+            "cells": 8,
+            "wall": null
+          },
+          "courant": 0.225,
+          "scheme": "Muscl",
+          "exterior": "PressureReservoir",
+          "intakeExterior": null,
+          "exhaustExterior": null
+        }
+      },
+      "phases": {
+        "cylinder2Deg": 540,
+        "cylinder3Deg": 180,
+        "cylinder4Deg": 360
+      },
+      "manifolds": {
+        "intake": {
+          "trunk": {
+            "lengthM": 0.38,
+            "reservoirDiameterM": 0.066,
+            "valveDiameterM": 0.07,
+            "cells": 8,
+            "wall": null
+          },
+          "volumeM3": 0.0024
+        },
+        "exhaust": {
+          "trunk": {
+            "lengthM": 0.7,
+            "reservoirDiameterM": 0.06,
+            "valveDiameterM": 0.068,
+            "cells": 8,
+            "wall": null
+          },
+          "volumeM3": 0.0014
+        }
+      }
+    },
+    "original": null,
+    "currentResult": null,
+    "originalResult": null,
+    "study": null,
+    "differences": null
+  }
+}
