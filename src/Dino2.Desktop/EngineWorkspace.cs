@@ -405,6 +405,8 @@ internal static class EngineWorkspace
             content.Children.Add(list);
             var save = new Button { Content = "Guardar copia…", IsDefault = true };
             content.Children.Add(save);
+            var dialog = new Window { Owner = editor.DialogOwner, Title = "Archivos de la variante", Content = content,
+                SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
             if (editor is TwoStrokeWindow two)
             {
                 var open = new Button { Content = "Abrir en el editor 2T" };
@@ -423,8 +425,6 @@ internal static class EngineWorkspace
                 });
             }
             content.Children.Add(new Button { Content = "Cancelar", IsCancel = true });
-            var dialog = new Window { Owner = editor.DialogOwner, Title = "Archivos de la variante", Content = content,
-                SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
             save.Click += (_,_) =>
             {
                 if (list.SelectedItem is not EngineeringAttachment attachment) return;
