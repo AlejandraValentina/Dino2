@@ -1,0 +1,78 @@
+{
+  "historical_status": {
+    "Converged": 19,
+    "periodic": 107,
+    "OutsideDomain": 16
+  },
+  "metrics": {
+    "Senior-base": {
+      "periodic": 20,
+      "common": 20,
+      "power_rmse_kw": 7.20858729680381,
+      "torque_rmse_nm": 5.825193710371152,
+      "shape_correlation": 0.7920420362738939,
+      "simulated_peak_rpm": 11500,
+      "bank_peak_rpm": 11500
+    },
+    "Senior-walls": {
+      "periodic": 20,
+      "common": 20,
+      "power_rmse_kw": 7.072185281698374,
+      "torque_rmse_nm": 5.712699997931069,
+      "shape_correlation": 0.7967981915535772,
+      "simulated_peak_rpm": 11500,
+      "bank_peak_rpm": 11500
+    },
+    "Junior-base": {
+      "periodic": 15,
+      "common": 15,
+      "power_rmse_kw": 7.0217574583416535,
+      "torque_rmse_nm": 6.421115829045091,
+      "shape_correlation": 0.8980605151606385,
+      "simulated_peak_rpm": 11500,
+      "bank_peak_rpm": 11000
+    },
+    "Junior-walls": {
+      "periodic": 15,
+      "common": 15,
+      "power_rmse_kw": 6.903992386829872,
+      "torque_rmse_nm": 6.305975188642138,
+      "shape_correlation": 0.9033367946878992,
+      "simulated_peak_rpm": 11500,
+      "bank_peak_rpm": 11000
+    }
+  },
+  "paired_penalty_rmse_kw": 1.2156619724373845,
+  "paired_walls_penalty_rmse_kw": 1.2046759588512705,
+  "paired_coverage": 15,
+  "max_sensible_closure_j": 3.865352482534945e-12,
+  "max_mass_closure_kg": 2.326270110515529e-18,
+  "factorial": {
+    "Senior": {
+      "admissible": 16,
+      "power_only_rank": 1,
+      "normalized_multioutput_singular_values": [
+        1.7846153233214952,
+        1.090671313736602,
+        0.8244398054876575,
+        0.7816800390288494,
+        0.20053294377785866,
+        0.013065311008432771,
+        0.0020413106067158765
+      ]
+    },
+    "Junior": {
+      "admissible": 14,
+      "power_only_rank": 1,
+      "normalized_multioutput_singular_values": [
+        1.8094806206875746,
+        1.280941774874616,
+        1.0065606098536566,
+        0.9789981421822059,
+        0.1468593542186549,
+        0.014420256615005556,
+        0.0039826426233562345
+      ]
+    }
+  }
+}

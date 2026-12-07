@@ -1,0 +1,23 @@
+  Determinando los proyectos que se van a restaurar...
+  Se ha restaurado E:\dino2-real-engine-validation\src\Dino2.Core\Dino2.Core.csproj (en 155 ms).
+  Se ha restaurado E:\dino2-real-engine-validation\src\Dino2.Cli\Dino2.Cli.csproj (en 189 ms).
+  Se ha restaurado E:\dino2-real-engine-validation\src\Dino2.Storage\Dino2.Storage.csproj (en 177 ms).
+  Se ha restaurado E:\dino2-real-engine-validation\src\Dino2.Desktop\Dino2.Desktop.csproj (en 386 ms).
+  7 de 11 proyectos están actualizados para la restauración.
+  Dino2.Core -> E:\dino2-real-engine-validation\src\Dino2.Core\bin\Release\net10.0\Dino2.Core.dll
+  Dino2.Multicylinder.Tests -> E:\dino2-real-engine-validation\tests\Dino2.Multicylinder.Tests\bin\Release\net10.0\Dino2.Multicylinder.Tests.dll
+  Dino2.Storage -> E:\dino2-real-engine-validation\src\Dino2.Storage\bin\Release\net10.0\Dino2.Storage.dll
+  Dino2.Studies.Tests -> E:\dino2-real-engine-validation\tests\Dino2.Studies.Tests\bin\Release\net10.0\Dino2.Studies.Tests.dll
+  Dino2.FourStroke.Tests -> E:\dino2-real-engine-validation\tests\Dino2.FourStroke.Tests\bin\Release\net10.0\Dino2.FourStroke.Tests.dll
+  Dino2.Reactive.Tests -> E:\dino2-real-engine-validation\tests\Dino2.Reactive.Tests\bin\Release\net10.0\Dino2.Reactive.Tests.dll
+  Dino2.Tests -> E:\dino2-real-engine-validation\tests\Dino2.Tests\bin\Release\net10.0\Dino2.Tests.dll
+  Dino2.Cli -> E:\dino2-real-engine-validation\src\Dino2.Cli\bin\Release\net10.0\Dino2.Cli.dll
+  Dino2.TwoStroke.Tests -> E:\dino2-real-engine-validation\tests\Dino2.TwoStroke.Tests\bin\Release\net10.0\Dino2.TwoStroke.Tests.dll
+  Dino2.Desktop -> E:\dino2-real-engine-validation\src\Dino2.Desktop\bin\Release\net10.0-windows\Dino2.Desktop.dll
+  Dino2.Desktop.Tests -> E:\dino2-real-engine-validation\tests\Dino2.Desktop.Tests\bin\Release\net10.0-windows\Dino2.Desktop.Tests.dll
+
+Compilación correcta.
+    0 Advertencia(s)
+    0 Errores
+
+Tiempo transcurrido 00:00:08.25

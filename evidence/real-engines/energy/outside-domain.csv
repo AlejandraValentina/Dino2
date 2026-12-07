@@ -1,0 +1,13 @@
+case,rpm,status,diagnostic
+X30-Junior-base-14000,14000,OutsideDomain,"14000 RPM: residual total al encendido 0,30057; UV parcial admite 0–0,30."
+X30-Junior-walls-14000,14000,OutsideDomain,"14000 RPM: residual total al encendido 0,30008; UV parcial admite 0–0,30."
+X30-Junior-base-14500,14500,OutsideDomain,"14500 RPM: residual total al encendido 0,30814; UV parcial admite 0–0,30."
+X30-Junior-walls-14500,14500,OutsideDomain,"14500 RPM: residual total al encendido 0,30703; UV parcial admite 0–0,30."
+X30-Junior-base-15000,15000,OutsideDomain,"15000 RPM: residual total al encendido 0,31618; UV parcial admite 0–0,30."
+X30-Junior-walls-15000,15000,OutsideDomain,"15000 RPM: residual total al encendido 0,31521; UV parcial admite 0–0,30."
+X30-Junior-base-15500,15500,OutsideDomain,"15500 RPM: residual total al encendido 0,32401; UV parcial admite 0–0,30."
+X30-Junior-walls-15500,15500,OutsideDomain,"15500 RPM: residual total al encendido 0,32292; UV parcial admite 0–0,30."
+X30-Junior-base-16000,16000,OutsideDomain,"16000 RPM: residual total al encendido 0,33204; UV parcial admite 0–0,30."
+X30-Junior-walls-16000,16000,OutsideDomain,"16000 RPM: residual total al encendido 0,33087; UV parcial admite 0–0,30."
+X30-Junior-factor-02,11500,OutsideDomain,"11500 RPM: residual total al encendido 0,30514; UV parcial admite 0–0,30."
+X30-Junior-factor-05,11500,OutsideDomain,"11500 RPM: residual total al encendido 0,30423; UV parcial admite 0–0,30."
