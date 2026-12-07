@@ -58,7 +58,8 @@ public sealed record GasPath(DuctGeometry Intake, DuctGeometry Exhaust, double C
     public const string ModelId = "four-stroke-isooctane-ducts-v4";
     public const string MusclModelId = "four-stroke-isooctane-ducts-v4-muscl";
     public string Identifier => Stage11Identifier + (PhysicalCoupling ? "-ports-v4" : "") +
-        (IntakeEntranceAreaRatio.HasValue || ExhaustEntranceAreaRatio.HasValue ? "-mouth-entrance-v1" : "");
+        (IntakeEntranceAreaRatio.HasValue || ExhaustEntranceAreaRatio.HasValue ? "-mouth-entrance-v1" : "") +
+        (Intake.InteriorSections is not null || Exhaust.InteriorSections is not null ? "-duct-sections-v1" : "");
     [JsonIgnore]
     public string Stage14BIdentifier => Stage11Identifier + (PhysicalCoupling ? "-ports-v3" : "");
     [JsonIgnore]

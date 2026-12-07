@@ -310,7 +310,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (DryMotoring ? "-dry-motoring-v1" : "") +
         (RotaryIntake is null ? "" : "-rotary-intake-v1") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
-        (IntakeDuct.InteriorSections is null ? "" : "-duct-sections-v1") +
+        (IntakeDuct.InteriorSections is not null ||
+            IndependentTransfers?.Paths.Any(path => path.Geometry.InteriorSections is not null) == true
+            ? "-duct-sections-v1" : "") +
         (Numerics.ResearchHighSpeed ? "-research-rpm-v1" : "");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
