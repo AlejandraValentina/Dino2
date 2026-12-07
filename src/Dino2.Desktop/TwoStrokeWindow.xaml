@@ -114,6 +114,8 @@
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
               <TextBlock Text="RPM" Margin="0,0,6,0" VerticalAlignment="Center"/>
               <ComboBox x:Name="TraceRpm" Width="86" AutomationProperties.Name="RPM del ciclo 2T" SelectionChanged="Trace_Changed"/>
+              <CheckBox x:Name="LogPv" Content="P–V logarítmico" Checked="LogPv_Changed" Unchecked="LogPv_Changed"
+                        Margin="8,0" VerticalAlignment="Center"/>
               <Button x:Name="ExportCycleButton" Content="Exportar ciclo CSV…" Click="ExportTrace_Click"/>
             </WrapPanel>
             <TextBlock x:Name="TraceInfo" DockPanel.Dock="Top" TextWrapping="Wrap"/>

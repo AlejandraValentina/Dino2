@@ -54,7 +54,7 @@ public partial class TwoStrokeWindow : EngineDocument
         CycleMotion.InspectionChanged += (angle, sample) =>
         {
             foreach (var plot in angularPlots) plot.SetReference(angle);
-            PvPlot.SetReference(null, sample is null ? null : new Point(sample.Volume * 1e6, sample.Pressure / 1e5));
+            PvPlot.SetReference(null, sample is null ? null : new Point(sample.Volume * 1e6, PvPressure(sample.Pressure)));
             DuctPressure.Seek(angle);
         };
         BuildEditor();
@@ -660,6 +660,26 @@ public partial class TwoStrokeWindow : EngineDocument
         return saved;
     }
 
+    internal void OpenWorkspaceAsset(EngineeringAttachmentKind kind,string path)
+    {
+        switch (kind)
+        {
+            case EngineeringAttachmentKind.PressureField:
+                var archive = PressureFieldFiles.Load(path);
+                if (archive.PeriodDeg != 360) throw new ArgumentException("El campo de presión no corresponde a un ciclo 2T.");
+                DuctPressure.ShowArchive(archive);
+                Analysis.SelectedItem = DuctPressureTab;
+                break;
+            case EngineeringAttachmentKind.Study:
+                studies.LoadStudy(path);
+                Analysis.SelectedItem = TwoStrokeStudyTab;
+                break;
+            default:
+                throw new ArgumentException("Usá Calibración para abrir una campaña.");
+        }
+        ShowEditorView();
+    }
+
     internal TwoStrokeProject WorkspaceSnapshot() => Snapshot(CurrentConfiguration());
 
     private TwoStrokeProject Snapshot(TwoStrokeConfiguration current) =>
@@ -844,6 +864,10 @@ public partial class TwoStrokeWindow : EngineDocument
 
     private TwoStrokePoint? TracePoint() => TraceRpm.SelectedItem is int rpm
         ? Points(curve).FirstOrDefault(p => p.Rpm == rpm) : null;
+    private double PvPressure(double pascals) => LogPv?.IsChecked == true ? Math.Log10(pascals / 1e5) : pascals / 1e5;
+
+    private void LogPv_Changed(object sender, RoutedEventArgs e) => RenderTrace();
+
     private void Trace_Changed(object sender, SelectionChangedEventArgs e) => RenderTrace();
     private void RenderTrace()
     {
@@ -880,7 +904,8 @@ public partial class TwoStrokeWindow : EngineDocument
         TemperaturePlot.SetLines([Trace("Cilindro", Blue, s => s.CylinderTemperatureK), Trace("Cárter", Orange, s => s.CrankcaseTemperatureK)]);
         FlowPlot.SetLines([Trace("Láminas", Blue, s => s.ReedKgPerS * 1000), Trace("Transfer hacia cilindro", Orange, s => s.TransferKgPerS * 1000),
             Trace("Escape saliente", Green, s => s.ExhaustOutKgPerS * 1000)]);
-        PvPlot.SetLines([new("Cilindro", p.Trace.Select(s => new Point(s.CylinderVolumeM3 * 1e6, s.CylinderPressurePa / 1e5)).ToArray(), Blue)]);
+        PvPlot.Caption = LogPv.IsChecked == true ? "log₁₀(p/bar)" : "Presión absoluta [bar]";
+        PvPlot.SetLines([new("Cilindro", p.Trace.Select(s => new Point(s.CylinderVolumeM3 * 1e6, PvPressure(s.CylinderPressurePa))).ToArray(), Blue)]);
         var r = p.ResidualCompositionKg;
         TraceInfo.Text = $"Residuales al cierre [mg] · i-C₈H₁₈ {F(r.FuelKg * 1e6)} · O₂ {F(r.OxygenKg * 1e6)} · N₂ {F(r.NitrogenKg * 1e6)} · CO₂ {F(r.CarbonDioxideKg * 1e6)} · H₂O {F(r.WaterKg * 1e6)} · CO {F(r.CarbonMonoxideKg * 1e6)} · H₂ {F(r.HydrogenKg * 1e6)}";
     }

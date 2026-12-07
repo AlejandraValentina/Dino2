@@ -38,6 +38,21 @@ internal static class Phase2Smoke
             Console.WriteLine($"PASS {typeof(T).Name} · tres variantes, resultado exacto {power:G8} W");
         }
 
+        var unitPrefs = DisplayPreferences.Current;
+        var originalUnits = unitPrefs.Magnitudes;
+        try
+        {
+            unitPrefs.SetMagnitudes("kPa","°C","lbf·ft",persist:false);
+            var pressure = unitPrefs.PlotUnits("Presión [bar abs]",true);
+            var temperature = unitPrefs.PlotUnits("Temperatura [K]",true);
+            var torque = unitPrefs.PlotUnits("Par [N·m]",true);
+            if (pressure != ("Presión [kPa abs]",100d,0d) || temperature.Offset != -273.15 ||
+                Math.Abs(torque.Scale * 1.3558179483314 - 1) > 1e-12)
+                throw new InvalidOperationException("Magnitudes de gráfico incorrectas.");
+        }
+        finally { unitPrefs.SetMagnitudes(originalUnits.Pressure,originalUnits.Temperature,originalUnits.Torque,persist:false); }
+        Console.WriteLine("PASS visualización de presión, temperatura y par");
+
         var shell = new ShellWindow(() => true);
         shell.Show();
         try
@@ -73,4 +88,15 @@ internal static class Phase2Smoke
         if (cal.Length != 1 || reserved.Length != 1) throw new InvalidOperationException("Particiones mezcladas.");
         Console.WriteLine("PASS importación CSV, contrato físico y sesiones independientes");
     }
+    internal static async Task VerifyOriginalStudy(string directory, string studyPath)
+    {
+        var original = TwoStrokeFiles.LoadStudy(studyPath);
+        var study = TwoStrokeStudy.Create(original.Definition);
+        var result = await Task.Run(() => study.Verify(original,3,
+            progress: new Progress<string>(Console.WriteLine)));
+        File.WriteAllText(Path.Combine(directory,"t09-original.json"),
+            System.Text.Json.JsonSerializer.Serialize(result,new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"T9 original · {result.Verdict} · banda {result.ObservedBand?.ToString("R") ?? "sin banda"}");
+    }
+
 }

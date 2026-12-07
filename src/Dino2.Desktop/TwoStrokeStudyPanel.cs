@@ -39,6 +39,9 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         this.host = host;
         Margin = new Thickness(6);
         DesktopLayout.FormatGrid(diagnostics);
+        ResultPresentation.SetColumns(rows,("Id","Candidato",null),("Valores","Valores",null),("Estado","Estado",null),
+            ("Objetivo","Objetivo","G6"),("Margen_bajo_Nm","Margen en baja [N·m]","G6"),("Resolución","Evidencia numérica",null),
+            ("Diagnóstico","Diagnóstico",null));
 
         var pick = new WrapPanel();
         baseSource.Items.Add("Motor actual");
@@ -325,7 +328,13 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
             var check = run.Checks?.LastOrDefault(v => v.CandidateId == row.Id);
             var values = plan.Variants[row.Id].Values;
             return (Candidate: new Candidate(row.Id, row.Id == 0 ? "Base del estudio" : string.Join(" / ", values.Select(x => TwoStrokeWindow.F(x))),
-                compatible ? row.Status.ToString() : "Histórico / obsoleto",
+                compatible ? row.Status switch
+                {
+                    StudyStatus.Completed => "Completado",
+                    StudyStatus.Inadmissible => "Inadmisible",
+                    StudyStatus.NonConverged => "Sin convergencia",
+                    _ => "Fallo numérico"
+                } : "Histórico / obsoleto",
                 compatible ? score.Score : null, compatible ? score.LowMarginNm : null,
                 check is null ? "Pendiente de refinamiento" : TwoStrokeWindow.StudyLabel(check.Verdict) +
                     (check.NumericalRevision == TwoStrokeStudy.VerificationRevision(plan.Definition.Base) && !HistoricalRun(run) ? "" : " · evidencia histórica"),
@@ -334,6 +343,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         }).OrderByDescending(x => x.Eligible)
             .ThenByDescending(x => x.Candidate.Objetivo is double value ? plan.Definition.Objective.Preference(value) : double.NegativeInfinity)
             .Select(x => x.Candidate).ToArray();
+        rows.Columns[3].Header = $"Objetivo · {plan.Definition.Objective.Unit}";
         rows.ItemsSource = table;
         RenderHeatMap(table);
         rows.SelectedItem = table.FirstOrDefault(row => row.Id == previous) ?? table.FirstOrDefault();
@@ -411,6 +421,11 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         if (!ConfirmDiscard()) return;
         string? path = host.Choose(false, "Estudio Dino2 2T (*.json)|*.json", "estudio-2t.dino2.json");
         if (path is null) return;
+        LoadStudy(path);
+    }
+
+    internal void LoadStudy(string path)
+    {
         var loaded = TwoStrokeFiles.LoadStudy(path);
         plan = TwoStrokeStudy.Create(loaded.Definition);
         run = loaded;

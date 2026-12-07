@@ -34,12 +34,25 @@ public partial class ShellWindow : MetroWindow
             Document = create();
             Document.Detach(shell);
             LinkCycle(Document);
+            Document.RequestEditorView += () => shell.ShowEditor_Click(shell,new RoutedEventArgs());
+            if (Document is TwoStrokeWindow or MultiTwoStrokeWindow or MulticylinderWindow)
+                foreach (var plot in Descendants(Document.HostedRoot!).OfType<ScientificPlot>())
+                    plot.UseSharedUnitPreferences = true;
             TitleDescriptor.AddValueChanged(Document, (_, _) =>
             {
                 PropertyChanged?.Invoke(this, new(nameof(IsDirty)));
                 if (shell.Active == Document) shell.Title = Document.Title;
             });
             return Document;
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        foreach (var item in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+        {
+            yield return item;
+            foreach (var child in Descendants(item)) yield return child;
         }
     }
 

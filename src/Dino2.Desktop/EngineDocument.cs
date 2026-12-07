@@ -112,6 +112,8 @@ public class EngineDocument : MetroWindow
     internal virtual bool CanCloseDocument() => true;
 
     internal virtual IEnumerable<WorkspaceProperty> WorkspaceProperties() => [];
+    internal event Action? RequestEditorView;
+    internal void ShowEditorView() => RequestEditorView?.Invoke();
 
     internal static void SelectTab(System.Windows.Controls.TabControl tabs, string header)
     {

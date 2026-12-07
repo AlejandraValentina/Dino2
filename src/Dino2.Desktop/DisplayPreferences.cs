@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using Dino2.Storage;
 
 namespace Dino2.Desktop;
 
@@ -13,6 +14,8 @@ internal sealed class DisplayPreferences
     internal static DisplayPreferences Current { get; } = new();
     private static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Dino2", "display-power.txt");
+    private static string MagnitudesPath => Path.Combine(Path.GetDirectoryName(SettingsPath)!, "display-magnitudes.json");
+    internal EngineeringDisplay Magnitudes { get; private set; } = new();
     internal bool UseHp { get; private set; }
     internal string Unit => UseHp ? "HP" : "kW";
     public event EventHandler<EventArgs>? Changed;
@@ -22,6 +25,37 @@ internal sealed class DisplayPreferences
         try { UseHp = File.Exists(SettingsPath) && File.ReadAllText(SettingsPath).Trim() == "HP"; }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+        try
+        {
+            if (File.Exists(MagnitudesPath)) Magnitudes = RecoveryStore.Read<EngineeringDisplay>(MagnitudesPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        { System.Diagnostics.Trace.WriteLine(e.Message); }
+    }
+
+    internal void SetMagnitudes(string pressure, string temperature, string torque, bool persist = true)
+    {
+        var next = Magnitudes with { Pressure = pressure, Temperature = temperature, Torque = torque };
+        if (persist) RecoveryStore.Write(MagnitudesPath,next);
+        if (Magnitudes == next) return;
+        Magnitudes = next;
+        Changed?.Invoke(this,EventArgs.Empty);
+    }
+
+    internal (string Caption, double Scale, double Offset) PlotUnits(string caption, bool shared)
+    {
+        if (SourceUnit(caption) is { } power) return (DisplayHeader(caption), Factor(power), 0);
+        if (shared)
+        {
+            if (caption.Contains("[bar",StringComparison.Ordinal) && Magnitudes.Pressure is "kPa" or "psi")
+                return (caption.Replace("[bar","[" + Magnitudes.Pressure),
+                    Magnitudes.Pressure == "kPa" ? 100 : 100000 / 6894.757293168, 0);
+            if (caption.EndsWith("[K]",StringComparison.Ordinal) && Magnitudes.Temperature == "°C")
+                return (caption.Replace("[K]","[°C]"),1,-273.15);
+            if (caption.EndsWith("[N·m]",StringComparison.Ordinal) && Magnitudes.Torque == "lbf·ft")
+                return (caption.Replace("[N·m]","[lbf·ft]"),1/1.3558179483314,0);
+        }
+        return (caption,1,0);
     }
 
     internal void SetPowerUnit(bool hp, bool persist = true)

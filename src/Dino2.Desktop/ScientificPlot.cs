@@ -34,9 +34,10 @@ public class ScientificPlot : FrameworkElement
     private Rect pathArea, pathView;
     private string sourceCaption = "";
     private IReadOnlyList<PlotLine> sourceLines = [];
+    internal bool UseSharedUnitPreferences { get; set; }
     public string Caption
     {
-        get => DisplayPreferences.Current.DisplayHeader(sourceCaption);
+        get => DisplayPreferences.Current.PlotUnits(sourceCaption, UseSharedUnitPreferences).Caption;
         set { sourceCaption = value; RefreshUnits(); }
     }
     public string XLabel { get; set; } = "RPM";
@@ -81,10 +82,9 @@ public class ScientificPlot : FrameworkElement
 
     private void RefreshUnits()
     {
-        var unit = DisplayPreferences.SourceUnit(sourceCaption);
-        var factor = unit is null ? 1 : DisplayPreferences.Current.Factor(unit);
-        ApplyLines(factor == 1 ? sourceLines : sourceLines.Select(line =>
-            line with { Points = line.Points.Select(p => new Point(p.X, p.Y * factor)).ToArray() }).ToArray());
+        var (_, scale, offset) = DisplayPreferences.Current.PlotUnits(sourceCaption, UseSharedUnitPreferences);
+        ApplyLines(scale == 1 && offset == 0 ? sourceLines : sourceLines.Select(line =>
+            line with { Points = line.Points.Select(p => new Point(p.X, p.Y * scale + offset)).ToArray() }).ToArray());
     }
 
     public void SetLines(IReadOnlyList<PlotLine> values)
@@ -335,8 +335,12 @@ public class ScientificPlot : FrameworkElement
             double pixel = Map(new Point(xReference, 0)).X;
             dc.DrawLine(MakePen(Brushes.SteelBlue, 1.4, true), new(pixel, area.Top), new(pixel, area.Bottom));
         }
-        if (referencePoint is Point mark && view.Contains(mark))
-            dc.DrawEllipse(Brushes.White, MakePen(Brushes.SteelBlue, 2), Map(mark), 4, 4);
+        if (referencePoint is Point rawMark)
+        {
+            var (_, scale, offset) = DisplayPreferences.Current.PlotUnits(sourceCaption,UseSharedUnitPreferences);
+            var mark = new Point(rawMark.X,rawMark.Y * scale + offset);
+            if (view.Contains(mark)) dc.DrawEllipse(Brushes.White, MakePen(Brushes.SteelBlue, 2), Map(mark), 4, 4);
+        }
         dc.Pop();
         if (cursor is Point at && readout.Length > 0) DrawReadout(dc, at, area);
         DrawLegend(dc, area.Bottom + 32);

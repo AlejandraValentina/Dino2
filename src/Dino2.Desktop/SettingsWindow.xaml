@@ -3,7 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
  Style="{StaticResource Dino2.Window}" Title="Configuración · Dino2"
- Width="520" Height="335" MinWidth="440" MinHeight="310"
+ Width="520" Height="480" MinWidth="440" MinHeight="310"
  ResizeMode="NoResize" ShowMinButton="False" ShowMaxRestoreButton="False" WindowStartupLocation="CenterOwner">
   <Grid Margin="24">
     <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -14,8 +14,13 @@
         <ComboBoxItem Content="Kilovatios (kW)"/>
         <ComboBoxItem Content="Horsepower (HP mecánico)"/>
       </ComboBox>
-      <TextBlock Text="1 HP = 745,6999 W" Margin="0,9,0,0" Foreground="#667788"/>
-      <TextBlock Margin="0,14,0,0" TextWrapping="Wrap" Text="La preferencia cambia las curvas y tablas de potencia. Los cálculos, proyectos, campañas de calibración y exportaciones científicas conservan sus unidades originales."/>
+      <Label Content="Presión en gráficos" Target="{Binding ElementName=PressureUnitBox}"/>
+      <ComboBox x:Name="PressureUnitBox" AutomationProperties.Name="Presión en gráficos"/>
+      <Label Content="Temperatura en gráficos" Target="{Binding ElementName=TemperatureUnitBox}"/>
+      <ComboBox x:Name="TemperatureUnitBox" AutomationProperties.Name="Temperatura en gráficos"/>
+      <Label Content="Par en gráficos" Target="{Binding ElementName=TorqueUnitBox}"/>
+      <ComboBox x:Name="TorqueUnitBox" AutomationProperties.Name="Par en gráficos"/>
+      <TextBlock Margin="0,14,0,0" TextWrapping="Wrap" Text="Las opciones cambian la visualización de los gráficos compatibles. El proyecto 4T integrado conserva su propia selección de unidades."/>
     </StackPanel>
     <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
       <Button Content="Cancelar" IsCancel="True" MinWidth="96" Margin="0,0,8,0"/>

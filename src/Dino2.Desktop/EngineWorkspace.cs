@@ -405,6 +405,23 @@ internal static class EngineWorkspace
             content.Children.Add(list);
             var save = new Button { Content = "Guardar copia…", IsDefault = true };
             content.Children.Add(save);
+            if (editor is TwoStrokeWindow two)
+            {
+                var open = new Button { Content = "Abrir en el editor 2T" };
+                content.Children.Add(open);
+                open.Click += (_,_) => Guard(() =>
+                {
+                    if (list.SelectedItem is not EngineeringAttachment attachment || !two.CanCloseDocument()) return;
+                    string temp = Path.Combine(Path.GetTempPath(),"dino2-field-" + Guid.NewGuid().ToString("N") + ".json");
+                    try
+                    {
+                        File.WriteAllBytes(temp,attachment.Content);
+                        two.OpenWorkspaceAsset(attachment.Kind,temp);
+                        dialog.DialogResult = true;
+                    }
+                    finally { if (File.Exists(temp)) File.Delete(temp); }
+                });
+            }
             content.Children.Add(new Button { Content = "Cancelar", IsCancel = true });
             var dialog = new Window { Owner = editor.DialogOwner, Title = "Archivos de la variante", Content = content,
                 SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
