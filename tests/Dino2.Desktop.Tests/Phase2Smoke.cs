@@ -59,15 +59,24 @@ internal static class Phase2Smoke
         {
             for (int i=0; i<4; i++)
             {
-                shell.Select(i);
+                var editor = shell.Select(i);
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                ((Button)shell.FindName("ShowTopologyButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var integrated = (ContentControl)shell.FindName("IntegratedWorkspace");
+                if (integrated.Content is not WorkspaceTopologyView schematic || editor.DescribeTopology() is not { } topology ||
+                    topology.Flow.Count != (i is 1 or 3 ? 5 : 3))
+                    throw new InvalidOperationException("Esquema incompatible con la familia activa.");
+                var first = ((StackPanel)schematic.Content).Children.OfType<WrapPanel>().First().Children.OfType<Button>().First();
+                first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (integrated.Visibility == Visibility.Visible)
+                    throw new InvalidOperationException("El esquema no abre el editor del componente.");
                 ((Button)shell.FindName("ShowProjectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if (i != 0 && ((ContentControl)shell.FindName("IntegratedWorkspace")).Visibility != Visibility.Visible)
                     throw new InvalidOperationException("Proyecto inaccesible en el shell.");
                 if (((TreeView)shell.FindName("ProjectTree")).Items.Count != 1)
                     throw new InvalidOperationException("No hay árbol del motor.");
             }
-            Console.WriteLine("PASS navegación de proyecto en cuatro motores");
+            Console.WriteLine("PASS topología y navegación de proyecto en cuatro motores");
         }
         finally { shell.Close(); }
 
@@ -88,6 +97,49 @@ internal static class Phase2Smoke
         if (cal.Length != 1 || reserved.Length != 1) throw new InvalidOperationException("Particiones mezcladas.");
         Console.WriteLine("PASS importación CSV, contrato físico y sesiones independientes");
     }
+    internal static async Task VerifyHeatMap(string directory, string studyPath)
+    {
+        var window = new TwoStrokeWindow();
+        window.Show();
+        try
+        {
+            var panel = (TwoStrokeStudyPanel)((ContentControl)window.FindName("StudyHost")).Content;
+            panel.LoadStudy(studyPath);
+            var analysis = (TabControl)window.FindName("Analysis");
+            analysis.SelectedItem = window.FindName("TwoStrokeStudyTab");
+            var display = panel.Children.OfType<TabControl>().Single();
+            var heat = display.Items.OfType<TabItem>().Single(t => Equals(t.Header,"Mapa 2D"));
+            display.SelectedItem = heat;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var grid = (Grid)((ScrollViewer)heat.Content).Content;
+            var candidates = grid.Children.OfType<Button>().ToArray();
+            if (candidates.Length != 15 || candidates.Count(b => Equals(b.Content,"Inadmisible")) != 6)
+                throw new InvalidOperationException("El mapa no conservó la clasificación de las 15 combinaciones.");
+            candidates.First(b => b.IsEnabled).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!Equals(((TabItem)display.SelectedItem).Header,"Curva seleccionada"))
+                throw new InvalidOperationException("La celda no llevó a la curva del candidato.");
+            display.SelectedItem = heat;
+            window.UpdateLayout();
+            var content = (FrameworkElement)window.Content;
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)content.ActualWidth,(int)content.ActualHeight,
+                96,96,System.Windows.Media.PixelFormats.Pbgra32);
+            var visual = new System.Windows.Media.DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                var bounds = new Rect(content.RenderSize);
+                dc.DrawRectangle(window.Background,null,bounds);
+                dc.DrawRectangle(new System.Windows.Media.VisualBrush(content),null,bounds);
+            }
+            bitmap.Render(visual);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+            using var file = File.Create(Path.Combine(directory,"mapa-2t.png"));
+            png.Save(file);
+            Console.WriteLine("PASS mapa 2D · 15 combinaciones, seis inadmisibles y navegación a la curva");
+        }
+        finally { window.Close(); }
+    }
+
     internal static async Task VerifyOriginalStudy(string directory, string studyPath)
     {
         var original = TwoStrokeFiles.LoadStudy(studyPath);
