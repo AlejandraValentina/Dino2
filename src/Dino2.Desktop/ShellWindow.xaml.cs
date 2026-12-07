@@ -186,7 +186,8 @@ public partial class ShellWindow : MetroWindow
         var document = entry.Open(this);
         Workspace.Content = document.HostedRoot;
         ShowEditor_Click(this, new RoutedEventArgs());
-        ShowProjectButton.IsEnabled = document is FourStrokeWindow or TwoStrokeWindow or MulticylinderWindow or MultiTwoStrokeWindow;
+        ShowTopologyButton.IsEnabled = ShowProjectButton.IsEnabled =
+            document is FourStrokeWindow or TwoStrokeWindow or MulticylinderWindow or MultiTwoStrokeWindow;
         RebuildProjectTree();
         Title = document.Title;
         // Los atajos del documento se reenvían a su raíz para que funcionen aunque el foco esté en el panel lateral.
@@ -211,6 +212,32 @@ public partial class ShellWindow : MetroWindow
     {
         IntegratedWorkspace.Visibility = Visibility.Collapsed;
         Workspace.Visibility = Visibility.Visible;
+    }
+
+    private void ShowTopology_Click(object sender,RoutedEventArgs e)
+    {
+        if (Active is not { } doc) return;
+        try
+        {
+            if (doc.DescribeTopology() is not { } topology) return;
+            IntegratedWorkspace.Content = new WorkspaceTopologyView(topology, group =>
+            {
+                ShowEditor_Click(this,new RoutedEventArgs());
+                foreach (string key in new[] { "ParameterTabs","ParametersGroup","EditorGroups","Editor" })
+                    if (doc.FindName(key) is System.Windows.Controls.Primitives.Selector selector)
+                    {
+                        var item = selector.Items.Cast<object>().FirstOrDefault(x => Equals(x is TabItem tab ? tab.Header : x,group));
+                        if (item is not null) selector.SelectedItem = item;
+                        break;
+                    }
+            });
+        }
+        catch (ArgumentException error)
+        {
+            IntegratedWorkspace.Content = new TextBlock { Text = error.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14) };
+        }
+        Workspace.Visibility = Visibility.Collapsed;
+        IntegratedWorkspace.Visibility = Visibility.Visible;
     }
 
     private void ShowProject_Click(object sender, RoutedEventArgs e)

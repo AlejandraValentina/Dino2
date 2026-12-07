@@ -375,6 +375,8 @@ public partial class FourStrokeWindow : EngineDocument
         }
     }
 
+    internal override WorkspaceTopology DescribeTopology() => WorkspaceTopology.Four(ReadConfiguration());
+
     internal override IEnumerable<WorkspaceProperty> WorkspaceProperties() =>
         EngineParameter.All.Select(p => new WorkspaceProperty(p.Group, ParameterControl.Label(p.Label), () =>
         {

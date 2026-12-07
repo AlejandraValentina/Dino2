@@ -65,6 +65,8 @@ public partial class TwoStrokeWindow : EngineDocument
         Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
     }
 
+    internal override WorkspaceTopology DescribeTopology() => WorkspaceTopology.Two(CurrentConfiguration());
+
     internal override IEnumerable<WorkspaceProperty> WorkspaceProperties() =>
         inputs.Select(item =>
         {

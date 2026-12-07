@@ -68,6 +68,12 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         Closing += (_, e) => { e.Cancel = !CanCloseDocument(); if (!e.Cancel) ClearRecovery(); };
     }
 
+    internal override WorkspaceTopology DescribeTopology()
+    {
+        var c = ReadEditor();
+        return WorkspaceTopology.Two(c.Cylinder,c);
+    }
+
     internal override IEnumerable<WorkspaceProperty> WorkspaceProperties() =>
         editor.Select(item => new WorkspaceProperty(item.Key.Group, ParameterControl.Label(item.Key.Label), () =>
         {

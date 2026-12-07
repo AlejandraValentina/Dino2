@@ -111,6 +111,8 @@ public class EngineDocument : MetroWindow
     /// </summary>
     internal virtual bool CanCloseDocument() => true;
 
+    internal virtual WorkspaceTopology? DescribeTopology() => null;
+
     internal virtual IEnumerable<WorkspaceProperty> WorkspaceProperties() => [];
     internal event Action? RequestEditorView;
     internal void ShowEditorView() => RequestEditorView?.Invoke();

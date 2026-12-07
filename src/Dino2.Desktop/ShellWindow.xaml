@@ -94,6 +94,7 @@
       <DockPanel Grid.Column="2">
         <WrapPanel DockPanel.Dock="Top" Margin="6,4">
           <Button x:Name="ShowTreeButton" Content="Árbol del proyecto" Click="ShowTree_Click"/>
+          <Button x:Name="ShowTopologyButton" Content="Esquema técnico" Click="ShowTopology_Click"/>
           <Button x:Name="ShowProjectButton" Content="Proyecto y variantes" Click="ShowProject_Click"/>
           <Button x:Name="ShowEditorButton" Content="Configuración y análisis" Click="ShowEditor_Click"/>
         </WrapPanel>
