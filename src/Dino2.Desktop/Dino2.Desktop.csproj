@@ -11,6 +11,16 @@
     <InternalsVisibleTo Include="Dino2.Desktop.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="../../evidence/experimental-validation-13/tcc-iii/engine.json;../../evidence/experimental-validation-13/tcc-iii/chamberPressure.txt"
+             Link="evidence/experimental-validation-13/tcc-iii/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../evidence/real-engines/x30-measured.csv" Link="evidence/real-engines/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../evidence/real-engines/configurations/X30-*-trazado-fig9-sweep.json"
+             Link="evidence/real-engines/configurations/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MahApps.Metro" Version="2.4.11" />
     <PackageReference Include="MahApps.Metro.IconPacks.Material" Version="6.2.1" />
   </ItemGroup>

@@ -102,6 +102,8 @@ public partial class ShellWindow : MetroWindow
                 () => new MultiTwoStrokeWindow(confirmDiscard)),
             new("Otto ideal", "Ciclo de referencia", SidebarIcons.Otto, () => new MainWindow()),
             new("Calibración", "Campañas y diagnóstico", SidebarIcons.Calibration, () => new CalibrationWindow()),
+            new("Validación experimental", "Comparaciones con banco", SidebarIcons.Calibration,
+                () => new ExperimentalValidationWindow()),
         ];
         EngineNav.Tag = true;
         EngineNav.ItemsSource = Entries;

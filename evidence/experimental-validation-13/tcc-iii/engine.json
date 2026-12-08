@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "model": "four-stroke-0d-air-v1",
+  "project": {
+    "current": {
+      "geometry": {
+        "boreM": 0.092,
+        "strokeM": 0.086,
+        "rodLengthM": 0.231,
+        "compressionRatio": 10
+      },
+      "intake": {
+        "pressurePa": 95000,
+        "temperatureK": 318.15
+      },
+      "exhaust": {
+        "pressurePa": 101500,
+        "temperatureK": 318.15
+      },
+      "intakeValve": {
+        "diameterM": 0.03,
+        "maximumLiftM": 0.008889,
+        "count": 1,
+        "dischargeCoefficient": 0.7,
+        "opensDeg": -7.2,
+        "closesDeg": 240.8
+      },
+      "exhaustValve": {
+        "diameterM": 0.03,
+        "maximumLiftM": 0.00889,
+        "count": 1,
+        "dischargeCoefficient": 0.7,
+        "opensDeg": 484.8,
+        "closesDeg": 732.8
+      },
+      "combustion": {
+        "sparkAdvanceDeg": 20,
+        "ignitionDelayS": 0.0003,
+        "durationS": 0.002,
+        "airFuelRatio": 14.7,
+        "lowerHeatingValueJPerKg": 0,
+        "heatReleaseEfficiency": 0,
+        "wiebeExponent": 2
+      },
+      "thermal": {
+        "wallTemperatureK": 318.15,
+        "hohenbergMultiplier": 1
+      },
+      "friction": {
+        "constantPa": 0,
+        "peakPressureFactor": 0,
+        "speedPaPerMPerS": 0,
+        "speedSquaredPaPerM2PerS2": 0
+      },
+      "speeds": {
+        "start": 800,
+        "end": 800,
+        "step": 1
+      },
+      "solver": {
+        "maximumStepDeg": 0.5,
+        "relativeTolerance": 2e-07,
+        "periodicTolerance": 1e-06,
+        "maximumCycles": 60
+      }
+    },
+    "original": null
+  }
+}

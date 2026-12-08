@@ -9,6 +9,22 @@ using Dino2.Core.Thermochemistry;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.Calibration;
 
+if (args is ["--experimental", var caseId, var repository, var comparisonOutput])
+{
+    using var cancellation = new CancellationTokenSource();
+    ConsoleCancelEventHandler handler = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
+    Console.CancelKeyPress += handler;
+    try
+    {
+        var comparison = ExperimentalValidation.Run(repository, caseId, cancellation.Token);
+        File.WriteAllText(comparisonOutput, JsonSerializer.Serialize(comparison, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"{comparison.Case.Name}; {comparison.Case.Role}; {ResultProvenance.Describe(comparison.Solver)}");
+        return 0;
+    }
+    catch (OperationCanceledException) { return 130; }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+    finally { Console.CancelKeyPress -= handler; }
+}
 if ((args.Length == 3 && args[0] == "--calibrate-physical") ||
     (args.Length == 4 && args[0] == "--continue-physical"))
 {
@@ -178,7 +194,7 @@ if (args.Length == 4 && args[0] == "--calibrate-csv")
 
 if (args.Length is < 2 or > 5 || (args.Length == 5 && args[0] != "--2t"))
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json [arranques evaluacionesPorPunto] | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --2t proyecto.json curva.csv traza.csv presion.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --experimental tcc-iii|x30 raíz salida.json | --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json [arranques evaluacionesPorPunto] | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --2t proyecto.json curva.csv traza.csv presion.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
     return 2;
 }
 try

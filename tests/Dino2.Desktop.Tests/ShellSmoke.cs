@@ -31,7 +31,7 @@ internal static class ShellSmoke
             await Idle();
             var four = (FourStrokeWindow)shell.Active!;
             var workspace = (ContentControl)shell.FindName("Workspace");
-            Check(shell.Entries.Count == 6 && workspace.Content == four.HostedRoot && !four.IsVisible,
+            Check(shell.Entries.Count == 7 && workspace.Content == four.HostedRoot && !four.IsVisible,
                 "inicia con el 4T alojado en la ventana única");
             var settingsButton = (Button)shell.FindName("SettingsButton");
             var settingsLabels = Logical(settingsButton).OfType<TextBlock>().Select(x => x.Text).ToArray();
@@ -78,8 +78,8 @@ internal static class ShellSmoke
             await CaptureLayout(shell, output, "04t");
 
             var expected = new[] { typeof(FourStrokeWindow), typeof(TwoStrokeWindow), typeof(MulticylinderWindow),
-                typeof(MultiTwoStrokeWindow), typeof(MainWindow), typeof(CalibrationWindow) };
-            string[] labels = ["04t", "02t", "multi-4t", "multi-2t", "otto", "calibracion"];
+                typeof(MultiTwoStrokeWindow), typeof(MainWindow), typeof(CalibrationWindow), typeof(ExperimentalValidationWindow) };
+            string[] labels = ["04t", "02t", "multi-4t", "multi-2t", "otto", "calibracion", "validacion-experimental"];
             for (int i = 1; i < expected.Length; i++)
             {
                 var document = shell.Select(i);
@@ -104,6 +104,13 @@ internal static class ShellSmoke
                     await Idle();
                     Check(shell.Select(5) == calibration && ((DataGrid)calibration.FindName("Parameters")).Items.Count == 1,
                         "volver a calibración conserva el ajuste");
+                }
+                if (document is ExperimentalValidationWindow validation)
+                {
+                    await validation.CompareAsync(AppContext.BaseDirectory);
+                    Check(validation.Comparison is { Series: [var pressure, ..] } &&
+                          pressure.Metrics.Common == 1440 && validation.Comparison.Diagnostics["simulated_heat_release_j"] == 0,
+                        "la biblioteca 4T compara 1440 medidas de arrastre empaquetadas con Desktop");
                 }
                 await CaptureLayout(shell, output, labels[i]);
             }
