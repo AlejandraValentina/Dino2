@@ -30,7 +30,7 @@ internal static class ParameterControl
             if (label.Contains("hereda")) choices.Add(new(-1, "Usar el acoplamiento del motor"));
             choices.Add(new(1, "Depósito a presión prescrita"));
             choices.Add(new(0, "Acoplamiento histórico de Riemann"));
-            if (label.Contains("2 ausente")) choices.Add(new(2, "Entrada o salida sin acoplamiento"));
+            choices.Add(new(2, "Contorno sin especificar (histórico)"));
             return Select(choices, name, input);
         }
         if (label.StartsWith("Política de mapas Cd", StringComparison.Ordinal))

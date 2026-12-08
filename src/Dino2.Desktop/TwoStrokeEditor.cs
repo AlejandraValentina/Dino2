@@ -182,7 +182,7 @@ public partial class TwoStrokeWindow
             (c,v) => c with { Numerics = c.Numerics with { IntakeMouth = Mouth(v) } });
         Add(numerics, "Boca de escape · −1 hereda · 1 presión · 0 legacy", c => (int?)c.Numerics.ExhaustMouth ?? -1,
             (c,v) => c with { Numerics = c.Numerics with { ExhaustMouth = Mouth(v) } });
-        static ExteriorBoundary? Mouth(double value) => Integer(value) == -1 ? null : (ExteriorBoundary)Integer(value);
+        static ExteriorBoundary? Mouth(double value) => value == -1 ? null : (ExteriorBoundary)Integer(value);
         Add(numerics, "Área contraída / área de boca de admisión · 0 desactiva", c => c.Numerics.IntakeEntranceAreaRatio ?? 0,
             (c,v) => c with { Numerics = c.Numerics with { IntakeEntranceAreaRatio = v == 0 ? null : v } });
         Add(numerics, "Área contraída / área de boca de escape · 0 desactiva", c => c.Numerics.ExhaustEntranceAreaRatio ?? 0,

@@ -72,7 +72,6 @@
               <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Restore" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Cd constante"/></StackPanel></Button>
             <Button x:Name="ViewDischargeMapsButton" Click="ViewMaps_Click" ToolTip="Ver puntos de los mapas Cd" Padding="5,4" AutomationProperties.Name="Ver puntos Cd">
               <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartScatterPlot" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Ver puntos Cd"/></StackPanel></Button>
-            <Button Content="Opciones físicas…" Click="ScientificOptions_Click"/>
           </StackPanel>
         </WrapPanel>
       </StackPanel>
@@ -107,7 +106,7 @@
             <StackPanel Margin="10">
               <TextBlock Text="Modelos físicos y combustión" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap"/>
               <TextBlock Text="El selector de la cabecera controla la termoquímica, la ley de combustión y la disponibilidad de los conductos." TextWrapping="Wrap" Foreground="{StaticResource Dino2.Brushes.TextMuted}" Margin="0,0,0,12"/>
-
+              <Button Content="Opciones físicas…" Click="ScientificOptions_Click" HorizontalAlignment="Left"/>
             </StackPanel>
           </ScrollViewer>
         </TabItem>
