@@ -1,0 +1,21 @@
+{
+  "measured_source": "experimental-validation-13\\x30-comparacion.csv",
+  "transfer_1d": {
+    "n": 19,
+    "rmse_kw": 4.579844533083629,
+    "bias_kw": -3.781545769296923,
+    "measured_peak_rpm": 11500,
+    "simulated_peak_rpm": 12500,
+    "simulated_peak_kw": 20.724205925536417,
+    "all_periodic": true
+  },
+  "transfer_1d_scavenging_jet00": {
+    "n": 19,
+    "rmse_kw": 3.906315559902122,
+    "bias_kw": -1.3039452727079612,
+    "measured_peak_rpm": 11500,
+    "simulated_peak_rpm": 13500,
+    "simulated_peak_kw": 27.227883680098948,
+    "all_periodic": true
+  }
+}
