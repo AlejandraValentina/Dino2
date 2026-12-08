@@ -28,7 +28,7 @@ try {
     $evidence = Join-Path $Destination 'evidence'
     New-Item -ItemType Directory -Force $evidence | Out-Null
     foreach ($folder in @('real-engines', 'consolidacion', 'ux-phase2', 'ux-r4', 'experimental-validation-13')) {
-        Copy-Item -LiteralPath (Join-Path 'evidence' $folder) -Destination $evidence -Recurse
+        Copy-Item -LiteralPath (Join-Path 'evidence' $folder) -Destination $evidence -Recurse -Force
     }
     $root = (Resolve-Path -LiteralPath $Destination).Path
     $manifestPath = Join-Path $root 'SHA256SUMS.txt'
