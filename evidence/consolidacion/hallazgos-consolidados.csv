@@ -1,0 +1,37 @@
+id,estado,verificación y alcance pendiente
+U01,Parcial,Contornos y modos de pared con selector. Los editores secundarios y JSON avanzado conservan campos técnicos.
+U02,Comprobado en 4T,Selector de modelo y combustión en cabecera. Las opciones adicionales están en Avanzada.
+U03,Parcial,Acciones separadas para fijar quitar y restaurar A. El archivo de variantes es reversible.
+U04,Parcial,Numérica compartida y excepciones con recálculo en T13. Los editores históricos conservan sus comandos.
+U05,Mitigado,T04 repitió 24 simulaciones y cambios de documento. Se comprobó recuperación nativa tras cierre forzado.
+U06,Parcial,Códigos habituales convertidos en selectores o casillas. La edición JSON avanzada conserva el contrato físico.
+U07,Parcial,Banda 4T comprobada en T09. Persisten casos de falta de periodicidad y ausencia de banda.
+U08,Comprobado en 4T,El caso nuevo y el de inicio comparten modelo MUSCL 1D.
+U09,Parcial,Asistente 4T comprobado. Las demás familias parten del editor o un proyecto previo.
+U10,Parcial,Validación visible de campos al editar en los casos ejercitados. Falta cobertura exhaustiva de parámetros secundarios.
+U11,Parcial,Se comprobó la entrada decimal localizada. Persisten convenciones de intercambio usadas en CSV y diagnósticos.
+U12,Mitigado,El editor geométrico 4T permanece visible en la configuración compacta comprobada.
+U13,Parcial,Árbol y esquema común en cuatro familias. Los editores centrales siguen siendo específicos.
+U14,Comprobado en 4T,El contenedor recuperó curvas verificadas sin nueva simulación.
+U15,Comprobado,Cerrar ofrece Guardar No guardar y Cancelar. Se comprobó Cancelar en la aplicación nativa.
+U16,Parcial,Contenedores de cuatro familias con variantes resultados y adjuntos. Otto y calibración mantienen sus documentos específicos.
+U17,Parcial,Estados y diferencias por régimen. Vistas de diagnóstico detallado siguen siendo específicas.
+U18,Parcial,Contraste resuelto a 3000 RPM y posibilidad de reintento. Falta integración completa con la cola general.
+U19,Parcial,Diferencias de variantes y banda comprobadas en 4T. Las redes conservan sus vistas propias.
+U20,Mitigado,La potencia negativa del caso T03 se conserva con el control de plausibilidad de la interfaz.
+U21,Parcial,El caso 2T de investigación permite 11500 RPM en el estudio. Los límites dependen del operador.
+U22,Comprobado en 2T,La previsualización detectó seis combinaciones inadmisibles. Cobertura transversal pendiente.
+U23,Parcial,Importación de CSV y asistente de campaña de fricción constante 4T. Otras campañas mantienen contratos específicos.
+U24,Parcial,Gráficos de presión temperatura y par comprobados. Cobertura de entradas y longitud pendiente.
+U25,Parcial,Controles principales en castellano. Siguen visibles identificadores de operador y términos técnicos.
+U26,Parcial,Acciones comunes en el shell. Las acciones históricas y de calibración conservan su flujo.
+U27,Comprobado en editores de motor,El título conserva módulo y marca de edición.
+U28,Parcial,Controles comprobados mediante UI Automation. Revisión completa por teclado y lector pendiente.
+U29,Comprobado en editores de motor,Guardar actualiza el destino y Guardar como permite seleccionarlo.
+U30,Parcial,Vínculo de presión angular y régimen comprobado en T10. Redes con cobertura de cursores desigual.
+U31,Parcial,Exportación HTML de T12 y formatos disponibles en cuatro familias. Contenido gráfico más completo en 4T.
+U32,Parcial,El estudio conserva espaciamiento al variar longitud del transfer. El editor general mantiene el aviso comparativo.
+U33,Parcial,Mapa de calor 2T comprobado con 15 combinaciones y seis inadmisibles. Falta extensión transversal.
+U34,Comprobado en 2T,T06 ejecutó el estudio de longitud por rama. La configuración debe tener esa rama activa.
+U35,Parcial,Cola de variantes y cancelación comprobadas. Tiempo restante y cola de otras operaciones pendientes.
+U36,Parcial,Navegación y enlace al ciclo comprobados. Los gestos avanzados conservan su ayuda contextual.

@@ -1,0 +1,5 @@
+case,output,rows,different_common_fields,current_only_fields,reference_only_fields,same_provenance_contract,current_build,reference_build,power_w,max_delta_power_w,torque_nm,max_delta_torque_nm,energy_j,max_delta_energy_j,wall_heat_j,max_delta_wall_heat_j,trapping,max_delta_trapping,periodic_error,max_delta_periodic_error
+t01-450cc-4t,curve,7,,,,True,1.0.0+edf44379c144e84b56d0d8173700485d93811baa,1.0.0+8eeba80a4e5c9b826e4204199579bc18bd14a324,17542.425875274148,0.0,41.87945687809574,0.0,5.229594535194337e-12,0.0,,,,,7.187742110810827e-08,0.0
+t01-450cc-4t,trace,1443,,,,True,1.0.0+edf44379c144e84b56d0d8173700485d93811baa,1.0.0+8eeba80a4e5c9b826e4204199579bc18bd14a324,,,,,,,,,,,,
+t04-450cc-distribucion,curve,7,,,,True,1.0.0+edf44379c144e84b56d0d8173700485d93811baa,1.0.0+8eeba80a4e5c9b826e4204199579bc18bd14a324,15579.015921168231,0.0,37.19216088541892,0.0,2.0463630789890885e-12,0.0,,,,,7.484916754806119e-09,0.0
+t04-450cc-distribucion,trace,1443,,,,True,1.0.0+edf44379c144e84b56d0d8173700485d93811baa,1.0.0+8eeba80a4e5c9b826e4204199579bc18bd14a324,,,,,,,,,,,,

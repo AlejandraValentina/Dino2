@@ -97,6 +97,19 @@ internal static class Phase2Smoke
                     throw new InvalidOperationException("No hay árbol del motor.");
             }
             Console.WriteLine("PASS topología y navegación de proyecto en cuatro motores");
+
+            string configurations = Path.Combine("evidence", "real-engines", "configurations");
+            var rotary = TwoStrokeFiles.Load(Path.Combine(configurations, "RSA125-disco-radial.json"));
+            var twoEditor = (TwoStrokeWindow)shell.Select(1);
+            twoEditor.RestoreProject(rotary);
+            if (twoEditor.WorkspaceSnapshot().Current != rotary.Current)
+                throw new InvalidOperationException("El editor 2T alteró las opciones del disco o de la boca radial al abrir.");
+            var lj = MultiFiles.Load(Path.Combine(configurations, "LJ465Q-segmentos.json"));
+            var multiEditor = (MulticylinderWindow)shell.Select(2);
+            multiEditor.Restore(lj);
+            if (multiEditor.Snapshot().Current != lj.Current)
+                throw new InvalidOperationException("El editor 4T multicilíndrico alteró la admisión segmentada al abrir.");
+            Console.WriteLine("PASS Desktop conserva disco rotativo, boca radial y admisión segmentada al recuperar proyectos");
         }
         finally { shell.Close(); }
 

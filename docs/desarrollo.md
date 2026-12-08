@@ -14,7 +14,7 @@ La solución es **Dino2.slnx**. 4T y 2T comparten propiedades de especies, mecan
 
 ## Rama oficial
 
-La rama oficial de desarrollo es **`main`**. Su referencia consolidada de etapa 16 es `7b0ad24` (tag anotado `dino2-stage16-desktop-integrated-7b0ad24`). La integración se hizo por fast-forward desde `stage16/desktop-integration`; no se reescribió el historial. Las etapas 17 y 18 no se han iniciado. Consulta el [informe de consolidación](consolidacion-etapa16-main.md) antes de publicar cambios o actualizar referencias remotas.
+La rama oficial de desarrollo es **`main`**. La consolidación actual incorpora `feat/real-engine-validation` y `feat/ux-r4-professional`. `7b0ad24` y su etiqueta permanecen como referencia de etapa 16. [Consolidación actual](consolidacion-integral.md) · [Historial de etapa 16](consolidacion-etapa16-main.md)
 
 ## Versionado y campos
 
@@ -36,14 +36,14 @@ dotnet build Dino2.slnx -c Release
 **verify.ps1** ejecuta los proyectos de pruebas de consola y los recorridos WPF. Un **dotnet test** por sí solo no ejecuta esas comprobaciones. Para publicar y validar en Windows:
 
 ~~~powershell
-.\scripts\publish.ps1 -Destination artifacts/stage16-consolidated-win-x64 -Archive artifacts/Dino2-stage16-consolidated-win-x64.zip
-.\scripts\smoke-publish.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe
-.\scripts\smoke-studies.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe
-.\scripts\smoke-two-stroke.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe -VerifyResolution -VerifyDomain -AuditFiles
-.\scripts\audit-desktop.ps1 -Application artifacts/stage16-consolidated-win-x64/Dino2.Desktop.exe -Destination artifacts/stage16-consolidated/screens -Consolidated
+.\scripts\publish.ps1 -Destination artifacts/consolidated-win-x64 -Archive artifacts/Dino2-consolidated-win-x64.zip
+.\tools\UXAudit\Verify-Portable.ps1 -Archive artifacts/Dino2-consolidated-win-x64.zip
+Expand-Archive artifacts/Dino2-consolidated-win-x64.zip artifacts/consolidated-extracted
+.\scripts\smoke-publish.ps1 -Application artifacts/consolidated-extracted/Dino2.Desktop.exe
+.\scripts\smoke-studies.ps1 -Application artifacts/consolidated-extracted/Dino2.Desktop.exe
 ~~~
 
-El ZIP contiene un ejecutable x64 con runtime, ejemplos y documentación. La publicación descarga los paquetes oficiales del runtime si faltan en el entorno de construcción. Las capturas nativas usan UI Automation y PrintWindow sobre el ejecutable. Las pruebas WPF generan capturas y verifican el control de gráficos sin depender de una posición de pantalla.
+El ZIP contiene Desktop y CLI para Windows x64 con runtime, ejemplos y documentación. `SHA256SUMS.txt` permite comprobar los archivos internos. Calculá asimismo el SHA-256 del ZIP para identificar la distribución. Las capturas nativas usan UI Automation sobre el ejecutable. Las pruebas WPF verifican los gráficos y generan capturas de 96 y 144 DPI mediante renderizado fuera de pantalla.
 
 ## Reproducir resultados científicos
 
