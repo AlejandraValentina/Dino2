@@ -14,7 +14,7 @@ Carpeta completa: `E:\V4-2T-viabilidad\ensayo-13-investigacion-integral`.
 SHA-256 del ZIP (incluye Desktop, CLI, documentación, CSV/configuraciones y figuras):
 
 ```text
-B491161296FE4DBFC825BB9ACEF11A5641843A80220FD7512BF1CD1227CD4A99
+621070BDD37297D47134D45A8AD34F119329806F7A477FFD9B5E715E3AE4B9C1
 ```
 
 La carpeta de evidencia completa externa incluye el PDF de consulta de Luján y sus páginas renderizadas. El ZIP portable no redistribuye el PDF fuente; incluye registro bibliográfico, datos derivados de campaña y referencias.
