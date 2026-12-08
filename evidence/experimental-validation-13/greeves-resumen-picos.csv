@@ -1,0 +1,4 @@
+variante,n,rpm_pico_medido,potencia_pico_hp,bmep_pico_psi,bsfc_pico_lb_hp_h
+Mk I,13,7000,37.57,91.6,0.751
+Mk II,14,6750,41.34,104.5,0.704
+Mk III,14,6750,44.19,111.7,0.699
