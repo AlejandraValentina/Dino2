@@ -1,0 +1,15 @@
+fuente,clase,caso,tratamiento,valor o evidencia
+Presión angular,experimental,TCC-III,unidades y paso conservados,0.5° de muestreo
+Repetibilidad de otras tandas,experimental,TCC-III,escala externa y no intervalo de esta traza,Tabla A2 a 800 rpm: desviaciones intertanda pico hasta 3.4 kPa y fase hasta 0.2°; σ de pico intraensayo 16 kPa
+Caudal publicado,experimental,TCC-III,comparación contextual entre sesiones,3.50 g/s con σ intraensayo 0.02 g/s
+Área-tiempo y cámara,geométrica,TCC-III,dimensiones tabuladas; ley y volumen equivalentes,sin medición de contorno completa ni tolerancias de geometría
+Cd y frontera térmica,paramétrica,TCC-III,escenarios sin probabilidad,adiabático; temperatura de pared externa; Cd conjunto 0.60/0.80
+Resolución,numérica,TCC-III,diferencia entre pasos y tolerancias,mirar diagnostic refinement_max_delta_bar
+Depósitos y mezcla homogénea,formulación,TCC-III,discrepancia no atribuida,no incluye ondas ni intersticios; pared equivalente
+Potencia de figura,experimental,X30,±0.2 kW de lectura figura y ±0.4 kW conservador en resta,no incluye error de banco; par y trabajo son derivados correlacionados
+Geometría de la admisión y restricción,geométrica,X30,barridos históricos explícitos,medir perfiles y montaje real para propagar
+Sensibilidad factorial,paramétrica,X30,escenarios históricos sin distribución,correlaciones y soluciones alternativas compatibles con una medida escalar
+Resolución y periodicidad,numérica,X30,leer malla y paso del archivo histórico; excluir OutsideDomain,aplicar refinamientos solo dentro del dominio de las opciones físicas
+Barrido y combustión rica,formulación,X30,comparar balances e hipótesis; requiere observables extra,combustión rica fuera del dominio por residual en Junior de alto régimen
+Control autenticidad de combustible,experimental,TCC-III fired,planificar otra campaña,propano o metano según ensayo y coeficientes/condiciones propios
+Precisión de transductores,experimental,Greeves,estimación de autor en escala completa del instrumento,aprox. ±3% de escala completa; no es ±3% de la lectura ni distribución conjunta

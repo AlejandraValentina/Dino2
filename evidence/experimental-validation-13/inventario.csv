@@ -1,0 +1,32 @@
+id,caso,fuente,clase,evaluación
+BENCH-2T-001,Experimental-50cc,https://www.iea-amf.org/app/webroot/files/file/Annex%20Reports/AMF_Annex_33_rep4_app.pdf,C,"Presión encendido Annex 33, ap. 8. Dinámica y contorno incompletos."
+BENCH-2T-002,IAME-X30-Junior,https://www.mdpi.com/1996-1073/16/13/4947,C,"Fig. 10, respuesta a restricción. Falta presión, caudal y metrología."
+BENCH-2T-003,IAME-X30-Senior,https://www.mdpi.com/1996-1073/16/13/4947,C,"Fig. 10, potencia y par derivado. Parámetros del modelo ajeno no se transfieren como medidas."
+BENCH-2T-004,Maxter-XT125,https://doi.org/10.1051/e3sconf/202019706005,B,Banco Maxter: ajustes auxiliares de área efectiva; faltan planos y presiones para convertir al operador.
+BENCH-2T-005,Honda-RS125R,https://doi.org/10.4271/2004-01-3561,D,Resumen con banco y cambios de escape. Recuperar artículo y archivos antes de usar.
+BENCH-2T-006,IAME-Screamer-III,https://www.mdpi.com/1996-1073/16/13/4947,C,"Curvas normalizadas: efectos de escape y squish, sin escala absoluta."
+BENCH-2T-007,Aprilia-RSA125,https://www.scribd.com/document/794820770/Aprilia-RSA-125-Tech-Report-Updated,D,RSA125: geometría útil para reconstrucción; potencia citada a la salida de caja.
+BENCH-2T-008,Yamaha-TZ250B,https://doi.org/10.4271/962535,D,Resumen con presión de cilindro. Definición de la compresión pendiente.
+BENCH-2T-009,Experimental-125cc,https://doi.org/10.1016/j.applthermaleng.2014.04.045,C,"Escape recto 458 × 39,35 mm; presión en tres planos y delivery ratio."
+BENCH-2T-010,Greeves-380cc,https://pure.qub.ac.uk/en/studentTheses/unsteady-gas-flow-through-a-naturally-aspirated-two-stroke-intern/,B,"Cahoon, caps. 2 y 4. Tres versiones para futura reserva, ancho doble escape y admisión de pistón; operadores por cotejar."
+BENCH-2T-011,Caltech-Gas-Exchange,https://thesis.caltech.edu/1767/,D,Asignación provisional; activo específico sin determinar.
+BENCH-2T-012,SAE-Transient-Test,https://doi.org/10.4271/978510,D,"SAE 978510: resumen con potencia y presión, datos numéricos pendientes."
+BENCH-2T-013,SAE-Exhaust-Design,https://doi.org/10.4271/942515,D,"Identificador provisional, curvas y geometría pendientes."
+BENCH-4T-001,Honda-GX120,https://www.mdpi.com/1996-1073/18/13/3256,C,"Ensayo a carga parcial, velocidad medida, par reconstruido."
+BENCH-4T-002,Honda-270cc,https://www.sciencedirect.com/science/article/pii/S1751422321000044,D,Resumen. Separar gas de gasolina; falta recuperación de series.
+BENCH-4T-003,Darmstadt-SI,https://pmc.ncbi.nlm.nih.gov/articles/PMC9189782/,C,Workshop: presión de figura y aire. Tabla 2 de Data in Brief corresponde al CFD.
+BENCH-4T-004,TCCIII-Motored,https://doi.org/10.7302/Z2MS3QP,B,TCC-III. Traza de arrastre útil y repetibilidad entre tandas; sesión exacta y Cd sin identificar.
+BENCH-4T-005,TCCIII-Fired,https://doi.org/10.7302/Z2H41PCD,D,"Combustibles y repositorio identificados; trazas sin recuperar, química del motor fuera del alcance."
+BENCH-4T-006,LJ465Q,https://doi.org/10.1155/2021/6673612,C,"LJ465Q. Prestaciones de banco en figuras; campaña Dino2 proxy, p angular sin recuperar."
+BENCH-4T-007,Honda-CBR600RR-FSAE,https://doi.org/10.1177/14680874241272762,C,CBR600RR en rodillos. Pérdidas de transmisión sin cuantificar.
+BENCH-4T-008,Moto-I3-SI,https://www.mdpi.com/1996-1073/19/8/1969,C,Moto I3. Presión medida en condición publicada; separar series de GT-Power.
+BENCH-4T-009,Gasolina-RON95-Turbo,https://www.sciencedirect.com/science/article/pii/S2215098624002763,C,Ciclos medidos alrededor del PMS; turbo fuera de este contraste 0D.
+BENCH-4T-010,Perugia-Optical-SI,https://data.mendeley.com/datasets/6tjbcd9csy/1,D,"Depósito provisional, comprobar identidad y combustible."
+BENCH-4T-011,Dual-Injection-Gasoline,https://data.mendeley.com/datasets/c6g3fd76n3/1,D,"Inyección dual fuera de los operadores usados, depósito pendiente."
+BENCH-4T-012,Darmstadt-Flow-Bench,https://b2find.eudat.eu/dataset/?tags=4+22+04+Str%C3%B6mungs+und+Kolbenmaschinen,D,Índice de repositorio; hace falta DOI de un banco específico.
+BENCH-4T-013,Darmstadt-Standard-Motored,https://b2find.eudat.eu/dataset/236bbfcb-4719-53f2-b9fa-c9aa8b6525a7,D,Depósito por identificar. Evitar doble cómputo con 4T-003.
+BENCH-4T-014,ETRF-Surrogate-Gasoline,https://zenodo.org/records/21408734,D,"Registro provisional. Falta mezcla, aparato y series."
+ALT-2T-001,Motor 2T arrastrado UMP/USQ,https://umpir.ump.edu.my/id/eprint/1276/,C,"A 1061 rpm, presión de cilindro y contorno de barrido. Requiere reconstruir aparato y escala angular."
+ALT-2T-002,Banco OCP-X arrastrado,https://doi.org/10.1243/0954407971526452,C,Velocidad local en lumbrera por LDA; comparar únicamente con un observable compatible.
+ALT-2T-003,Tesis de barrido VU,https://vuir.vu.edu.au/18232/,C,Presiones sincronizadas y escape ajustable entre 2200 y 4400 rpm; recuperar trazas y geometrías.
+ALT-A-001,Eindhoven · reflexión lineal,https://research.tue.nl/en/publications/damping-and-reflection-coefficient-measurements-for-an-open-pipe-/,B,"CSV digitizado archivado: calibración auxiliar de boca. Uso limitado al ensayo y banda ka ≤ 0,25."

@@ -1,0 +1,20 @@
+modelo,fenómeno,caso,nivel,veredicto,dominio,límite o dato necesario
+Tobera y cierre gasdinámico,caudal estacionario y restricciones,bancos matemáticos previos,A,RESTRICTED,configuraciones ideales verificadas,numérico y analítico; hacen falta áreas equivalentes y presión/caudal de banco
+Mapa Cd,descarga por sentido y apertura,Maxter XT125,A,NOT VALIDATED,banco estacionario de aire y tres circuitos,recuperar caudales y planos por punto; convertir normalización de área y densidad
+Impedancia de boca,reflexión acústica,Eindhoven,A,RESTRICTED,espécimen de banco y ka ≤ 0.25,ajuste retrospectivo; otra boca y sesión reservada para validación
+MUSCL y contorno,ondas finitas en conducto,125 cm³ escape recto,A,NOT VALIDATED,geometría publicada del tubo,series de presión absolutas y temperatura sincronizadas en tres planos
+Admisión de lámina,alzada y flujo,X30,A,NOT VALIDATED,lámina del X30,alzada dinámica y caída de presión; área y Cd por sentido
+Admisión por disco,área-tiempo y caudal,RSA125,A,NOT VALIDATED,disco reconstruido,levantamiento o banco de caudal con calado medido
+Equilibrio UV,propiedades termoquímicas,iso-octano,A,RESTRICTED,dominio reducido documentado,puntos analíticos o comparaciones con códigos; medidas adicionales para validación experimental
+Pseudoaire 0D y Hohenberg,p(θ) y compresión-expansión,TCC-III,B,NOT VALIDATED,800 rpm / 95 kPa (traza reservada),"sobreestima pico; calibración indecidible por temperatura, gas atrapado y geometría de frontera"
+Pseudoaire 0D,bombeo y caudal,TCC-III,B,NOT VALIDATED,800 rpm / 95 kPa (traza reservada),depósitos ideales; recuperar presión de puerto y caudal de la misma sesión
+Cilindro cerrado,Hohenberg,Darmstadt,B,NOT VALIDATED,800 rpm / 0.95 bar y presión inicial de la figura,termometría de gas y pared y observación de blow-by
+FMEP,arrastre,TCC-III / Darmstadt,B,NOT VALIDATED,casos ópticos,par de arrastre a temperatura controlada con accesorios registrados
+Bombeo y ondas,arrastre 2T,UMP/USQ,B,NOT VALIDATED,1061 rpm,geometría y condición del banco sin reproducir
+Red segmentada,potencia de salida,LJ465Q,C,NOT VALIDATED,proxy 4T consolidado,curvas medidas con carga y presión angular de la condición reconstruida
+Modelo 2T con iso-octano,potencia y par,X30 Senior / Junior,C,NOT VALIDATED,6500–15500 rpm con puntos periódicos,sesgo y huecos; plano de banco y condiciones por medir
+Modelo 2T con iso-octano,CA10/50/90 trabajo indicado BSFC y eficiencia,X30 Senior / Junior,C,NOT VALIDATED,casos reconstruidos,p(θ) flujo de combustible y composición; par independiente del cálculo de potencia
+Disco y ramales,prestaciones de alta potencia específica,Aprilia RSA125,C,NOT VALIDATED,proxy disco y ramales,plano a caja incompatible directamente con cigüeñal
+Expansión y restricción,pérdida Senior−Junior,X30,D,NOT VALIDATED,6500–15500 rpm con pares disponibles,exceso de sensibilidad en 7000–10000 rpm; sin reserva independiente
+Admisión escapes y transfers,respuesta a geometría,Greeves Mk I/II/III,D,NOT VALIDATED,ensayos instrumentados de Cahoon,admisión por lumbrera de pistón y dos ramas de escape; faltan operadores equivalentes y digitalización
+Combustión y cámara,squish compresión y avance,X30 / Screamer / RSA125,D,NOT VALIDATED,perturbaciones publicadas o simuladas,campaña independiente instrumentada con temperaturas y combustible
