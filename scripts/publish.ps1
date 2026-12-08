@@ -25,6 +25,11 @@ try {
         New-Item -ItemType Directory -Force $figures | Out-Null
         Copy-Item -Path docs/figures/* -Destination $figures
     }
+    $evidence = Join-Path $Destination 'evidence'
+    New-Item -ItemType Directory -Force $evidence | Out-Null
+    foreach ($folder in @('real-engines', 'consolidacion', 'ux-phase2', 'ux-r4')) {
+        Copy-Item -LiteralPath (Join-Path 'evidence' $folder) -Destination $evidence -Recurse
+    }
     $root = (Resolve-Path -LiteralPath $Destination).Path
     $manifestPath = Join-Path $root 'SHA256SUMS.txt'
     $manifest = Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -ne $manifestPath } |

@@ -8,6 +8,14 @@ La barra del documento reúne los archivos y las acciones de cálculo. Los edito
 
 En **Mapas Cd**, consultá puntos, dominio, clase de datos, procedencia y la covarianza nodal disponible en el archivo. La edición de transferencias por cara conserva los contratos del motor activo. Al abrir una configuración histórica, consultá su aviso antes de comparar resultados.
 
+### Variantes y física avanzada
+
+Abrí **Proyecto y variantes** en el espacio de trabajo. Importá el motor actual o un proyecto previo, duplicá una variante para comparar y guardá el contenedor `.dino2`. Conservá la referencia y comprobá la revisión de las curvas antes de usar las diferencias. Un resultado histórico puede seguir disponible para inspección. Recalculá con el operador actual para usarlo en un contraste vigente.
+
+Usá **Opciones físicas…** en 2T y en los editores de red. En 4T monocilíndrico está en **Avanzada**. El editor usa JSON con unidades SI y muestra el valor de cada opción. `null` desactiva una opción opcional. Las estaciones de un conducto se introducen en orden desde su depósito, por ejemplo `[ { "positionM": 0.055, "diameterM": 0.037 } ]`. Los campos de oxidación parcial, boca radial, disco rotativo, restricción localizada y pared por superficies usan los mismos nombres que las configuraciones de la campaña. Aplicá los cambios y guardá la variante antes de calcular. La validación física de cada familia controla las combinaciones admitidas. [Configuraciones de la campaña](../evidence/real-engines/REPRODUCIR.md)
+
+En **Estudios 2T**, la referencia conserva las opciones físicas activas. Elegí los parámetros disponibles como ejes y comprobá los estados antes de ordenar candidatos. En un resultado periódico, el CSV de exportación incluye el balance por ciclo y sus canales disponibles. La traza angular y el campo espacial de presión siguen siendo archivos separados.
+
 ### Campañas de calibración
 
 1. Abrí **Calibración** en el panel lateral. **Abrir campaña física** conserva la ruta y clase de datos declaradas y resuelve la configuración con el adaptador de etapa 16. **Abrir campaña JSON** carga un problema de ajuste algebraico.
@@ -22,7 +30,7 @@ En **Mapas Cd**, consultá puntos, dominio, clase de datos, procedencia y la cov
 
 Abrí `4t-physical-stage12.json` para el escape corto de 0,25 m o `2t-physical-stage12.json` para el monocilíndrico de 125 cm³. Los archivos `multi-4t-physical-stage12.json` y `multi-2t-physical-stage12.json` se abren desde su ventana multicilíndrica. Son ejemplos sintéticos con extremos de presión y acoplamiento `ports-v1`.
 
-En **Conductos** o **Numérica**, 1 selecciona la boca de presión. 0 conserva el modelo adaptado para reproducir cálculos históricos. Si faltaba esa opción en un archivo antiguo, aparece como 2 con el aviso **LEGACY / NO PREDICTIVO**. Para actualizar un proyecto, conservá una copia, seleccioná presión y recalculá A y B. Los ejemplos 1D previos con contorno 0 o ausente son casos de regresión. Consultá el aviso antes de interpretar su curva.
+En **Conductos** o **Numérica**, elegí **Depósito a presión prescrita** para el operador de contorno de presión. **Acoplamiento histórico de Riemann** reproduce el modelo adaptado. Los archivos sin contorno explícito pueden mostrar **Contorno sin especificar (histórico)** y el aviso **LEGACY / NO PREDICTIVO**. Para actualizar un proyecto, conservá una copia, seleccioná presión y recalculá A y B.
 
 Las curvas iniciales se calculan en la malla elegida. Una RPM periódica todavía puede ser sensible al paso espacial. En el ejemplo 2T el cambio de ×1 a ×8 llega a casi 5 % en algunos regímenes. Para investigar diferencias pequeñas usá el contraste de malla A/B con los mismos modelos y revisiones. El [informe de etapa 12](etapa12.md) muestra las series y los límites.
 

@@ -1,14 +1,15 @@
 # Dino2 Desktop
 
-La rama **`main`** es la referencia oficial de desarrollo. La consolidación de etapa 16 corresponde al commit `7b0ad24`; su estado se mantiene como **STAGE 16 TECHNICALLY COMPLETE WITHIN DECLARED DOMAIN / EXPERIMENTAL ACCEPTANCE OPEN**. Las puertas experimentales pendientes siguen abiertas. No se han iniciado las etapas 17 ni 18. El historial de consolidación, etiquetas, regresiones y publicación remota está en [informe de consolidación de etapa 16](docs/consolidacion-etapa16-main.md).
+La consolidación reúne las etapas científicas 11 y 12, las campañas de motores reales y las fases 0–2 de la interfaz profesional. La aceptación experimental sigue abierta. El historial anterior de etapa 16 y el resultado de esta integración se describen en los informes correspondientes. [Informe de consolidación](docs/consolidacion-integral.md) · [Historial de etapa 16](docs/consolidacion-etapa16-main.md)
 
-Dino2 calcula curvas de rendimiento para motores 4T y 2T monocilíndricos y en línea de dos, tres o cuatro cilindros. En 2T representa admisión por láminas y cárteres separados. Permite comparar una configuración original A con una variante B y estudiar rangos de parámetros. Incluye el ciclo Otto ideal como referencia independiente.
+Dino2 calcula curvas de rendimiento para motores 4T y 2T monocilíndricos y en línea de dos, tres o cuatro cilindros. En 2T representa admisión por láminas o disco rotativo, cárteres separados y transfers independientes dentro del dominio de cada simulador. Permite gestionar variantes y evaluar estudios paramétricos. Incluye el ciclo Otto ideal como referencia independiente.
 
 ## Empezar en Windows
 
 Extraé todo el ZIP Windows x64 y abrí **Dino2.Desktop.exe**. El portable incluye el runtime de .NET 10. Al iniciar se carga un caso sintético 4T. Desde esa ventana se puede abrir **Motor 2T**, **Multicilíndrico 2T**, **Multicilíndrico 4T** u **Otto de referencia**.
 
 - [Manual de Desktop](docs/manual-desktop.md)
+- [Biblioteca de validación y configuraciones reproducibles](docs/biblioteca-validacion.md)
 - [Referencia científica y convenciones](docs/referencia-cientifica.md)
 - [Guía para desarrolladores y publicación](docs/desarrollo.md)
 - [Historial científico y documentación](docs/indice.md)
