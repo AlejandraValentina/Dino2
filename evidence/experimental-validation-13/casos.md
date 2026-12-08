@@ -17,7 +17,7 @@ El motor arrastrado de UMP/USQ aporta una presión de 9,282 bar a 1061 rpm y con
 
 [Motor arrastrado de UMP/USQ](https://umpir.ump.edu.my/id/eprint/1276/)
 
-El banco Maxter trae cuatro repeticiones y barras al 95% en las figuras 2 y 6. El Cd de la figura 2 divide por área de pistón y el Cf de la figura 6 por área de lumbrera descubierta, ambos con densidad de remanso. El banco fija el caudal de máxima apertura en 0,05 kg/s mediante un salto de presión. Para transferir al operador Dino2 hacen falta la presión total/estática por montaje y el área descubierta por punto. El CFD de barrido del artículo no suministra medidas de carga atrapada. 
+El banco Maxter trae cuatro repeticiones y barras al 95% en las figuras 2 y 6. El Cd de la figura 2 divide por área de pistón y el Cf de la figura 6 por área de lumbrera descubierta, ambos con densidad de remanso. El banco fija el caudal de máxima apertura en 0,05 kg/s mediante un salto de presión. Para transferir al operador Dino2 hacen falta la presión total/estática por montaje y el área descubierta por punto. El CFD de barrido del artículo no suministra medidas de carga atrapada.
 
 [Masi et al., Universidad de Padua](https://hdl.handle.net/11577/3366819)
 

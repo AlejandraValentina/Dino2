@@ -133,6 +133,28 @@ def main():
          if 7000 <= p["Coordinate"] <= 10000 and p["Predicted"] is not None))
     missing = table(("Serie", "RPM", "Estado"), ((s["Name"], f'{p["Coordinate"]:.0f}', p["Issue"])
         for s in x30["Series"][:2] for p in s["Samples"] if p["Issue"]))
+    ledger_columns = (
+        ("Trabajo indicado", "indicated_j", 1, "J"),
+        ("Trabajo efectivo", "shaft_j", 1, "J"),
+        ("Pérdida mecánica", "mechanical_j", 1, "J"),
+        ("Calor de pared del cilindro", "wall_heat_j", 1, "J"),
+        ("Carga fresca atrapada", "fresh_trapped_kg", 1e6, "mg"),
+        ("Pérdida neta fresca al escape", "net_fresh_exhaust_kg", 1e6, "mg"),
+        ("Energía de combustible fresco neta al escape", "fresh_fuel_net_exhaust_energy_j", 1, "J"))
+    ledger = {r["case"]: r for r in csv_rows(here.parent / "real-engines/energy/balances.csv")}
+    selected = [ledger[f"X30-{label}-base-11500"] for label in ("Senior", "Junior")]
+    ledger_table = table(("Magnitud simulada a 11500 rpm", "Senior", "Junior", "Unidad"),
+        ((label, *(f'{scale * float(r[key]):.2f}' for r in selected), unit)
+         for label, key, scale, unit in ledger_columns))
+    gap_no_friction = []
+    for s, ledger_row in zip(x30["Series"][:2], selected):
+        data = next(p for p in s["Samples"] if p["Coordinate"] == 11500)
+        gap_no_friction.append(data["Observed"] * 60000 / 11500 - float(ledger_row["indicated_j"]))
+    greeves = csv_rows(here / "greeves/prestaciones.csv")
+    greeves_power = {(r["variant"], int(r["rpm"])): float(r["brake_hp"]) for r in greeves}
+    greeves_contrast = table(("RPM", "Mk II − Mk I [kW]", "Mk III − Mk I [kW]"),
+        ((rpm, *(f'{.745699872 * (greeves_power[variant, rpm] - greeves_power["Mk I", rpm]):+.2f}'
+                 for variant in ("Mk II", "Mk III"))) for rpm in (4500, 6500, 7500)))
     keys = ("diámetro", "carrera", "biela", "compresión", "cámara", "distribución", "áreas/Cd",
             "admisión", "escape", "combustible", "AFR", "encendido", "ambiente", "temperaturas",
             "presión", "potencia/par", "consumo", "caudal_aire", "incertidumbre")
@@ -174,11 +196,12 @@ th{{background:#ecf4f8}} img{{width:100%;height:auto}} a{{color:#125477}} code{{
 {plots[1]}{x30_table}
 <p>En {int(x["paired_exceeds_reading_bound_7000_10000"])} pares a 7000–10000 rpm la pérdida simulada excede la experimental en más de 0,4 kW, cota conservadora de lectura de la resta. A 11500 rpm la resta está cerca de la medida. La MARE de la resta crece cuando la pérdida experimental se aproxima a cero y se interpreta junto al error en kW.</p>
 {penalty}{missing}
+<p>Este balance proviene de las trazas simuladas de la campaña energética. Suprimir toda la fricción dejaría todavía {gap_no_friction[0]:.2f} y {gap_no_friction[1]:.2f} J/ciclo por explicar en Senior y Junior. La cota de lectura de potencia sola equivale a ±1,04 J/ciclo a 11500 rpm.</p>{ledger_table}
 <p>La campaña energética archivada mostró sensibilidad de potencia a extracción, transferencia térmica, difusor, combustión y pérdidas. Para una potencia escalar a una condición, el Jacobiano tiene rango máximo uno. Otras observaciones deben aportar direcciones independientes antes de un ajuste multivariable. Presión de cámara y par al plano de freno separan indicado y mecánico. Caudal aire/combustible y trazadores de carga fresca o gases de escape separan atrapamiento y cortocircuito. Temperatura y composición de escape permiten contrastar calor y química incompleta. Presiones sincronizadas a los lados de la restricción y en el puerto permiten contrastar ondas.</p>
-<p>Greeves 380 Mk I–III queda seleccionado como candidato primario 2T para intercambio y ondas. Cuenta con cinco planos de presión, caudales, dinamómetro y tres geometrías. La admisión por pistón y los primarios bifurcados requieren operadores compatibles y digitización. El RSA125 sigue como contraste de potencia específica y topología. Su potencia declarada a la salida de caja necesita una referencia de pérdidas para compararse con cigüeñal. <a href="https://pure.qub.ac.uk/en/studentTheses/unsteady-gas-flow-through-a-naturally-aspirated-two-stroke-intern/">Tesis de Cahoon</a></p></section>
+<p>Greeves 380 Mk I–III queda seleccionado como candidato primario 2T para intercambio y ondas. Cuenta con cinco planos de presión, caudales, dinamómetro y tres geometrías. La admisión por pistón y los primarios bifurcados requieren operadores compatibles y digitización. Se extrajeron {len(greeves)} filas originales de prestaciones con BMEP, BSFC, AFR y eficiencia volumétrica. La siguiente tabla muestra cambios medidos entre versiones. Al comparar Mk III con Mk I, cambia el signo entre 6500 y 7500 rpm. Las geometrías difieren en más de un mecanismo.</p>{greeves_contrast}<p>El RSA125 sigue como contraste de potencia específica y topología. Su potencia declarada a la salida de caja necesita una referencia de pérdidas para compararse con cigüeñal. <a href="https://pure.qub.ac.uk/en/studentTheses/unsteady-gas-flow-through-a-naturally-aspirated-two-stroke-intern/">Tesis de Cahoon</a></p></section>
 <section><h2>Componentes y calibración</h2>
-<p>El ajuste auxiliar del banco acústico digitizado se reprodujo con {acoustics["UsedRows"] if "UsedRows" in acoustics else 25} puntos, β={alpha:.8f}, δ={delta:.8f} y objetivo ponderado {acoustics["Fit"]["WeightedObjective"]:.6f} para ka ≤ 0,25. RESTRICTED al espécimen y dominio. Maxter conserva barras experimentales al 95% con cuatro repeticiones. Su Cd normaliza por área de pistón, su Cf por apertura y ambos por densidad de remanso. El salto, el plano efectivo y el área de cada punto deben recuperarse para calibrar el cierre de Dino2. <a href="https://hdl.handle.net/11577/3366819">Banco de Maxter</a></p>
-<p>La calibración 4T de fricción F-69 se reprodujo como control sintético con {synthetic["optimization"]["evaluations"]} evaluaciones y {synthetic["solverEvaluations"]} corridas. El modelo de motor queda sin parámetros ajustados a estas curvas. No se modificaron ecuaciones del solver. El alcance de las regresiones de conservación, periodicidad y refinamiento es numérico.</p></section>
+<p>El ajuste auxiliar del banco acústico digitizado se reprodujo con {acoustics["UsedRows"] if "UsedRows" in acoustics else 25} puntos, β={alpha:.8f}, δ={delta:.8f} y objetivo ponderado {acoustics["Fit"]["WeightedObjective"]:.6f} para ka ≤ 0,25. RESTRICTED al espécimen y dominio. El contraste histórico sin ajuste del operador espectral lineal a ka≈0,091 dio |R|=0,99589 frente a 0,99202 observado y δ/a=0,6127 frente a 0,6475 observado. Esta fila pertenece al mismo material de Eindhoven y no ofrece reserva independiente para el ajuste. Maxter conserva barras experimentales al 95% con cuatro repeticiones. Su Cd normaliza por área de pistón, su Cf por apertura y ambos por densidad de remanso. El salto, el plano efectivo y el área de cada punto deben recuperarse para calibrar el cierre de Dino2. <a href="https://hdl.handle.net/11577/3366819">Banco de Maxter</a></p>
+<p>La calibración 4T de fricción F-69 se reprodujo como control sintético con {synthetic["optimization"]["evaluations"]} evaluaciones y {synthetic["solverEvaluations"]} corridas. El modelo de motor queda sin parámetros ajustados a estas curvas. No se modificaron ecuaciones del solver. El banco de aberturas de 4T reprodujo el control independiente de fórmulas de caudal, con diferencia máxima 0,128% respecto de la referencia ideal entre los puntos del banco. El alcance de las regresiones de conservación, periodicidad y refinamiento es numérico.</p></section>
 <section><h2>Capacidad predictiva</h2>{verdict}</section>
 <section><h2>Incertidumbre</h2>{budget}</section>
 <section><h2>Auditoría del catálogo</h2>

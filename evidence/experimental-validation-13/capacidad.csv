@@ -13,7 +13,7 @@ FMEP,arrastre,TCC-III / Darmstadt,B,NOT VALIDATED,casos ópticos,par de arrastre
 Bombeo y ondas,arrastre 2T,UMP/USQ,B,NOT VALIDATED,1061 rpm,geometría y condición del banco sin reproducir
 Red segmentada,potencia de salida,LJ465Q,C,NOT VALIDATED,proxy 4T consolidado,curvas medidas con carga y presión angular de la condición reconstruida
 Modelo 2T con iso-octano,potencia y par,X30 Senior / Junior,C,NOT VALIDATED,6500–15500 rpm con puntos periódicos,sesgo y huecos; plano de banco y condiciones por medir
-Modelo 2T con iso-octano,CA10/50/90 trabajo indicado BSFC y eficiencia,X30 Senior / Junior,C,NOT VALIDATED,casos reconstruidos,p(θ) flujo de combustible y composición; par independiente del cálculo de potencia
+Modelo 2T con iso-octano,CA10/50/90 trabajo indicado BSFC eficiencia y temperatura de escape,X30 Senior / Junior,C,NOT VALIDATED,casos reconstruidos,p(θ) flujo de combustible y composición; par independiente del cálculo de potencia
 Disco y ramales,prestaciones de alta potencia específica,Aprilia RSA125,C,NOT VALIDATED,proxy disco y ramales,plano a caja incompatible directamente con cigüeñal
 Expansión y restricción,pérdida Senior−Junior,X30,D,NOT VALIDATED,6500–15500 rpm con pares disponibles,exceso de sensibilidad en 7000–10000 rpm; sin reserva independiente
 Admisión escapes y transfers,respuesta a geometría,Greeves Mk I/II/III,D,NOT VALIDATED,ensayos instrumentados de Cahoon,admisión por lumbrera de pistón y dos ramas de escape; faltan operadores equivalentes y digitalización

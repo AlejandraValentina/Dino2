@@ -11,3 +11,7 @@ La biblioteca externa del proyecto fue revisada en `E:/V4-2T-viabilidad/bibliote
 | Validación independiente | Pendiente para los cuatro motores reproducidos. | Reservar sesiones ajenas al ajuste y exigir datos de banco con plano, fase y condiciones compatibles. |
 
 Los datos ya versionados incluyen la matriz de procedencia de cada parámetro, la incertidumbre declarada y los balances. El archivo sin seguimiento `VALIDACION-EXPERIMENTAL.md` del worktree UX contenía el enlace al catálogo externo y la nota sobre referencias parciales. Este índice incorpora ambas indicaciones y el archivo original sigue en su worktree. [Campaña de motores reales](../evidence/real-engines/REPRODUCIR.md) · [Diagnóstico energético](diagnostico-energetico-2t.md) · [Protocolo científico](validacion-experimental.md) · [Calibración](etapa16-calibracion.md)
+
+## Campaña experimental 13
+
+La biblioteca de Desktop abre **Validación** para comparar presión de arrastre del TCC-III y potencia de banco del X30. El informe y los datos de reproducción incluyen una matriz de 27 referencias originales, el contraste de la restricción Junior y la extracción de prestaciones Greeves 380. Ver el [informe científico](../evidence/experimental-validation-13/informe.html) y la [reproducción](../evidence/experimental-validation-13/REPRODUCIR.md).

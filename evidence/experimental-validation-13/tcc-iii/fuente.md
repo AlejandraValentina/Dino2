@@ -6,7 +6,7 @@ La presión de cámara procede del ejemplo 4T del repositorio OpenFOAM ICengines
 - [Identificación explícita de la curva como experimental](https://github.com/OpenFOAM/ICengines/blob/8bba57f7e004c57d3a36b6df0f972bcc7c4c82a1/tutorials/tcc3/plot_scripts/chamberPressure.py)
 - [Geometría y estadística del equipo experimental, tablas A1 y A2](https://doi.org/10.2516/ogst/2015028)
 - [Repositorio del equipo de Michigan](https://volker-sick.engin.umich.edu/home/downloads)
-- [Diámetros de válvulas de 30 mm](https://doi.org/10.2516/ogst/2016061)
+- [Diámetros de válvulas de 30 mm](https://doi.org/10.2516/ogst/2017036)
 
 La presión absoluta viene en Pa. El PMS de escape es 0°, el de compresión 360°. Los instantes 0 a 719,5° se conservan con el intervalo original de 0,5°. Para el trabajo de ciclo se cierra el último intervalo con la muestra de 0°.
 

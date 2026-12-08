@@ -1,0 +1,162 @@
+{
+  "tcc-iii": {
+    "Case": {
+      "Id": "tcc-iii",
+      "Name": "TCC-III · Arrastre 4T",
+      "Domain": "800 rpm · admisión 95 kPa · depósitos 0D",
+      "Role": "NOT VALIDATED · presión reservada, sin ajuste",
+      "Source": "https://doi.org/10.2516/ogst/2015028",
+      "Axis": "Ángulo desde PMS de escape [°]",
+      "Unit": "bar"
+    },
+    "Diagnostics": {
+      "peak_observed_bar": 18.2665,
+      "peak_predicted_bar": 19.36120464125054,
+      "peak_error_bar": 1.0947046412505408,
+      "peak_phase_error_deg": 0.5,
+      "indicated_observed_j": -29.932319420733187,
+      "indicated_predicted_j": -27.38205223201937,
+      "indicated_error_j": 2.5502671887138177,
+      "pumping_observed_j": -6.6447894418928115,
+      "pumping_predicted_j": -6.066237603632679,
+      "pumping_error_j": 0.5785518382601325,
+      "simulated_net_air_g_s": 3.6070325307877558,
+      "simulated_periodic_error": 1.4012449397831803e-08,
+      "simulated_heat_release_j": 0,
+      "refinement_max_delta_bar": 0.0006122587545007718
+    },
+    "Solver": {
+      "Build": "1.0.0+43206bc0ace7b19bd151bf11ffe1e4767288291f",
+      "SourceTree": "clean",
+      "PhysicsModel": "four-stroke-0d-air-v1",
+      "NumericalRevision": "four-stroke-recovery-v1",
+      "CalculatedUtc": "2026-12-08T11:19:34.3731218+00:00",
+      "ResultSchema": 1,
+      "PhysicsRevision": "four-stroke-recovery-v1",
+      "PersistenceFormat": "result-v1"
+    },
+    "Series": [
+      {
+        "Name": "Presión",
+        "Metrics": {
+          "Common": 1440,
+          "Mae": 0.10199528214750501,
+          "Rmse": 0.24854715692882867,
+          "Bias": 0.09310976240943085,
+          "MeanAbsoluteRelativePercent": 2.435615618127011
+        }
+      },
+      {
+        "Name": "Refinado",
+        "Metrics": {
+          "Common": 1440,
+          "Mae": 0.10198836328138737,
+          "Rmse": 0.24855821061387257,
+          "Bias": 0.09310203909325042,
+          "MeanAbsoluteRelativePercent": 2.4353989368658486
+        }
+      },
+      {
+        "Name": "adiabático",
+        "Metrics": {
+          "Common": 1440,
+          "Mae": 0.28029776724887806,
+          "Rmse": 0.6800445821782722,
+          "Bias": 0.2733484758767044,
+          "MeanAbsoluteRelativePercent": 6.203583047361297
+        }
+      },
+      {
+        "Name": "pared exterior",
+        "Metrics": {
+          "Common": 1440,
+          "Mae": 0.0962002116282463,
+          "Rmse": 0.23516369482301852,
+          "Bias": 0.08686982524243743,
+          "MeanAbsoluteRelativePercent": 2.3382597611060416
+        }
+      },
+      {
+        "Name": "Cd 0,60",
+        "Metrics": {
+          "Common": 1440,
+          "Mae": 0.11798483211990674,
+          "Rmse": 0.27882069715230934,
+          "Bias": 0.10690936579923666,
+          "MeanAbsoluteRelativePercent": 2.947030876859709
+        }
+      },
+      {
+        "Name": "Cd 0,80",
+        "Metrics": {
+          "Common": 1440,
+          "Mae": 0.08863659421661309,
+          "Rmse": 0.22189258978102772,
+          "Bias": 0.08109047681099785,
+          "MeanAbsoluteRelativePercent": 2.07235408852105
+        }
+      }
+    ]
+  },
+  "x30": {
+    "Case": {
+      "Id": "x30",
+      "Name": "IAME X30 · Senior y Junior 2T",
+      "Domain": "6500–15500 rpm · configuraciones reconstruidas de Fig. 9",
+      "Role": "NOT VALIDATED · contraste diagnóstico de Fig. 10",
+      "Source": "https://doi.org/10.3390/en16134947",
+      "Axis": "RPM",
+      "Unit": "kW"
+    },
+    "Diagnostics": {
+      "Senior_deficit_11500_j": 42.77936827549372,
+      "Senior_torque_rmse_nm": 5.830817619645088,
+      "Junior_deficit_11500_j": 41.29019839810919,
+      "Junior_torque_rmse_nm": 6.42103388486625,
+      "paired_exceeds_reading_bound_7000_10000": 7
+    },
+    "Solver": {
+      "Build": "1.0.0+43206bc0ace7b19bd151bf11ffe1e4767288291f",
+      "SourceTree": "clean",
+      "PhysicsModel": "two-stroke-reed-expansion-isooctane-v1",
+      "NumericalRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wiebe-angle-ports-v4-partial-oxidation-v1-research-rpm-v1",
+      "CalculatedUtc": "2026-12-08T11:22:39.9694016+00:00",
+      "ResultSchema": 1,
+      "PhysicsRevision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-wiebe-angle-ports-v4-partial-oxidation-v1-research-rpm-v1",
+      "PersistenceFormat": "result-v1"
+    },
+    "Series": [
+      {
+        "Name": "Senior",
+        "Metrics": {
+          "Common": 19,
+          "Mae": 6.5046372536786565,
+          "Rmse": 7.061821580558404,
+          "Bias": -6.5046372536786565,
+          "MeanAbsoluteRelativePercent": 37.5979861213599
+        }
+      },
+      {
+        "Name": "Junior",
+        "Metrics": {
+          "Common": 15,
+          "Mae": 6.704170051967868,
+          "Rmse": 7.0217574583416535,
+          "Bias": -6.704170051967868,
+          "MeanAbsoluteRelativePercent": 49.04752866579958
+        }
+      },
+      {
+        "Name": "Senior − Junior",
+        "Metrics": {
+          "Common": 15,
+          "Mae": 1.0463640899028503,
+          "Rmse": 1.2156619724373845,
+          "Bias": 0.23505397323961794,
+          "MeanAbsoluteRelativePercent": 455.62473845575465
+        }
+      }
+    ]
+  },
+  "TccScenarioCorrelation": 0.9277990639021436
+}

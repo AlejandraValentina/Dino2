@@ -1,0 +1,39 @@
+PASS shell inicia con el 4T alojado en la ventana única
+PASS shell la entrada de configuración presenta los textos UTF-8 esperados
+PASS shell la entrada de configuración usa el engranaje outline estándar
+PASS shell el botón de configuración abre su ventana modal asociada al shell
+PASS shell los controles alojados se muestran y los diálogos pertenecen al shell
+PASS shell el título del shell refleja el simulador activo
+PASS shell la edición marca el motor con cambios sin guardar
+PASS shell F5 disponible con el foco en el panel lateral
+PASS shell el atajo inicia el cálculo y muestra el indicador mientras trabaja, o publica el resultado si termina antes de observarlo
+PASS shell el cálculo alojado termina y publica resultados
+CAPTURE shell-04t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-04t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Motor 2T
+CAPTURE shell-02t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-02t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Multicilíndrico 4T
+CAPTURE shell-multi-4t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-multi-4t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Multicilíndrico 2T
+CAPTURE shell-multi-2t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-multi-2t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Otto ideal
+CAPTURE shell-otto-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-otto-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Calibración
+PASS shell la calibración alojada reproduce la referencia F-69
+PASS shell los residuos se pueden inspeccionar en el mismo documento
+CAPTURE shell-calibracion-residuos-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-calibracion-residuos-1040-144dpi.png 1560x990 dpi=144
+PASS shell volver a calibración conserva el ajuste
+CAPTURE shell-calibracion-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-calibracion-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Validación
+PASS shell la biblioteca 4T compara 1440 medidas de arrastre empaquetadas con Desktop
+CAPTURE shell-validacion-experimental-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-validacion-experimental-1040-144dpi.png 1560x990 dpi=144
+PASS shell volver al 4T conserva configuración y resultados
+PASS shell el panel lateral se reduce a íconos en ventanas angostas
+PASS shell el cierre consulta cada simulador y termina
