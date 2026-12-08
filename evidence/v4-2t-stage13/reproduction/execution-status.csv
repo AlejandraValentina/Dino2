@@ -1,0 +1,5 @@
+"case","exit_code","result_csv","log"
+"V4-mono-reservoir","0","True","E:\V4-2T-viabilidad\ensayo-13-investigacion-integral\01-reproduccion\V4-mono-reservoir.log"
+"V4-mono-radial","1","True","E:\V4-2T-viabilidad\ensayo-13-investigacion-integral\01-reproduccion\V4-mono-radial.log"
+"V4-mono-5T-jet","0","True","E:\V4-2T-viabilidad\ensayo-13-investigacion-integral\01-reproduccion\V4-mono-5T-jet.log"
+"V4-mono-5T-jet-radial","1","True","E:\V4-2T-viabilidad\ensayo-13-investigacion-integral\01-reproduccion\V4-mono-5T-jet-radial.log"

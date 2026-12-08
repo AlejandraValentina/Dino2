@@ -1,0 +1,241 @@
+{
+  "format": "dino2-two-stroke-project-v1",
+  "project": {
+    "current": {
+      "geometry": {
+        "boreM": 0.054,
+        "strokeM": 0.0545,
+        "rodLengthM": 0.11,
+        "compressionRatio": 14,
+        "displacementM3": 0.00012481704692344928
+      },
+      "crankcaseMinimumM3": 0.00014,
+      "intake": {
+        "pressurePa": 100000,
+        "temperatureK": 300
+      },
+      "tail": {
+        "pressurePa": 100000,
+        "temperatureK": 300
+      },
+      "reed": {
+        "throatM2": 0.0012,
+        "perimeterM": 0.22,
+        "limitM": 0.006,
+        "stiffnessNPerM": 650,
+        "openingPressurePa": 40,
+        "cd": 0.7
+      },
+      "transfer": {
+        "roofM": 0.044,
+        "heightM": 0.010400000000000003,
+        "widthM": 0.105,
+        "throatM2": 0.0014,
+        "cd": 0.73,
+        "maximumGeometricAreaM2": 0.0005719999999999998
+      },
+      "exhaust": {
+        "roofM": 0.027,
+        "heightM": 0.0274,
+        "widthM": 0.046,
+        "throatM2": 0.0012,
+        "cd": 0.74,
+        "maximumGeometricAreaM2": 0.0007919999999999998
+      },
+      "intakeDuct": {
+        "lengthM": 0.14,
+        "reservoirDiameterM": 0.042,
+        "valveDiameterM": 0.042,
+        "cells": 24,
+        "wall": null
+      },
+      "expansion": {
+        "inletDiameterM": 0.042,
+        "headerM": 0.14662499999999995,
+        "diffuserM": 0.23287499999999992,
+        "bellyDiameterM": 0.075,
+        "bellyM": 0.11212499999999996,
+        "coneM": 0.17249999999999993,
+        "stingerDiameterM": 0.018,
+        "stingerM": 0.11212499999999996,
+        "cells": 48,
+        "wall": null,
+        "lengthM": 0.9
+      },
+      "freshExtractionRatio": 1,
+      "combustion": {
+        "advanceDeg": 22,
+        "delayS": 0.00016,
+        "durationS": 0.0011,
+        "airFuelRatio": 13.2,
+        "burnFraction": 0.96,
+        "wiebeExponent": 2,
+        "productEquilibrium": true,
+        "durationDeg": 35,
+        "partialOxidation": {}
+      },
+      "thermal": {
+        "wallTemperatureK": 440,
+        "hohenbergMultiplier": 1
+      },
+      "friction": {
+        "constantPa": 42000,
+        "peakPressureFactor": 0.004,
+        "speedPaPerMPerS": 4500,
+        "speedSquaredPaPerM2PerS2": 45
+      },
+      "speeds": {
+        "start": 12000,
+        "end": 12000,
+        "step": 1000
+      },
+      "numerics": {
+        "maximumStepDeg": 0.325,
+        "courant": 0.3,
+        "periodicTolerance": 0.0002,
+        "maximumCycles": 160,
+        "scheme": 1,
+        "exterior": 1,
+        "researchHighSpeed": true
+      },
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4",
+      "trappedCompressionRatio": 6.688073394495415,
+      "primaryCompressionRatio": 1.693428038463607,
+      "independentTransfers": {
+        "paths": [
+          {
+            "crankcasePhaseDeg": 0,
+            "cylinderPhaseDeg": 0,
+            "areaFraction": 0.22,
+            "crankcaseFace": {
+              "heightM": 0.016,
+              "cd": 0.8,
+              "roofM": 0.025,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "cylinderFace": {
+              "heightM": 0.010400000000000003,
+              "cd": 0.73,
+              "roofM": 0.044,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "geometry": {
+              "reservoirDiameterM": 0.021,
+              "lengthM": 0.1,
+              "valveDiameterM": 0.019,
+              "cells": 8
+            }
+          },
+          {
+            "crankcasePhaseDeg": 0,
+            "cylinderPhaseDeg": 0,
+            "areaFraction": 0.22,
+            "crankcaseFace": {
+              "heightM": 0.016,
+              "cd": 0.8,
+              "roofM": 0.025,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "cylinderFace": {
+              "heightM": 0.010400000000000003,
+              "cd": 0.73,
+              "roofM": 0.044,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "geometry": {
+              "reservoirDiameterM": 0.021,
+              "lengthM": 0.1,
+              "valveDiameterM": 0.019,
+              "cells": 8
+            }
+          },
+          {
+            "crankcasePhaseDeg": 0,
+            "cylinderPhaseDeg": 0,
+            "areaFraction": 0.19,
+            "crankcaseFace": {
+              "heightM": 0.016,
+              "cd": 0.8,
+              "roofM": 0.025,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "cylinderFace": {
+              "heightM": 0.0108,
+              "cd": 0.73,
+              "roofM": 0.0436,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "geometry": {
+              "reservoirDiameterM": 0.021,
+              "lengthM": 0.1,
+              "valveDiameterM": 0.019,
+              "cells": 8
+            }
+          },
+          {
+            "crankcasePhaseDeg": 0,
+            "cylinderPhaseDeg": 0,
+            "areaFraction": 0.19,
+            "crankcaseFace": {
+              "heightM": 0.016,
+              "cd": 0.8,
+              "roofM": 0.025,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "cylinderFace": {
+              "heightM": 0.0108,
+              "cd": 0.73,
+              "roofM": 0.0436,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "geometry": {
+              "reservoirDiameterM": 0.021,
+              "lengthM": 0.1,
+              "valveDiameterM": 0.019,
+              "cells": 8
+            }
+          },
+          {
+            "crankcasePhaseDeg": 0,
+            "cylinderPhaseDeg": 0,
+            "areaFraction": 0.18,
+            "crankcaseFace": {
+              "heightM": 0.016,
+              "cd": 0.8,
+              "roofM": 0.025,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "cylinderFace": {
+              "heightM": 0.0108,
+              "cd": 0.73,
+              "roofM": 0.0436,
+              "widthM": 0.105,
+              "throatM2": 0.0014
+            },
+            "geometry": {
+              "reservoirDiameterM": 0.021,
+              "lengthM": 0.1,
+              "valveDiameterM": 0.019,
+              "cells": 8
+            }
+          }
+        ]
+      },
+      "scavenging": {
+        "jetMixingTimeS": 0.0004,
+        "exhaustJetAccess": 0
+      }
+    },
+    "original": null
+  },
+  "model": "two-stroke-reed-expansion-isooctane-v1"
+}

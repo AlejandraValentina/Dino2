@@ -1,6 +1,7 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.Thermochemistry;
 using System.Text.Json.Serialization;
+using System.Globalization;
 
 namespace Dino2.Core.GasDynamics;
 
@@ -160,6 +161,54 @@ internal sealed class GasEquation(int speciesCount)
             throw new NumericalStateException("Energía interna no finita en el conducto.");
         if (energy < minimum || energy > maximum)
             throw new ModelDomainException($"Estado del conducto fuera de 200–6000 K: ρ={density:G6}, u_int={energy:G6}, intervalo [{minimum:G6}, {maximum:G6}] J/m³.");
+    }
+
+    internal string DescribeOutOfDomainState(ReadOnlySpan<double> cell, double cellVolume)
+    {
+        double density = 0;
+        for (int i = 0; i < speciesCount; i++) density += cell[i];
+        if (!(density > 0) || !double.IsFinite(density)) return " conserved_state=non-finite-or-non-positive-density";
+
+        double velocity = cell[Momentum] / density;
+        double internalEnergyDensity = cell[Energy] - .5 * density * velocity * velocity;
+        double internalEnergySpecific = internalEnergyDensity / density;
+        double gasConstant = SpeciesThermodynamics.GasConstant(cell[..speciesCount]);
+        double lowerEnergySpecific = 0, upperEnergySpecific = 0, cpLower = 0, cpUpper = 0;
+        var composition = new string[speciesCount];
+        for (int i = 0; i < speciesCount; i++)
+        {
+            double fraction = cell[i] / density;
+            lowerEnergySpecific += fraction * SpeciesThermodynamics.U(i, PortThermodynamics.MinimumTemperature);
+            upperEnergySpecific += fraction * SpeciesThermodynamics.U(i, PortThermodynamics.MaximumTemperature);
+            cpLower += fraction * SpeciesThermodynamics.Cp(i, PortThermodynamics.MinimumTemperature);
+            cpUpper += fraction * SpeciesThermodynamics.Cp(i, PortThermodynamics.MaximumTemperature);
+            composition[i] = $"{SpeciesThermodynamics.Name(i)}:{fraction.ToString("G17", CultureInfo.InvariantCulture)}";
+        }
+        double cvLower = cpLower - gasConstant, cvUpper = cpUpper - gasConstant;
+        bool belowDomain = internalEnergySpecific < lowerEnergySpecific;
+        bool aboveDomain = internalEnergySpecific > upperEnergySpecific;
+        string domainStatus = belowDomain ? "below_minimum" : aboveDomain ? "above_maximum" : "within_energy_bounds";
+        double limitingEnergySpecific = belowDomain ? lowerEnergySpecific : upperEnergySpecific;
+        double energyMargin = internalEnergyDensity - density * limitingEnergySpecific;
+        double upperEnergyDensity = density * upperEnergySpecific;
+        double lowerEnergyDensity = density * lowerEnergySpecific;
+        double pressureAtMin = density * gasConstant * PortThermodynamics.MinimumTemperature;
+        double pressureAtMax = density * gasConstant * PortThermodynamics.MaximumTemperature;
+        double cpAtMin = cpLower, cvAtMin = cvLower;
+        double gammaAtMin = cpAtMin / cvAtMin;
+        double soundSpeedAtMin = Math.Sqrt(gammaAtMin * gasConstant * PortThermodynamics.MinimumTemperature);
+        double gammaAtMax = cpUpper / cvUpper;
+        double soundSpeedAtMinMachBound = soundSpeedAtMin;
+        double soundSpeedAtMax = Math.Sqrt(gammaAtMax * gasConstant * PortThermodynamics.MaximumTemperature);
+        double machAtMin = Math.Abs(velocity) / soundSpeedAtMinMachBound;
+        double machAtMax = Math.Abs(velocity) / soundSpeedAtMax;
+        // This linearized energy-equivalent temperature is diagnostic only; the solver's validated
+        // thermochemical domain ends at 6000 K and no extrapolated value is used by the model.
+        double linearizedTemperature = belowDomain
+            ? PortThermodynamics.MinimumTemperature + (internalEnergySpecific - lowerEnergySpecific) / cvLower
+            : PortThermodynamics.MaximumTemperature + (internalEnergySpecific - upperEnergySpecific) / cvUpper;
+        return FormattableString.Invariant(
+            $" conserved_state: rho_kg_m3={density:G17}, mass_kg={density * cellVolume:G17}, velocity_m_s={velocity:G17}, momentum_density_kg_m2_s={cell[Momentum]:G17}, total_energy_density_J_m3={cell[Energy]:G17}, internal_energy_density_J_m3={internalEnergyDensity:G17}, internal_energy_J_kg={internalEnergySpecific:G17}, temperature_domain_status={domainStatus}, internal_energy_bounds_J_m3=[{lowerEnergyDensity:G17},{upperEnergyDensity:G17}], energy_margin_to_nearest_valid_bound_J_m3={energyMargin:G17}, linearized_energy_equivalent_temperature_K={linearizedTemperature:G17}(unvalidated), pressure_bounds_at_domain_K_Pa=[{pressureAtMin:G17},{pressureAtMax:G17}], Mach_bounds_at_temperature_domain=[{machAtMin:G17},{machAtMax:G17}](neither_is_actual_out_of_domain_Mach), mass_fractions=[{string.Join(",", composition)}]");
     }
 
     internal GasState Decode(ReadOnlySpan<double> cell, double temperatureGuess = 600)

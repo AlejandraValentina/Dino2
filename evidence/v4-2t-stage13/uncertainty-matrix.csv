@@ -1,0 +1,13 @@
+factor,simulated_power_kw,simulated_torque_nm,simulated_trapped_fresh_mg,periodic_error,experimental_uncertainty,interpretation
+transfer-diameter-19mm,22.876,15.604,114.45,0.00011908756960940082,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+transfer-diameter-23mm,22.224,15.159,111.8,6.315142478479538E-05,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+three-paths-normalized,23.63,16.118,118.23,9.536136680818163E-05,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+header-minus-20pct,22.096,15.072,111.75,0.00010369657383789309,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+header-plus-20pct,24.637,16.805,121.03,7.776082435262399E-05,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+belly-minus-10pct,22.493,15.342,112.82,0.00010540605002711528,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+belly-plus-10pct,22.767,15.529,114.02,3.91620843228884E-05,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+stinger-minus-10pct,19.689,13.43,102.69,7.161772644703746E-05,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+stinger-plus-10pct,24.862,16.958,121.5,7.580832397972699E-05,unknown; no matching V4 bench measurement,one-factor conditional sensitivity; not a confidence interval or validated physical range
+transfer_length_40_to_100mm,22.637-26.580,15.441-18.130,113.45-129.53,all periodic,unknown; geometry is assumed,"conditional model sensitivity, not statistical uncertainty"
+spatial_temporal_radial_refinement,not estimable,not estimable,not estimable,not periodic for second-order refined cases,not applicable,no converged refinement envelope; numerical uncertainty unresolved
+V4 experimental repeatability,not available,not available,not available,not available,unknown,no independent V4 raw session/trace supplied or recovered

@@ -52,7 +52,8 @@ internal sealed partial class DuctMesh
         }
         catch (ModelDomainException ex)
         {
-            throw new ModelDomainException($"Celda {i + 1}/{Cells}: {ex.Message}");
+            throw new ModelDomainException($"Celda {i + 1}/{Cells}: {ex.Message}" +
+                equation.DescribeOutOfDomainState(q, volume[i]));
         }
         centers[i] = center;
         var v = primitives.AsSpan(i * stride, stride);

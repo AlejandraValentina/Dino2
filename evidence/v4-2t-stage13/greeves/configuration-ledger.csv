@@ -1,0 +1,4 @@
+variant,bore_mm,stroke_mm,rod_mm,crankcase_compression_ratio,exhaust_open_deg_after_tdc,inlet_open_deg_after_tdc,transfer_open_deg_after_tdc,trapped_compression_ratio,geometric_compression_ratio_derived,evidence_class,uncertainty,source_note
+Mk I,82,72,139.7,1.6,96,76,115,6.57,10.03,reported specification plus derived,source tabulation; derived geometric CR assumes symmetric EVO and centered slider-crank,not propagated in source,Cahoon thesis tables summarized in fuente.md
+Mk II,82,72,139.7,1.6,96,78,111,8.30,12.83,reported specification plus derived,source tabulation; derived geometric CR assumes symmetric EVO and centered slider-crank,not propagated in source,Cahoon thesis tables summarized in fuente.md
+Mk III,82,72,139.7,1.6,89,78,111,7.75,13.12,reported specification plus derived,source tabulation; derived geometric CR assumes symmetric EVO and centered slider-crank,not propagated in source,Cahoon thesis tables summarized in fuente.md

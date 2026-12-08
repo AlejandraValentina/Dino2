@@ -1,0 +1,5 @@
+# Registro de fuentes
+
+- Luján et al. (2014), *Applied Thermal Engineering*, DOI [10.1016/j.applthermaleng.2014.04.045](https://doi.org/10.1016/j.applthermaleng.2014.04.045). Repositorio UPV: [PDF](https://riunet.upv.es/server/api/core/bitstreams/68e49167-542a-4570-b567-a356cfddc481/content). Ensayo de transferencia térmica y presión de escape en motor 125 cc. Es una fuente experimental independiente, no datos del V4. El PDF de consulta se conserva en la carpeta externa de entrega, no en este repositorio.
+- Cahoon (1971), tesis doctoral, Queen’s University Belfast: [Unsteady gas flow through a naturally aspirated two-stroke internal combustion engine](https://pure.qub.ac.uk/en/studentTheses/unsteady-gas-flow-through-a-naturally-aspirated-two-stroke-intern/). La biblioteca de validación registra 41 puntos en tres versiones Greeves 380; las versiones cambian varios factores simultáneamente.
+- Biblioteca experimental indicada por el usuario: `E:\V4-2T-viabilidad\biblioteca-validacion`. Sus fichas se usaron como índice de procedencia; las estimaciones y desconocidos no se reclasificaron como medición primaria.

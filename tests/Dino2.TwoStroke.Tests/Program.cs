@@ -10,6 +10,35 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--radial-cell-diagnostic-regression"])
+{
+    foreach (var (temperature, expectedStatus) in new[] { (6500.0, "above_maximum"), (150.0, "below_minimum") })
+    {
+        var equation = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+        var mesh = new DuctMesh(new(.08, .021, .019, 8), equation, DuctScheme.Muscl, boundedPassiveTag: true);
+        var state = new double[mesh.Size];
+        double[] mixture = [.. SpeciesThermodynamics.FreshMixture(12.5), 0, 0];
+        var cell = new double[equation.Size];
+        for (int i = 0; i < mesh.Cells; i++)
+        {
+            equation.Encode(cell, mixture, 101325, i == 6 ? temperature : 300, 0, 1);
+            cell.AsSpan().CopyTo(state.AsSpan(i * equation.Size, equation.Size));
+        }
+        string diagnostic;
+        try { mesh.Prepare(state); throw new Exception("Out-of-domain radial cell unexpectedly decoded."); }
+        catch (ModelDomainException exception) { diagnostic = exception.Message; }
+        foreach (string token in new[] { "Celda 7/8", "rho_kg_m3=", "mass_kg=", "velocity_m_s=",
+                     "total_energy_density_J_m3=", "internal_energy_density_J_m3=", "mass_fractions=[",
+                     "internal_energy_bounds_J_m3=", "energy_margin_to_nearest_valid_bound_J_m3=",
+                     "pressure_bounds_at_domain_K_Pa=", "Mach_bounds_at_temperature_domain=",
+                     "linearized_energy_equivalent_temperature_K=" })
+            Check(diagnostic.Contains(token, StringComparison.Ordinal), $"radial invalid-state diagnostic includes {token}");
+        Check(diagnostic.Contains($"temperature_domain_status={expectedStatus}", StringComparison.Ordinal),
+            $"radial invalid-state diagnostic identifies {expectedStatus}");
+    }
+    Console.WriteLine("RADIAL_CELL_DIAGNOSTIC=PASS");
+    return;
+}
 if (args is ["--stage16-periodic-seeds", var projectPath])
 {
     var project = TwoStrokeFiles.LoadMulti(projectPath).Current;

@@ -1,0 +1,21 @@
+parameter,value,unit,evidence_class,uncertainty_or_limit,source
+bore,54,mm,reported_specification,source assay config; attribution to target V4 not measured,assay-12 original config
+stroke,54.5,mm,reported_specification,source assay config; attribution to target V4 not measured,assay-12 original config
+connecting_rod,110,mm,reported_specification,source assay config; attribution to target V4 not measured,assay-12 original config
+geometric_compression_ratio,14,ratio,assumed,source assay config; trapped ratio differs,assay-12 original config
+crankcase_minimum_volume,140,cm3,assumed,not independently measured,assay-12 original config
+transfer_count,5,count,assumed,design variant,assay-12 original config
+transfer_duct_diameter,21,mm,assumed,not measured,assay-12 original config
+transfer_duct_length,100,mm,assumed,design sweep 40-100 mm,evidence/v4-2t-stage13/transfers
+transfer_valve_diameter,19,mm,assumed,not measured,assay-12 original config
+transfer_area_fractions,"0.22;0.22;0.19;0.19;0.18",fraction,assumed,sum=1.0; not a measured port map,assay-12 original config
+transfer_discharge_coefficients,"0.8 crankcase;0.73 cylinder",ratio,assumed,no component bench data,assay-12 original config
+transfer_phase,"0 deg / 0 deg",CAD,assumed,identical path phases; unmeasured,assay-12 original config
+exhaust_header,146.625,mm,assumed,dimensionless design-derived geometry,assay-12 original config
+exhaust_diffuser,232.875,mm,assumed,dimensionless design-derived geometry,assay-12 original config
+exhaust_belly_diameter,75,mm,assumed,unmeasured,assay-12 original config
+exhaust_cone,172.5,mm,assumed,unmeasured,assay-12 original config
+stinger_diameter,18,mm,assumed,unmeasured,assay-12 original config
+wall_temperature,440,K,assumed,no wall thermometry,assay-12 original config
+jet_mixing_time,0.4,ms,assumed,phenomenological parameter; not identified from V4 data,assay-12 original config
+fuel_model,isooctane partial oxidation,text,assumed,not a validated RON95 surrogate or knock model,simulator model revision
