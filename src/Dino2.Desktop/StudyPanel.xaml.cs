@@ -284,7 +284,7 @@ public partial class StudyPanel : UserControl
     }
 
     internal bool ConfirmDiscard(Window owner, Func<bool>? confirm = null) => !unsavedRun ||
-        (confirm?.Invoke() ?? DesktopLayout.ConfirmDiscard(owner, "el estudio 4T"));
+        (confirm?.Invoke() ?? DesktopLayout.ConfirmChanges(owner, "Estudio 4T", SaveWithDialog));
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
         if (StudyRows.SelectedItem is Row row && ReferenceBox.SelectedValue is int reference) await VerifyAsync(row.Id, reference);
@@ -438,11 +438,20 @@ public partial class StudyPanel : UserControl
         EndWork();
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e) => Guard(() =>
+    private void Save_Click(object sender, RoutedEventArgs e) => SaveWithDialog();
+
+    private bool SaveWithDialog()
     {
-        var dialog = new SaveFileDialog { Filter = "Estudio Dino2 (*.dino-study.json)|*.dino-study.json", FileName = "motor.dino-study.json" };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true) SaveTo(dialog.FileName);
-    });
+        bool saved = false;
+        Guard(() =>
+        {
+            var dialog = new SaveFileDialog { Filter = "Estudio Dino2 (*.dino-study.json)|*.dino-study.json", FileName = "motor.dino-study.json" };
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+            SaveTo(dialog.FileName);
+            saved = true;
+        });
+        return saved;
+    }
     private void Open_Click(object sender, RoutedEventArgs e) => Guard(() =>
     {
         if (!ConfirmDiscard(Window.GetWindow(this))) return;

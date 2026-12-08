@@ -70,7 +70,7 @@ public partial class MulticylinderWindow
             c => c.NetWorkJ / (4 * Math.PI));
         MultiRows.ItemsSource = (currentResult ?? originalResult)?.Points.Select(p => new
         {
-            RPM = p.Rpm, Estado = StatusLabel(p.Status), Potencia_indicada_kW = p.Metrics?.IndicatedPowerW / 1000,
+            RPM = p.Rpm, Estado = StatusLabel(p.Status), Plausibilidad = p.Metrics?.BrakePowerW < 0 ? "Potencia negativa · revisar carga y fricción" : "—", Potencia_indicada_kW = p.Metrics?.IndicatedPowerW / 1000,
             Potencia_cigüeñal_kW = p.Metrics?.BrakePowerW / 1000, Par_cigüeñal_Nm = p.Metrics?.BrakeTorqueNm,
             IMEP_bar = p.Metrics?.ImepPa / 1e5, BMEP_bar = p.Metrics?.BmepPa / 1e5, Llenado = p.Metrics?.VolumetricEfficiency,
             Ciclos = p.Cycles, Error_periódico = p.PeriodicError, Balance_masa_mg = p.Balance?.MassKg * 1e6,

@@ -1,0 +1,26 @@
+Dino2 R4 · Ensayos reproducibles de UX
+
+Trabajar desde E:/dino2-ux-implementation con .NET 10 y PowerShell 7.
+La fuente exacta de cada portátil y su SHA-256 figuran en los informes.
+Las pruebas de Desktop necesitan una sesión gráfica de Windows.
+
+dotnet build tests/Dino2.Desktop.Tests -c Release
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-phase0 artifacts/ux-phase0
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-phase1 artifacts/ux-phase1/final-smoke
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-replay artifacts/ux-phase1
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-retry artifacts/ux-phase1
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-wizard artifacts/ux-phase1
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --shell-smoke artifacts/ux-phase1/shell-r3
+pwsh -NoProfile -File scripts/verify.ps1
+
+Para comprobar físicamente T1 y T4, usar el subcomando --4t del ejecutable CLI portable
+con los archivos originales t01-450cc-4t.json y t04-450cc-distribucion.json
+en E:/dino2-ux-audit/workdir/proj/. El informe distingue esta reproducción física del recorrido humano.
+
+pwsh -NoProfile -File tools/UXAudit/Verify-Portable.ps1 -Archive artifacts/ux-phase0/Dino2-UX-fase0-r4-win-x64.zip
+pwsh -NoProfile -File tools/UXAudit/Verify-Portable.ps1 -Archive artifacts/ux-phase1/Dino2-UX-fase1-r4-win-x64.zip
+python -X utf8 tools/UXAudit/recovery-smoke.py artifacts/ux-phase1/portable-r4/Dino2.Desktop.exe artifacts/ux-phase1
+python -X utf8 tools/UXAudit/build-report.py --audit E:/dino2-ux-audit
+
+La prueba nativa de recuperación utiliza pywinauto y un directorio propio de borradores.
+Deja los procesos de otras aplicaciones intactos.

@@ -8,7 +8,8 @@ public enum TwoStrokeParameter
 {
     SparkAdvance, Compression, CrankcaseVolume, TransferRoof, TransferHeight, TransferWidth, TransferThroat,
     ExhaustRoof, ExhaustHeight, ExhaustWidth, ExhaustThroat, ReedStiffness, ReedLift, ReedOpeningPressure,
-    IntakeLength, IntakeDiameter, HeaderLength, DiffuserLength, BellyLength, BellyDiameter, ConeLength, StingerLength, StingerDiameter
+    IntakeLength, IntakeDiameter, HeaderLength, DiffuserLength, BellyLength, BellyDiameter, ConeLength, StingerLength, StingerDiameter,
+    TransferLength1, TransferLength2, TransferLength3, TransferLength4, TransferLength5, TransferLength6, TransferLength7, TransferLength8, TransferLength9, TransferLength10, TransferLength11, TransferLength12, TransferLength13, TransferLength14, TransferLength15, TransferLength16
 }
 
 public sealed record TwoStrokeParameterSpec(TwoStrokeParameter Id, string Label, string Unit,
@@ -19,7 +20,7 @@ public sealed record TwoStrokeParameterSpec(TwoStrokeParameter Id, string Label,
 
 public static class TwoStrokeParameters
 {
-    public static IReadOnlyList<TwoStrokeParameterSpec> All { get; } = Array.AsReadOnly<TwoStrokeParameterSpec>(
+    private static IReadOnlyList<TwoStrokeParameterSpec> Standard { get; } =
     [
         new(TwoStrokeParameter.SparkAdvance, "Avance", "°", c => c.Combustion.AdvanceDeg, (c,v) => c with { Combustion = c.Combustion with { AdvanceDeg = v } }),
         new(TwoStrokeParameter.Compression, "Compresión geométrica", "1", c => c.Geometry.CompressionRatio, (c,v) => c with { Geometry = c.Geometry with { CompressionRatio = v } }),
@@ -44,7 +45,28 @@ public static class TwoStrokeParameters
         new(TwoStrokeParameter.ConeLength, "Longitud del cono convergente", "mm", c => c.Expansion.ConeM * 1e3, (c,v) => c with { Expansion = c.Expansion with { ConeM = v / 1e3 } }),
         new(TwoStrokeParameter.StingerLength, "Longitud de salida", "mm", c => c.Expansion.StingerM * 1e3, (c,v) => c with { Expansion = c.Expansion with { StingerM = v / 1e3 } }),
         new(TwoStrokeParameter.StingerDiameter, "Diámetro de salida", "mm", c => c.Expansion.StingerDiameterM * 1e3, (c,v) => c with { Expansion = c.Expansion with { StingerDiameterM = v / 1e3 } })
-    ]);
+    ];
+
+    public static IReadOnlyList<TwoStrokeParameterSpec> All { get; } = Array.AsReadOnly(
+        Standard.Concat(Enumerable.Range(0, 16).Select(TransferLength)).ToArray());
+
+    public static bool Applies(TwoStrokeParameter id, TwoStrokeConfiguration configuration) =>
+        id < TwoStrokeParameter.TransferLength1 || (int)id - (int)TwoStrokeParameter.TransferLength1 <
+            (configuration.IndependentTransfers?.Paths.Count ?? 0);
+
+    private static TwoStrokeParameterSpec TransferLength(int index)
+    {
+        var id = TwoStrokeParameter.TransferLength1 + index;
+        return new(id, $"Longitud transfer 1D · rama {index + 1}", "mm",
+            c => (c.IndependentTransfers ?? throw new ArgumentException("Activá los transfers 1D por cara.")).Paths[index].Geometry.LengthM * 1000,
+            (c, value) =>
+            {
+                var paths = c.IndependentTransfers!.Paths.ToArray();
+                var path = paths[index];
+                paths[index] = path with { Geometry = path.Geometry with { LengthM = value / 1000 } };
+                return c with { IndependentTransfers = new TransferDuctSet(paths) };
+            });
+    }
 
     public static TwoStrokeParameterSpec Get(TwoStrokeParameter parameter) =>
         All.FirstOrDefault(s => s.Id == parameter) ?? throw new ArgumentException("Parámetro 2T desconocido.");
@@ -80,6 +102,8 @@ public sealed class TwoStrokeStudy
             throw new ArgumentException("Elegí uno o dos parámetros 2T distintos.");
         var basis = definition.Base;
         basis.Validate();
+        if (definition.Axes.Any(axis => !TwoStrokeParameters.Applies(axis.Parameter, basis)))
+            throw new ArgumentException("El eje de longitud requiere la rama correspondiente de transfers 1D.");
         var speeds = basis.SpeedValues().ToArray();
         if (speeds[^1] != basis.Speeds.End) throw new ArgumentException("El paso debe alcanzar la última RPM.");
         definition.Objective.Validate(speeds, true);
@@ -132,14 +156,25 @@ public sealed class TwoStrokeStudy
             double desired = Math.Round(cells * length / initial);
             return double.IsFinite(desired) && desired is >= 0 and <= 256 ? Math.Max(minimum, (int)desired) : 257;
         }
+        var originalPaths = basis.IndependentTransfers?.Paths;
+        var variantPaths = variant.IndependentTransfers?.Paths;
+        TransferDuctSet? transfers = variant.IndependentTransfers;
+        if (originalPaths is not null && variantPaths is not null && !ReferenceEquals(originalPaths, variantPaths))
+            transfers = new TransferDuctSet(variantPaths.Select((path, i) =>
+            {
+                var original = originalPaths[i].Geometry;
+                var geometry = path.Geometry;
+                return path with { Geometry = geometry with { Cells = Match(original.Cells, geometry.LengthM, original.LengthM, 8) } };
+            }).ToArray());
         return variant with
         {
+            IndependentTransfers = transfers,
             IntakeDuct = variant.IntakeDuct with { Cells = Match(basis.IntakeDuct.Cells, variant.IntakeDuct.LengthM, basis.IntakeDuct.LengthM, 8) },
             Expansion = variant.Expansion with { Cells = Match(basis.Expansion.Cells, variant.Expansion.LengthM, basis.Expansion.LengthM, 12) }
         };
     }
 
-    private static bool Admissible(TwoStrokeConfiguration configuration)
+    public static bool Admissible(TwoStrokeConfiguration configuration)
     {
         try { configuration.Validate(); return true; }
         catch (ArgumentException) { return false; }

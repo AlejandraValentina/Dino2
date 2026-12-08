@@ -1,0 +1,8 @@
+flujo,alcance,interacciones_automatizadas,calculo_ms,restauracion_ms,estado,detalle
+T5,tres escapes 4T a 3000 RPM,9,16591.621,,completado,Curvas y diferencias de tres variantes
+T11,reapertura del contenedor con resultados,2,0,377.638,completado,Sin nueva simulación
+T10,apertura del campo vinculado 4T a 3000 RPM,1,0,,completado,Campo de último ciclo
+T12,informe reproducible HTML desde el proyecto,1,0,,automatizado,Incluye configuraciones y diferencias
+T9,contraste 4T de los escapes a 3000 RPM,1,179283.109,,completado,banda=0.467058 W supera=True
+T13,RPM inválida y revisión de numérica común,4,0,,parcial,Preserva historial y permite reintento
+T6,transfer 1D rama 1 de 120 a 130 mm,3,10512.558,,completado,"0=Completed / 1=Completed / 2=Completed"

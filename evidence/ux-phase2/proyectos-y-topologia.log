@@ -1,0 +1,6 @@
+PASS TwoStrokeProject · tres variantes, resultado exacto 5064,6871 W
+PASS MultiProject · tres variantes, resultado exacto 16586,373 W
+PASS MultiTwoStrokeProject · tres variantes, resultado exacto 3794,6874 W
+PASS visualización de presión, temperatura y par
+PASS topología y navegación de proyecto en cuatro motores
+PASS importación CSV, contrato físico y sesiones independientes

@@ -40,7 +40,7 @@ public static partial class TwoStrokeFiles
             ProjectIntegrity.Digest(project, IntegrityJson)));
     }
 
-    private static void ValidateMulti(MultiTwoStrokeProject p)
+    internal static void ValidateMulti(MultiTwoStrokeProject p)
     {
         if (p.Current is null) throw new InvalidDataException("Falta el motor actual.");
         p.Current.Validate();

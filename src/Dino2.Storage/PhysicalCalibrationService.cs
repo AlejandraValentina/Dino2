@@ -150,6 +150,12 @@ public static class PhysicalCalibrationService
         return truth;
     }
 
+    public static void Review(PhysicalCalibrationCampaign campaign, string campaignDirectory)
+    {
+        string configuration = Path.GetFullPath(Path.Combine(campaignDirectory, campaign.ConfigurationFile));
+        ValidateCampaign(campaign, PhysicalModel.Load(campaign, configuration, File.ReadAllBytes(configuration)));
+    }
+
     public static PhysicalCalibrationResult Run(string campaignPath, string resultPath,
         CancellationToken cancellation = default, Action<CalibrationProgress>? progress = null,
         string? continuationCheckpoint = null)

@@ -58,7 +58,7 @@ public partial class MultiTwoStrokeWindow
         RenderCurves();
         RunRows.ItemsSource = (curve ?? baseline)?.Runs.Select(r => new
         {
-            RPM = r.Rpm, Estado = State(r.Status), Indicada_kW = r.Point?.IndicatedPowerW / 1000,
+            RPM = r.Rpm, Estado = State(r.Status), Plausibilidad = r.Point?.ShaftPowerW < 0 ? "Potencia negativa · revisar carga y fricción" : "—", Indicada_kW = r.Point?.IndicatedPowerW / 1000,
             Cigüeñal_kW = r.Point?.ShaftPowerW / 1000, Par_Nm = r.Point?.ShaftTorqueNm,
             IMEP_bar = r.Point?.ImepPa / 1e5, BMEP_bar = r.Point?.BmepPa / 1e5, BSFC_g_kWh = r.Point?.BsfcGPerKwh,
             Ciclos = r.Convergence?.Cycles, Periodicidad = r.Convergence?.Residual, Masa_mg = r.Point?.Balance.MassKg * 1e6,

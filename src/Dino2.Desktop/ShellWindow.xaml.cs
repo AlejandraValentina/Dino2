@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -32,6 +33,11 @@ public partial class ShellWindow : MetroWindow
             if (Document is not null) return Document;
             Document = create();
             Document.Detach(shell);
+            LinkCycle(Document);
+            Document.RequestEditorView += () => shell.ShowEditor_Click(shell,new RoutedEventArgs());
+            if (Document is TwoStrokeWindow or MultiTwoStrokeWindow or MulticylinderWindow)
+                foreach (var plot in Descendants(Document.HostedRoot!).OfType<ScientificPlot>())
+                    plot.UseSharedUnitPreferences = true;
             TitleDescriptor.AddValueChanged(Document, (_, _) =>
             {
                 PropertyChanged?.Invoke(this, new(nameof(IsDirty)));
@@ -40,6 +46,41 @@ public partial class ShellWindow : MetroWindow
             return Document;
         }
     }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        foreach (var item in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+        {
+            yield return item;
+            foreach (var child in Descendants(item)) yield return child;
+        }
+    }
+
+    private static void LinkCycle(EngineDocument doc)
+    {
+        var (plotName, tabsName, rpmName) = doc switch
+        {
+            TwoStrokeWindow => ("PowerPlot","Analysis","TraceRpm"),
+            MultiTwoStrokeWindow => ("PowerPlot","Pages","CycleRpm"),
+            MulticylinderWindow => ("MultiPower","Pages","MultiRpm"),
+            _ => ("","","")
+        };
+        if (plotName.Length == 0 || doc.FindName(plotName) is not ScientificPlot plot ||
+            doc.FindName(tabsName) is not TabControl tabs || doc.FindName(rpmName) is not ComboBox rpm) return;
+        plot.SelectReferenceOnClick = true;
+        plot.ReferenceRequested += value =>
+        {
+            int[] speeds = rpm.Items.OfType<int>().ToArray();
+            if (speeds.Length == 0) return;
+            rpm.SelectedItem = speeds.MinBy(speed => Math.Abs(speed-value));
+            tabs.SelectedIndex = doc is TwoStrokeWindow ? 3 : 2;
+        };
+    }
+
+    private readonly Dictionary<EngineDocument, FrameworkElement> projects = [];
+    private double inspectorWidth = 220;
+    private const string LayoutFile = "workspace-layout";
+    private sealed record WorkspaceLayout(bool Visible, double Width);
 
     internal IReadOnlyList<EngineEntry> Entries { get; }
     internal EngineDocument? Active => (EngineNav.SelectedItem as EngineEntry)?.Document;
@@ -65,9 +106,29 @@ public partial class ShellWindow : MetroWindow
         EngineNav.Tag = true;
         EngineNav.ItemsSource = Entries;
         EngineNav.SelectedIndex = 0;
+        ProjectTree.SelectedItemChanged += (_, e) =>
+        {
+            if (e.NewValue is TreeViewItem { Tag: Action navigate }) navigate();
+        };
+        if (Application.Current is App)
+        {
+            try
+            {
+                string path = RecoveryStore.PathFor(LayoutFile);
+                if (File.Exists(path))
+                {
+                    var layout = RecoveryStore.Read<WorkspaceLayout>(path);
+                    if (double.IsFinite(layout.Width)) inspectorWidth = Math.Clamp(layout.Width, 150, 420);
+                    if (layout.Visible) ShowTree(true);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+        }
         SizeChanged += (_, _) => CompactNavigation = ActualWidth < CompactBelow;
         Closing += (_, e) =>
         {
+            foreach (var panel in projects.Values.OfType<EngineWorkspace.ISession>())
+                if (!panel.CanClose()) { e.Cancel = true; return; }
             foreach (var entry in Entries)
                 if (entry.Document is { } document && !document.CanCloseDocument())
                 {
@@ -75,6 +136,19 @@ public partial class ShellWindow : MetroWindow
                     EngineNav.SelectedItem = entry;
                     return;
                 }
+        };
+        Closed += (_, _) =>
+        {
+            foreach (var panel in projects.Values.OfType<EngineWorkspace.ISession>()) panel.FinishClose();
+            foreach (var entry in Entries) entry.Document?.ClearRecovery();
+            if (Application.Current is not App) return;
+            try
+            {
+                bool visible = InspectorColumn.ActualWidth > 0;
+                RecoveryStore.Write(RecoveryStore.PathFor(LayoutFile),
+                    new WorkspaceLayout(visible, visible ? InspectorColumn.ActualWidth : inspectorWidth));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.WriteLine(e.Message); }
         };
     }
 
@@ -111,10 +185,143 @@ public partial class ShellWindow : MetroWindow
         if (EngineNav.SelectedItem is not EngineEntry entry) return;
         var document = entry.Open(this);
         Workspace.Content = document.HostedRoot;
+        ShowEditor_Click(this, new RoutedEventArgs());
+        ShowTopologyButton.IsEnabled = ShowProjectButton.IsEnabled =
+            document is FourStrokeWindow or TwoStrokeWindow or MulticylinderWindow or MultiTwoStrokeWindow;
+        RebuildProjectTree();
         Title = document.Title;
         // Los atajos del documento se reenvían a su raíz para que funcionen aunque el foco esté en el panel lateral.
         InputBindings.Clear();
         foreach (var shortcut in document.Shortcuts)
             InputBindings.Add(new KeyBinding(shortcut.Command, (KeyGesture)shortcut.Gesture) { CommandTarget = document.HostedRoot });
     }
+    private void ShowTree_Click(object sender, RoutedEventArgs e)
+    {
+        bool visible = InspectorColumn.Width.Value > 0;
+        if (visible) inspectorWidth = InspectorColumn.ActualWidth;
+        ShowTree(!visible);
+    }
+
+    private void ShowTree(bool visible)
+    {
+        InspectorColumn.Width = new GridLength(visible ? Math.Clamp(inspectorWidth, 150, 420) : 0);
+        InspectorHandle.Width = new GridLength(visible ? 5 : 0);
+    }
+
+    private void ShowEditor_Click(object sender, RoutedEventArgs e)
+    {
+        IntegratedWorkspace.Visibility = Visibility.Collapsed;
+        Workspace.Visibility = Visibility.Visible;
+    }
+
+    private void ShowTopology_Click(object sender,RoutedEventArgs e)
+    {
+        if (Active is not { } doc) return;
+        try
+        {
+            if (doc.DescribeTopology() is not { } topology) return;
+            IntegratedWorkspace.Content = new WorkspaceTopologyView(topology, group =>
+            {
+                ShowEditor_Click(this,new RoutedEventArgs());
+                foreach (string key in new[] { "ParameterTabs","ParametersGroup","EditorGroups","Editor" })
+                    if (doc.FindName(key) is System.Windows.Controls.Primitives.Selector selector)
+                    {
+                        var item = selector.Items.Cast<object>().FirstOrDefault(x => Equals(x is TabItem tab ? tab.Header : x,group));
+                        if (item is not null) selector.SelectedItem = item;
+                        break;
+                    }
+            });
+        }
+        catch (ArgumentException error)
+        {
+            IntegratedWorkspace.Content = new TextBlock { Text = error.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14) };
+        }
+        Workspace.Visibility = Visibility.Collapsed;
+        IntegratedWorkspace.Visibility = Visibility.Visible;
+    }
+
+    private void ShowProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (Active is not { } doc) return;
+        if (doc is FourStrokeWindow)
+        {
+            ShowEditor_Click(this, e);
+            if (doc.FindName("AnalysisTabs") is TabControl tabs) tabs.SelectedItem = doc.FindName("WorkshopTab");
+            return;
+        }
+        if (!projects.TryGetValue(doc, out var panel))
+        {
+            if (EngineWorkspace.Create(doc) is not { } created) return;
+            projects.Add(doc, panel = created);
+        }
+        IntegratedWorkspace.Content = panel;
+        Workspace.Visibility = Visibility.Collapsed;
+        IntegratedWorkspace.Visibility = Visibility.Visible;
+    }
+
+    private void ParameterQuery_Changed(object sender, TextChangedEventArgs e) => RebuildProjectTree();
+
+    private void RebuildProjectTree()
+    {
+        if (ProjectTree is null || Active is not { } doc) return;
+        string query = ParameterQuery.Text.Trim();
+        var root = new TreeViewItem { Header = (EngineNav.SelectedItem as EngineEntry)?.Label ?? "Proyecto", IsExpanded = true };
+        var geometry = new TreeViewItem { Header = "Motor y componentes", IsExpanded = true };
+        var outputs = new TreeViewItem { Header = "Configuración y análisis", IsExpanded = true };
+        ProjectTree.Items.Clear();
+        ProjectTree.Items.Add(root);
+        root.Items.Add(geometry);
+        root.Items.Add(outputs);
+        if (ShowProjectButton.IsEnabled)
+            root.Items.Add(new TreeViewItem { Header = "Proyecto y variantes", Tag = (Action)(() => ShowProject_Click(this,new RoutedEventArgs())) });
+        void Add(ItemsControl tree, SelectorAdapter selector)
+        {
+            foreach (object item in selector.Items)
+            {
+                string name = item is TabItem tab ? tab.Header?.ToString() ?? "" : item.ToString() ?? "";
+                if (!name.Contains(query,StringComparison.CurrentCultureIgnoreCase)) continue;
+                tree.Items.Add(new TreeViewItem { Header = name, Tag = (Action)(() =>
+                {
+                    ShowEditor_Click(this,new RoutedEventArgs());
+                    selector.Select(item);
+                })});
+            }
+        }
+        foreach (string key in new[] { "ParameterTabs", "ParametersGroup", "EditorGroups", "Editor" })
+        {
+            if (doc.FindName(key) is System.Windows.Controls.Primitives.Selector selector)
+            { Add(geometry,new(selector.Items,item => selector.SelectedItem = item)); break; }
+        }
+        if (query.Length > 0)
+        {
+            var fields = new TreeViewItem { Header = "Propiedades encontradas", IsExpanded = true };
+            foreach (var property in doc.WorkspaceProperties().Where(p => p.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase) ||
+                p.Group.Contains(query,StringComparison.CurrentCultureIgnoreCase)))
+            {
+                var item = new TreeViewItem { Header = property.Name, ToolTip = property.Group, Tag = (Action)(() =>
+                {
+                    ShowEditor_Click(this,new RoutedEventArgs());
+                    property.Focus();
+                }) };
+                if (property.UseAsAxis is { } use)
+                {
+                    var menu = new ContextMenu();
+                    var axis = new MenuItem { Header = "Usar como primer eje del estudio" };
+                    axis.Click += (_,_) => { ShowEditor_Click(this,new RoutedEventArgs()); use(); };
+                    menu.Items.Add(axis);
+                    item.ContextMenu = menu;
+                }
+                fields.Items.Add(item);
+            }
+            if (fields.Items.Count > 0) root.Items.Add(fields);
+        }
+        foreach (string key in new[] { "AnalysisTabs", "Analysis", "Pages", "CalibrationPages" })
+        {
+            if (doc.FindName(key) is TabControl selector)
+            { Add(outputs,new(selector.Items,item => selector.SelectedItem = item)); break; }
+        }
+    }
+
+    private sealed record SelectorAdapter(ItemCollection Items, Action<object> Select);
+
 }

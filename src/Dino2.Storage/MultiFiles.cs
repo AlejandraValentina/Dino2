@@ -55,7 +55,7 @@ public static class MultiFiles
         return project;
     }
 
-    private static void Validate(MultiProject project)
+    internal static void Validate(MultiProject project)
     {
         if (project.Current is null) throw new InvalidDataException("Falta la configuración actual del motor.");
         project.Current.Validate();

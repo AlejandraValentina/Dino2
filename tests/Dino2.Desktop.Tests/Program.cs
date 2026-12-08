@@ -14,8 +14,22 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--ux-phase2", var workspace2]) return RunWpf(workspace2, Phase2Smoke.Run);
+        if (args is ["--ux-heat-map", var heatOutput, var heatStudy])
+            return RunWpf(heatOutput, output => Phase2Smoke.VerifyHeatMap(output, heatStudy));
+        if (args is ["--ux-original-study", var originalOutput, var originalStudy])
+            return RunWpf(originalOutput, output => Phase2Smoke.VerifyOriginalStudy(output, originalStudy));
         if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
-        if (args is ["--shell-smoke", var smokeOutput]) return RunShellSmoke(smokeOutput);
+        if (args is ["--ui-polish", var polishOutput]) return RunWpf(polishOutput, _ => { UiPolishSmoke.Run(); return Task.CompletedTask; });
+        if (args is ["--shell-smoke", var smokeOutput]) return RunWpf(smokeOutput, ShellSmoke.Run);
+        if (args is ["--ux-phase0", var uxOutput]) return RunWpf(uxOutput, UxPhase0Smoke.Run);
+        if (args is ["--ux-phase1", var workspaceOutput]) return RunWpf(workspaceOutput, UxPhase1Smoke.Run);
+        if (args is ["--ux-replay", var replayOutput]) return RunWpf(replayOutput, UxWorkflowReplay.Run);
+        if (args is ["--ux-retry", var retryOutput]) return RunWpf(retryOutput, UxWorkflowReplay.VerifyRetry);
+        if (args is ["--ux-wizard", var wizardOutput]) return RunWpf(wizardOutput, UxWorkflowReplay.VerifyWizard);
+        if (args is ["--ux-report", var reportOutput]) return RunWpf(reportOutput, UxWorkflowReplay.ExportFixtureReport);
+        if (args is ["--ux-long-reopen", var longOutput, var legacy4t])
+            return RunWpf(longOutput, output => UxWorkflowReplay.VerifyLongReopen(output, legacy4t));
         if (args is ["--capture-4t", var captureOutput]) return CaptureFourStroke(captureOutput);
         if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);
@@ -130,7 +144,7 @@ internal static class Program
         return exit;
     }
 
-    private static int RunShellSmoke(string output)
+    private static int RunWpf(string output, Func<string, Task> run)
     {
         Directory.CreateDirectory(Path.GetFullPath(output));
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -143,7 +157,7 @@ internal static class Program
         {
             try
             {
-                await ShellSmoke.Run(Path.GetFullPath(output));
+                await run(Path.GetFullPath(output));
                 exit = 0;
             }
             catch (Exception e) { Console.Error.WriteLine(e); }

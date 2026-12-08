@@ -29,7 +29,7 @@ public partial class MultiTwoStrokeWindow
             var options = new ComboBox { Width = 272, Name = $"M2StudyAxis{i + 1}", Margin = new Thickness(0, 0, 5, 0) };
             RegisterName(options.Name, options);
             options.Items.Add("Sin parámetro");
-            foreach (var option in TwoStrokeParameters.All) options.Items.Add(option);
+            foreach (var option in TwoStrokeParameters.All.Where(p => p.Id < TwoStrokeParameter.TransferLength1)) options.Items.Add(option);
             options.SelectedIndex = 0;
             panel.Children.Add(options);
             TextBox Field(string label)

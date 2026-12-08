@@ -1,0 +1,25 @@
+Dino2 · Reproducción de la evolución UX
+
+Worktree E:/dino2-ux-implementation
+Rama feat/ux-r4-professional
+Entorno de prueba Windows con .NET 10 y PowerShell 7
+
+dotnet build tests/Dino2.Desktop.Tests -c Release
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-phase2 artifacts/ux-phase2
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-replay artifacts/ux-phase2/workflow
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-phase1 artifacts/ux-phase2/workflow
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-heat-map artifacts/ux-phase2 artifacts/ux-phase2/workflow/t07-estudio-2t.json
+dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-original-study artifacts/ux-phase2 artifacts/ux-phase2/workflow/t07-estudio-2t.json
+pwsh -NoProfile -File scripts/verify.ps1
+pwsh -NoProfile -File tools/UXAudit/Verify-Portable.ps1 -Archive artifacts/ux-phase2/Dino2-UX-fase2-r4-win-x64.zip
+
+Pruebas opcionales de automatización de la aplicación portable con pywinauto
+python -X utf8 tools/UXAudit/phase2-native.py artifacts/ux-phase2/portable-r4/Dino2.Desktop.exe artifacts/ux-phase2
+python -X utf8 tools/UXAudit/recovery-smoke.py artifacts/ux-phase2/portable-r4/Dino2.Desktop.exe artifacts/ux-phase2
+
+Informe y matrices a partir de los archivos medidos
+python -X utf8 tools/UXAudit/build-phase2-report.py --audit E:/dino2-ux-audit
+
+El asistente de calibración genera un contrato 4T para fricción constante. El CSV requiere las columnas
+del ejemplo, punto decimal y sesiones distintas para calibración y validación. La validación reservada se guarda
+como datos separados del contrato ejecutable.

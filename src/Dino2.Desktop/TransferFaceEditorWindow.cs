@@ -73,14 +73,20 @@ internal sealed class TransferFaceEditorWindow : Window
         grid.SelectionUnit = DataGridSelectionUnit.FullRow;
         grid.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         grid.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        AddColumn("L [m]", nameof(TransferFaceRow.LengthM), 74);
+        AddColumn("Longitud [mm]", nameof(TransferFaceRow.LengthMillimetres), 105);
         AddColumn("D cárter [m]", nameof(TransferFaceRow.CaseDiameterM), 86);
         AddColumn("D cilindro [m]", nameof(TransferFaceRow.CylinderDiameterM), 90);
         AddColumn("Celdas", nameof(TransferFaceRow.Cells), 66);
         AddColumn("Fracción", nameof(TransferFaceRow.AreaFraction), 72);
-        AddColumn("Rugosidad [µm] (−1 omite)", nameof(TransferFaceRow.WallRoughnessMicrometers), 130);
-        AddColumn("Pared [K] (0 adiabática)", nameof(TransferFaceRow.WallTemperatureK), 125);
-        AddColumn("Capacidad [J/(m·K)] (0 fija)", nameof(TransferFaceRow.WallCapacity), 145);
+        grid.Columns.Add(new DataGridComboBoxColumn
+        {
+            Header = "Intercambio con la pared",
+            ItemsSource = new[] { "Sin pared", "Adiabática", "Temperatura prescrita", "Capacidad térmica" },
+            SelectedItemBinding = new Binding(nameof(TransferFaceRow.WallMode)), Width = 155
+        });
+        AddColumn("Rugosidad [µm]", nameof(TransferFaceRow.WallRoughnessMicrometers), 105);
+        AddColumn("Pared [K]", nameof(TransferFaceRow.WallTemperatureK), 85);
+        AddColumn("Capacidad [J/(m·K)]", nameof(TransferFaceRow.WallCapacity), 126);
         AddColumn("Conductancia [W/(m·K)]", nameof(TransferFaceRow.WallConductance), 146);
         AddFaceColumns("Cara cárter", nameof(TransferFaceRow.CaseRoofM), nameof(TransferFaceRow.CaseHeightM),
             nameof(TransferFaceRow.CaseWidthM), nameof(TransferFaceRow.CaseThroatM2), nameof(TransferFaceRow.CaseCd),
@@ -198,10 +204,12 @@ internal sealed class TransferFaceEditorWindow : Window
         private readonly TransferDuctPath template;
         private PistonPort caseTemplate, cylinderTemplate;
         public double LengthM { get; set; }
+        public double LengthMillimetres { get => LengthM * 1000; set => LengthM = value / 1000; }
         public double CaseDiameterM { get; set; }
         public double CylinderDiameterM { get; set; }
         public int Cells { get; set; }
         public double AreaFraction { get; set; }
+        public string WallMode { get; set; }
         public double WallRoughnessMicrometers { get; set; }
         public double WallTemperatureK { get; set; }
         public double WallCapacity { get; set; }
@@ -227,9 +235,11 @@ internal sealed class TransferFaceEditorWindow : Window
             LengthM = path.Geometry.LengthM; CaseDiameterM = path.Geometry.ReservoirDiameterM;
             CylinderDiameterM = path.Geometry.ValveDiameterM; Cells = path.Geometry.Cells; AreaFraction = path.AreaFraction;
             var wall = path.Geometry.Wall;
-            WallRoughnessMicrometers = wall is null ? -1 : wall.RoughnessM * 1e6;
-            WallTemperatureK = wall?.TemperatureK ?? 0;
-            WallCapacity = wall?.ThermalCapacity?.HeatCapacityJPerMK ?? 0;
+            WallMode = wall is null ? "Sin pared" : wall.ThermalCapacity is not null ? "Capacidad térmica" :
+                wall.TemperatureK is not null ? "Temperatura prescrita" : "Adiabática";
+            WallRoughnessMicrometers = (wall?.RoughnessM ?? 0) * 1e6;
+            WallTemperatureK = wall?.TemperatureK ?? 450;
+            WallCapacity = wall?.ThermalCapacity?.HeatCapacityJPerMK ?? 100;
             WallConductance = wall?.ThermalCapacity?.AmbientConductanceWPerMK ?? 0;
             CaseRoofM = caseTemplate.RoofM; CaseHeightM = caseTemplate.HeightM; CaseWidthM = caseTemplate.WidthM;
             CaseThroatM2 = caseTemplate.ThroatM2; CaseCd = caseTemplate.Cd; CasePhaseDeg = path.CrankcasePhaseDeg;
@@ -244,6 +254,7 @@ internal sealed class TransferFaceEditorWindow : Window
                 caseTemplate) { AreaFraction = fraction };
             clone.LengthM = LengthM; clone.CaseDiameterM = CaseDiameterM; clone.CylinderDiameterM = CylinderDiameterM;
             clone.Cells = Cells;
+            clone.WallMode = WallMode;
             clone.WallRoughnessMicrometers = WallRoughnessMicrometers;
             clone.WallTemperatureK = WallTemperatureK;
             clone.WallCapacity = WallCapacity;
@@ -280,12 +291,15 @@ internal sealed class TransferFaceEditorWindow : Window
                 ThroatM2 = CaseThroatM2, Cd = CaseCd };
             var cylinderFace = cylinderTemplate with { RoofM = CylinderRoofM, HeightM = CylinderHeightM,
                 WidthM = CylinderWidthM, ThroatM2 = CylinderThroatM2, Cd = CylinderCd };
-            if ((WallRoughnessMicrometers == -1 && (WallTemperatureK != 0 || WallCapacity != 0)) ||
-                (WallCapacity == 0 && WallConductance != 0))
-                throw new ArgumentException("La temperatura, capacidad y conductancia requieren una pared habilitada y coherente.");
-            var wall = WallRoughnessMicrometers == -1 ? null :
-                new DuctWall(WallRoughnessMicrometers / 1e6, WallTemperatureK == 0 ? null : WallTemperatureK)
-                { ThermalCapacity = WallCapacity == 0 ? null : new(WallCapacity, WallConductance) };
+            var wall = WallMode switch
+            {
+                "Sin pared" => null,
+                "Adiabática" => new DuctWall(WallRoughnessMicrometers / 1e6, null),
+                "Temperatura prescrita" => new DuctWall(WallRoughnessMicrometers / 1e6, WallTemperatureK),
+                "Capacidad térmica" => new DuctWall(WallRoughnessMicrometers / 1e6, WallTemperatureK)
+                    { ThermalCapacity = new(WallCapacity, WallConductance) },
+                _ => throw new ArgumentException("Elegí un modo de pared válido.")
+            };
             var geometry = new DuctGeometry(LengthM, CaseDiameterM, CylinderDiameterM, Cells) { Wall = wall };
             return template with { Geometry = geometry, AreaFraction = AreaFraction, CrankcaseFace = caseFace,
                 CylinderFace = cylinderFace, CrankcasePhaseDeg = CasePhaseDeg, CylinderPhaseDeg = CylinderPhaseDeg };

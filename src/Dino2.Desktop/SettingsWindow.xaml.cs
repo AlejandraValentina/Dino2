@@ -10,7 +10,14 @@ public partial class SettingsWindow : MetroWindow
     {
         InitializeComponent();
         DesktopLayout.Fit(this);
-        PowerUnitBox.SelectedIndex = DisplayPreferences.Current.UseHp ? 1 : 0;
+        var prefs = DisplayPreferences.Current;
+        PowerUnitBox.SelectedIndex = prefs.UseHp ? 1 : 0;
+        PressureUnitBox.ItemsSource = new[] { "bar", "kPa", "psi" };
+        TemperatureUnitBox.ItemsSource = new[] { "K", "°C" };
+        TorqueUnitBox.ItemsSource = new[] { "N·m", "lbf·ft" };
+        PressureUnitBox.SelectedItem = prefs.Magnitudes.Pressure;
+        TemperatureUnitBox.SelectedItem = prefs.Magnitudes.Temperature;
+        TorqueUnitBox.SelectedItem = prefs.Magnitudes.Torque;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -18,6 +25,8 @@ public partial class SettingsWindow : MetroWindow
         try
         {
             DisplayPreferences.Current.SetPowerUnit(PowerUnitBox.SelectedIndex == 1);
+            DisplayPreferences.Current.SetMagnitudes(PressureUnitBox.SelectedItem as string ?? "bar",
+                TemperatureUnitBox.SelectedItem as string ?? "K", TorqueUnitBox.SelectedItem as string ?? "N·m");
             DialogResult = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

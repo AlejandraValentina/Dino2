@@ -44,6 +44,32 @@ internal static class DesktopLayout
         MessageBox.Show(!owner.IsVisible && owner.Owner is not null ? owner.Owner : owner, $"Hay resultados sin guardar en {document}. ¿Descartarlos?",
             "Dino2", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
+    internal static bool ConfirmChanges(Window owner, string document, Func<bool> save)
+    {
+        var choices = new Window
+        {
+            Owner = owner.IsVisible ? owner : null, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Title = "Cambios sin guardar", ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.WidthAndHeight,
+            ShowInTaskbar = false
+        };
+        var panel = new StackPanel { Margin = new Thickness(18), MaxWidth = 410 };
+        panel.Children.Add(new TextBlock { Text = document + "\n¿Querés guardar los cambios antes de continuar?",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var saveButton = new Button { Content = "Guardar", Margin = new Thickness(4) };
+        var discard = new Button { Content = "No guardar", Margin = new Thickness(4) };
+        var cancel = new Button { Content = "Cancelar", Margin = new Thickness(4), IsCancel = true, IsDefault = true };
+        saveButton.Click += (_, _) => { if (save()) choices.DialogResult = true; };
+        discard.Click += (_, _) => choices.DialogResult = true;
+        buttons.Children.Add(saveButton);
+        buttons.Children.Add(discard);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        choices.Content = panel;
+        choices.Loaded += (_, _) => cancel.Focus();
+        return choices.ShowDialog() == true;
+    }
+
     internal static void FormatGrid(DataGrid grid)
     {
         grid.FrozenColumnCount = 1;

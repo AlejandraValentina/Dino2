@@ -1,0 +1,14 @@
+﻿Flujo,Estado R4,Interacciones R4,Interacción humana estimada R4,Cálculo R4,Estado UX,Acciones automatizadas UX,Cálculo UX,Interacción humana UX,Alcance
+T1 Crear un motor 4T desde cero,Parcial,75,"4,7 min (novato 11,7)",84 s,Asistente y reproducción física,8,82.875 s,33.4 s KLM,Asistente 4T y reproducción CLI de la configuración histórica. 7 regímenes publicados. Magnitudes y contadores idénticos a R4.
+T2 Crear un motor 2T con cámara de expansión,Completada,23,"1,3 min (novato 3,2)",14 s,completado,2,15.246 s,—,"2T 6000–10000 RPM y cámara 90/220 mm. Curva 2T: 5/5 regímenes periódicos · 15,14 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada."
+T3 Configurar un motor multicilíndrico,Parcial,21,"1,1 min (novato 2,9)",27 s,ejecutado,2,27.491 s,—,4 cilindros en línea a 6000/8000/10000 RPM. 6000: Converged 38696.67 W / 8000: Converged 969.88 W / 10000: Converged -27196.58 W
+T4 Modificar la distribución,Completada,20,"1,2 min (novato 3,0)",125 s,Reproducción física,—,150.611 s,—,Reproducción con portable CLI y configuración histórica. 7 regímenes publicados.
+T5 Comparar dos geometrías de escape,Completada,9,"0,4 min (novato 1,1)",138 s + 126 s de malla,completado,12,16.592 s,44.0 s KLM,tres escapes 4T a 3000 RPM. Curvas y diferencias de tres variantes
+T6 Investigar cómo afecta la longitud de los transfers,No lograda,7,—,—,completado,3,10.513 s,—,transfer 1D rama 1 de 120 a 130 mm. 0=Completed / 1=Completed / 2=Completed
+T7 Ejecutar un estudio paramétrico,Completada,24,"1,3 min (novato 3,2)",51 s,ejecutado,—,54.561 s,—,techo/altura de transfers con barrido 6000–10000. Evaluadas 16/16; inadmisibles detectadas antes de simular 6
+T8 Identificar la configuración de mayor potencia o par,Parcial,2,"0,3 min",—,ejecutado,—,—,—,ránking de potencia del estudio T7. Candidato 3; 7720.908 W; máximo del barrido
+T9 Determinar si una mejora supera la incertidumbre numérica,No lograda,9,"0,3 min por intento",44 min en 4 intentos,completado,1,179.283 s,2.6 s KLM,contraste 4T de los escapes a 3000 RPM. banda=0.467058 W supera=True
+T10 Inspeccionar las ondas de presión,Completada,16,"0,8 min (novato 2,0)",—,completado,1,0.000 s,2.6 s KLM,apertura del campo vinculado 4T a 3000 RPM. Campo de último ciclo
+"T11 Guardar, cerrar y recuperar un proyecto",Parcial,22,"1,1 min (novato 2,6)",61–84 s para recuperar curvas,completado,2,0.000 s,—,reapertura del contenedor con resultados. Sin nueva simulación Barrido de siete RPM reabierto en 0.219 s con igualdad exacta.
+T12 Exportar resultados para un informe,Parcial,6,"0,5 min",—,automatizado,1,0.000 s,—,informe reproducible HTML desde el proyecto. Incluye configuraciones y diferencias
+T13 Recuperarse de una configuración incorrecta o simulación fallida,No lograda,16,"0,8 min (novato 2,0)",512 s,completado,5,4.834 s,16.3 s KLM,corrección de ciclos máximos y recálculo de dos variantes 4T. La referencia conserva su identidad y se actualizan las dos huellas

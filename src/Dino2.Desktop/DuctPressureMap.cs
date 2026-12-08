@@ -11,6 +11,7 @@ public sealed class DuctPressureMap : FrameworkElement
     private BitmapSource? image;
     private double maximumX, minimum, maximum, angle;
     private int period;
+    private IReadOnlyList<CycleEvent> events = [];
     private Rect Chart => new(55, 16, Math.Max(1, ActualWidth - 83), Math.Max(1, ActualHeight - 69));
     internal event Action<double>? AngleRequested;
 
@@ -49,6 +50,12 @@ public sealed class DuctPressureMap : FrameworkElement
         InvalidateVisual();
     }
 
+    internal void SetEvents(IReadOnlyList<CycleEvent> values)
+    {
+        events = values;
+        InvalidateVisual();
+    }
+
     internal void Seek(double degrees)
     {
         angle = degrees;
@@ -83,6 +90,17 @@ public sealed class DuctPressureMap : FrameworkElement
             double x = area.Left + area.Width * i / 4;
             Text(dc, $"{period * i / 4}°", 5, y - 7);
             Text(dc, $"{maximumX * i / 4:F2}", x - 12, area.Bottom + 3);
+        }
+        foreach (var item in events)
+        {
+            foreach (var (angle, label) in new[] { (item.Start, "Abre"), (item.Start + item.Duration, "Cierra") })
+            {
+                double y = area.Top + area.Height * CyclePresentation.Wrap(angle, period) / period;
+                var eventPen = new Pen(Brushes.GhostWhite, 1) { DashStyle = DashStyles.Dash };
+                dc.DrawLine(eventPen, new(area.Left, y), new(area.Right, y));
+                dc.DrawRectangle(Brushes.White, null, new Rect(area.Right - 58, y - 9, 58, 17));
+                Text(dc, label, area.Right - 53, y - 8);
+            }
         }
         double cursor = area.Top + area.Height * angle / period;
         dc.DrawLine(new Pen(Brushes.White, 3), new(area.Left, cursor), new(area.Right, cursor));

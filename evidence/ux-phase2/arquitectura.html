@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dino2 · Arquitectura del espacio de trabajo</title><style>
+body{margin:0;background:#eff4f7;color:#22303b;font:16px/1.5 Segoe UI,system-ui}
+main{background:white;max-width:1160px;margin:auto;padding:44px clamp(18px,5vw,68px)}
+h1{line-height:1.05;font-size:clamp(2rem,4vw,3.1rem);color:#173349}h2{color:#14536c;margin-top:2.2rem}
+p{max-width:91ch}a{color:#115873}table{width:100%;border-collapse:collapse;font-size:.88rem;margin:1rem 0}
+td,th{text-align:left;vertical-align:top;padding:.47rem;border-bottom:1px solid #c7d5db}th{background:#e5eef3}
+figure{margin:1rem 0}img{width:100%;height:auto;border:1px solid #c7d5db}figcaption{font-size:.9rem;color:#415868}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+code{overflow-wrap:anywhere}.note{background:#eef6fa;border-left:4px solid #187796;padding:10px 14px}
+</style><main><h1>Dino2 · Arquitectura del espacio de trabajo</h1><p><a href="informe.html">Informe</a> · <a href="arquitectura.html">Arquitectura</a> · <a href="integracion.html">Integración científica</a> · <a href="hallazgos.csv">36 hallazgos</a> · <a href="flujos.csv">13 flujos</a></p><h2>Contenedores y editores</h2>
+<p><code>EngineeringProjectFiles</code> implementa el ZIP versionado y la huella del contenido. El contenedor histórico del 4T monocilíndrico conserva su versión. <code>EngineWorkspaceFiles</code> reutiliza el archivo, verifica el tipo de motor y usa los validadores nativos de 2T y las dos redes. Las variantes guardan sus snapshots científicos, identificadores, referencia y estado de archivo. Los adjuntos incluyen la huella de su contenido y del motor al vincularlos.</p>
+<p>El shell hospeda los controles WPF existentes. Al cambiar de familia conserva el editor, sus vistas y el proyecto de esa familia. El árbol selecciona pestañas y grupos reales y la búsqueda enfoca los campos del editor. El esquema central usa la configuración efectiva del editor, distingue depósitos, ramales, colectores, láminas y ramas de transfer, y vuelve al grupo al activar un componente. Las propiedades 2T con un eje registrado se pueden llevar al plan desde el menú contextual. El ancho del árbol se conserva en el perfil local.</p>
+<h2>Ejecución y ciencia</h2>
+<p>Las colas de los contenedores nuevos comparten un turno de ejecución. Cada cálculo usa un snapshot y un token de cancelación. La interfaz publica resultados completados y el borrador los conserva en un archivo atómico. Los trabajos del editor histórico y calibración mantienen sus rutas.</p>
+<p>En las redes se conservan las trazas por cilindro y los estados de unión que proporciona el solver. Un mapa espacio-temporal de red necesita observaciones por celda y rama. Los formatos nativos actuales no proporcionan ese campo general.</p>
+<p>El ranking 2T sigue a cargo del estudio científico vigente. El mapa 2D codifica el valor del objetivo y distingue candidatos pendientes o con diagnóstico. El color no representa incertidumbre. La calibración revisa el contrato existente antes de guardar y mantiene separadas las sesiones reservadas.</p>
+<h2>Extensión</h2>
+<p>Los enlaces a los editores representan campos reales. Para ampliar el inspector conviene modelar los descriptores de propiedades con un identificador estable, aplicabilidad, unidad SI, edición y operador que los admite. Los descriptores permitirían sustituir los enlaces por nombre de grupo al reutilizar las figuras paramétricas existentes.</p></main>

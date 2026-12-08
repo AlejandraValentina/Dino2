@@ -20,6 +20,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private readonly TextBox bandStart, bandEnd, lowStart, lowEnd, lowLoss;
     private readonly TextBlock summary = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
     private readonly DataGrid rows = Grid("Candidatos 2T");
+    private readonly Grid heatMap = new() { Margin = new Thickness(6) };
     private readonly DataGrid diagnostics = Grid("Resultados de candidato por RPM");
     private readonly ScientificPlot power = new() { Caption = "Potencia [kW]" };
     private readonly ScientificPlot torque = new() { Caption = "Par [N·m]" };
@@ -38,6 +39,9 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         this.host = host;
         Margin = new Thickness(6);
         DesktopLayout.FormatGrid(diagnostics);
+        ResultPresentation.SetColumns(rows,("Id","Candidato",null),("Valores","Valores",null),("Estado","Estado",null),
+            ("Objetivo","Objetivo","G6"),("Margen_bajo_Nm","Margen en baja [N·m]","G6"),("Resolución","Evidencia numérica",null),
+            ("Diagnóstico","Diagnóstico",null));
 
         var pick = new WrapPanel();
         baseSource.Items.Add("Motor actual");
@@ -50,8 +54,10 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
 
         var axisOne = AxisLine("Parámetro 1", out first, out firstStart, out firstEnd, out firstStep);
         var axisTwo = AxisLine("Parámetro 2", out second, out secondStart, out secondEnd, out secondStep);
-        first.ItemsSource = TwoStrokeParameters.All;
-        second.ItemsSource = new object[] { "Sin segundo parámetro" }.Concat(TwoStrokeParameters.All).ToArray();
+        UpdateAxes();
+        baseSource.SelectionChanged += (_, _) => UpdateAxes();
+        first.DropDownOpened += (_, _) => UpdateAxes();
+        second.DropDownOpened += (_, _) => UpdateAxes();
         inputs.Children.Add(axisOne);
         inputs.Children.Add(axisTwo);
 
@@ -114,6 +120,8 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         System.Windows.Controls.Grid.SetRow(torque, 1);
         curves.Children.Add(torque);
         displays.Items.Add(new TabItem { Header = "Curva seleccionada", Content = curves });
+        displays.Items.Add(new TabItem { Header = "Mapa 2D", Content = new ScrollViewer
+        { Content = heatMap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } });
         displays.Items.Add(new TabItem { Header = "Diagnósticos RPM", Content = diagnostics });
         rows.SelectionChanged += (_, _) => ShowCandidate();
         first.SelectionChanged += (_, _) => FillSelected(first, firstStart, firstEnd, firstStep);
@@ -168,6 +176,33 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         parent.Children.Add(button);
     }
 
+    internal void AssignFirstAxis(TwoStrokeParameterSpec spec)
+    {
+        UpdateAxes();
+        if (!first.Items.Contains(spec)) return;
+        first.SelectedItem = spec;
+        displays.SelectedIndex = 0;
+        firstStart.Focus();
+    }
+
+    private void UpdateAxes()
+    {
+        TwoStrokeConfiguration? basis;
+        try { basis = ReadBase(); }
+        catch (ArgumentException) { basis = null; }
+        var available = TwoStrokeParameters.All.Where(p => basis is null ? p.Id < TwoStrokeParameter.TransferLength1 :
+            TwoStrokeParameters.Applies(p.Id, basis)).ToArray();
+        if (first.ItemsSource is TwoStrokeParameterSpec[] previous && previous.SequenceEqual(available)) return;
+        var a = first.SelectedItem;
+        var b = second.SelectedItem;
+        first.ItemsSource = available;
+        second.ItemsSource = new object[] { "Sin segundo parámetro" }.Concat(available).ToArray();
+        if (a is not null) first.SelectedItem = a;
+        if (first.SelectedIndex < 0) first.SelectedIndex = 0;
+        if (b is not null) second.SelectedItem = b;
+        if (second.SelectedIndex < 0) second.SelectedIndex = 0;
+    }
+
     private void FillSelected(ComboBox box, TextBox start, TextBox end, TextBox step)
     {
         start.IsEnabled = end.IsEnabled = step.IsEnabled = box.SelectedItem is TwoStrokeParameterSpec;
@@ -216,7 +251,9 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private void Preview()
     {
         var preview = ReadPlan();
-        summary.Text = $"{preview.Variants.Count - 1} variantes · {preview.OperatingPoints} simulaciones RPM distintas, incluida A del estudio.";
+        int rejected = preview.Variants.Count(v => !TwoStrokeStudy.Admissible(v.Configuration));
+        summary.Text = $"{preview.Variants.Count - 1} variantes · {preview.OperatingPoints} combinaciones variante/RPM, incluida A. " +
+            $"{rejected} variantes inadmisibles según las reglas del motor antes de ejecutar.";
     }
 
     private async Task ExecuteStudy()
@@ -277,6 +314,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         if (plan is null || run is null)
         {
             rows.ItemsSource = null;
+            heatMap.Children.Clear();
             ShowCandidate();
             return;
         }
@@ -290,7 +328,13 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
             var check = run.Checks?.LastOrDefault(v => v.CandidateId == row.Id);
             var values = plan.Variants[row.Id].Values;
             return (Candidate: new Candidate(row.Id, row.Id == 0 ? "Base del estudio" : string.Join(" / ", values.Select(x => TwoStrokeWindow.F(x))),
-                compatible ? row.Status.ToString() : "Histórico / obsoleto",
+                compatible ? row.Status switch
+                {
+                    StudyStatus.Completed => "Completado",
+                    StudyStatus.Inadmissible => "Inadmisible",
+                    StudyStatus.NonConverged => "Sin convergencia",
+                    _ => "Fallo numérico"
+                } : "Histórico / obsoleto",
                 compatible ? score.Score : null, compatible ? score.LowMarginNm : null,
                 check is null ? "Pendiente de refinamiento" : TwoStrokeWindow.StudyLabel(check.Verdict) +
                     (check.NumericalRevision == TwoStrokeStudy.VerificationRevision(plan.Definition.Base) && !HistoricalRun(run) ? "" : " · evidencia histórica"),
@@ -299,11 +343,58 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         }).OrderByDescending(x => x.Eligible)
             .ThenByDescending(x => x.Candidate.Objetivo is double value ? plan.Definition.Objective.Preference(value) : double.NegativeInfinity)
             .Select(x => x.Candidate).ToArray();
+        rows.Columns[3].Header = $"Objetivo · {plan.Definition.Objective.Unit}";
         rows.ItemsSource = table;
+        RenderHeatMap(table);
         rows.SelectedItem = table.FirstOrDefault(row => row.Id == previous) ?? table.FirstOrDefault();
         summary.Text = $"{run.Evaluations.Count}/{plan.Variants.Count} evaluadas · {plan.Definition.Objective.Unit} · " +
             string.Join(" / ", plan.Definition.Axes.Select(a => TwoStrokeParameters.Get(a.Parameter))) + " · orden preliminar en malla base.";
         if (HistoricalRun(run)) summary.Text += " Estudio histórico. Ejecutalo de nuevo para verificar con el solver actual.";
+    }
+
+    private void RenderHeatMap(Candidate[] table)
+    {
+        heatMap.Children.Clear();
+        heatMap.RowDefinitions.Clear();
+        heatMap.ColumnDefinitions.Clear();
+        if (plan is null || plan.Definition.Axes.Count != 2)
+        {
+            heatMap.Children.Add(new TextBlock { Text = "Elegí dos ejes para construir el mapa." });
+            return;
+        }
+        var variants = plan.Variants.Skip(1).ToArray();
+        var x = variants.Select(v => v.Values[0]).Distinct().Order().ToArray();
+        var y = variants.Select(v => v.Values[1]).Distinct().OrderDescending().ToArray();
+        foreach (var _ in x.Prepend(0)) heatMap.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        foreach (var _ in y.Prepend(0)) heatMap.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void Add(FrameworkElement element, int row, int column)
+        {
+            System.Windows.Controls.Grid.SetRow(element,row);
+            System.Windows.Controls.Grid.SetColumn(element,column);
+            heatMap.Children.Add(element);
+        }
+        for (int i=0;i<x.Length;i++) Add(new TextBlock { Text = TwoStrokeWindow.F(x[i]), Margin = new Thickness(6) },0,i+1);
+        for (int i=0;i<y.Length;i++) Add(new TextBlock { Text = TwoStrokeWindow.F(y[i]), Margin = new Thickness(6) },i+1,0);
+        var scores = table.Where(c => c.Id > 0 && c.Objetivo.HasValue).Select(c => c.Objetivo!.Value).ToArray();
+        double lower = scores.DefaultIfEmpty().Min(), upper = scores.DefaultIfEmpty().Max();
+        var indexed = table.ToDictionary(c => c.Id);
+        foreach (var variant in variants)
+        {
+            indexed.TryGetValue(variant.Id,out var cell);
+            double? score = cell?.Objetivo;
+            string content = score is { } number ? number.ToString("G5",System.Globalization.CultureInfo.CurrentCulture) : cell?.Estado ?? "Pendiente";
+            var button = new Button { Margin = new Thickness(2), Content = content, MinWidth = 70, IsEnabled = cell is not null,
+                ToolTip = cell is null ? "Candidato pendiente" : cell.Resolución + " · " + cell.Diagnóstico };
+            if (score is { } s)
+            {
+                double f = upper > lower ? (s-lower)/(upper-lower) : .5;
+                button.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(
+                    (byte)(230 - 100*f),(byte)(243 - 40*f),(byte)(247 - 13*f)));
+            }
+            AutomationProperties.SetName(button,$"{variant.Values[0]:G5} / {variant.Values[1]:G5} · {content}");
+            button.Click += (_,_) => { rows.SelectedItem = cell; displays.SelectedIndex = 2; };
+            Add(button,Array.IndexOf(y,variant.Values[1])+1,Array.IndexOf(x,variant.Values[0])+1);
+        }
     }
 
     private static bool HistoricalRun(TwoStrokeStudyRun run) =>
@@ -330,6 +421,11 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         if (!ConfirmDiscard()) return;
         string? path = host.Choose(false, "Estudio Dino2 2T (*.json)|*.json", "estudio-2t.dino2.json");
         if (path is null) return;
+        LoadStudy(path);
+    }
+
+    internal void LoadStudy(string path)
+    {
         var loaded = TwoStrokeFiles.LoadStudy(path);
         plan = TwoStrokeStudy.Create(loaded.Definition);
         run = loaded;
@@ -362,7 +458,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         host.ShowStatus("Estudio 2T recuperado.");
     }
 
-    internal bool ConfirmDiscard() => !unsavedRun || DesktopLayout.ConfirmDiscard(host.DialogOwner, "el estudio 2T");
+    internal bool ConfirmDiscard() => !unsavedRun || DesktopLayout.ConfirmChanges(host.DialogOwner, "Estudio 2T", () => { host.Guard(Save); return !unsavedRun; });
 
     private void Save()
     {

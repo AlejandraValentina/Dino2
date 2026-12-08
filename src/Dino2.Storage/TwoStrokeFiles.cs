@@ -69,7 +69,7 @@ public static partial class TwoStrokeFiles
         WriteJson(path, new Document(Format, TwoStrokeConfiguration.ModelId, project, ProjectIntegrity.Digest(project, IntegrityJson)));
     }
 
-    private static void Validate(TwoStrokeProject project)
+    internal static void Validate(TwoStrokeProject project)
     {
         if (project.Current is null) throw new InvalidDataException("Falta la configuración 2T.");
         project.Current.Validate();

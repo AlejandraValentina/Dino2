@@ -1,8 +1,13 @@
+using System.IO;
+using System.Text.Json;
 using System.Windows;
+using System.Windows.Threading;
 using System.Windows.Input;
 using MahApps.Metro.Controls;
 
 namespace Dino2.Desktop;
+
+internal sealed record WorkspaceProperty(string Group, string Name, Action Focus, Action? UseAsAxis = null);
 
 /// <summary>
 /// Simulador de un tipo de motor. Puede mostrarse como ventana independiente (lo usan las pruebas)
@@ -11,6 +16,65 @@ namespace Dino2.Desktop;
 public class EngineDocument : MetroWindow
 {
     private Window? host;
+    private string? recoveryPath;
+    private Action<string>? reportRecovery;
+    private bool checkpointProtected;
+
+    internal void ConfigureRecovery(string module, Func<bool> hasChanges, Action<string> snapshot,
+        Action<string> restore, Action<string> report)
+    {
+        if (Application.Current is not App) return;
+        recoveryPath = RecoveryStore.PathFor(module);
+        reportRecovery = report;
+        bool offered = false;
+        var timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(12) };
+        timer.Tick += (_, _) =>
+        {
+            if (!offered || !hasChanges() || checkpointProtected) return;
+            try { snapshot(recoveryPath); }
+            catch (Exception error) when (RecoveryFailure(error))
+            { report("No se pudo autoguardar. Guardá el proyecto manualmente. " + error.Message); }
+        };
+        void Offer()
+        {
+            if (offered) return;
+            offered = true;
+            timer.Start();
+            if (!File.Exists(recoveryPath)) return;
+            if (MessageBox.Show(DialogOwner, "Hay un borrador autoguardado de " + Title + ". ¿Recuperarlo?",
+                "Recuperar sesión", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) != MessageBoxResult.Yes)
+            {
+                checkpointProtected = true;
+                report("El borrador anterior se conserva. Guardá un proyecto nuevo para comenzar otro autoguardado.");
+                return;
+            }
+            try { restore(recoveryPath); report("Borrador recuperado. Usá Guardar para confirmar los cambios."); }
+            catch (Exception error) when (RecoveryFailure(error))
+            {
+                checkpointProtected = true;
+                report("No se pudo abrir el borrador. Se conserva en " + recoveryPath + ". " + error.Message);
+            }
+        }
+
+        Loaded += (_, _) => Offer();
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(Offer));
+        Closed += (_, _) => timer.Stop();
+    }
+
+    internal void ClearRecovery(bool explicitSave = false)
+    {
+        if (recoveryPath is null || checkpointProtected && !explicitSave) return;
+        try
+        {
+            File.Delete(recoveryPath);
+            checkpointProtected = false;
+        }
+        catch (Exception error) when (RecoveryFailure(error))
+        { reportRecovery?.Invoke("El autoguardado anterior sigue disponible. " + error.Message); }
+    }
+
+    private static bool RecoveryFailure(Exception error) =>
+        error is IOException or UnauthorizedAccessException or JsonException or ArgumentException or ArithmeticException;
 
     /// <summary>Ventana dueña de diálogos y mensajes: el shell cuando el documento está alojado.</summary>
     internal Window DialogOwner => host ?? this;
@@ -46,4 +110,17 @@ public class EngineDocument : MetroWindow
     /// si hay cambios sin guardar pide confirmación.
     /// </summary>
     internal virtual bool CanCloseDocument() => true;
+
+    internal virtual WorkspaceTopology? DescribeTopology() => null;
+
+    internal virtual IEnumerable<WorkspaceProperty> WorkspaceProperties() => [];
+    internal event Action? RequestEditorView;
+    internal void ShowEditorView() => RequestEditorView?.Invoke();
+
+    internal static void SelectTab(System.Windows.Controls.TabControl tabs, string header)
+    {
+        var item = tabs.Items.OfType<System.Windows.Controls.TabItem>().FirstOrDefault(t => Equals(t.Header,header));
+        if (item is not null) tabs.SelectedItem = item;
+        tabs.UpdateLayout();
+    }
 }
