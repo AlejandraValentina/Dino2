@@ -50,7 +50,7 @@ public static class MultiFiles
         var document = JsonSerializer.Deserialize<Document>(stream, Options);
         if (document is not { SchemaVersion: 1 or 2, Model: MultiConfiguration.ModelId, Project: { } project })
             throw new InvalidDataException("Archivo multicilíndrico o versión incompatible.");
-        ProjectIntegrity.Check(project, document.Integrity, document.SchemaVersion == 2, Options);
+        ProjectIntegrity.Check(project, document.Integrity, document.SchemaVersion == 2, Options, stream, "project");
         Validate(project);
         return project;
     }

@@ -29,7 +29,7 @@ public static partial class TwoStrokeFiles
         if (document is not { Format: MultiFormat or LegacyMultiFormat, Model: MultiTwoStrokeConfiguration.ModelId, Project: { } project })
             throw new InvalidDataException("Proyecto multicilíndrico 2T incompatible.");
         ValidateMulti(project);
-        ProjectIntegrity.Check(project, document.Integrity, document.Format == MultiFormat, IntegrityJson);
+        ProjectIntegrity.Check(project, document.Integrity, document.Format == MultiFormat, IntegrityJson, stream, "project");
         return project;
     }
 

@@ -42,7 +42,7 @@ public static class StudyFiles
         if (stream.Length > 8 * 1024 * 1024) throw new InvalidDataException("El estudio supera el tamaño admitido.");
         var envelope = JsonSerializer.Deserialize<Envelope>(stream, Options) ?? throw new InvalidDataException("Estudio vacío.");
         if (envelope.SchemaVersion is not (1 or 2)) throw new InvalidDataException("Versión de estudio incompatible.");
-        ProjectIntegrity.Check(envelope.Study, envelope.Integrity, envelope.SchemaVersion == 2, Flat);
+        ProjectIntegrity.Check(envelope.Study, envelope.Integrity, envelope.SchemaVersion == 2, Flat, stream, "study");
         var plan = Validate(envelope.Study);
         if (envelope.SolverModel != plan.Definition.Base.ModelIdentifier &&
             envelope.SolverModel != plan.Definition.Base.Ducts?.Stage11Identifier &&

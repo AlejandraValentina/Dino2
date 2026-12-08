@@ -25,7 +25,7 @@ public static partial class TwoStrokeFiles
             document.Model != TwoStrokeConfiguration.ModelId || document.Run is null)
             throw new InvalidDataException("Archivo de estudio 2T incompatible.");
         ValidateStudy(document.Run);
-        ProjectIntegrity.Check(document.Run, document.Integrity, document.Format == StudyFormat, IntegrityJson);
+        ProjectIntegrity.Check(document.Run, document.Integrity, document.Format == StudyFormat, IntegrityJson, stream, "run");
         return document.Run;
     }
 

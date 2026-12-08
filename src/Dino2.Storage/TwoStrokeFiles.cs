@@ -59,7 +59,7 @@ public static partial class TwoStrokeFiles
         if (doc is null || doc.Format is not (Format or LegacyFormat) || doc.Model != TwoStrokeConfiguration.ModelId || doc.Project is null)
             throw new InvalidDataException("Archivo de proyecto 2T incompatible.");
         Validate(doc.Project);
-        ProjectIntegrity.Check(doc.Project, doc.Integrity, doc.Format == Format, IntegrityJson);
+        ProjectIntegrity.Check(doc.Project, doc.Integrity, doc.Format == Format, IntegrityJson, stream, "project");
         return doc.Project;
     }
 
