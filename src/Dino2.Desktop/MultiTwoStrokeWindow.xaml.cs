@@ -244,12 +244,14 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             double value = Number(network[key]);
             return value == old * 1000 ? old : value / 1000;
         }
-        DuctGeometry Geometry(string suffix, DuctGeometry old) => new(Si(suffix + "Length", old.LengthM),
-            Si(suffix + "Outer", old.ReservoirDiameterM), Si(suffix + "Inner", old.ValveDiameterM), Integer(network[suffix + "Cells"]))
-            { Wall = old.Wall };
+        DuctGeometry Geometry(string suffix, DuctGeometry old) => old with
+        {
+            LengthM = Si(suffix + "Length", old.LengthM), ReservoirDiameterM = Si(suffix + "Outer", old.ReservoirDiameterM),
+            ValveDiameterM = Si(suffix + "Inner", old.ValveDiameterM), Cells = Integer(network[suffix + "Cells"])
+        };
         var config = new MultiTwoStrokeConfiguration(c, ReadPhases(),
             sharedIntake.IsChecked == true ? new(Geometry("A", a.Trunk), Si("AVolume", a.VolumeM3)) : null,
-            sharedExhaust.IsChecked == true ? new(Geometry("E", e.Primary), Si("EVolume", e.JunctionVolumeM3)) : null)
+            sharedExhaust.IsChecked == true ? e with { Primary = Geometry("E", e.Primary), JunctionVolumeM3 = Si("EVolume", e.JunctionVolumeM3) } : null)
             { AcceleratePeriodicity = periodicShooting.IsChecked == true, PeriodicVerificationCycles = template.PeriodicVerificationCycles };
         config.Validate();
         return config;
@@ -314,6 +316,22 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             Read("Espesor modal [mm]") / 1000, Read("Densidad modal [kg/m³]"),
             Read("Módulo de Young [GPa]") * 1e9, Read("Amortiguamiento modal ζ"),
             Read("Tope de alzada [mm]") / 1000, Read("Área efectiva de presión [mm²]") / 1e6);
+    }
+
+    private void ScientificOptions_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var configuration = ReadEditor();
+            ScientificOptionsWindow.Edit(DialogOwner, TwoStrokeScientificOptions.From(configuration.Cylinder),
+                options => configuration with { Cylinder = options.Apply(configuration.Cylinder) },
+                candidate => candidate.Validate(), candidate =>
+                {
+                    Populate(candidate);
+                    Edited();
+                }, "El simulador de red comprueba qué opciones admite en la configuración elegida.");
+        }
+        catch (ArgumentException error) { M2Status.Text = error.Message; }
     }
 
     private void TransferFaces_Click(object sender, RoutedEventArgs e)

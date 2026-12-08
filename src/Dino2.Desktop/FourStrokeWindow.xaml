@@ -72,6 +72,7 @@
               <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Restore" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Cd constante"/></StackPanel></Button>
             <Button x:Name="ViewDischargeMapsButton" Click="ViewMaps_Click" ToolTip="Ver puntos de los mapas Cd" Padding="5,4" AutomationProperties.Name="Ver puntos Cd">
               <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="ChartScatterPlot" Style="{StaticResource Dino2.ToolIcon}" Margin="0,0,4,0"/><TextBlock Text="Ver puntos Cd"/></StackPanel></Button>
+            <Button Content="Opciones físicas…" Click="ScientificOptions_Click"/>
           </StackPanel>
         </WrapPanel>
       </StackPanel>

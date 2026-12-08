@@ -114,7 +114,7 @@ public partial class TwoStrokeWindow : EngineDocument
         {
             var config = CurrentConfiguration();
             TwoStrokeModelStatus.Text = "Cárter 0D · admisión y escape 1D · " +
-                (config.Reed.DynamicLeaf is null ? "láminas cuasiestáticas" : "láminas modales") + " · " +
+                (config.RotaryIntake is not null ? "disco rotativo" : config.Reed.DynamicLeaf is null ? "láminas cuasiestáticas" : "láminas modales") + " · " +
                 (config.DryMotoring ? "arrastre sin combustión" : config.Combustion.ProductEquilibrium ?
                     "combustión prescrita con equilibrio UV" : "combustión prescrita con productos congelados") + " · " +
                 (config.IndependentTransfers is null ? "transfer agregado" : $"{config.IndependentTransfers.Paths.Count} ramas de transfer 1D") +
@@ -255,6 +255,21 @@ public partial class TwoStrokeWindow : EngineDocument
 
     private void ImportTransferContour_Click(object sender, RoutedEventArgs e) => ImportPortContour(true);
     private void ImportExhaustContour_Click(object sender, RoutedEventArgs e) => ImportPortContour(false);
+
+    private void ScientificOptions_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var configuration = CurrentConfiguration();
+            ScientificOptionsWindow.Edit(DialogOwner, TwoStrokeScientificOptions.From(configuration),
+                options => options.Apply(configuration), candidate => candidate.Validate(), candidate =>
+                {
+                    Populate(candidate);
+                    Edited();
+                }, "Disco rotativo, restricción de escape, bocas radiales, paredes de cámara, oxidación y tramos de admisión.");
+        }
+        catch (ArgumentException error) { ShowStatus(error.Message); }
+    }
 
     private void EditTransferFaces_Click(object sender, RoutedEventArgs e)
     {

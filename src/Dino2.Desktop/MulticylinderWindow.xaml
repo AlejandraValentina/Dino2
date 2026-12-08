@@ -8,6 +8,7 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Background="{StaticResource Dino2.Brushes.Panel}" BorderBrush="{StaticResource Dino2.Brushes.Border}" BorderThickness="0,0,0,1">
       <WrapPanel x:Name="Commands" Style="{StaticResource Dino2.CommandBar}">
+        <Button Content="Opciones físicas…" Click="ScientificOptions_Click"/>
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Proyecto">
           <Button Content="Nuevo proyecto" Click="New_Click"/>
           <Button x:Name="MultiOpen" Click="Open_Click" ToolTip="Abrir proyecto multicilíndrico (Ctrl+O)" AutomationProperties.Name="Abrir…">

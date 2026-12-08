@@ -973,6 +973,18 @@ public partial class FourStrokeWindow : EngineDocument
         if (ResolutionRpm.SelectedItem is int rpm) await CheckResolutionAsync(rpm);
     }
 
+    private void ScientificOptions_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var configuration = ReadConfiguration();
+            ScientificOptionsWindow.Edit(DialogOwner, FourStrokeScientificOptions.From(configuration),
+                options => options.Apply(configuration), candidate => candidate.Validate(false), ApplyStudyVariant,
+                "Oxidación parcial y estaciones interiores de los conductos de admisión y escape.");
+        }
+        catch (ArgumentException error) { Status.Text = error.Message; }
+    }
+
     private void ApplyStudyVariant(FourStrokeConfiguration configuration)
     {
         if (busy) throw new ArgumentException("Esperá a que termine el cálculo A/B antes de aplicar una variante.");

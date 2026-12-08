@@ -35,6 +35,7 @@
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Geometría de transferencia"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="M2EditTransferFaces" Content="Transfers 1D por cara…" Click="TransferFaces_Click"/>
           <Button x:Name="M2ClearTransferFaces" Content="Usar transfer agregado" Click="ClearTransferFaces_Click"/>
+          <Button Content="Opciones físicas…" Click="ScientificOptions_Click"/>
         </StackPanel>
       </WrapPanel>
     </Border>

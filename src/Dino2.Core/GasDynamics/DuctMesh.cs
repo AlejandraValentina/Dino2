@@ -13,6 +13,25 @@ public sealed record DuctGeometry(double LengthM, double ReservoirDiameterM, dou
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<DuctSection>? InteriorSections { get; init; }
 
+    public bool Equals(DuctGeometry? other) => other is not null &&
+        LengthM == other.LengthM && ReservoirDiameterM == other.ReservoirDiameterM &&
+        ValveDiameterM == other.ValveDiameterM && Cells == other.Cells && Wall == other.Wall &&
+        (InteriorSections is null ? other.InteriorSections is null :
+            other.InteriorSections is not null && InteriorSections.SequenceEqual(other.InteriorSections));
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(LengthM);
+        hash.Add(ReservoirDiameterM);
+        hash.Add(ValveDiameterM);
+        hash.Add(Cells);
+        hash.Add(Wall);
+        if (InteriorSections is not null)
+            foreach (var section in InteriorSections) hash.Add(section);
+        return hash.ToHashCode();
+    }
+
     internal void Validate()
     {
         if (!double.IsFinite(LengthM) || LengthM is < .02 or > 3 || LengthM / Cells < .00025 ||

@@ -3,7 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Dino2.Core.Calibration;
+using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
+using Dino2.Core.Studies;
 using Dino2.Core.TwoStroke;
 using Dino2.Desktop;
 using Dino2.Storage;
@@ -17,6 +19,24 @@ internal static class Phase2Smoke
         var m = MultiConfiguration.Example();
         var mt = MultiTwoStrokeConfiguration.Example();
         var two = TwoStrokeConfiguration.RecoveryExample with { Speeds = new(5000,5000,1) };
+        var options = TwoStrokeScientificOptions.From(two) with
+        {
+            IntakeSections = [new DuctSection(two.IntakeDuct.LengthM / 2, two.IntakeDuct.ReservoirDiameterM)]
+        };
+        var segmented = options.Apply(two);
+        var highSpeed = options.Apply(two) with { Speeds = new(11500, 11500, 1),
+            Numerics = two.Numerics with { ResearchHighSpeed = true } };
+        var definition = new TwoStrokeStudyDefinition(highSpeed,
+            [new(TwoStrokeParameter.Compression, highSpeed.Geometry.CompressionRatio, highSpeed.Geometry.CompressionRatio, 1)],
+            new(ObjectiveKind.PeakPower));
+        if (TwoStrokeStudy.Create(definition).OperatingPoints != 1)
+            throw new InvalidOperationException("El estudio 2T perdió el régimen de investigación.");
+        string segmentedPath = Path.Combine(directory, "segmented-two-stroke.json");
+        var segmentedResult = new TwoStrokeSweep(segmented, []);
+        TwoStrokeFiles.Save(segmentedPath, new(segmented, null, segmentedResult));
+        if (TwoStrokeFiles.Load(segmentedPath).Current != segmented)
+            throw new InvalidOperationException("El proyecto 2T perdió las estaciones interiores.");
+        Console.WriteLine("PASS estaciones interiores con resultado persistido y estudio 2T a 11500 RPM");
         var curve = await Task.Run(() => TwoStrokeSimulator.Sweep(two));
         RoundTrip(new TwoStrokeProject(two,null,curve), p => p.CurrentResult?.Runs.Single().Point?.ShaftPowerW);
         var fit = await Task.Run(() => MultiSimulator.Run(m with { Cylinder = m.Cylinder with { Speeds = new(4000,4000,1) } }));

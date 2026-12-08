@@ -42,6 +42,7 @@
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Geometría de transferencia"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="EditTransferFacesButton" Content="Editar ramas y longitudes de transfers 1D…" Click="EditTransferFaces_Click"/>
           <Button x:Name="ClearTransferFacesButton" Content="Usar transfer agregado" Click="ClearTransferFaces_Click"/>
+          <Button Content="Opciones físicas…" Click="ScientificOptions_Click"/>
         </StackPanel>
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Mapas de descarga"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="ImportTransferMapButton" Content="Mapa Cd transfer…" Click="ImportTransferMap_Click"/>

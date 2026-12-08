@@ -300,7 +300,8 @@ internal sealed class TransferFaceEditorWindow : Window
                     { ThermalCapacity = new(WallCapacity, WallConductance) },
                 _ => throw new ArgumentException("Elegí un modo de pared válido.")
             };
-            var geometry = new DuctGeometry(LengthM, CaseDiameterM, CylinderDiameterM, Cells) { Wall = wall };
+            var geometry = template.Geometry with { LengthM = LengthM, ReservoirDiameterM = CaseDiameterM,
+                ValveDiameterM = CylinderDiameterM, Cells = Cells, Wall = wall };
             return template with { Geometry = geometry, AreaFraction = AreaFraction, CrankcaseFace = caseFace,
                 CylinderFace = cylinderFace, CrankcasePhaseDeg = CasePhaseDeg, CylinderPhaseDeg = CylinderPhaseDeg };
         }

@@ -243,8 +243,13 @@ public partial class MulticylinderWindow : EngineDocument
                 double value = D(suffix);
                 return value == old * 1000 ? old : value / 1000;
             }
-            return new(new(Si("TrunkLength", side.Trunk.LengthM), Si("TrunkOuter", side.Trunk.ReservoirDiameterM),
-                Si("TrunkInner", side.Trunk.ValveDiameterM), (int)D("TrunkCells", true)), Si("Volume", side.VolumeM3));
+            return side with
+            {
+                Trunk = side.Trunk with { LengthM = Si("TrunkLength", side.Trunk.LengthM),
+                    ReservoirDiameterM = Si("TrunkOuter", side.Trunk.ReservoirDiameterM),
+                    ValveDiameterM = Si("TrunkInner", side.Trunk.ValveDiameterM), Cells = (int)D("TrunkCells", true) },
+                VolumeM3 = Si("Volume", side.VolumeM3)
+            };
         }
         var result = new MultiConfiguration(c, ReadPhases(),
             shared.IsChecked == true ? new(Side("Intake"), Side("Exhaust")) : null);
@@ -290,6 +295,22 @@ public partial class MulticylinderWindow : EngineDocument
         topology.Text = (shared.IsChecked == true
             ? $"Depósito admisión ↔ tronco ↔ unión\n↕ ramales individuales\n{cylinders}\n↕ ramales individuales\nUnión ↔ tronco ↔ depósito escape"
             : $"Depósitos separados ↔ ramales ↔ {cylinders}") + $"\n\nOrden de encendido\n{order}";
+    }
+
+    private void ScientificOptions_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var configuration = ReadEditor();
+            ScientificOptionsWindow.Edit(DialogOwner, FourStrokeScientificOptions.From(configuration.Cylinder),
+                options => configuration with { Cylinder = options.Apply(configuration.Cylinder) },
+                candidate => candidate.Validate(), candidate =>
+                {
+                    Populate(candidate);
+                    Changed();
+                }, "Estaciones interiores de los ramales. El simulador de red comprueba qué opciones admite.");
+        }
+        catch (ArgumentException error) { MultiStatusText.Text = error.Message; }
     }
 
     private void Changed()
