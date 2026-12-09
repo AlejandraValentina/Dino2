@@ -58,6 +58,12 @@ if (args is ["--blair-scavenging-bank"])
         reproduceBasicRegularization: false);
     Check(zeroSrp.All(x => double.IsFinite(x.TrappingEfficiency + x.ExhaustFreshPurity)),
         "conservative SRPD=0 limiting implementation is finite");
+    Near(Blair1990Scavenging.ExhaustFreshVolumePurityAt(Blair1990Scavenging.Scre, .5),
+        Blair1990Scavenging.Integrate(Blair1990Scavenging.Scre)[499].ExhaustFreshPurity, 1e-12,
+        "thermodynamic adapter reuses the verified original volume-purity bank");
+    double massPurity = Blair1990Scavenging.VolumePurityToMassShare(.5, 287, 320, 300, 850);
+    Near(massPurity, (.5 / (287 * 320)) / (.5 / (287 * 320) + .5 / (300 * 850)), 1e-15,
+        "Blair volume purity converts using distinct donor temperatures and gas constants");
     var fits = Enum.GetValues<Blair1996Scavenging.ReferenceFit>();
     foreach (var fit in fits)
     {

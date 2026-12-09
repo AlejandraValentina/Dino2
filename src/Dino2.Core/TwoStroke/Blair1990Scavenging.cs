@@ -3,6 +3,7 @@ namespace Dino2.Core.TwoStroke;
 /// <summary>Conservative fixed-volume reproduction of Blair 1990 ProgList 3.2.</summary>
 public static class Blair1990Scavenging
 {
+    private const double CurveStep = .001;
     public readonly record struct Parameters(double ScavengeRatioAtZeroDisplacement, double PerfectDisplacementPeriod,
         double ShortCircuitAtPerfectDisplacementEnd, double ShortCircuitAtOne, double MaximumDisplacement);
 
@@ -13,6 +14,38 @@ public static class Blair1990Scavenging
 
     public static Parameters Scre { get; } = new(.74, 0, 0, 0, 1);
     public static Parameters Yamaha6 { get; } = new(.68, 0, .17, 0, 1);
+    private static readonly Lazy<State[]> ScreCurve = new(() => Integrate(Scre, CurveStep, 3).ToArray());
+    private static readonly Lazy<State[]> Yamaha6Curve = new(() => Integrate(Yamaha6, CurveStep, 3).ToArray());
+
+    /// <summary>Piecewise-linear look-up of the original isobaric/isothermal incremental-bank exhaust purity.</summary>
+    public static double ExhaustFreshVolumePurityAt(Parameters p, double scavengeRatio)
+    {
+        if (!double.IsFinite(scavengeRatio)) throw new ArgumentOutOfRangeException(nameof(scavengeRatio));
+        if (scavengeRatio <= 0) return 0;
+        State[] curve = p == Scre ? ScreCurve.Value : p == Yamaha6 ? Yamaha6Curve.Value :
+            Integrate(p, CurveStep, 3).ToArray();
+        if (scavengeRatio > curve[^1].ScavengeRatio)
+            throw new ArgumentOutOfRangeException(nameof(scavengeRatio), "The Blair 1990 bank is tabulated only through SR=3.");
+        int lower = Math.Clamp((int)Math.Floor(scavengeRatio / CurveStep) - 1, 0, curve.Length - 1);
+        State a = curve[lower];
+        if (scavengeRatio <= a.ScavengeRatio) return a.ExhaustFreshPurity;
+        State b = curve[lower + 1];
+        double weight = (scavengeRatio - a.ScavengeRatio) / (b.ScavengeRatio - a.ScavengeRatio);
+        return a.ExhaustFreshPurity + weight * (b.ExhaustFreshPurity - a.ExhaustFreshPurity);
+    }
+
+    /// <summary>Converts fresh exhaust volume purity to mass share from the two donor states at common pressure.</summary>
+    public static double VolumePurityToMassShare(double freshVolumePurity, double freshGasConstant,
+        double freshTemperatureK, double residualGasConstant, double residualTemperatureK)
+    {
+        if (freshVolumePurity is < 0 or > 1 || !(freshGasConstant > 0) || !(residualGasConstant > 0) ||
+            !(freshTemperatureK > 0) || !(residualTemperatureK > 0) ||
+            !double.IsFinite(freshVolumePurity + freshGasConstant + residualGasConstant + freshTemperatureK + residualTemperatureK))
+            throw new ArgumentOutOfRangeException(nameof(freshVolumePurity));
+        double freshDensityFactor = freshVolumePurity / (freshGasConstant * freshTemperatureK);
+        double residualDensityFactor = (1 - freshVolumePurity) / (residualGasConstant * residualTemperatureK);
+        return freshDensityFactor / (freshDensityFactor + residualDensityFactor);
+    }
 
     /// <summary>
     /// Starts with unit residual volume and advances with explicit donor-state updates.
