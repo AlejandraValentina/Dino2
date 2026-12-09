@@ -112,6 +112,12 @@ if (args is ["--blair-thermodynamic-reversals"])
     Console.WriteLine("BLAIR_THERMODYNAMIC_REVERSALS=PASS");
     return;
 }
+if (args is ["--blair-trajectory-replay"])
+{
+    BlairTrajectoryReplayChecks.Run();
+    Console.WriteLine("BLAIR_TRAJECTORY_REPLAY=PASS");
+    return;
+}
 if (args is ["--radial-cell-diagnostic-regression"])
 {
     foreach (var (temperature, expectedStatus) in new[] { (6500.0, "above_maximum"), (150.0, "below_minimum") })
@@ -2219,6 +2225,20 @@ static void BlairThermodynamicReversalChecks()
         "all reverse-flow species balances remain conservative");
     Near(partialTransfer.ThermodynamicStep.Balance.FreshTracerResidualKg, 0, 1e-15,
         "all reverse-flow tracer balances remain conservative");
+    Near(partialTransfer.ThermodynamicStep.Balance.DisplacementPressureWorkJ +
+        partialTransfer.ThermodynamicStep.Balance.MixingPressureWorkJ,
+        partialTransfer.ThermodynamicStep.Balance.PistonWorkJ, 1e-10,
+        "two zonal pressure-work contributions sum to piston boundary work");
+    var bypassAccounting = BlairThermodynamicBank.Advance(partialTransfer.State.Bank, volume * .99, dt,
+        [new(1e-9 / dt, null, null, partialReturn, 700, .6,
+            CountsTowardScavengeRatio: true)]);
+    Check(bypassAccounting.Balance.SignedTransferEquivalentVolumeM3 > 0,
+        "direct short-circuit delivery counts toward transfer-volume progress without entering a zone");
+    double customReferenceVolume = volume * .7;
+    var customReference = Blair1990ThermodynamicModel.Start(partialTransfer.State.Bank,
+        Blair1990Scavenging.Scre, 300, customReferenceVolume);
+    Near(customReference.ReferenceVolumeM3, customReferenceVolume, 0,
+        "SR progress uses an explicit fixed reference volume distinct from instantaneous cylinder volume");
     Console.WriteLine($"REVERSAL,final_sr={partialTransfer.State.ScavengeRatio:F9},pressure_pa={partialTransfer.ThermodynamicStep.Snapshot.PressurePa:F6},signed_dsr={partialTransfer.ScavengeRatioDelta:E6},mass_rel={partialTransfer.ThermodynamicStep.Balance.MassRelativeResidual:E6},energy_rel={partialTransfer.ThermodynamicStep.Balance.EnergyRelativeResidual:E6},tracer_rel={partialTransfer.ThermodynamicStep.Balance.FreshTracerRelativeResidual:E6}");
 }
 

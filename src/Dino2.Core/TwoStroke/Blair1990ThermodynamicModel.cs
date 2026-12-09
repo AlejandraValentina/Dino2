@@ -28,12 +28,19 @@ public static partial class Blair1990ThermodynamicModel
 {
     public static Blair1990ThermodynamicState Start(BlairBankState initial,
         Blair1990Scavenging.Parameters parameters, double freshReferenceTemperatureK)
+        => Start(initial, parameters, freshReferenceTemperatureK, initial.TotalVolumeM3);
+
+    /// <summary>Starts progress on a fixed scavenging reference volume, typically swept volume.</summary>
+    public static Blair1990ThermodynamicState Start(BlairBankState initial,
+        Blair1990Scavenging.Parameters parameters, double freshReferenceTemperatureK,
+        double referenceVolumeM3)
     {
         if (!(freshReferenceTemperatureK >= 200 && freshReferenceTemperatureK <= 6000) ||
-            !double.IsFinite(freshReferenceTemperatureK))
+            !double.IsFinite(freshReferenceTemperatureK) || !(referenceVolumeM3 > 0) ||
+            !double.IsFinite(referenceVolumeM3))
             throw new ArgumentOutOfRangeException(nameof(freshReferenceTemperatureK));
         var snapshot = BlairThermodynamicBank.Snapshot(initial);
-        return new(initial, parameters, initial.TotalVolumeM3, snapshot.PressurePa,
+        return new(initial, parameters, referenceVolumeM3, snapshot.PressurePa,
             freshReferenceTemperatureK, 0, 0, 0, 0, 0);
     }
 
