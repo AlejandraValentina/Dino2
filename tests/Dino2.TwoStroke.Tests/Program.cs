@@ -39,6 +39,31 @@ if (args is ["--radial-cell-diagnostic-regression"])
     Console.WriteLine("RADIAL_CELL_DIAGNOSTIC=PASS");
     return;
 }
+if (args is ["--pressure-sampling"])
+{
+    var legacy = TwoStrokeConfiguration.Example.Numerics;
+    Check(legacy.EffectivePressureSampleStepDeg == 4, "default pressure sample step");
+    Check(!legacy.PressureSampleDue(100, 100, false), "pressure sample rejects duplicate angle");
+    Check(!legacy.PressureSampleDue(100, 103.9, false), "pressure sample respects default interval");
+    Check(legacy.PressureSampleDue(100, 104, false), "pressure sample accepts default interval");
+    Check(legacy.PressureSampleDue(100, 100.1, true), "pressure sample accepts final angle");
+    Check(!legacy.PressureSampleDue(100, 100, true), "pressure sample does not repeat final duplicate");
+    var fine = legacy with { PressureSampleStepDeg = .5 };
+    Check(fine.EffectivePressureSampleStepDeg == .5, "configured pressure sample step");
+    Check(!fine.PressureSampleDue(100, 100.49, false), "fine pressure sample rejects short interval");
+    Check(fine.PressureSampleDue(100, 100.5, false), "fine pressure sample accepts interval");
+    foreach (double invalid in new[] { 0.01, 20, double.NaN })
+    {
+        try
+        {
+            (TwoStrokeConfiguration.Example with { Numerics = legacy with { PressureSampleStepDeg = invalid } }).Validate();
+            throw new Exception("invalid pressure sample step accepted");
+        }
+        catch (ArgumentOutOfRangeException) { }
+    }
+    Console.WriteLine("PRESSURE_SAMPLING=PASS");
+    return;
+}
 if (args is ["--stage16-periodic-seeds", var projectPath])
 {
     var project = TwoStrokeFiles.LoadMulti(projectPath).Current;

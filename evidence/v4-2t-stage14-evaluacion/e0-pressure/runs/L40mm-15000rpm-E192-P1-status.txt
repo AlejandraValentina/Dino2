@@ -1,0 +1,4 @@
+variant=E192-P1
+exit=0
+elapsed_ms=173942
+

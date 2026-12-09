@@ -1,0 +1,11 @@
+variant,file,expansion_cells,intake_cells,transfer_cells,maximum_step_deg,courant
+E96,L40mm-15000rpm-E96.dino2,96,24,8,0.325,0.3
+E192,L40mm-15000rpm-E192.dino2,192,24,8,0.325,0.3
+I48,L40mm-15000rpm-I48.dino2,48,48,8,0.325,0.3
+I96,L40mm-15000rpm-I96.dino2,48,96,8,0.325,0.3
+T16,L40mm-15000rpm-T16.dino2,48,24,16,0.325,0.3
+T32,L40mm-15000rpm-T32.dino2,48,24,32,0.325,0.3
+J192-96-32,L40mm-15000rpm-J192-96-32.dino2,192,96,32,0.325,0.3
+DT2,L40mm-15000rpm-DT2.dino2,48,24,8,0.1625,0.3
+DT4,L40mm-15000rpm-DT4.dino2,48,24,8,0.08125,0.3
+J192-96-32-DT2,L40mm-15000rpm-J192-96-32-DT2.dino2,192,96,32,0.1625,0.3

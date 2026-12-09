@@ -1,0 +1,22 @@
+{
+  "Base-P1": {
+    "max_abs_peak_shift_deg": 2.75,
+    "max_abs_trough_shift_deg": 5.0,
+    "max_rms_pa": 4972.480088310082
+  },
+  "E96-P1": {
+    "max_abs_peak_shift_deg": 1.75,
+    "max_abs_trough_shift_deg": 1.5,
+    "max_rms_pa": 2352.5073045501344
+  },
+  "E192-P1": {
+    "max_abs_peak_shift_deg": 0.0,
+    "max_abs_trough_shift_deg": 0.0,
+    "max_rms_pa": 0.0
+  },
+  "J192-96-32-P1": {
+    "max_abs_peak_shift_deg": 0.25,
+    "max_abs_trough_shift_deg": 0.75,
+    "max_rms_pa": 493.55876841364517
+  }
+}

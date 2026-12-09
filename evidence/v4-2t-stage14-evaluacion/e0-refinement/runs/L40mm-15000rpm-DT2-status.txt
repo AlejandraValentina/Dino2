@@ -1,0 +1,4 @@
+variant=DT2
+exit=0
+elapsed_ms=48125
+

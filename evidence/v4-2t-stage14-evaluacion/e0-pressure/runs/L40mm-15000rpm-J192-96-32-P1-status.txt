@@ -1,0 +1,4 @@
+variant=J192-96-32-P1
+exit=0
+elapsed_ms=337978
+

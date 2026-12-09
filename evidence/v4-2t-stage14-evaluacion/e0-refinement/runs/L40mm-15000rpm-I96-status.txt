@@ -1,0 +1,4 @@
+variant=I96
+exit=0
+elapsed_ms=103469
+

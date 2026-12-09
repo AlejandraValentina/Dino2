@@ -216,6 +216,13 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
     public double? TraceSampleStepDeg { get; init; }
     [JsonIgnore]
     public double EffectiveTraceSampleStepDeg => TraceSampleStepDeg ?? 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PressureSampleStepDeg { get; init; }
+    [JsonIgnore]
+    public double EffectivePressureSampleStepDeg => PressureSampleStepDeg ?? 4;
+    internal bool PressureSampleDue(double previousAngleDeg, double angleDeg, bool last) =>
+        previousAngleDeg != angleDeg &&
+        (last || angleDeg - previousAngleDeg >= EffectivePressureSampleStepDeg - 1e-9);
     [JsonIgnore]
     public long EffectiveMaximumStepAttempts => MaximumStepAttempts == 0 ? 2_000_000 : MaximumStepAttempts;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -418,6 +425,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         if (Numerics.TraceSampleStepDeg is { } traceStep &&
             (!double.IsFinite(traceStep) || traceStep is < .05 or > 1))
             throw new ArgumentOutOfRangeException(nameof(Numerics.TraceSampleStepDeg), "El paso de muestreo de traza debe estar entre 0,05° y 1°.");
+        if (Numerics.PressureSampleStepDeg is { } pressureStep &&
+            (!double.IsFinite(pressureStep) || pressureStep is < .05 or > 10))
+            throw new ArgumentOutOfRangeException(nameof(Numerics.PressureSampleStepDeg), "El paso de muestreo de presión debe estar entre 0,05° y 10°.");
         ValidateAggregateTransferMap(Transfer.DischargeMap, reverse: false);
         ValidateAggregateTransferMap(Transfer.ReverseDischargeMap, reverse: true);
         if (IndependentTransfers is { } independentTransfers)

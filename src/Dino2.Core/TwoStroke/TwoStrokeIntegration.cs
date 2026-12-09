@@ -92,7 +92,7 @@ public sealed partial class TwoStrokeSimulator
             void ObservePressure(bool last = false)
             {
                 if (pressure is null || (pressure.Count > 0 &&
-                    (pressure[^1].AngleDeg == angle || (!last && angle - pressure[^1].AngleDeg < 4)))) return;
+                    !c.Numerics.PressureSampleDue(pressure[^1].AngleDeg, angle, last))) return;
                 pressure.Add(new(angle, inlet.StepM, inlet.ObservePressure(state.AsSpan(IntakeOffset, inlet.Size), reverse: false),
                     outlet.StepM, outlet.ObservePressure(state.AsSpan(outletOffset, outlet.Size), reverse: true))
                     { Transfers = transferDucts?.ObservePressure(state.AsSpan(transferOffset)) });

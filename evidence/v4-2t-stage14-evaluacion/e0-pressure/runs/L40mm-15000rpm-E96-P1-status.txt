@@ -1,0 +1,4 @@
+variant=E96-P1
+exit=0
+elapsed_ms=53658
+
