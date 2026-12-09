@@ -167,6 +167,27 @@ if (args is ["--transfer-pressure"])
 }
 var example = TwoStrokeConfiguration.Example;
 {
+    var legacy = example with { FrictionModel = TwoStrokeFrictionModel.LegacyCoefficients };
+    var blair = example with { FrictionModel = TwoStrokeFrictionModel.Blair1996 };
+    const int rpm = 11500;
+    double speed = 2 * example.Geometry.StrokeM * rpm / 60;
+    Near(legacy.FrictionMepPa(8e6, speed, rpm),
+        LossModels.FrictionMep(example.Friction, 8e6, speed), 1e-12, "2T legacy friction selector preserves historical coefficients");
+    Near(blair.FrictionMepPa(8e6, speed, rpm), 105 * example.Geometry.StrokeM * rpm, 1e-10,
+        "2T Blair 1996 friction correlation");
+    Near(blair.FrictionMepPa(8e6, speed, rpm), 3150 * speed, 1e-10,
+        "Blair correlation is equivalent to 3150 Pa per mean piston speed");
+    Check(legacy.Revision != blair.Revision, "friction model selection is revisioned for provenance");
+    string path = Path.Combine(Path.GetTempPath(), "dino2-blair-" + Guid.NewGuid().ToString("N") + ".dino2");
+    try
+    {
+        TwoStrokeFiles.Save(path, new(blair, null));
+        Check(TwoStrokeFiles.Load(path).Current.FrictionModel == TwoStrokeFrictionModel.Blair1996,
+            "Blair friction selector persists in 2T project");
+    }
+    finally { if (File.Exists(path)) File.Delete(path); }
+}
+{
     // Synthetic leaf only: compare the reduced stiffness/frequency with Euler-Bernoulli cantilever references.
     var leaf = new ReedLeaf(.025, .018, .00025, 1200, 4.5e9, .04, .004, .0002);
     leaf.Validate();

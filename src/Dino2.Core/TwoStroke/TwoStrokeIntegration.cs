@@ -393,7 +393,7 @@ public sealed partial class TwoStrokeSimulator
                     DuctWallHeatJ = state[DuctHeat]
                 };
                 double work = state[Wc] + state[Wk], volume = c.Geometry.DisplacementM3;
-                double shaft = work - LossModels.FrictionMep(c.Friction, peakP, meanSpeed) * volume;
+                double shaft = work - c.FrictionMepPa(peakP, meanSpeed, rpm) * volume;
                 double power = shaft * rpm / 60;
                 double reference = volume * c.Intake.PressurePa /
                     (SpeciesThermodynamics.GasConstant(freshMixture) * c.Intake.TemperatureK);

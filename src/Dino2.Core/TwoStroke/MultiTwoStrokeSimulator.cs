@@ -781,7 +781,7 @@ public sealed partial class TwoStrokeSimulator
         {
             var s = m.State(y);
             double work = s[Wc] + s[Wk], displacement = c.Geometry.DisplacementM3;
-            double shaft = work - LossModels.FrictionMep(c.Friction, m.PeakP, m.Cylinder.meanSpeed) * displacement;
+            double shaft = work - c.FrictionMepPa(m.PeakP, m.Cylinder.meanSpeed, rpm) * displacement;
             double power = shaft * rpm / 60;
             double reference = displacement * c.Intake.PressurePa /
                 (SpeciesThermodynamics.GasConstant(m.Cylinder.freshMixture) * c.Intake.TemperatureK);

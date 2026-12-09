@@ -192,6 +192,7 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
 }
 public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
 public enum CdMapPolicy { Exploratory, Certified }
+public enum TwoStrokeFrictionModel { LegacyCoefficients, Blair1996 }
 public sealed record TwoStrokeScavenging(double JetMixingTimeS)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -306,6 +307,17 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public RotaryIntake? RotaryIntake { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeChamberWalls? ChamberWalls { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public TwoStrokeFrictionModel FrictionModel { get; init; }
+
+    public double FrictionMepPa(double peakPressurePa, double meanPistonSpeedMPerS, int rpm) =>
+        FrictionModel switch
+        {
+            TwoStrokeFrictionModel.LegacyCoefficients => LossModels.FrictionMep(Friction, peakPressurePa, meanPistonSpeedMPerS),
+            TwoStrokeFrictionModel.Blair1996 => 105 * Geometry.StrokeM * rpm,
+            _ => throw new ArgumentOutOfRangeException(nameof(FrictionModel))
+        };
     [JsonIgnore]
     public string Stage15BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v4" : "") +
         (Numerics.CdPolicy == CdMapPolicy.Certified ? "-cd-certified-v1" : "") +
@@ -314,6 +326,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     public string Revision => Stage15BRevision +
+        (FrictionModel == TwoStrokeFrictionModel.Blair1996 ? "-friction-blair-1996-v1" : "") +
         (Combustion.PartialOxidation is null ? "" : "-partial-oxidation-v1") +
         (Numerics.IntakeRadialMouth is not null || Numerics.ExhaustRadialMouth is not null ? "-radial-mouth-v1" : "") +
         (Numerics.IntakeMouth.HasValue || Numerics.ExhaustMouth.HasValue ? "-independent-mouths-v1" : "") +
@@ -517,7 +530,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         if (Numerics.MaximumCycles is < 3 or > 2000 ||
             (Numerics.MaximumStepAttempts != 0 && Numerics.MaximumStepAttempts is < 1 or > 100_000_000) ||
             !Enum.IsDefined(Numerics.CdPolicy) || !Enum.IsDefined(Numerics.Scheme) ||
-            !Enum.IsDefined(Numerics.Exterior) || !Enum.IsDefined(Numerics.Integrator))
+            !Enum.IsDefined(Numerics.Exterior) || !Enum.IsDefined(Numerics.Integrator) || !Enum.IsDefined(FrictionModel))
             throw new ArgumentException("Se requieren de 3 a 2000 ciclos y un esquema 1D válido.");
         if (Numerics.IntakeMouth is not (null or ExteriorBoundary.HistoricalRiemann or ExteriorBoundary.PressureReservoir) ||
             Numerics.ExhaustMouth is not (null or ExteriorBoundary.HistoricalRiemann or ExteriorBoundary.PressureReservoir))

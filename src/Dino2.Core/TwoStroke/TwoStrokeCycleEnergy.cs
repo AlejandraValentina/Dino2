@@ -71,7 +71,9 @@ public sealed partial class TwoStrokeSimulator
             (flux.FreshFuelOut - flux.FreshFuelBack) * OxidationPotential[0], burnFuel * burnSeedHeatPerKg,
             formationRelease, ProjectSpecies(delta, OxidationPotential), flux.IntakeChemicalIn, flux.TailChemicalOut,
             flux.PortSensibleOut, flux.IntakeSensibleIn, flux.TailSensibleOut, sensibleChange, sensibleClosure,
-            volume * c.Friction.ConstantPa, volume * c.Friction.PeakPressureFactor * peakPressure,
-            volume * c.Friction.SpeedPaPerMPerS * meanSpeed, volume * c.Friction.SpeedSquaredPaPerM2PerS2 * meanSpeed * meanSpeed);
+            c.FrictionModel == TwoStrokeFrictionModel.Blair1996 ? 0 : volume * c.Friction.ConstantPa,
+            c.FrictionModel == TwoStrokeFrictionModel.Blair1996 ? 0 : volume * c.Friction.PeakPressureFactor * peakPressure,
+            volume * (c.FrictionModel == TwoStrokeFrictionModel.Blair1996 ? 3150 : c.Friction.SpeedPaPerMPerS) * meanSpeed,
+            c.FrictionModel == TwoStrokeFrictionModel.Blair1996 ? 0 : volume * c.Friction.SpeedSquaredPaPerM2PerS2 * meanSpeed * meanSpeed);
     }
 }
