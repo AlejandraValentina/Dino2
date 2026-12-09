@@ -22,3 +22,7 @@ D02,frontera numerica,B96,Tablas 2.16 y 2.17,GasDynamics/PortBoundary.cs,datos t
 V02,presion Cartwright,B96,Fig5.32-33 pp398-399,pendiente,datos graficos identificados,digitalizar a 11740 rpm
 V03,metrologia TE,B96,1.6.20-21,pendiente,protocolo,comparar base aire y mezcla
 V04,QUB400,B96,7.2.1.1,pendiente,caso documentado incompleto,geometria y curvas AFR
+P2A,friccion de pared en motor,B96 5.4 y 2.3;QUB-SP 2.19,evidence/blair-engine-gas-dynamics-validation/results.csv;transfers-results.csv,TwoStrokeDuct.cs DuctWall,implementado no usado en 2T;efecto X30 <=0.4%,rugosidad fisica por defecto en conductos 1D
+P2B,boca de escape,B96 2.8,evidence/blair-engine-gas-dynamics-validation/03-informe.md (seccion B);MouthBench,ReservoirBoundary.cs;ReactiveRadiationBoundary.cs;RadialMouth.cs,reservorio suficiente +-2%;reactiva solo pequena senal;radial sin ventaja demostrada,banco de reflexion vs ka y correccion de extremo con trazas medidas
+V05,Cartwright caso ejecutable,B96 5.5.2,evidence/blair-engine-gas-dynamics-validation/cartwright-125-ficha.md;cartwright-digitized.csv;build_cartwright.py;run_cartwright.py,TwoStrokeSimulator.cs,ejecutable con topes de dominio documentados;prediccion congelada -31% potencia,ampliar guardas CR/laminas/phi y mapas Cd medidos
+P3D,conversion Cd,B96 A2.3 pp205-210,evidence/blair-engine-gas-dynamics-validation/cd_bench.py;cd-conversion-results.csv,GasDynamics/PortBoundary.cs;DischargeMap.cs,Cda autoconsistente +-3.4%;Cdis difiere hasta -26%,mapas direccionales medidos con reduccion Cda o conversion GPB estacionaria

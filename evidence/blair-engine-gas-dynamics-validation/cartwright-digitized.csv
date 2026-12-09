@@ -1,0 +1,34 @@
+quantity,angle_deg_atdc,value,unit,sigma,evidence,note
+fig532_exhaust_at_transducer_100mm,0,1.25,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,20,1.45,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,40,1.66,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,52,1.70,ratio_p_patm,0.08,digitized_manual,first peak
+fig532_exhaust_at_transducer_100mm,70,1.52,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,85,1.45,ratio_p_patm,0.08,digitized_manual,local dip before EO=81deg
+fig532_exhaust_at_transducer_100mm,100,1.75,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,112,1.98,ratio_p_patm,0.08,digitized_manual,second peak
+fig532_exhaust_at_transducer_100mm,130,1.45,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,150,0.72,ratio_p_patm,0.08,digitized_manual,suction descent
+fig532_exhaust_at_transducer_100mm,175,0.45,ratio_p_patm,0.08,digitized_manual,suction minimum
+fig532_exhaust_at_transducer_100mm,200,0.85,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,230,1.60,ratio_p_patm,0.08,digitized_manual,plugging rise
+fig532_exhaust_at_transducer_100mm,255,2.03,ratio_p_patm,0.08,digitized_manual,plugging peak
+fig532_exhaust_at_transducer_100mm,275,1.70,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32 (EC=279deg)
+fig532_exhaust_at_transducer_100mm,300,1.35,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig532_exhaust_at_transducer_100mm,322,0.62,ratio_p_patm,0.08,digitized_manual,post-EC minimum
+fig532_exhaust_at_transducer_100mm,350,1.05,ratio_p_patm,0.08,digitized_manual,thick MEASURED trace Fig.5.32
+fig533_cylinder_expansion_measured,50,40,bar,1.5,digitized_manual,MEASURED expansion Fig.5.33
+fig533_cylinder_expansion_measured,60,30,bar,1.5,digitized_manual,MEASURED expansion Fig.5.33
+fig533_cylinder_expansion_measured,70,22,bar,1.5,digitized_manual,MEASURED expansion Fig.5.33
+fig533_cylinder_expansion_measured,80,14,bar,1.5,digitized_manual,MEASURED expansion Fig.5.33
+fig533_cylinder_expansion_measured,88,10.5,bar,1.5,digitized_manual,curve ends in figure
+fig533_cylinder_compression_measured,290,3.4,bar,0.5,digitized_manual,MEASURED compression Fig.5.33
+fig533_cylinder_compression_measured,300,4.2,bar,0.5,digitized_manual,MEASURED compression Fig.5.33
+fig533_cylinder_compression_measured,320,11,bar,1.0,digitized_manual,MEASURED compression Fig.5.33
+fig533_cylinder_compression_measured,340,33,bar,2.0,digitized_manual,MEASURED compression Fig.5.33 (exits top of chart)
+fig528_power_measured_interp,11740,26.0,kW,0.7,digitized_marker,interpolated between filled markers Fig.5.28
+fig528_bmep_measured_interp,11740,10.4,bar,0.2,digitized_marker,interpolated between filled markers Fig.5.28
+fig529_DR_measured_interp,11740,1.13,ratio,0.03,digitized_marker,filled triangles Fig.5.29
+fig529_TE_measured_interp,11740,0.68,ratio,0.03,digitized_marker,filled squares Fig.5.29
+fig529_CE_measured_interp,11740,0.77,ratio,0.03,digitized_marker,filled circles Fig.5.29
+note_text_peak,0,0,bar,0,text_scalar,Blair GPB peak cylinder pressure 1deg earlier and 5bar higher than measured (p.398-399)

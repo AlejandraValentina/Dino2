@@ -1,0 +1,10 @@
+dp/p=0.005 OK  p_edge=100300.4 incident=250.0 reflected=50.4
+dp/p=0.01 OK  p_edge=100600.7 incident=500.0 reflected=100.7
+dp/p=0.05 REJECTED ModelDomainException: Carga ac£stica de escape fuera de su base congelada: ?p/p=0,05, u/c=-0, T/Tb=1, ?/?b=1,05; l¡mites 1 %, 1 %, 1 %, 2 %.
+dp/p=0.3 REJECTED ModelDomainException: Carga ac£stica de escape fuera de su base congelada: ?p/p=0,3, u/c=-0, T/Tb=1, ?/?b=1,3; l¡mites 1 %, 1 %, 1 %, 2 %.
+dp/p=1 REJECTED ModelDomainException: Carga ac£stica de escape fuera de su base congelada: ?p/p=1, u/c=-0, T/Tb=1, ?/?b=2; l¡mites 1 %, 1 %, 1 %, 2 %.
+hotT+30% REJECTED ModelDomainException: Carga ac£stica de escape fuera de su base congelada: ?p/p=0, u/c=-0, T/Tb=1,3, ?/?b=0,7692307692307693; l¡mites 1 %, 1 %, 1 %, 2 %.
+qubsp-radial cells=256 cd=0.75 tau_ms=7 rough_um=20 endcorr=0.6133 cells_radial=12 steps=30050
+mass_ratio=0.867904 (meas 0.866) p_cyl_final_ratio=1.2301 (fig ~1.23)
+st1_peak=1.3206@0.00351 (meas 1.308@0.00384) st2_peak=1.2845@0.01157 (meas 1.290)
+st1_return_min=0.6699@0.03847 (meas ~0.74@0.0382)
