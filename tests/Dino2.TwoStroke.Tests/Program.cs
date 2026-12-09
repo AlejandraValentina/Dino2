@@ -10,6 +10,38 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--blair-scavenging-bank"])
+{
+    var fits = Enum.GetValues<Blair1996Scavenging.ReferenceFit>();
+    foreach (var fit in fits)
+    {
+        var coefficients = Blair1996Scavenging.Coefficients(fit);
+        var state = Blair1996Scavenging.Evaluate(fit, .8);
+        double gValue = coefficients.K0 + coefficients.K1 * .8 + coefficients.K2 * .8 * .8;
+        double derivative = -(Math.Exp(gValue) * (coefficients.K1 + 2 * coefficients.K2 * .8));
+        Near(state.FreshExhaustPurityVolume, 1 - derivative, 1e-14,
+            $"{fit} purity follows independent derivative/balance");
+        Check(state.WithinPhysicalBounds, $"{fit} reference point lies in physical domain");
+        Check(!Blair1996Scavenging.Evaluate(fit, .01).WithinPhysicalBounds,
+            $"{fit} fit exposes low-delivery extrapolation");
+    }
+    Near(Blair1996Scavenging.PerfectMixing(1).ScavengingEfficiencyVolume, 1 - Math.Exp(-1), 1e-15,
+        "perfect mixing curve");
+    Near(Blair1996Scavenging.PerfectDisplacement(.4).FreshExhaustPurityVolume, 0, 0,
+        "perfect displacement has no early short circuit");
+    Near(Blair1996Scavenging.PerfectDisplacement(1.2).FreshExhaustPurityVolume, 1, 0,
+        "perfect displacement exhausts fresh charge after full displacement");
+    Near(Blair1996Scavenging.VolumeShareToMassShare(.5, 287, 300, 300, 700),
+        (.5 / (287 * 300)) / (.5 / (287 * 300) + .5 / (300 * 700)), 1e-15,
+        "volume to mass conversion accounts for gas and temperature");
+    foreach (double invalid in new[] { -1.0, double.NaN, double.PositiveInfinity })
+    {
+        try { _ = Blair1996Scavenging.Evaluate(Blair1996Scavenging.ReferenceFit.Scre, invalid); throw new Exception("invalid SR accepted"); }
+        catch (ArgumentOutOfRangeException) { }
+    }
+    Console.WriteLine("BLAIR_SCAVENGING_BANK=PASS");
+    return;
+}
 if (args is ["--radial-cell-diagnostic-regression"])
 {
     foreach (var (temperature, expectedStatus) in new[] { (6500.0, "above_maximum"), (150.0, "below_minimum") })

@@ -1,0 +1,11 @@
+cylinder,architecture,k0,k1,k2,evidence
+UNIFLOW,ported_uniflow,0.033488,-1.3651,-0.21735,published_experimental_fit
+LOOPSAW,2_port_loop,0.026355,-1.2916,-0.12919,published_experimental_fit
+SCRE,3_port_loop,0.016182,-1.1682,-0.28773,published_experimental_fit
+CROSS,4_port_deflector,0.012480,-1.2289,-0.090576,published_experimental_fit
+QUBCR,qub_cross,0.020505,-1.3377,-0.16627,published_experimental_fit
+GPBDEF,gpb_cross,0.080384,-1.7861,0.29291,published_experimental_fit
+YAM1,5_port_loop,0.018621,-0.91737,-0.46621,published_experimental_fit
+YAM6,5_port_loop,0.031655,-1.0587,-0.16814,published_experimental_fit
+YAM12,5_port_loop,-0.014568,-0.84285,-0.28438,published_experimental_fit
+YAM14,5_port_loop,0.029204,-1.0508,-0.34226,published_experimental_fit

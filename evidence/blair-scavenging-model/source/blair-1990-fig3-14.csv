@@ -1,0 +1,7 @@
+cylinder,architecture,M,C,evidence
+UNIFLOW,ported_uniflow,-1.7827,0.2094,published_fit
+SCRE,3_port_loop,-1.6709,0.1899,published_fit
+YAM1,5_port_loop,-1.6993,0.3053,published_fit
+YAM6,5_port_loop,-1.3516,0.1435,published_fit
+CD,classic_cross,-1.0104,-0.117,published_fit
+QUBCR,qub_cross,-1.6325,0.1397,published_fit
