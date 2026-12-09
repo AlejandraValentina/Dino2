@@ -1,0 +1,5 @@
+case,transfer_boundary,source,target,tracer_fraction,temperature_k,scavenge_ratio_delta,pressure_pa,mass_relative_residual,energy_relative_residual,tracer_relative_residual
+transfer_backflow,true,displacement,exhaust,measured_zone,actual_donor,negative_signed,common_pressure,checked,checked,checked
+transfer_reversal,true,external,displacement,measured_donor,actual_donor,positive_signed,common_pressure,checked,checked,checked
+exhaust_return,false,external,mixing,0.25,460,0,common_pressure,checked,checked,checked
+hot_partial_transfer,true,external,mixing,0.60,700,positive_signed,101374.507716,2.281544E-16,5.511457E-17,5.628442E-17

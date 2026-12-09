@@ -106,6 +106,12 @@ if (args is ["--blair-thermodynamic-mechanisms"])
     Console.WriteLine("BLAIR_THERMODYNAMIC_MECHANISMS=PASS");
     return;
 }
+if (args is ["--blair-thermodynamic-reversals"])
+{
+    BlairThermodynamicReversalChecks();
+    Console.WriteLine("BLAIR_THERMODYNAMIC_REVERSALS=PASS");
+    return;
+}
 if (args is ["--radial-cell-diagnostic-regression"])
 {
     foreach (var (temperature, expectedStatus) in new[] { (6500.0, "above_maximum"), (150.0, "below_minimum") })
@@ -2131,6 +2137,89 @@ static void BudgetCounterExportChecks()
             "CSV distinguishes completed-cycle diagnostic counters from accumulated restart checkpoint work");
     }
     finally { if (File.Exists(path)) File.Delete(path); }
+}
+
+static void BlairThermodynamicReversalChecks()
+{
+    static double[] Extended(double[] baseComposition) => [.. baseComposition, 0, 0];
+    var fresh = Extended(SpeciesThermodynamics.FreshMixture(12.5));
+    var residual = Extended([0, 0, .77, .15, .08]);
+    var partialReturn = fresh.Select((x, i) => .25 * x + .75 * residual[i]).ToArray();
+    const double pressure = 100000, temperature = 500, volume = .0001, dt = .01;
+    double r = SpeciesThermodynamics.GasConstant(residual);
+    double mass = pressure * volume / (r * temperature);
+    var mixing = new BlairBankZone(residual.Select(x => x * mass).ToArray(),
+        SpeciesThermodynamics.Energy(residual.Select(x => x * mass).ToArray(), temperature), 0);
+    var empty = new BlairBankZone(new double[SpeciesThermodynamics.ExtendedCount], 0, 0);
+    var state = Blair1990ThermodynamicModel.Start(
+        BlairThermodynamicBank.Create(empty, mixing, volume), Blair1990Scavenging.Scre, 320);
+    state = Blair1990ThermodynamicModel.Advance(state, .02, dt, fresh, 320, volume).State;
+
+    double returnedMass = 5e-9;
+    double[] transferFractions = state.Bank.Displacement.SpeciesKg
+        .Select(x => x / state.Bank.Displacement.MassKg).ToArray();
+    double transferTracerFraction = state.Bank.Displacement.FreshTracerKg /
+        state.Bank.Displacement.MassKg;
+    var beforeReturn = BlairThermodynamicBank.Snapshot(state.Bank);
+    double transferTemperature = beforeReturn.Displacement.TemperatureK;
+    double expectedReturnDelta = -returnedMass *
+        SpeciesThermodynamics.GasConstant(transferFractions) * transferTemperature /
+        beforeReturn.PressurePa / state.ReferenceVolumeM3;
+    var backToTransfer = Blair1990ThermodynamicModel.ApplyAuxiliaryFlows(state, volume, dt,
+        [new(returnedMass / dt, BlairBankZoneId.Displacement, null,
+            CountsTowardScavengeRatio: true)]);
+    Near(backToTransfer.ScavengeRatioDelta, expectedReturnDelta, 1e-15,
+        "transfer return reduces SR by its actual donor equivalent volume");
+    Check(backToTransfer.State.ScavengeRatio > 0 && backToTransfer.State.ScavengeRatio < state.ScavengeRatio,
+        "signed transfer backflow reduces accumulated SR without resetting it");
+    Near(backToTransfer.ThermodynamicStep.Balance.FreshTracerOutKg,
+        returnedMass * transferTracerFraction, 1e-15, "transfer return carries the actual zone tracer fraction");
+
+    var reversed = Blair1990ThermodynamicModel.ApplyAuxiliaryFlows(backToTransfer.State, volume, dt,
+        [new(returnedMass / dt, null, BlairBankZoneId.Displacement, transferFractions,
+            transferTemperature, transferTracerFraction, CountsTowardScavengeRatio: true)]);
+    Check(reversed.ScavengeRatioDelta > 0 && reversed.State.ScavengeRatio > backToTransfer.State.ScavengeRatio,
+        "opposite transfer direction increases accumulated SR by its actual donor equivalent volume");
+    Near(reversed.ThermodynamicStep.Balance.FreshTracerInKg,
+        returnedMass * transferTracerFraction, 1e-15, "reverse transfer inflow retains its own tracer");
+    Near(reversed.ThermodynamicStep.Balance.EnergyResidualJ, 0, 1e-8,
+        "transfer reversal transports donor enthalpy and closes the first law");
+
+    double partialMass = 2e-9;
+    var exhaustReturn = Blair1990ThermodynamicModel.ApplyAuxiliaryFlows(reversed.State, volume, dt,
+        [new(partialMass / dt, null, BlairBankZoneId.Mixing, partialReturn, 460, .25)]);
+    Near(exhaustReturn.State.ScavengeRatio, reversed.State.ScavengeRatio, 0,
+        "exhaust return does not alter transfer SR or reset its history");
+    Near(exhaustReturn.ThermodynamicStep.Balance.FreshTracerInKg, partialMass * .25, 1e-15,
+        "exhaust return preserves its quarter-fresh tracer share");
+    Near(exhaustReturn.ThermodynamicStep.Balance.EnergyInJ,
+        partialMass * SpeciesThermodynamics.Enthalpy(partialReturn, 460), 1e-12,
+        "exhaust return carries its own composition and temperature enthalpy");
+
+    double transferInMass = 1e-9;
+    double freshShare = .6;
+    double beforeTransferPressure = BlairThermodynamicBank.Snapshot(exhaustReturn.State.Bank).PressurePa;
+    double expectedTransferDelta = transferInMass * SpeciesThermodynamics.GasConstant(partialReturn) * 700 /
+        beforeTransferPressure / exhaustReturn.State.ReferenceVolumeM3;
+    var partialTransfer = Blair1990ThermodynamicModel.ApplyAuxiliaryFlows(exhaustReturn.State, volume * .99, dt,
+        [new(transferInMass / dt, null, BlairBankZoneId.Mixing, partialReturn, 700, freshShare,
+            CountsTowardScavengeRatio: true)]);
+    Near(partialTransfer.ScavengeRatioDelta, expectedTransferDelta, 1e-15,
+        "partly fresh transfer adds current-pressure equivalent volume, independent of tracer fraction");
+    Near(partialTransfer.ThermodynamicStep.Balance.FreshTracerInKg, transferInMass * freshShare, 1e-15,
+        "partly fresh hot transfer retains its marker proportion");
+    Check(partialTransfer.ThermodynamicStep.Snapshot.PressurePa > 0,
+        "reverse-flow step closes changed cylinder volume at common pressure");
+    Near(partialTransfer.ThermodynamicStep.Snapshot.Displacement.VolumeM3 +
+        partialTransfer.ThermodynamicStep.Snapshot.Mixing.VolumeM3, volume * .99, 1e-18,
+        "reverse-flow zones close the externally imposed volume");
+    Near(partialTransfer.ThermodynamicStep.Balance.EnergyResidualJ, 0, 1e-8,
+        "hot partial-fresh inflow plus piston work closes energy");
+    Near(partialTransfer.ThermodynamicStep.Balance.MaximumSpeciesResidualKg, 0, 1e-15,
+        "all reverse-flow species balances remain conservative");
+    Near(partialTransfer.ThermodynamicStep.Balance.FreshTracerResidualKg, 0, 1e-15,
+        "all reverse-flow tracer balances remain conservative");
+    Console.WriteLine($"REVERSAL,final_sr={partialTransfer.State.ScavengeRatio:F9},pressure_pa={partialTransfer.ThermodynamicStep.Snapshot.PressurePa:F6},signed_dsr={partialTransfer.ScavengeRatioDelta:E6},mass_rel={partialTransfer.ThermodynamicStep.Balance.MassRelativeResidual:E6},energy_rel={partialTransfer.ThermodynamicStep.Balance.EnergyRelativeResidual:E6},tracer_rel={partialTransfer.ThermodynamicStep.Balance.FreshTracerRelativeResidual:E6}");
 }
 
 static void BlairThermodynamicMechanismChecks()

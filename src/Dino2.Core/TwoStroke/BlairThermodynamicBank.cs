@@ -13,11 +13,13 @@ public enum BlairBankZoneId { Displacement, Mixing }
 /// <summary>
 /// A prescribed directed stream over a bank step. Null source means an external reservoir;
 /// null target means exhaust. External source composition, temperature and tracer share are
-/// mandatory. A null source and null target represents direct short-circuit transport.
+/// mandatory. A null source and null target represents direct short-circuit transport. Mark a
+/// signed transfer-boundary stream to include its current-pressure equivalent volume in SR.
 /// </summary>
 public sealed record BlairBankFlow(double MassFlowKgPerS, BlairBankZoneId? Source,
     BlairBankZoneId? Target, double[]? ExternalMassFractions = null,
-    double ExternalTemperatureK = 0, double ExternalFreshTracerFraction = 0);
+    double ExternalTemperatureK = 0, double ExternalFreshTracerFraction = 0,
+    bool CountsTowardScavengeRatio = false);
 
 public sealed record BlairBankState(BlairBankZone Displacement, BlairBankZone Mixing,
     double TotalVolumeM3);
@@ -32,6 +34,7 @@ public sealed record BlairBankSnapshot(double PressurePa, double TotalVolumeM3,
 public sealed record BlairBankBalance(double MassInKg, double MassOutKg, double EnergyInJ,
     double EnergyOutJ, double FreshTracerInKg, double FreshTracerOutKg,
     double[] SpeciesInKg, double[] SpeciesOutKg, double PistonWorkJ,
+    double SignedTransferEquivalentVolumeM3,
     double MassResidualKg, double EnergyResidualJ, double FreshTracerResidualKg,
     double MaximumSpeciesResidualKg, double MassRelativeResidual, double EnergyRelativeResidual,
     double FreshTracerRelativeResidual, double MaximumSpeciesRelativeResidual, int Substeps);
@@ -90,7 +93,7 @@ public static class BlairThermodynamicBank
 
         BlairBankState state = Create(initial.Displacement, initial.Mixing, initial.TotalVolumeM3);
         double massIn = 0, massOut = 0, energyIn = 0, energyOut = 0;
-        double tracerIn = 0, tracerOut = 0, pistonWork = 0;
+        double tracerIn = 0, tracerOut = 0, pistonWork = 0, signedTransferEquivalentVolume = 0;
         var speciesIn = new double[SpeciesThermodynamics.ExtendedCount];
         var speciesOut = new double[SpeciesThermodynamics.ExtendedCount];
         int substeps = 0;
@@ -144,6 +147,7 @@ public static class BlairThermodynamicBank
             AccumulateExternal(evaluated, step, speciesIn, speciesOut,
                 ref massIn, ref massOut, ref energyIn, ref energyOut,
                 ref tracerIn, ref tracerOut);
+            signedTransferEquivalentVolume += TransferEquivalentVolumeRate(state, flows, snapshot) * step;
             state = new(nextD, nextM, nextVolume);
             ValidateState(state);
             elapsed = step >= remaining - Math.Max(1e-15, durationSeconds * 1e-12)
@@ -175,7 +179,8 @@ public static class BlairThermodynamicBank
         double energyScale = Math.Max(initialEnergy, energyIn + energyOut + Math.Abs(pistonWork));
         double tracerScale = Math.Max(initialTracer, tracerIn + tracerOut);
         var balance = new BlairBankBalance(massIn, massOut, energyIn, energyOut,
-            tracerIn, tracerOut, speciesIn, speciesOut, pistonWork, netMass, netEnergy,
+            tracerIn, tracerOut, speciesIn, speciesOut, pistonWork, signedTransferEquivalentVolume,
+            netMass, netEnergy,
             netTracer, maxSpeciesResidual,
             massScale > 0 ? Math.Abs(netMass) / massScale : 0,
             energyScale > 0 ? Math.Abs(netEnergy) / energyScale : 0,
@@ -357,6 +362,34 @@ public static class BlairThermodynamicBank
         return total;
     }
 
+    private static double TransferEquivalentVolumeRate(BlairBankState state,
+        IReadOnlyList<BlairBankFlow> flows, BlairBankSnapshot snapshot)
+    {
+        double volumeRate = 0;
+        foreach (var flow in flows)
+        {
+            if (!flow.CountsTowardScavengeRatio || flow.MassFlowKgPerS == 0) continue;
+            double gasConstant, temperature, sign;
+            if (flow.Source is null && flow.Target is not null)
+            {
+                gasConstant = SpeciesThermodynamics.GasConstant(flow.ExternalMassFractions!);
+                temperature = flow.ExternalTemperatureK;
+                sign = 1;
+            }
+            else if (flow.Source is BlairBankZoneId source && flow.Target is null)
+            {
+                var zone = Get(state, source);
+                gasConstant = SpeciesThermodynamics.GasConstant(zone.SpeciesKg);
+                temperature = source == BlairBankZoneId.Displacement
+                    ? snapshot.Displacement.TemperatureK : snapshot.Mixing.TemperatureK;
+                sign = -1;
+            }
+            else throw new ArgumentException("Sólo los flujos que cruzan el límite de transfers pueden cambiar SR.");
+            volumeRate += sign * flow.MassFlowKgPerS * gasConstant * temperature / snapshot.PressurePa;
+        }
+        return volumeRate;
+    }
+
     private static BlairBankZone AddRate(BlairBankZone zone, ScavengingZoneRate rate,
         double energyRate, double step)
     {
@@ -385,7 +418,9 @@ public static class BlairThermodynamicBank
     private static void ValidateFlow(BlairBankFlow flow)
     {
         if (flow is null || !(flow.MassFlowKgPerS >= 0) || !double.IsFinite(flow.MassFlowKgPerS) ||
-            flow.Source == flow.Target && flow.Source is not null)
+            flow.Source == flow.Target && flow.Source is not null ||
+            flow.CountsTowardScavengeRatio && (flow.Source is null && flow.Target is null ||
+                flow.Source is not null && flow.Target is not null))
             throw new ArgumentException("Corriente del banco termodinámico inválida.");
         if (flow.Source is null)
         {
