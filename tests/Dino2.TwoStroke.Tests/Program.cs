@@ -100,6 +100,12 @@ if (args is ["--blair-thermodynamic-bank"])
     Console.WriteLine("BLAIR_THERMODYNAMIC_BANK=PASS");
     return;
 }
+if (args is ["--blair-thermodynamic-mechanisms"])
+{
+    BlairThermodynamicMechanismChecks();
+    Console.WriteLine("BLAIR_THERMODYNAMIC_MECHANISMS=PASS");
+    return;
+}
 if (args is ["--radial-cell-diagnostic-regression"])
 {
     foreach (var (temperature, expectedStatus) in new[] { (6500.0, "above_maximum"), (150.0, "below_minimum") })
@@ -2125,6 +2131,93 @@ static void BudgetCounterExportChecks()
             "CSV distinguishes completed-cycle diagnostic counters from accumulated restart checkpoint work");
     }
     finally { if (File.Exists(path)) File.Delete(path); }
+}
+
+static void BlairThermodynamicMechanismChecks()
+{
+    static double[] Extended(double[] baseComposition) => [.. baseComposition, 0, 0];
+    var curveRows = new List<string>
+    {
+        "profile,sr,reference_se,bank_se,reference_te,bank_te,reference_exhaust_fresh_purity,bank_exhaust_fresh_purity,pressure_pa"
+    };
+    foreach (var (name, parameters) in new[]
+    {
+        ("SCRE", Blair1990Scavenging.Scre), ("YAM6", Blair1990Scavenging.Yamaha6)
+    })
+    {
+        const double pressure = 100000, temperature = 500, volume = .0001, increment = .001, dt = .01;
+        double[] composition = Extended(SpeciesThermodynamics.FreshMixture(12.5));
+        double r = SpeciesThermodynamics.GasConstant(composition);
+        double mass = pressure * volume / (r * temperature);
+        var residual = new BlairBankZone(composition.Select(x => mass * x).ToArray(),
+            SpeciesThermodynamics.Energy(composition.Select(x => mass * x).ToArray(), temperature), 0);
+        var empty = new BlairBankZone(new double[SpeciesThermodynamics.ExtendedCount], 0, 0);
+        var bank = BlairThermodynamicBank.Create(empty, residual, volume);
+        var state = Blair1990ThermodynamicModel.Start(bank, parameters, temperature);
+        var reference = Blair1990Scavenging.Integrate(parameters, increment, 1.4);
+        double maxSeError = 0, maxTeError = 0, maxPiError = 0, maxPressureError = 0;
+        for (int i = 0; i < reference.Count; i++)
+        {
+            var output = Blair1990ThermodynamicModel.Advance(state, increment, dt, composition,
+                temperature, volume);
+            state = output.State;
+            maxSeError = Math.Max(maxSeError, Math.Abs(output.ScavengingEfficiencyVolume - reference[i].ScavengingEfficiency));
+            maxTeError = Math.Max(maxTeError, Math.Abs(output.TrappingEfficiencyVolume - reference[i].TrappingEfficiency));
+            maxPiError = Math.Max(maxPiError, Math.Abs(output.ExhaustFreshPurityVolume - reference[i].ExhaustFreshPurity));
+            maxPressureError = Math.Max(maxPressureError, Math.Abs(output.ThermodynamicStep.Snapshot.PressurePa - pressure));
+            Near(output.ThermodynamicStep.Balance.MassResidualKg, 0, 1e-15, $"{name} incremental bank mass balance");
+            Near(output.ThermodynamicStep.Balance.MaximumSpeciesResidualKg, 0, 1e-15, $"{name} incremental bank species balance");
+            Near(output.ThermodynamicStep.Balance.FreshTracerResidualKg, 0, 1e-15, $"{name} incremental bank tracer balance");
+            Near(output.ThermodynamicStep.Balance.EnergyResidualJ, 0, 1e-9, $"{name} incremental bank energy balance");
+            Near(output.ThermodynamicStep.Snapshot.Displacement.TemperatureK, temperature, 1e-7,
+                $"{name} displacement-zone isothermal limit");
+            Near(output.ThermodynamicStep.Snapshot.Mixing.TemperatureK, temperature, 1e-7,
+                $"{name} mixing-zone isothermal limit");
+            curveRows.Add(string.Join(",", new[] { name, output.State.ScavengeRatio.ToString("R", CultureInfo.InvariantCulture),
+                reference[i].ScavengingEfficiency.ToString("R", CultureInfo.InvariantCulture),
+                output.ScavengingEfficiencyVolume.ToString("R", CultureInfo.InvariantCulture),
+                reference[i].TrappingEfficiency.ToString("R", CultureInfo.InvariantCulture),
+                output.TrappingEfficiencyVolume.ToString("R", CultureInfo.InvariantCulture),
+                reference[i].ExhaustFreshPurity.ToString("R", CultureInfo.InvariantCulture),
+                output.ExhaustFreshPurityVolume.ToString("R", CultureInfo.InvariantCulture),
+                output.ThermodynamicStep.Snapshot.PressurePa.ToString("R", CultureInfo.InvariantCulture) }));
+        }
+        Check(maxSeError < 2e-12 && maxTeError < 2e-12 && maxPiError < 2e-12 && maxPressureError < 1e-6,
+            $"{name} thermodynamic mechanism recovers the fixed-volume Blair bank");
+        Near(state.ScavengeRatio, 1.4, 1e-12, $"{name} cumulative supply ratio is independent of cylinder volume");
+        Near(state.CumulativeBypassEquivalentVolumeM3 / volume,
+            reference[^1].CumulativeShortCircuit, 2e-12, $"{name} direct bypass recovers the published mechanism");
+        var freshDonorState = BlairThermodynamicModelStart(parameters, composition, pressure, temperature, volume);
+        const double hotDonorTemperature = 650, freshEquivalentIncrement = .01;
+        double hotFreshMass = pressure / (r * hotDonorTemperature) * volume * freshEquivalentIncrement;
+        var massDriven = Blair1990ThermodynamicModel.AdvanceForFreshMass(freshDonorState,
+            hotFreshMass, dt, composition, hotDonorTemperature, volume);
+        Near(massDriven.State.ScavengeRatio, freshEquivalentIncrement, 1e-14,
+            $"{name} transfer mass maps to equivalent volume at actual donor temperature");
+        Near(massDriven.FreshSuppliedEquivalentVolumeM3, freshEquivalentIncrement * volume, 1e-16,
+            $"{name} equivalent supplied volume remains distinct from instantaneous cylinder volume");
+        Near(massDriven.ThermodynamicStep.Balance.MassInKg, hotFreshMass, 1e-15,
+            $"{name} mass-driven mechanism uses the measured transfer mass");
+        Console.WriteLine($"BLAIR_MECHANISM,{name},max_se_abs={maxSeError:E6},max_te_abs={maxTeError:E6},max_pi_abs={maxPiError:E6},max_pressure_abs_pa={maxPressureError:E6},final_se={reference[^1].ScavengingEfficiency:F9},final_te={reference[^1].TrappingEfficiency:F9}");
+    }
+    string repositoryRoot = AppContext.BaseDirectory;
+    while (!File.Exists(Path.Combine(repositoryRoot, "global.json")) &&
+           Directory.GetParent(repositoryRoot) is { } parent) repositoryRoot = parent.FullName;
+    string evidenceDirectory = Path.Combine(repositoryRoot, "evidence", "blair1990-thermodynamic-bank");
+    Directory.CreateDirectory(evidenceDirectory);
+    File.WriteAllLines(Path.Combine(evidenceDirectory, "fixed-volume-recovery.csv"), curveRows);
+
+    static Blair1990ThermodynamicState BlairThermodynamicModelStart(Blair1990Scavenging.Parameters parameters,
+        double[] composition, double pressure, double temperature, double volume)
+    {
+        double r = SpeciesThermodynamics.GasConstant(composition);
+        double mass = pressure * volume / (r * temperature);
+        var residual = new BlairBankZone(composition.Select(x => mass * x).ToArray(),
+            SpeciesThermodynamics.Energy(composition.Select(x => mass * x).ToArray(), temperature), 0);
+        var empty = new BlairBankZone(new double[SpeciesThermodynamics.ExtendedCount], 0, 0);
+        return Blair1990ThermodynamicModel.Start(BlairThermodynamicBank.Create(empty, residual, volume),
+            parameters, temperature);
+    }
 }
 
 static void BlairThermodynamicBankChecks()

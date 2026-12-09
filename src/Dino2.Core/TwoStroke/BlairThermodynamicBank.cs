@@ -225,7 +225,8 @@ public static class BlairThermodynamicBank
             }
             else
             {
-                fractions = flow.ExternalMassFractions!;
+                double fractionSum = flow.ExternalMassFractions!.Sum();
+                fractions = flow.ExternalMassFractions!.Select(x => x / fractionSum).ToArray();
                 temperature = flow.ExternalTemperatureK;
                 tracerFraction = flow.ExternalFreshTracerFraction;
             }
@@ -412,8 +413,9 @@ public static class BlairThermodynamicBank
     {
         if (zone?.SpeciesKg is null || zone.SpeciesKg.Length != SpeciesThermodynamics.ExtendedCount ||
             !double.IsFinite(zone.InternalEnergyJ + zone.FreshTracerKg) || zone.FreshTracerKg < 0 ||
-            zone.SpeciesKg.Any(x => !double.IsFinite(x) || x < 0) || zone.FreshTracerKg > zone.MassKg)
-            throw new ArgumentException("Inventario zonal del banco termodinámico inválido.");
+            zone.SpeciesKg.Any(x => !double.IsFinite(x) || x < 0) ||
+            zone.FreshTracerKg - zone.MassKg > 1e-12 * Math.Max(zone.MassKg, 1e-12))
+            throw new ArgumentException($"Inventario zonal inválido: m={zone?.MassKg:G17}, tracer={zone?.FreshTracerKg:G17}, minY={zone?.SpeciesKg?.Min():G17}, tracerExcess={(zone is null ? double.NaN : zone.FreshTracerKg - zone.MassKg):G17}.");
         if (zone.MassKg > 0)
         {
             try { _ = SpeciesThermodynamics.Temperature(zone.SpeciesKg, zone.InternalEnergyJ); }

@@ -12,6 +12,10 @@ public static class Blair1990Scavenging
         double ScavengingEfficiency, double TrappingEfficiency, double ExhaustFreshPurity,
         double DisplacementFraction, double ShortCircuitFraction);
 
+    public readonly record struct MechanismIncrement(double SuppliedVolume, double ShortCircuitVolume,
+        double RemainingVolume, double DisplacementVolume, double MixingInputVolume,
+        double DisplacementFraction, double ShortCircuitFraction);
+
     public static Parameters Scre { get; } = new(.74, 0, 0, 0, 1);
     public static Parameters Yamaha6 { get; } = new(.68, 0, .17, 0, 1);
     private static readonly Lazy<State[]> ScreCurve = new(() => Integrate(Scre, CurveStep, 3).ToArray());
@@ -47,6 +51,32 @@ public static class Blair1990Scavenging
         return freshDensityFactor / (freshDensityFactor + residualDensityFactor);
     }
 
+    public static MechanismIncrement PlanIncrement(Parameters p, double scavengeRatio,
+        double increment, bool reproduceBasicRegularization = true)
+    {
+        Validate(p, increment, Math.Max(scavengeRatio + increment, increment));
+        if (scavengeRatio < 0 || !double.IsFinite(scavengeRatio))
+            throw new ArgumentOutOfRangeException(nameof(scavengeRatio));
+        double srpd = p.PerfectDisplacementPeriod;
+        double srm = p.ScavengeRatioAtZeroDisplacement;
+        if (reproduceBasicRegularization && srpd == 0) srpd = .0001;
+        if (srm <= srpd) srm = srpd + .0001;
+        double y = scavengeRatio <= srpd ? p.MaximumDisplacement :
+            p.MaximumDisplacement * (scavengeRatio - srm) / (srpd - srm);
+        if (scavengeRatio >= srm) y = 0;
+        y = Math.Clamp(y, 0, 1);
+        double s = scavengeRatio <= srpd ? p.ShortCircuitAtPerfectDisplacementEnd :
+            p.ShortCircuitAtPerfectDisplacementEnd +
+            (p.ShortCircuitAtOne - p.ShortCircuitAtPerfectDisplacementEnd) *
+            (scavengeRatio - srpd) / (1 - srpd);
+        s = Math.Max(0, s);
+        double bypass = s * increment;
+        double remaining = increment - bypass;
+        double displacement = y * remaining;
+        double mixing = (1 - y) * remaining;
+        return new(increment, bypass, remaining, displacement, mixing, y, s);
+    }
+
     /// <summary>
     /// Starts with unit residual volume and advances with explicit donor-state updates.
     /// With SRPD=0 the BASIC listing first substitutes 0.0001; reproduceBasicRegularization
@@ -56,10 +86,6 @@ public static class Blair1990Scavenging
         double maximumScavengeRatio = 1.4, bool reproduceBasicRegularization = true)
     {
         Validate(p, increment, maximumScavengeRatio);
-        double srpd = p.PerfectDisplacementPeriod;
-        double srm = p.ScavengeRatioAtZeroDisplacement;
-        if (reproduceBasicRegularization && srpd == 0) srpd = .0001;
-        if (srm <= srpd) srm = srpd + .0001;
         int stepCount = (int)Math.Ceiling(maximumScavengeRatio / increment - 1e-12);
         var result = new List<State>(stepCount);
         double sr = 0, mixedVolume = 1, displacementVolume = 0, mixedFresh = 0;
@@ -67,18 +93,11 @@ public static class Blair1990Scavenging
         for (int step = 0; step < stepCount && sr < maximumScavengeRatio - 1e-14; step++)
         {
             double dsr = Math.Min(increment, maximumScavengeRatio - sr);
-            double y = sr <= srpd ? p.MaximumDisplacement : p.MaximumDisplacement * (sr - srm) / (srpd - srm);
-            if (sr >= srm) y = 0;
-            y = Math.Clamp(y, 0, 1);
-            double s = sr <= srpd ? p.ShortCircuitAtPerfectDisplacementEnd :
-                p.ShortCircuitAtPerfectDisplacementEnd +
-                (p.ShortCircuitAtOne - p.ShortCircuitAtPerfectDisplacementEnd) * (sr - srpd) / (1 - srpd);
-            s = Math.Max(0, s); // BASIC's IF SS<0 THEN SS=0; deliberately no upper clamp.
-
-            double bypass = s * dsr;
-            double remaining = dsr - bypass;
-            double displacement = y * remaining;
-            double mixingInput = (1 - y) * remaining;
+            var plan = PlanIncrement(p, sr, dsr, reproduceBasicRegularization);
+            double bypass = plan.ShortCircuitVolume;
+            double remaining = plan.RemainingVolume;
+            double displacement = plan.DisplacementVolume;
+            double mixingInput = plan.MixingInputVolume;
             if (displacement > mixedVolume + 1e-12 || remaining > mixedVolume + 1e-12)
                 throw new InvalidOperationException("Blair 1990 exhausted its residual/mixed-volume donor.");
 
@@ -97,7 +116,7 @@ public static class Blair1990Scavenging
             double se = freshTotal;
             double purity = dsr > 0 ? freshOut / dsr : 0;
             result.Add(new(sr, freshTotal, mixedVolume, displacementVolume, freshExhaust, shortCircuit,
-                se, se / sr, purity, y, s));
+                se, se / sr, purity, plan.DisplacementFraction, plan.ShortCircuitFraction));
         }
         return result;
     }
