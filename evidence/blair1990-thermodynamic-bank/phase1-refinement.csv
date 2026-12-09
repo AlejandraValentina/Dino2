@@ -1,0 +1,3 @@
+case,maximum_volume_fraction_per_substep,substeps,absolute_entropy_error_j_per_kg_k
+adiabatic_compression,0.01,69,1.354734
+adiabatic_compression,0.001,693,0.1355761

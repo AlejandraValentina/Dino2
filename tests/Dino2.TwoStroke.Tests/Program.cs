@@ -94,6 +94,12 @@ if (args is ["--blair-scavenging-bank"])
     Console.WriteLine("BLAIR_SCAVENGING_BANK=PASS");
     return;
 }
+if (args is ["--blair-thermodynamic-bank"])
+{
+    BlairThermodynamicBankChecks();
+    Console.WriteLine("BLAIR_THERMODYNAMIC_BANK=PASS");
+    return;
+}
 if (args is ["--radial-cell-diagnostic-regression"])
 {
     foreach (var (temperature, expectedStatus) in new[] { (6500.0, "above_maximum"), (150.0, "below_minimum") })
@@ -2119,6 +2125,161 @@ static void BudgetCounterExportChecks()
             "CSV distinguishes completed-cycle diagnostic counters from accumulated restart checkpoint work");
     }
     finally { if (File.Exists(path)) File.Delete(path); }
+}
+
+static void BlairThermodynamicBankChecks()
+{
+    static double[] Extended(params double[] values)
+    {
+        var result = new double[SpeciesThermodynamics.ExtendedCount];
+        values.CopyTo(result, 0);
+        return result;
+    }
+    static BlairBankZone Zone(double mass, double[] fractions, double temperature, double freshFraction)
+    {
+        var species = fractions.Select(x => x * mass).ToArray();
+        return new(species, SpeciesThermodynamics.Energy(species, temperature), mass * freshFraction);
+    }
+    static BlairBankState TwoZone(double pressure)
+    {
+        var residual = Extended(0, .04, .72, .14, .10);
+        var fresh = Extended(0, .21, .79, 0, 0);
+        var displacement = Zone(.00018, residual, 780, 0);
+        var mixing = Zone(.00012, fresh, 340, 1);
+        double volume = displacement.MassKg * SpeciesThermodynamics.GasConstant(displacement.SpeciesKg) * 780 / pressure +
+                        mixing.MassKg * SpeciesThermodynamics.GasConstant(mixing.SpeciesKg) * 340 / pressure;
+        return BlairThermodynamicBank.Create(displacement, mixing, volume);
+    }
+
+    var initial = TwoZone(115000);
+    var initialSnapshot = BlairThermodynamicBank.Snapshot(initial);
+    Near(initialSnapshot.Displacement.VolumeM3 + initialSnapshot.Mixing.VolumeM3,
+        initial.TotalVolumeM3, 1e-18, "two-zone pressure closure sums to imposed cylinder volume");
+    Near(initialSnapshot.Displacement.DensityKgPerM3,
+        initial.Displacement.MassKg / initialSnapshot.Displacement.VolumeM3, 1e-12,
+        "zone density derives from extensive mass and closed volume");
+    Near(initialSnapshot.Displacement.MassKg * SpeciesThermodynamics.GasConstant(initial.Displacement.SpeciesKg) *
+        initialSnapshot.Displacement.TemperatureK / initialSnapshot.Displacement.VolumeM3,
+        initialSnapshot.PressurePa, 1e-7, "displacement zone pressure follows its conservative EOS state");
+    Near(initialSnapshot.Mixing.MassKg * SpeciesThermodynamics.GasConstant(initial.Mixing.SpeciesKg) *
+        initialSnapshot.Mixing.TemperatureK / initialSnapshot.Mixing.VolumeM3,
+        initialSnapshot.PressurePa, 1e-7, "mixing zone pressure matches displacement zone pressure");
+    Check(Math.Abs(initialSnapshot.Displacement.TemperatureK - initialSnapshot.Mixing.TemperatureK) > 100,
+        "two zones retain different temperatures under common pressure");
+    double[] originalSpecies = Enumerable.Range(0, SpeciesThermodynamics.ExtendedCount)
+        .Select(i => initial.Displacement.SpeciesKg[i] + initial.Mixing.SpeciesKg[i]).ToArray();
+
+    var compressed = BlairThermodynamicBank.Advance(initial, initial.TotalVolumeM3 * .72, .01, []);
+    Check(compressed.State.Displacement.SpeciesKg.Concat(compressed.State.Mixing.SpeciesKg).All(x => x >= 0),
+        "closed compression preserves species positivity");
+    Near(compressed.Balance.MassResidualKg, 0, 1e-16, "closed compression mass balance");
+    Near(compressed.Balance.EnergyResidualJ, 0, 1e-9, "closed compression first-law balance");
+    Near(compressed.Balance.FreshTracerResidualKg, 0, 1e-16, "closed compression tracer balance");
+    Check(compressed.Snapshot.PressurePa > initialSnapshot.PressurePa,
+        "adiabatic compression raises pressure from the conservative state");
+    var expanded = BlairThermodynamicBank.Advance(compressed.State, initial.TotalVolumeM3, .01, []);
+    Near(expanded.Balance.EnergyResidualJ, 0, 1e-9, "closed expansion first-law balance");
+    Check(expanded.Snapshot.PressurePa > 0 && expanded.Snapshot.Displacement.TemperatureK > 200,
+        "adiabatic expansion remains thermodynamically realizable");
+
+    var fresh = Extended(0, .21, .79, 0, 0);
+    var simultaneous = BlairThermodynamicBank.Advance(initial, initial.TotalVolumeM3, .02,
+    [
+        new(1.5e-5, null, BlairBankZoneId.Mixing, fresh, 500, 1),
+        new(1.5e-5, BlairBankZoneId.Mixing, null)
+    ]);
+    Near(simultaneous.Balance.MassResidualKg, 0, 1e-15, "simultaneous inlet and outlet conserve mass");
+    Near(simultaneous.Balance.MaximumSpeciesResidualKg, 0, 1e-15, "simultaneous inlet and outlet conserve every species");
+    Near(simultaneous.Balance.FreshTracerResidualKg, 0, 1e-15, "simultaneous inlet and outlet conserve fresh tracer");
+    Near(simultaneous.Balance.EnergyResidualJ, 0, 1e-8, "simultaneous inlet and outlet conserve enthalpy and internal energy");
+    Check(simultaneous.State.Mixing.SpeciesKg.All(x => x >= 0), "simultaneous flow leaves positive donor inventory");
+
+    var exchange = BlairThermodynamicBank.Advance(initial, initial.TotalVolumeM3, .01,
+        [new(8e-6, BlairBankZoneId.Displacement, BlairBankZoneId.Mixing)]);
+    Near(exchange.Balance.MassResidualKg, 0, 1e-16, "interzone exchange conserves total mass");
+    Near(exchange.Balance.MaximumSpeciesResidualKg, 0, 1e-15, "interzone exchange conserves species");
+    Near(exchange.Balance.EnergyResidualJ, 0, 1e-8, "interzone exchange conserves total energy");
+    Near(exchange.Balance.FreshTracerResidualKg, 0, 1e-16, "interzone exchange conserves tracer");
+    Check(exchange.State.Mixing.FreshTracerKg == initial.Mixing.FreshTracerKg &&
+        exchange.State.Mixing.SpeciesKg[3] > initial.Mixing.SpeciesKg[3],
+        "interzone exchange carries residual donor species without adding fresh tracer");
+
+    var direct = BlairThermodynamicBank.Advance(initial, initial.TotalVolumeM3, .01,
+        [new(2e-5, null, null, fresh, 320, 1)]);
+    Near(direct.Balance.MassInKg, direct.Balance.MassOutKg, 1e-16, "direct bypass is balanced at external boundaries");
+    Near(direct.Balance.FreshTracerInKg, direct.Balance.FreshTracerOutKg, 1e-16, "direct bypass carries fresh tracer directly");
+    Near(direct.Balance.EnergyInJ, direct.Balance.EnergyOutJ, 1e-12, "direct bypass carries its own enthalpy");
+    Check(direct.State.Displacement.SpeciesKg.SequenceEqual(initial.Displacement.SpeciesKg) &&
+        direct.State.Mixing.SpeciesKg.SequenceEqual(initial.Mixing.SpeciesKg),
+        "direct bypass does not create a storage zone");
+
+    var residualFractions = initial.Displacement.SpeciesKg.Select(x => x / initial.Displacement.MassKg).ToArray();
+    var returnedMixture = fresh.Select((x, i) => .3 * x + .7 * residualFractions[i]).ToArray();
+    var returned = BlairThermodynamicBank.Advance(initial, initial.TotalVolumeM3, .005,
+    [
+        new(4e-6, BlairBankZoneId.Displacement, BlairBankZoneId.Mixing),
+        new(3e-6, null, BlairBankZoneId.Displacement, residualFractions, 700, 0),
+        new(2e-6, null, BlairBankZoneId.Mixing, returnedMixture, 450, .3)
+    ]);
+    Near(returned.Balance.MassResidualKg, 0, 1e-15, "prescribed reverse transfers conserve mass");
+    Near(returned.Balance.MaximumSpeciesResidualKg, 0, 1e-15, "prescribed reverse transfers conserve species");
+    Near(returned.Balance.FreshTracerResidualKg, 0, 1e-15, "returned gas retains its supplied tracer fraction");
+    Near(returned.Balance.EnergyResidualJ, 0, 1e-8, "different-temperature returns carry donor enthalpy");
+
+    var emptyDisplacement = BlairThermodynamicBank.Create(
+        new(new double[SpeciesThermodynamics.ExtendedCount], 0, 0), initial.Mixing, initial.TotalVolumeM3);
+    var reborn = BlairThermodynamicBank.Advance(emptyDisplacement, initial.TotalVolumeM3, .001,
+        [new(1e-5, null, BlairBankZoneId.Displacement, fresh, 520, 1)]);
+    Check(reborn.State.Displacement.MassKg > 0 && reborn.Snapshot.Displacement.VolumeM3 > 0,
+        "empty zone reappears from an enthalpy-bearing inflow at common pressure");
+    Near(reborn.Snapshot.Displacement.VolumeM3 + reborn.Snapshot.Mixing.VolumeM3,
+        initial.TotalVolumeM3, 1e-18, "zone reappearance preserves imposed total volume");
+    Near(reborn.Balance.EnergyResidualJ, 0, 1e-8, "zone reappearance closes inflow enthalpy and internal work");
+
+    double[] singleFractions = Extended(0, .21, .79, 0, 0);
+    var singleZone = Zone(.0003, singleFractions, 700, 0);
+    double v0 = singleZone.MassKg * SpeciesThermodynamics.GasConstant(singleZone.SpeciesKg) * 700 / 100000;
+    var oneZone = BlairThermodynamicBank.Create(
+        new(new double[SpeciesThermodynamics.ExtendedCount], 0, 0), singleZone, v0);
+    var coarse = BlairThermodynamicBank.Advance(oneZone, v0 * .5, .02, [], .01);
+    var fine = BlairThermodynamicBank.Advance(oneZone, v0 * .5, .02, [], .001);
+    double coarseEntropy = SpeciesThermodynamics.FrozenEntropy(singleFractions,
+        coarse.Snapshot.Mixing.TemperatureK, coarse.Snapshot.PressurePa);
+    double fineEntropy = SpeciesThermodynamics.FrozenEntropy(singleFractions,
+        fine.Snapshot.Mixing.TemperatureK, fine.Snapshot.PressurePa);
+    double initialEntropy = SpeciesThermodynamics.FrozenEntropy(singleFractions, 700, 100000);
+    Check(Math.Abs(fineEntropy - initialEntropy) < Math.Abs(coarseEntropy - initialEntropy),
+        "adiabatic compression converges toward the isentrope under temporal refinement");
+    Near(fine.Balance.EnergyResidualJ, 0, 1e-9, "refined compression energy conservation");
+    Console.WriteLine($"REFINEMENT,coarse_substeps={coarse.Balance.Substeps},coarse_abs_entropy_J_kgK={Math.Abs(coarseEntropy - initialEntropy):E6},fine_substeps={fine.Balance.Substeps},fine_abs_entropy_J_kgK={Math.Abs(fineEntropy - initialEntropy):E6},ratio={Math.Abs(fineEntropy - initialEntropy) / Math.Abs(coarseEntropy - initialEntropy):E6}");
+
+    var smallDisplacement = Zone(.00002, Extended(0, .04, .72, .14, .10), 780, 0);
+    var largeMixing = Zone(.00028, fresh, 340, 1);
+    double depletionVolume = smallDisplacement.MassKg * SpeciesThermodynamics.GasConstant(smallDisplacement.SpeciesKg) * 780 / 115000 +
+        largeMixing.MassKg * SpeciesThermodynamics.GasConstant(largeMixing.SpeciesKg) * 340 / 115000;
+    var depletionState = BlairThermodynamicBank.Create(smallDisplacement, largeMixing, depletionVolume);
+    var depleted = BlairThermodynamicBank.Advance(depletionState, depletionVolume, .01,
+        [new(smallDisplacement.MassKg / .01, BlairBankZoneId.Displacement, null)], .01, .0001);
+    Near(depleted.State.Displacement.MassKg, 0, 1e-16, "outflow depletion is handled as an explicit endpoint event");
+    Check(depleted.State.Mixing.MassKg > 0 && depleted.Snapshot.PressurePa > 0,
+        "fully depleted zone disappears without negative inventory while remaining zone closes pressure");
+    Near(depleted.Balance.EnergyResidualJ, 0, 2e-5, "zone depletion first-law balance at the resolved event step");
+    bool overdrawRejected = false;
+    try
+    {
+        _ = BlairThermodynamicBank.Advance(depletionState, depletionVolume, .01,
+            [new(2 * smallDisplacement.MassKg / .01, BlairBankZoneId.Displacement, null)]);
+    }
+    catch (InvalidOperationException) { overdrawRejected = true; }
+    Check(overdrawRejected, "prescribed flow beyond zone inventory stops at depletion instead of clipping the flow");
+
+    foreach (var (name, result) in new[]
+    {
+        ("compress", compressed), ("expand", expanded), ("simultaneous", simultaneous),
+        ("exchange", exchange), ("bypass", direct), ("reverse_return", returned),
+        ("zone_birth", reborn), ("zone_depletion", depleted)
+    })
+        Console.WriteLine($"BANK,{name},substeps={result.Balance.Substeps},mass_abs_kg={Math.Abs(result.Balance.MassResidualKg):E6},mass_rel={result.Balance.MassRelativeResidual:E6},species_max_abs_kg={result.Balance.MaximumSpeciesResidualKg:E6},species_max_rel={result.Balance.MaximumSpeciesRelativeResidual:E6},tracer_abs_kg={Math.Abs(result.Balance.FreshTracerResidualKg):E6},tracer_rel={result.Balance.FreshTracerRelativeResidual:E6},energy_abs_J={Math.Abs(result.Balance.EnergyResidualJ):E6},energy_rel={result.Balance.EnergyRelativeResidual:E6},pressure_Pa={result.Snapshot.PressurePa:F6}");
 }
 
 static void Check(bool condition, string check)
