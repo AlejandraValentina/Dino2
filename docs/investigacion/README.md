@@ -20,3 +20,6 @@ La conversión de pureza volumétrica a másica se verificó con distintos `R` y
 
 ## Banco termodinámico independiente B90
 Se construyó un banco de dos zonas con balances extensivos de masa por especie, energía y trazador, recuperación de SCRE/Yamaha 6 en el límite fijo y evaluación sintética de retornos y transferencias inversas. El banco verifica el inicio desde inventario residual puro; no conecta ni altera el solver. El [informe de fases y reversión](../../evidence/blair1990-thermodynamic-bank/INFORME-REVERSOS.md) registra resultados, límites y variables requeridas para una futura integración.
+
+## Replay termodinámico de trayectorias
+Se evaluaron trazas históricas del simulador para 8500, 11500 y 13500 rpm con perfiles SCRE y Yamaha 6 y tres refinamientos temporales. Los balances conservan masa, energía, trazador y positividad; las presiones y temperaturas emergentes difieren de la historia reconstruida. Faltan estados por zona y propiedades de los flujos para atribuir la discrepancia al modelo o a la reconstrucción, así que no se recomienda aún integrar. No se ejecutó el motor. [Informe, datos y curvas](../../evidence/blair1990-trajectory-validation/INFORME-TRAYECTORIAS.md).
