@@ -1,0 +1,61 @@
+{
+  "scope": "standalone thermodynamic replay from archived historical traces; not a new engine run",
+  "source": [
+    "evidence/experimental-validation-13/x30-root-cause/transfer-1d-scavenging-trace-8500.csv",
+    "evidence/experimental-validation-13/x30-root-cause/transfer-1d-scavenging-trace-11500.csv",
+    "evidence/experimental-validation-13/x30-root-cause/transfer-1d-scavenging-trace-13500.csv"
+  ],
+  "window": "first positive transfer sample through last archived sample at or below 268 crank degrees; the earlier transfer backflow is embedded in the initial aggregate state",
+  "prescribed_inputs": [
+    "crank angle converted to time at the archived constant RPM",
+    "instantaneous cylinder volume",
+    "signed total transfer and exhaust mass flow",
+    "crankcase temperature for positive transfer donor temperature",
+    "exhaust first-cell temperature for reverse exhaust return",
+    "historical cylinder pressure and temperature are diagnostic references only"
+  ],
+  "not_recalculated": "port/duct flows; the replay is the prescribed-flow mode only",
+  "profiles": {
+    "SCRE": {"SRM": 0.74, "SRPD": 0, "SCPD": 0, "SCAT1": 0, "YMAX": 1},
+    "YAM6": {"SRM": 0.68, "SRPD": 0, "SCPD": 0.17, "SCAT1": 0, "YMAX": 1}
+  },
+  "reference_volume": "swept volume from archived geometry: pi/4 * 0.054^2 * 0.054 m3",
+  "initial_state": {
+    "zone_assignment": "entire historical cylinder mass starts in mixing zone; displacement zone empty",
+    "mass_volume_temperature": "taken from first positive-transfer sample",
+    "pressure": "not imposed; emerges from ideal-gas properties and extensive state",
+    "fresh_tracer": "historical fresh_cylinder_kg at the initial sample",
+    "species_assumption": "rich isooctane products from AFR 12.77842460945 and 0.96 burned fraction; remaining fraction is unburned fuel/oxidizer with atom-balanced CO/H2 split",
+    "fit": false
+  },
+  "stream_composition_assumptions": {
+    "fresh_basis": "SpeciesThermodynamics.FreshMixture(AFR 12.77842460945)",
+    "residual_basis": "same stated rich-burn reconstruction used for the initial cylinder state",
+    "transfer_fresh_tracer_share": "reconstructed from change in historical cylinder fresh inventory plus signed fresh exhaust tracer flow, divided by signed transfer mass over a centered five-sample window; out-of-range/noisy locations are linearly interpolated between adjacent physically bounded estimates, never clipped",
+    "exhaust_return_share": "signed fresh exhaust tracer flow divided by signed total exhaust flow over the same window; invalid points are linearly interpolated between bounded estimates",
+    "species_surrogate": "at each stream, fresh and residual basis species are blended by the reconstructed tracer share; this is not measured donor composition",
+    "transfer_temperature": "historical crankcase temperature, not the bank's predicted cylinder temperature",
+    "exhaust_return_temperature": "historical exhaust first-cell temperature"
+  },
+  "routing_hypotheses": {
+    "positive_transfer": "PlanIncrement Y/S partitions the actual incoming flow; B90 Y sets displacement/mixing split",
+    "direct_bypass": "requested S bypass is available only up to concurrent positive archived exhaust outflow; unavailable bypass is conservatively retained and redistributed by Y, not silently lost",
+    "positive_exhaust": "historical positive exhaust flow less realized bypass drains the mixing zone",
+    "negative_transfer": "drain displacement zone if available, otherwise mixing zone; actual donor state updates signed SR",
+    "negative_exhaust": "external return enters mixing zone using reconstructed return tracer/composition and first-cell temperature; it does not change SR"
+  },
+  "refinement": {
+    "outer_subdivisions_per_archived_interval": [1, 2, 4],
+    "boundary_interpolation": "linear between archived samples; exact split at 180.2156 degrees",
+    "internal_bank_volume_fraction_limit": "0.01 / outer refinement level",
+    "internal_bank_mass_fraction_limit": "0.02 / outer refinement level"
+  },
+  "limitations": [
+    "historical outputs are simulator results, not experimental measurements",
+    "no crankcase species composition, per-zone species/enthalpy, transfer-face state, or exhaust-cell species are stored in the trace",
+    "one scalar cylinder fresh tracer cannot recover spatial tracer distribution",
+    "start excludes the earlier signed reverse-transfer samples and initializes from their resulting aggregate state",
+    "no combustion or wall heat transfer is applied in the replay window",
+    "no time-resolved flow-boundary recalculation or 1D duct coupling is performed"
+  ]
+}

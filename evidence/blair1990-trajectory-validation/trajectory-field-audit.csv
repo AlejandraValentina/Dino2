@@ -1,0 +1,11 @@
+magnitud,disponibilidad,límite/hipótesis
+ángulo y tiempo,ángulo disponible; tiempo reconstruido por rpm constante,integración exacta del tiempo de solver no exportada
+volumen del cilindro,disponible por fila,sin carencia en la traza
+"p,T cilindro y cárter",disponibles como referencias del solver,no deben imponerse al estado del banco
+presión/temperatura de caras,presiones de cara y temperaturas de cárter/cilindro/celda 1,estado completo del donante en las caras no exportado
+caudales,"reed, transfer y escape firmados",flujos por especie/zona y caudal de cortocircuito independiente no exportados
+masa y marcador fresco,masa total y marcador fresco en cilindro; flujo fresco en escape,marcador de crankcase/donante y partición por zona no exportados
+composición,no disponible en estas trazas,"composición instantánea de cárter, cara, zona y escape necesaria; no puede reconstruirse unívocamente"
+entalpía,reconstruible sólo tras elegir composición y usar temperatura del donante,no hay h de corriente ni temperaturas de cada especie
+lumbreras,geometría y curvas de flujo en configuración asociada; actividad también visible en caudales,ángulos efectivos de apertura/cierre no están en este CSV y dependen de config/convención
+gas retenido y zonas,masa total/fresca global como diagnóstico,inventarios extensivos residuales y frescos por zona no disponibles
