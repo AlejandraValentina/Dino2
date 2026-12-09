@@ -1,0 +1,11 @@
+{
+  "new_selector_status": "PASS",
+  "comparison_rows": 6,
+  "scavenging_sensitivity_rows": 8,
+  "reference_match_rpm": 11500,
+  "reference_match": true,
+  "stroke_m": 0.054,
+  "displacement_m3": 0.0001236719364012158,
+  "formula": "FMEP_blair=105*stroke_m*rpm; work loss is deducted once from cylinder+crankcase indicated cycle work",
+  "source_data": "archived X30 digitalized bank and prior simulation outputs; no new scavenging variants"
+}

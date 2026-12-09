@@ -1,0 +1,49 @@
+{
+  "branch": "research/2t-friction-scavenging-validation",
+  "base_main": "6d892073ebbdc8e8c55004c9856f82786a6c9767",
+  "implementation_commit": "b315fe8227ea45e876369a7d2ac29883fe5bf7ea",
+  "sdk": "10.0.404",
+  "cli_assembly_sha256": "354bb2382974249cb46aa095263a6642dbb551fdda798ea71f975f0a797ea770",
+  "source_files": {
+    "src/Dino2.Core/TwoStroke/TwoStrokeConfiguration.cs": "d7e73039c9169145479c4b0964c77da3dd874a2361e39a0a6e813c2a2f4471e8",
+    "src/Dino2.Core/TwoStroke/TwoStrokeIntegration.cs": "3be7131f550c142f888081c7c1708be155159b390973f52821d5bf622dfa4fb0",
+    "src/Dino2.Core/TwoStroke/MultiTwoStrokeSimulator.cs": "75e6714d05364351bf27334f5dda0f272c81b3e4e59ac0705ea6d088bb7b7c53",
+    "src/Dino2.Core/TwoStroke/TwoStrokeCycleEnergy.cs": "b8d8c8b9678dab30642b15791af9dcb3fad33ea66530269e58f8b113229a2278",
+    "tests/Dino2.TwoStroke.Tests/Program.cs": "ae650ba4b769d773c27896b2f86acc4669d87309a18af3fe6e52b2cc2e74a917"
+  },
+  "analysis_inputs": {
+    "evidence/experimental-validation-13/x30-comparacion.csv": "98681e731bd94bd982ba1a94f8784a9685835466fc8ec1ceef1773401c3dfc23",
+    "evidence/experimental-validation-13/x30-root-cause/transfer-1d-scavenging-input.json": "1771f35b28b574e28d52120b8d337dc9a8826512f1a71ca7c95fb9d8c1ac0ad0",
+    "evidence/experimental-validation-13/x30-root-cause/transfer-1d-scavenging-raw.csv": "2907b7779814e55a42d56fbbacdef4f49d1ecb1014ac72afed67a983124724e1"
+  },
+  "formulation": "Blair 1996: FMEP[Pa]=105*stroke[m]*rpm, equivalent 3150*mean piston speed[m/s]",
+  "artifacts_sha256": {
+    "analysis-summary.json": "8ccea2e566aab1c3cfed24dfd766adf71c7dd39d011ef6d554484c28e1d0f704",
+    "analyze_x30.py": "7f01db42f4596da8b097b5ec38aad82f2432860ee0d3719bfa6fb6e96cbd88eb",
+    "configs/X30-Senior-zones-Blair-11500.dino2": "007a2b6b1655b5f4f4b9dec78cdb6ddcdbca26f9476a531fcc2f8c5a9f2b1509",
+    "INFORME.md": "598fb6f5a50e41854a66a23894f4c63c5fd82526554dcaed1612292d674f9923",
+    "reference/13500-access05.csv": "dfd7d48672510db0e4788e91d851da6fca394c5d95d85304a97fb786d84845ab",
+    "reference/13500-access1.csv": "3cfe9cb4cb714da86ac71af363ac094c40294c351342e2f394c812c4a21dd676",
+    "reference/13500-tau-angular.csv": "3627e0ece4db9057b96e39f76132c523ce1c194c597b051fba3d8503ef141537",
+    "reference/8500-tau-angular.csv": "a5adab268ff6f2d37894a2278f8928b015113221f5ecc00ddebd728053a4bb3c",
+    "reference/Junior-Blair-legacy-config.json": "1bc1012dfcb15508f5047279ec13adbcd79f176dd5abd2c8c26d0ce0f3241c50",
+    "reference/Junior-Blair-legacy.csv": "db674235cb28a454439fb8842046962465e09e2ce536de24a8b531ed30457932",
+    "reference/Junior-input.json": "17328c5e0ea17cd13f72e6c31ce0a68060b5877e873f0400048423f8515d900e",
+    "reference/Junior-legacy.csv": "bf91e3c7c376f25910e57e1ec7f5e98f136204265e258483318e22f0bef11dda",
+    "reference/Senior-Blair-legacy-config.json": "5b37721f0179f02e40de6f266a97b82c2cfd6556ed93b636f68a3913f5e22983",
+    "reference/Senior-Blair-legacy.csv": "91167975bfbe4850699a0cfa14cdb7db8af938fcf3fa1f751c493300d0931795",
+    "reference/Senior-input.json": "e86ef764fdf054bd54431e4ec69741a1c135d9e69e4c342372b18f6e73958b82",
+    "reference/Senior-legacy.csv": "6921c4a498bf6d1f3be856f0bd0be3cb63384cf959bd7189f699c7d9a3e87b1f",
+    "reference/Senior-zones-Blair-legacy-config.json": "5034d60c0b755a9c81b1e754d48a50192a2d087295017d8174fe09070d449dd3",
+    "reference/Senior-zones-Blair-legacy.csv": "c27e4d8e67179d85d5bff60ad9c871d74f2594db963b99caf411a7fe1b3db9fb",
+    "reference/Senior-zones-legacy.csv": "2907b7779814e55a42d56fbbacdef4f49d1ecb1014ac72afed67a983124724e1",
+    "results/Senior-zones-Blair-11500-trace.csv": "a26cde5875dfd1ea495400b93ab25176cc501c484d1deb200eb7f3060899aca6",
+    "results/Senior-zones-Blair-11500.csv": "37d235fd4b23a272b2f85ad914b3769f979688f0399a21b1a3a44f9a6b890976",
+    "results/Senior-zones-Blair-11500.log": "561a9c297259b9b9b371a83355e9c8082c68c4ff6002362261be450ee17e6fb9",
+    "run_blair.ps1": "c454a1c7e7b25dc2b7397bda7044a347a9aed0ba7257ecdebac8645b545d5315",
+    "scavenging-sensitivity.csv": "25e54295507755548ce9aa822559404b10c1dc22669a018e982d6e514d1c6454",
+    "selected-comparison.csv": "95dba95fdb59d9041c4898276bc551e2ab0f90632b18a488276b665170e7d266",
+    "source/X30-Senior-zones.dino2": "1771f35b28b574e28d52120b8d337dc9a8826512f1a71ca7c95fb9d8c1ac0ad0",
+    "write_manifest.py": "0a283543d366ee35919f8180c5c3b8597ea24492472a46afc2cc4b1b68a6f69d"
+  }
+}
