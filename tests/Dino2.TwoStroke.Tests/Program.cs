@@ -12,6 +12,52 @@ using Dino2.Storage;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args is ["--blair-scavenging-bank"])
 {
+    foreach (var (name, parameters, publishedM, publishedC) in new[]
+    {
+        ("SCRE", Blair1990Scavenging.Scre, -1.5644, .1457),
+        ("YAM6", Blair1990Scavenging.Yamaha6, -1.3610, .1492)
+    })
+    {
+        var states = Blair1990Scavenging.Integrate(parameters);
+        Check(states.Count == 1400, $"{name} original 0.001 increment and 1400 steps");
+        Check(states.All(s => s.FreshVolume >= -1e-13 && s.MixedVolume >= -1e-13 &&
+                              s.DisplacementVolume >= -1e-13 && s.CumulativeFreshExhaust >= -1e-13 &&
+                              s.CumulativeShortCircuit >= -1e-13 && s.ExhaustFreshPurity is >= 0 and <= 1 &&
+                              s.TrappingEfficiency is >= 0 and <= 1),
+            $"{name} inventory positivity and exhaust purity bounds");
+        foreach (var state in states)
+        {
+            Near(state.MixedVolume + state.DisplacementVolume, 1, 2e-12, $"{name} volume conservation");
+            Near(state.FreshVolume + state.CumulativeFreshExhaust, state.ScavengeRatio, 2e-12,
+                $"{name} fresh tracer conservation");
+            Check(state.ScavengingEfficiency <= Math.Min(1, state.ScavengeRatio) + 2e-12,
+                $"{name} scavenging efficiency bounds");
+        }
+        for (int i = 1; i < states.Count; i++)
+        {
+            Check(Math.Abs(states[i].ScavengingEfficiency - states[i - 1].ScavengingEfficiency) <= .001 + 1e-12,
+                $"{name} scavenging efficiency is continuous at the resolved increment");
+            Check(Math.Abs(states[i].ExhaustFreshPurity - states[i - 1].ExhaustFreshPurity) < .02,
+                $"{name} instantaneous exhaust purity has no finite jump at model transitions");
+        }
+        Check(states[0].FreshVolume > 0 && states[0].FreshVolume < .0011,
+            $"{name} begins continuously from residual-only charge");
+        var fine = Blair1990Scavenging.Integrate(parameters, .0005);
+        Near(fine[^1].ScavengingEfficiency, states[^1].ScavengingEfficiency, .0008,
+            $"{name} increment refinement at SR=1.4");
+        (double slope, double intercept) = FitBlair1990(states);
+        string figure = name == "SCRE" ? "17" : "18";
+        Near(slope, publishedM, .03, $"{name} theoretical Fig.3.{figure} slope");
+        Near(intercept, publishedC, .02, $"{name} theoretical Fig.3.{figure} intercept");
+        Console.WriteLine($"B90,{name},SR={states[^1].ScavengeRatio:F3},SE={states[^1].ScavengingEfficiency:F6},TE={states[^1].TrappingEfficiency:F6},PiExh={states[^1].ExhaustFreshPurity:F6},M={slope:F5},C={intercept:F5}");
+    }
+    var yam12 = Blair1996Scavenging.Evaluate(Blair1996Scavenging.ReferenceFit.Yamaha12, 0);
+    Check(yam12.FreshExhaustPurityVolume > 0 && yam12.ScavengingEfficiencyVolume > 0,
+        "Yamaha 12 Blair 1996 has positive initial purity despite incompatible nonzero initial fresh inventory");
+    var zeroSrp = Blair1990Scavenging.Integrate(Blair1990Scavenging.Scre, .001, .02,
+        reproduceBasicRegularization: false);
+    Check(zeroSrp.All(x => double.IsFinite(x.TrappingEfficiency + x.ExhaustFreshPurity)),
+        "conservative SRPD=0 limiting implementation is finite");
     var fits = Enum.GetValues<Blair1996Scavenging.ReferenceFit>();
     foreach (var fit in fits)
     {
@@ -2072,6 +2118,17 @@ static void BudgetCounterExportChecks()
 static void Check(bool condition, string check)
 {
     if (!condition) throw new Exception(check);
+}
+
+static (double Slope, double Intercept) FitBlair1990(IReadOnlyList<Blair1990Scavenging.State> states)
+{
+    var points = states.Where(s => Math.Abs(s.ScavengeRatio * 10 - Math.Round(s.ScavengeRatio * 10)) < 1e-8 &&
+                                   s.ScavengeRatio is >= .3 and <= 1.4)
+        .Select(s => (X: s.ScavengeRatio, Y: Math.Log(1 - s.ScavengingEfficiency))).ToArray();
+    double sx = points.Sum(p => p.X), sy = points.Sum(p => p.Y);
+    double sxx = points.Sum(p => p.X * p.X), sxy = points.Sum(p => p.X * p.Y);
+    double slope = (points.Length * sxy - sx * sy) / (points.Length * sxx - sx * sx);
+    return (slope, (sy - slope * sx) / points.Length);
 }
 
 static void Near(double value, double expected, double tolerance, string name) =>
