@@ -1,0 +1,11 @@
+# E2 · Descarga y barrido — Maxter XT125
+
+Fecha: 2026-12-09. BENCH-2T-004. Fuente primaria: Masi, Pregrasso y Gobbato, *E3S Web of Conferences* 197 (2020) 06005, DOI [10.1051/e3sconf/202019706005](https://doi.org/10.1051/e3sconf/202019706005). La consulta del contenido del artículo fue posible, pero la descarga del PDF editorial devolvió un intersticial anti-bot con JavaScript. No se guarda copia del artículo.
+
+La biblioteca externa sólo contiene la ficha del caso y carpetas vacías. El artículo identifica Maxter XT, 124,96 cm³, diámetro 53,90 mm, carrera 54,48 mm, cinco transfers y tres lumbreras de escape. El banco registra diferencial de presión de puerto, diferencial de placa de orificio, posición del pistón, humedad y presión ambiente. Se realizaron cuatro repeticiones por prueba; las curvas de Fig. 2 reportan bandas de confianza del 95 % y el caudal máximo se fijó en 0,05 kg/s.
+
+Los tests A y B aíslan las rutas de transferencia y escape; C combina el flujo transfer–cilindro–escape. La definición distingue coeficientes Cd y Cf según el área de referencia (superficie del pistón frente al área geométrica descubierta por la falda). Esa referencia no es una geometría detallada de cada cara ni equivale a una fracción arbitraria del área. El trabajo mide flujo directo en banco; no aporta una matriz de mapas inversos por interfaz que pueda importarse directamente. Las predicciones CFD de velocidad/área efectiva y de barrido son salidas numéricas de un modelo estacionario, pistón inmóvil cerca de PMI; no son mediciones dinámicas de atrapamiento.
+
+No se digitalizaron Fig. 2/6: los píxeles no estuvieron disponibles por el bloqueo de descarga y el texto indexado no contiene datos de curva. Por ello no hay nodos Cd/Cf con incertidumbre de lectura para cuantificar, ni se verifican relaciones de presión y áreas efectivas de cada interfaz. No se rellenan puntos desde las imágenes citadas ni se interpreta el CFD como dato de banco.
+
+**Veredicto E2:** fuente y diseño experimental identificados; extracción numérica de mapas incompleta; `PROXY / NOT VALIDATED`. Para continuar hacen falta acceso legítimo al PDF/figuras de resolución suficiente y digitalización replicable o tablas originales. Sin esos datos no corresponde calibrar descarga, reflujo o atrapamiento.
