@@ -17,3 +17,6 @@ Modelo incremental B90 reproducido como banco aislado y comparado con mezcla per
 
 ## Evaluación de adaptación termodinámica B90
 La conversión de pureza volumétrica a másica se verificó con distintos `R` y `T`; el primer acoplamiento diagnóstico al solver no pasó disponibilidad del donante ni cierre conservativo y fue retirado. No hubo corridas válidas X30. Véase [informe de adaptación](../../evidence/blair1990-thermodynamic-scavenging/INFORME-ADAPTACION.md).
+
+## Banco termodinámico independiente B90
+Se construyó un banco de dos zonas con balances extensivos de masa por especie, energía y trazador, recuperación de SCRE/Yamaha 6 en el límite fijo y evaluación sintética de retornos y transferencias inversas. El banco verifica el inicio desde inventario residual puro; no conecta ni altera el solver. El [informe de fases y reversión](../../evidence/blair1990-thermodynamic-bank/INFORME-REVERSOS.md) registra resultados, límites y variables requeridas para una futura integración.
