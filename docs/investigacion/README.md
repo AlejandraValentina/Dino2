@@ -14,3 +14,6 @@ Distinguir fuente publicada, derivación matemática propia, hipótesis, resulta
 
 ## Revision Blair 1990
 Modelo incremental B90 reproducido como banco aislado y comparado con mezcla perfecta, desplazamiento perfecto, el zonal histórico de Dino y ajustes Blair 1996. Hallazgos, curvas, datos y límites de integración: [informe de evidencia](../../evidence/blair1990-scavenging-model/INFORME-BLAIR-1990.md). Fuentes originales en `pdf/` quedan locales y excluidas de Git.
+
+## Evaluación de adaptación termodinámica B90
+La conversión de pureza volumétrica a másica se verificó con distintos `R` y `T`; el primer acoplamiento diagnóstico al solver no pasó disponibilidad del donante ni cierre conservativo y fue retirado. No hubo corridas válidas X30. Véase [informe de adaptación](../../evidence/blair1990-thermodynamic-scavenging/INFORME-ADAPTACION.md).

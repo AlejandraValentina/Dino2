@@ -4,7 +4,7 @@ G01,geometria,B96,1.4.1-3 pp21-23,TwoStrokeConfiguration.cs;TwoStrokeProfile.cs,
 D01,ondas,B96,2.19 pp170-191,TwoStrokeDuct.cs,implementado no validado,QUB SP recto
 C01,descarga,B96,A2.3 pp205-210,TwoStrokeConfiguration.cs;TwoStrokeDuct.cs,mapas disponibles no validados,replay caudal
 C02,boca abierta,B96,2.8 pp92-97,TwoStrokeDuct.cs,alternativas experimentales,reflexion y dominio radial
-B01,barrido incremental,B90,3.3.2 pp138-143; ProgList3.2 pp466-469; 5.1.5 pp217-220,Blair1990Scavenging.cs; tests/Dino2.TwoStroke.Tests --blair-scavenging-bank,implementado y verificado en banco volumétrico; no acoplado,integración motor: volumen instantáneo, donantes multitemperatura, entalpía, reversión y retorno conservativos
+B01,barrido incremental,B90,3.3.2 pp138-143; ProgList3.2 pp466-469; 5.1.5 pp217-220,Blair1990Scavenging.cs; tests/Dino2.TwoStroke.Tests --blair-scavenging-bank;banco termodinámico pendiente,implementado y verificado sólo en banco volumétrico; conversión PiV→fracción másica probada; acoplamiento rechazado tras diagnóstico sin clamp,estados extensivos por zona; volumen variable; energía/entalpía; flujo inverso y retorno; luego tres rpm SCRE
 B02,barrido por pureza,B96,3.3.2-4 pp237-244,TwoStrokeScavenging.cs,investigacion alternativa,banco volumetrico y conversion
 B03,jet bulk,Auditoria local,X30 13500,ScavengingZones.cs;TwoStrokeScavenging.cs,implementado no validado,contraste atrapamiento
 A01,laminas,B96,6.3.2 y 5.5.2,ReedDynamics.cs,implementado no validado,lift fase y caudal
