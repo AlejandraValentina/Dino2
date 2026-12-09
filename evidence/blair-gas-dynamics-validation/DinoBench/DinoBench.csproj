@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Assembly name grants access to Dino2.Core internals
+         (InternalsVisibleTo in GasDynamics/TestVisibility.cs).
+         This bench lives outside the solution and does not alter
+         any shared project; it only calls existing components. -->
+    <AssemblyName>Dino2.TwoStroke.Tests</AssemblyName>
+    <RootNamespace>DinoBench</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Dino2.Core\Dino2.Core.csproj" />
+  </ItemGroup>
+</Project>

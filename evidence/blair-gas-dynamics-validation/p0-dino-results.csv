@@ -1,0 +1,12 @@
+case,dir,regimeDino,mdotDino_g_s,mdotGPB_g_s,ptDino_ratio,ptGPB_ratio,MtDino,MtGPB,ps2Dino_ratio,ps2GPB_ratio,flowFromReservoir
+1,outflow(air-vs-GPB-exhaust(gamma1.36,R300)),Jet,3.651,3.54,2.6414,2.676,1.000,1.000,1.0346,1.035,True
+2,outflow(air),Jet,3.651,3.66,2.6414,2.641,1.000,1.000,1.0359,1.036,True
+3,outflow(air-vs-GPB-exhaust(gamma1.36,R300)),Step,88.646,85.70,1.3081,1.319,0.691,0.690,1.5482,1.554,True
+4,outflow(air-vs-GPB-exhaust(gamma1.36,R300)),Step,70.545,68.10,1.5390,1.546,0.478,0.480,1.6682,1.672,True
+5,outflow(air-vs-GPB-exhaust(gamma1.36,R300)),Step,97.346,94.30,1.0132,1.025,0.945,0.945,1.3849,1.392,True
+1,inflow,Contraction,36.013(signedDino),36.00,0.6500,0.650,0.579,0.578,0.8009,0.801,False
+3,inflow,Contraction,21.038(signedDino),21.10,0.6500,0.650,0.338,0.338,0.6980,0.698,False
+2,inflow,Contraction,57.306(signedDino),57.30,0.6500,0.650,0.921,0.921,1.0949,1.095,False
+4,inflow,Contraction,59.979(signedDino),60.00,0.6500,0.650,0.921,0.921,1.0948,1.095,False
+inv1_cyl0.9bar_pipeCompression,probe,Contraction,109.754,-,0.9000,-,0.888,-,1.4022,-,False
+inv2_cyl1.2bar_pipeSuction,probe,Jet,-80.914,-,0.6339,-,1.000,-,0.7301,-,True
