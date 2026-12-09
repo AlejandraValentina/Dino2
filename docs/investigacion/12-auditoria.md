@@ -1,0 +1,14 @@
+# 12 — Estado de Dino y prioridades
+Snapshot main bd61212, rama investigación observada f67b8ea. No se asume que el trabajo de Luna posterior esté incorporado. Inspección de nombres y rutas concretas y grep de selectores: no auditoría completa de código. Trazabilidad.csv es índice para revisión futura.
+## Hallazgos
+Fricción Blair1996 en main: selector y descuento en mono/multi y balance; legado predeterminado. Cierre actual de barrido sensible al acceso del jet, no físicamente identificado por datos X30. Blair 1990/1996 proporciona referencias de banco, no mediciones del X30. No confundir tiempo de mezcla con K–k–epsilon de combustión de OB23. Contornos y Cd deben contrastarse con bancos de ondas y descarga. Hohenberg y Annand distintos: no sustituir sin evidencia. 
+## Secuencia acotada
+1. Completar banco virtual Blair con conservación, dominio, derivada y conversiones; registrar qué formulación de 1990/1996 se utiliza. Evaluar cinco puntos X30 sólo después de pasar banco aislado. No repetir curvas archivadas cuando basta recálculo de fricción.
+2. QUB SP: transcribir geometría y digitalizar trazas, identificar ley de apertura, ejecutar una prueba aislada recta. Luego evaluar mapas de Cd con fuente y definición compatibles.
+3. Cartwright: ficha de entrada, datos medidos separados de curvas simuladas, confirmar geometría y válvula. Comparar primero un régimen documentado, ampliar sólo con evidencia.
+4. Revisar térmica/combustión si observables de presión, fase y carga justifican intervención. Fricción por componentes bloqueada por datos.
+5. Integrar cambios revisados, documentar resultados, pruebas pertinentes y regresión final. V4 queda fuera de este plan científico inicial. No cambiar main ni defaults sin decisión explícita.
+## Uso por agentes
+Leer README y capítulo de tarea, consultar trazabilidad, reproducir mínimo necesario. Actualizar estado, fuente, commit, prueba, resultado y bloqueos. Si una publicación presenta discrepancia, conservar ecuación original y derivación corregida con verificación separada. No copiar páginas enteras ni parámetros de otra familia sin procedencia.
+## Revisión 1.1 — segunda revisión, 9 diciembre 2026
+Main continúa bd61212; se observó trabajo en curso de Luna en rama f67b8ea con Blair1996Scavenging.cs nuevo, pruebas y evidence/blair-scavenging-model sin commit. No se revisa ese código transitorio ni se certifica su resultado. Esta revisión fija sólo la referencia estable de main. Se añadieron definiciones de indicadores verificadas en mono/multi, convenciones de Cd comprobadas, área-tiempo/blowdown, observables de presión Cartwright, caso QUB400, métodos de medición y casos numéricos de frontera. No se ejecutaron simulaciones, no se modificó solver ni se interrumpió Luna. Mantener alcance inicial. Registro de cambios en REVISION-1.1.md.

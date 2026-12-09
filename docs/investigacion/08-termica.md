@@ -1,0 +1,6 @@
+# 08 — Transferencia térmica
+**Fuente:** B96 §§2.3–4 pp.77–85 (localizadores), §4.3.4 pp.305–308, §5.3 pp.375–378.
+## Modelos
+Blair usa Annand en cilindro: Nu=a Re^0.7, Re=rho cp_speed B/mu, h=k Nu/B; calor hacia pared Qdot=h A(Tgas−Twall)+qrad A, signos de B96 4.3.34. Usa velocidad media del pistón como escala, distingue área de camisa, corona y culata. Para cárter propone escala de diámetro de volante y velocidad superficial pi d_f N/60, ecuaciones 5.3.1–7; el autor reconoce falta de validación experimental de constante de correlación del cárter. No presentar como verdad universal. No confundir cp calor específico y velocidad de pistón (símbolos del texto).
+## Dino
+Main TwoStrokeSimulator.cs usa LossModels.HeatTransferCoefficient (Hohenberg) y multiplicador térmico en configuración, con opciones ChamberWalls; TwoStrokeDuct.cs/ductos: verificar modelo térmico y pérdidas por fricción. Hohenberg no es Annand. No reemplazar por Annand sólo porque aparece en Blair; comparar con medición o ensayo de transferencia independiente. Para cada pared: área efectiva, T, h, calor por ciclo y balance. En cárter, calor puede entrar al gas; no truncar signo. En conductos calor afecta velocidad de onda y fase, puede desplazar pico de potencia. Temperaturas de pared de los ejemplos B96 son supuestas por el autor. No sustituir mediciones faltantes por supuestos silenciosos.

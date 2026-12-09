@@ -1,0 +1,3 @@
+model,delta_SRv,max_abs_fresh_inventory_difference,final_SE_basic,final_SE_SPD_zero,final_SE_difference,meaning
+SCRE,0.001,2.0456274870572777e-05,0.8715782935519045,0.8715609973834599,1.7296168444591586e-05,BASIC SRPD=0.0001 regularization vs direct SRPD=0 limit
+YAM6,0.001,1.2855751685303396e-05,0.8300657552199577,0.8300534136220876,1.2341597870113574e-05,BASIC SRPD=0.0001 regularization vs direct SRPD=0 limit

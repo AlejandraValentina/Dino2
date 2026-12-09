@@ -1,0 +1,8 @@
+quantity,value,unit,evidence
+swept_volume,124.628237,cm3,derived
+piston_position_EVO81,24.218102,mm,derived
+piston_position_TPO115,38.408628,mm,derived
+clearance_volume,7.456174,cm3,derived
+geometric_compression,17.714770,ratio,derived
+crankcase_minimum_volume,356.080678,cm3,derived
+mean_piston_speed_11740,19.801467,m/s,derived

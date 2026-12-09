@@ -1,0 +1,24 @@
+id,subsistema,fuente,localizador,implementacion,estado,prueba_pendiente
+T01,balances,B96,4.4.2 pp319-322,TwoStrokeSimulator.cs;TwoStrokeCycleEnergy.cs,implementado revisar equivalencia,balances de especie y energia
+G01,geometria,B96,1.4.1-3 pp21-23,TwoStrokeConfiguration.cs;TwoStrokeProfile.cs,implementado,conversion CR atrapada y area-tiempo
+D01,ondas,B96,2.19 pp170-191,TwoStrokeDuct.cs,implementado no validado,QUB SP recto
+C01,descarga,B96,A2.3 pp205-210,TwoStrokeConfiguration.cs;TwoStrokeDuct.cs,mapas disponibles no validados,replay caudal
+C02,boca abierta,B96,2.8 pp92-97,TwoStrokeDuct.cs,alternativas experimentales,reflexion y dominio radial
+B01,barrido incremental,B90,3.3.2 pp138-143; ProgList3.2 pp466-469; 5.1.5 pp217-220,Blair1990Scavenging.cs; tests/Dino2.TwoStroke.Tests --blair-scavenging-bank,implementado y verificado en banco volumétrico; no acoplado,integración motor: volumen instantáneo, donantes multitemperatura, entalpía, reversión y retorno conservativos
+B02,barrido por pureza,B96,3.3.2-4 pp237-244,TwoStrokeScavenging.cs,investigacion alternativa,banco volumetrico y conversion
+B03,jet bulk,Auditoria local,X30 13500,ScavengingZones.cs;TwoStrokeScavenging.cs,implementado no validado,contraste atrapamiento
+A01,laminas,B96,6.3.2 y 5.5.2,ReedDynamics.cs,implementado no validado,lift fase y caudal
+A02,disco,B96,6.4,RotaryIntake.cs,implementado no validado,area angular y reversibilidad
+Q01,quimica,B96,4.3.2 pp297-302,Thermochemistry/RestrictedOxidation.cs,implementado no validado,elementos y liberacion
+Q02,combustion,B96,4.4.2,TwoStrokeSimulator.cs,implementado no validado,presion y fase
+H01,termica,B96,4.3.4 y 5.3,TwoStrokeSimulator.cs;FourStroke/Physics.cs,Hohenberg no Annand,transferencia independiente
+F01,friccion,B96,5.4.2 p379,TwoStrokeConfiguration.cs;TwoStrokeIntegration.cs,Blair1996 opcional,arrastre medido
+F02,friccion componentes,derivacion propia,09-friccion.md,pendiente,bloqueado datos,arrastre y datos mecanicos
+N01,numerica,B96,2.18,TwoStrokeIntegration.cs;TwoStrokeStudy.cs,verificacion parcial,refinamiento y fase
+V01,validacion,B96,5.5.2 pp394-402,pendiente,caso documentado incompleto,Cartwright entradas y banco
+T02,indicadores,B96 y main,1.5.2-15;01-termodinamica.md,TwoStrokeIntegration.cs;MultiTwoStrokeSimulator.cs,denominadores verificados,conversion de base experimental
+G02,blowdown,B96,6.1.9-13 pp420-423,TwoStrokeProfile.cs,referencia empirica,integral area-tiempo
+D02,frontera numerica,B96,Tablas 2.16 y 2.17,GasDynamics/PortBoundary.cs,datos teoricos preparados,replay con convenciones
+V02,presion Cartwright,B96,Fig5.32-33 pp398-399,pendiente,datos graficos identificados,digitalizar a 11740 rpm
+V03,metrologia TE,B96,1.6.20-21,pendiente,protocolo,comparar base aire y mezcla
+V04,QUB400,B96,7.2.1.1,pendiente,caso documentado incompleto,geometria y curvas AFR

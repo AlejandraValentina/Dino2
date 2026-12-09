@@ -1,0 +1,16 @@
+# Dino2 — Base científica y técnica 2T
+Versión 1.1 · 9 diciembre 2026 · revisión documental de referencia main bd612121801d0d5df8d7ff93d4e08b89c4b18c33.
+Estado global: NOT VALIDATED. Documento vivo, no certificación ni instrucción para cambiar el solver automáticamente.
+## Propósito
+Reunir el fundamento físico, las decisiones de implementación, los límites y las pruebas necesarias en un lugar consultable por agentes de desarrollo. Prioridad 2T; 4T se conserva como modelo distinto, no se considera validado por estas fuentes.
+## Lectura
+[01 Termodinámica](01-termodinamica.md) · [02 Geometría](02-geometria.md) · [03 Gas dinámica](03-gas-dinamica.md) · [04 Contornos y Cd](04-contornos-cd.md) · [05 Barrido](05-barrido.md) · [06 Admisión](06-admision.md) · [07 Combustión](07-combustion.md) · [08 Térmica](08-termica.md) · [09 Fricción](09-friccion.md) · [10 Numérica](10-numerica.md) · [11 Validación](11-validacion.md) · [12 Auditoría y prioridades](12-auditoria.md).
+[Fuentes y datos](fuentes.md) · [Matriz de trazabilidad](trazabilidad.csv) · datos QUB en datos-qub/.
+## Regla de trabajo
+Distinguir fuente publicada, derivación matemática propia, hipótesis, resultado simulado y observación medida. No atribuir a Blair ecuaciones derivadas aquí. No tomar parámetros de una geometría para otra como si fueran mediciones. No inferir validación por convergencia o coincidencia puntual. Separar verificación del algoritmo, calibración y validación independiente. Cada cambio incorpora prueba aislada, procedencia de parámetros y revisión de compatibilidad. El alcance de esta primera versión es una lectura focalizada de las dos obras, no una transcripción exhaustiva de sus 988 páginas ni una auditoría línea a línea del repositorio.
+
+## Revision 1.1
+[13 Metrologia](13-metrologia-y-comparacion.md) - [14 Casos aislados](14-casos-verificacion-aislada.md) - [Registro](REVISION-1.1.md). Datos adicionales en datos-verificacion/.
+
+## Revision Blair 1990
+Modelo incremental B90 reproducido como banco aislado y comparado con mezcla perfecta, desplazamiento perfecto, el zonal histórico de Dino y ajustes Blair 1996. Hallazgos, curvas, datos y límites de integración: [informe de evidencia](../../evidence/blair1990-scavenging-model/INFORME-BLAIR-1990.md). Fuentes originales en `pdf/` quedan locales y excluidas de Git.

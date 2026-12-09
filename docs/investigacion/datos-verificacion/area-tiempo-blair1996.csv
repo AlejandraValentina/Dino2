@@ -1,0 +1,6 @@
+port,equation,slope,intercept,bmep_unit,asv_unit,evidence
+intake,6.1.9,774,-1.528,bar,s/m,published_empirical_fit
+transfer_band_1,6.1.10,2400,-9.66,bar,s/m,published_empirical_fit
+transfer_band_2,6.1.11,587,0.128,bar,s/m,published_empirical_fit
+exhaust,6.1.12,1050,-5.975,bar,s/m,published_empirical_fit
+blowdown,6.1.13,8187,1.75,bar,s/m,published_empirical_fit

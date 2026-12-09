@@ -1,0 +1,22 @@
+id,quantity,value,unit,evidence,source
+QUB-SP,plenum_volume,912,cm3,reported_specification,B96 p171
+QUB-SP,pipe_length,5901,mm,reported_specification,B96 fig2.26
+QUB-SP,pipe_diameter,25,mm,reported_specification,B96 p173
+QUB-SP,station1,317,mm,reported_specification,B96 fig2.26
+QUB-SP,station2,3691,mm,reported_specification,B96 fig2.26
+QUB-SP,initial_pressure,1.5,bar,reported_specification,B96 p173
+QUB-SP,initial_temperature,293,K,reported_specification,B96 p173
+QUB-SP,final_initial_mass_ratio,0.866,ratio,reported_measurement,B96 p173
+QUB-SP,incident_peak_station1,0.00384,s,reported_measurement,B96 p174
+QUB-SP,reflected_peak_station1,0.0382,s,reported_measurement,B96 p174
+Cartwright,pressure_test_speed,11740,rpm,reported_specification,B96 fig5.32-33
+Cartwright,exhaust_sensor_distance,100,mm,reported_specification,B96 p397
+Cartwright,valve_fully_raised_by,9500,rpm,reported_specification,B96 p397
+QUB400,bore,85,mm,reported_specification,B96 p472
+QUB400,stroke,70,mm,reported_specification,B96 p472
+QUB400,trapped_CR,6.7,ratio,reported_specification,B96 p472
+QUB400,speed,3000,rpm,reported_specification,B96 p472
+QUB400,WOT_DR,0.85,ratio,reported_specification,B96 fig7.3
+QUB400,peak_BMEP,6.2,bar,reported_measurement,B96 p472
+QUB400,TE_WOT,0.60,ratio,derived_by_author_from_exhaust_O2,B96 p475
+QUB400,TE_10pct,0.86,ratio,derived_by_author_from_exhaust_O2,B96 p475

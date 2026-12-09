@@ -1,0 +1,10 @@
+# 14 — Casos de verificación aislada sin motor completo
+**Fuente:** B96 §§2.16.2 y 2.17.2, tablas 2.16.1–3 pp.133–134 y 2.17.1–3 pp.140–141; §2.19.2 pp.173–174. Se distingue cálculo publicado (verificación cruzada) de medición experimental (validación).
+## Fronteras de flujo
+datos-verificacion/fronteras-blair1996.csv transcribe 5 casos de salida y 4 de entrada. P1 y Pi2 son razones de presión de cilindro e incidente de ducto, no P_upstream/P_downstream sin transformar; T_ref en entrada es referencia del ducto, T_cyl en salida es cilindro. Pureza identifica aire o escape en el modelo GPB de propiedades constantes (aire gamma1.4 R287; escape gamma1.36 R300 J/kgK); consultar nomenclatura y ecs.2.18.47–50. Reproducir ondas incidentes con convenciones de Blair antes de imponer estados en Dino. Los caudales, Mach y presiones de las tablas son resultados calculados, no banco medido; diferencias con mezcla termoquímica real requieren análisis, no ajustar Cd para igualarlos.
+## Banco de pulsos
+QUB-SP recto: m_final/m_initial=.866 medido; instante pico incidente estación1 .00384s, retorno .0382s. Usar tiempo en segundos y presión absoluta. Ley de apertura real y trazas deben extraerse; no sustituir por pulso arbitrario y declarar validación. Aislar outflow inicial y después reflexión, comparar m_final/m_initial, p(t), amplitud/fase y malla. Extender a otras geometrías sólo tras superar recto.
+## Geometría de control Cartwright
+Derivaciones de geometría ideal centrada (no mediciones adicionales): con B=.056 m, S=.0506, L=.110 y EVO81° simétrico, CR_trapped=9, calcular x(EVO), Vc=A*x(EVO)/8, CR_geom=1+Vd/Vc, Vcase_min=Vd/(1.35-1). Archivo cartwright-geometria-derivada.csv. Si la válvula cambia cierre, conservar el volumen de cámara y recalcular CR atrapada. No interpretar CR9 como geométrica. Confirmar cárter real con volumen de transfers y convención del modelo.
+## Uso
+Primero pruebas de aritmética/geometría y fronteras; después banco experimental aislado; sólo entonces motor completo. No ejecutar nuevos estudios en esta revisión. No sustituir la metodología existente de tests por una implementación de referencia de Blair si no corresponde.
