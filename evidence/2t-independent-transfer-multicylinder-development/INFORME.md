@@ -7,11 +7,13 @@ Fecha de trabajo: 2026-12-10. Base solicitada: `4c8b61d` en `research/2t-scaveng
 - `CfdScavengingProfileImporter` lee el JSON heredado de Muse, resuelve el CSV de curva relativa al perfil, y carga SEv(SR) directamente. También acepta tablas JSON y retiene pureza, eficiencia de atrapamiento, cortocircuito, evolución del trazador, geometría, condiciones, dominio, incertidumbre, resolución, verificación, validación y procedencia cuando existan.
 - La importación no ajusta la curva a Blair 1990. El validador de perfil comprueba el origen residual, cobertura del dominio, orden SR, monotonía SEv, pendiente secante físicamente admisible y límites de pureza. Los datos de origen no se editan ni se recortan.
 - El comando de CLI genera el objeto `customBlairProfile` en JSON y presenta la clasificación de evidencia `Cfd`. `Source.Sha256` identifica el CSV tabulado de SEv.
-- Se añadieron contratos de prueba para importar el perfil slice disponible y comparar todos sus pares SR/SEv con el CSV original. El caso sigue siendo sintético/no validado.
+- Se añadieron contratos de prueba con un CSV de interoperabilidad que compara todos los pares SR/SEv sin refit, verifica pureza/metadatos/hash y comprueba que el perfil slice disponible se rechaza con la causa de cobertura insuficiente. El caso sigue siendo sintético/no validado.
 
 ## Ejecución y limitación del entorno
 
-Se intentó ejecutar `dotnet run --project tests/Dino2.TwoStroke.Tests -- --2t-predictive-contracts`. No pudo comenzar: `global.json` exige SDK `10.0.100` y en el entorno solo está instalado `9.0.312`. No se instaló ni cambió ningún SDK. La prueba agregada está pendiente de ejecutarse en un entorno con el SDK fijado por el repositorio.
+El entorno inicialmente solo tenía SDK `9.0.312`, mientras `global.json` fija `10.0.100`. A petición del usuario se instaló .NET SDK `10.0.100` en `%USERPROFILE%\.dotnet`; `global.json` no se modificó. Resultado de `dotnet run --project tests/Dino2.TwoStroke.Tests -- --2t-predictive-contracts`: `2T_PREDICTIVE_CONTRACTS=PASS`.
+
+La prueba comprueba además la incompatibilidad real del artefacto heredado: `perfil_cilindro_slice.json` declara SR máximo 2,0, pero `cilindro_alpha0.csv` termina en SR=1,9694. El importador informa la discrepancia en vez de extrapolar o insertar un punto final.
 
 ## Hallazgos físicos y trabajo pendiente
 
