@@ -122,6 +122,8 @@ public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, do
 public sealed record TwoStrokeOxidationDiagnostics(double SocResidualMassFraction,
     double SeedChemicalReleaseJ, double FrozenChemicalReleaseJ);
 
+public sealed record TwoStrokeCombustionPhases(double Ca10DegAtdc, double Ca50DegAtdc, double Ca90DegAtdc);
+
 public sealed record TwoStrokeChargeIndicators(double SweptReferenceKg, double BlairReferenceKg,
     double FreshMeteredNetKg, double FreshReedNetKg, double? TransferSrInstantaneous,
     double? MeanExhaustDonorTemperatureK, double TrappedFreshKg, double TransferInKg,
@@ -153,6 +155,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public TwoStrokeCycleEnergy? CycleEnergy { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeChargeIndicators? ChargeIndicators { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeCombustionPhases? CombustionPhases { get; init; }
     [JsonIgnore]
     public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

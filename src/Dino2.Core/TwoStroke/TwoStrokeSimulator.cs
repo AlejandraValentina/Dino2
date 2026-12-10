@@ -202,7 +202,9 @@ public sealed partial class TwoStrokeSimulator
 
     private void CylinderComposition(double angle, ReadOnlySpan<double> y, double volume, Span<double> masses, out double temperature)
     {
-        double reacted = burning ? burnFuel * HeatRelease.Fraction((angle - soc) / duration, c.Combustion.WiebeExponent) : 0;
+        double progress = (angle - soc) / duration;
+        double reacted = burning ? burnFuel * (c.Combustion.Wiebe?.Shape(progress, c.Combustion.WiebeExponent) ??
+            HeatRelease.Fraction(progress, c.Combustion.WiebeExponent)) : 0;
         for (int i = 0; i < N; i++)
         {
             masses[i] = y[i] + y[Old + i] + reacted * ReactionRatio(i);
@@ -524,7 +526,7 @@ public sealed partial class TwoStrokeSimulator
             CylinderSpeciesKg = c.Numerics.TraceCalibrationChannels ? SpeciesMasses.From(masses) : null,
             ReedLiftM = c.Reed.DynamicLeaf is null ? 0 : y[ReedLiftIndex],
             HeatReleaseJPerDegree = observeVisuals ? (burning ? burnFuel * burnSeedHeatPerKg *
-                HeatRelease.RatePerDegree(angle, soc, duration, c.Combustion.WiebeExponent) : 0) : null,
+                WiebeRate(angle) : 0) : null,
             FreshIntakeKgPerS = c.Numerics.ResearchHighSpeed ? reedFlux[gas.Tag] : null,
             FreshExhaustOutKgPerS = observeVisuals ? -exhaustTag : null,
             EnergyRates = energyRates,
@@ -554,6 +556,22 @@ public sealed partial class TwoStrokeSimulator
             BlairBypassKgPerS = blair ? bypassMass : null
         };
         return Math.Min(Math.Min(dtI, dtE), Math.Min(dtT, dtZone)) * c.Numerics.Courant * dps;
+    }
+
+    private double WiebeRate(double angle)
+    {
+        double m = c.Combustion.WiebeExponent;
+        if (c.Combustion.Wiebe is not { } law) return HeatRelease.RatePerDegree(angle, soc, duration, m);
+        double z = (angle - soc) / duration;
+        return z <= 0 || z >= 1 ? 0 :
+            law.A * (m + 1) * Math.Pow(z, m) * Math.Exp(-law.A * Math.Pow(z, m + 1)) / (duration * law.EndFraction);
+    }
+
+    private TwoStrokeCombustionPhases CombustionPhaseAngles()
+    {
+        var law = c.Combustion.Wiebe ?? new TwoStrokeWiebe(6.908, true);
+        double Angle(double fraction) => soc - 360 + duration * law.Phase(fraction, c.Combustion.WiebeExponent);
+        return new(Angle(.1), Angle(.5), Angle(.9));
     }
 
     private IReadOnlyList<TwoStrokePortMapDiagnostic> BuildCdFaceDiagnostics(double travel,

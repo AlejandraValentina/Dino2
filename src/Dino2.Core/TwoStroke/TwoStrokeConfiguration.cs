@@ -260,12 +260,24 @@ public static class TwoStrokeGeometry
         minimum + geometry.DisplacementM3 + Clearance(geometry) - SliderCrank.At(geometry, angle).VolumeM3;
 }
 
+public sealed record TwoStrokeWiebe(double A, bool Normalize = false)
+{
+    public double EndFraction => -double.ExpM1(-A);
+    public double Shape(double progress, double exponent) => progress <= 0 ? 0 : progress >= 1 ? 1 :
+        -double.ExpM1(-A * Math.Pow(progress, exponent + 1)) / EndFraction;
+    public double Phase(double fraction, double exponent) =>
+        Math.Pow(-double.LogP1(-fraction * EndFraction) / A, 1 / (exponent + 1));
+}
+
 public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, double DurationS,
     double AirFuelRatio, double BurnFraction, double WiebeExponent, bool ProductEquilibrium)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RestrictedOxidationOptions? PartialOxidation { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeWiebe? Wiebe { get; init; }
     public double? DurationDeg { get; init; }
+    internal double EffectiveBurnFraction => BurnFraction * (Wiebe is { Normalize: false } law ? law.EndFraction : 1);
     internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
 }
 public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
@@ -409,6 +421,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Reed.DynamicLeaf is null ? "" : "-reed-modal-contact-v3") +
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     public string Revision => Stage15BRevision +
+        (Combustion.Wiebe is null ? "" : "-wiebe-configurable-v1") +
         (FrictionModel == TwoStrokeFrictionModel.Blair1996 ? "-friction-blair-1996-v1" : "") +
         (Combustion.PartialOxidation is null ? "" : "-partial-oxidation-v1") +
         (Numerics.IntakeRadialMouth is not null || Numerics.ExhaustRadialMouth is not null ? "-radial-mouth-v1" : "") +
@@ -614,6 +627,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         }
         Check(Combustion.BurnFraction, 0, 1, "Fracción quemada");
         Check(Combustion.WiebeExponent, 1, 5, "Exponente Wiebe");
+        if (Combustion.Wiebe is { } law) Check(law.A, .001, 100, "Constante Wiebe a");
         Check(Thermal.WallTemperatureK, 260, 700, "Temperatura de pared");
         Check(Thermal.HohenbergMultiplier, 0, 3, "Factor Hohenberg");
         if (ChamberWalls is { } walls)

@@ -596,7 +596,7 @@ public sealed partial class TwoStrokeSimulator
                     s[Old + i] += s[i];
                     s[i] = 0;
                 }
-                model.burnFuel = c.Combustion.BurnFraction * Math.Max(0,
+                model.burnFuel = c.Combustion.EffectiveBurnFraction * Math.Max(0,
                     Math.Min(s[Old], s[Old + 1] / -SpeciesThermodynamics.ReactionMassRatio(1)));
                 model.burning = model.burnFuel > 0;
             }

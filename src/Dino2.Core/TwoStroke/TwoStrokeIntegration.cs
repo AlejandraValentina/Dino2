@@ -250,7 +250,7 @@ public sealed partial class TwoStrokeSimulator
                     fuelAtIgnition = state[Old];
                     oxygenAtIgnition = state[Old + 1];
                     if (observeCycleEnergy) chemicalAtIgnition = ProjectSpecies(state.AsSpan(Old, N), OxidationPotential);
-                    burnFuel = c.Combustion.BurnFraction * Math.Max(0,
+                    burnFuel = c.Combustion.EffectiveBurnFraction * Math.Max(0,
                         Math.Min(state[Old], state[Old + 1] / -SpeciesThermodynamics.ReactionMassRatio(1)));
                     if (partialReaction is not null && c.Combustion.BurnFraction > 0)
                     {
@@ -259,7 +259,7 @@ public sealed partial class TwoStrokeSimulator
                         if (carryover is < -1e-10 or > .30)
                             throw new ModelDomainException($"{rpm} RPM: residual total al encendido {carryover:G5}; UV parcial admite 0–0,30.");
                         RestrictedOxidation.Reaction(state[Old], state[Old + 1], partialReaction);
-                        burnFuel = c.Combustion.BurnFraction * state[Old];
+                        burnFuel = c.Combustion.EffectiveBurnFraction * state[Old];
                         burnSeedHeatPerKg = RestrictedOxidation.FormationRelease(partialReaction);
                         socResidual = Math.Max(0, carryover);
                     }
@@ -407,6 +407,7 @@ public sealed partial class TwoStrokeSimulator
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
                 {
                     CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly(),
+                    CombustionPhases = burnFuel > 0 ? CombustionPhaseAngles() : null,
                     ChargeIndicators = new(reference, reference * (volume + clearance) / volume,
                         cycleFlux.FreshMetered, cycleFlux.FreshThroughReed,
                         transferDucts is null ? cycleFlux.TransferVolumeAtCylinder / volume : null,
