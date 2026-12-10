@@ -321,6 +321,9 @@ public sealed partial class TwoStrokeSimulator
         Span<double> blairDisplacementPacket = stackalloc double[Width];
         Span<double> blairBypassSpecies = stackalloc double[N];
         Span<double> blairBypassFreshSpecies = stackalloc double[N];
+        blairDisplacementPacket.Clear();
+        blairBypassSpecies.Clear();
+        blairBypassFreshSpecies.Clear();
         Span<double> incomingCylinderSource = stackalloc double[zoned ? Width : 0];
         double transferWallHeat = 0, transferSupportReaction = 0;
         double dtT = double.PositiveInfinity;
@@ -407,30 +410,27 @@ public sealed partial class TwoStrokeSimulator
             }
             else
             {
+                var routed = BlairTransferFaceRouting.Route(transferDucts.LastCylinderFacePackets,
+                    N, gas.Energy, gas.Tag, displacementFraction, shortCircuitFraction);
+                routed.BypassSpeciesKgPerS.AsSpan().CopyTo(blairBypassSpecies);
+                routed.BypassFreshSpeciesKgPerS.AsSpan().CopyTo(blairBypassFreshSpecies);
+                routed.DisplacementSpeciesKgPerS.AsSpan().CopyTo(blairDisplacementPacket);
+                blairDisplacementPacket[gas.Energy] = routed.DisplacementEnthalpyW;
+                blairDisplacementPacket[gas.Tag] = routed.DisplacementFreshKgPerS;
+                requestedBypass = routed.BypassMassKgPerS;
+                displacementIn = routed.DisplacementMassKgPerS;
+                blairBypassFresh = routed.BypassFreshKgPerS;
+                blairBypassEnthalpy = routed.BypassEnthalpyW;
+                signedTransferOut = routed.ReverseMassKgPerS;
                 foreach (var packet in transferDucts.LastCylinderFacePackets.OrderBy(packet => packet.Id, StringComparer.Ordinal))
                 {
                     double packetMass = packet.MassFlowKgPerS;
-                    if (packetMass < 0) { signedTransferOut += packetMass; continue; }
                     if (!(packetMass > 0)) continue;
                     var flux = packet.Flux.Span;
                     double temperature = packet.ThroatTemperatureK is > 0 and var throat
                         ? throat : TransferPacketTemperature(flux[..N], packet.TotalEnthalpyW);
                     double gasConstant = SpeciesThermodynamics.GasConstant(flux[..N]);
                     progressRate += packetMass * gasConstant * temperature / (pc * c.Geometry.DisplacementM3);
-                    double bypass = shortCircuitFraction * packetMass;
-                    double routeShare = displacementFraction * (1 - shortCircuitFraction);
-                    requestedBypass += bypass;
-                    displacementIn += routeShare * packetMass;
-                    blairBypassFresh += packet.FreshTracerKgPerS * shortCircuitFraction;
-                    blairBypassEnthalpy += packet.TotalEnthalpyW * shortCircuitFraction;
-                    for (int i = 0; i < N; i++)
-                    {
-                        blairDisplacementPacket[i] += flux[i] * routeShare;
-                        blairBypassSpecies[i] += flux[i] * shortCircuitFraction;
-                        blairBypassFreshSpecies[i] += flux[i] * (packet.FreshTracerKgPerS / packetMass) * shortCircuitFraction;
-                    }
-                    blairDisplacementPacket[gas.Energy] += packet.TotalEnthalpyW * routeShare;
-                    blairDisplacementPacket[gas.Tag] += packet.FreshTracerKgPerS * routeShare;
                 }
             }
         }

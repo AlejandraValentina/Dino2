@@ -10,6 +10,76 @@ internal readonly record struct TransferCylinderFacePacket(string Id, ReadOnlyMe
     double CylinderPressurePa, double? ThroatTemperatureK, double GeometricAreaM2,
     TransferJetSample? Jet);
 
+internal sealed record BlairFaceRoute(double[] BypassSpeciesKgPerS, double[] BypassFreshSpeciesKgPerS,
+    double[] DisplacementSpeciesKgPerS, double[] MixingSpeciesKgPerS, double[] ReverseSpeciesKgPerS,
+    double BypassMassKgPerS, double BypassFreshKgPerS, double BypassEnthalpyW,
+    double DisplacementMassKgPerS, double DisplacementFreshKgPerS, double DisplacementEnthalpyW,
+    double MixingMassKgPerS, double MixingFreshKgPerS, double MixingEnthalpyW,
+    double ReverseMassKgPerS, double ReverseFreshKgPerS, double ReverseEnthalpyW);
+
+internal static class BlairTransferFaceRouting
+{
+    internal static BlairFaceRoute Route(IReadOnlyList<TransferCylinderFacePacket> packets,
+        int speciesCount, int energyIndex, int tagIndex, double displacementFraction, double bypassFraction)
+    {
+        if (speciesCount <= 0 || energyIndex < speciesCount || tagIndex <= energyIndex ||
+            displacementFraction is < 0 or > 1 || bypassFraction is < 0 or > 1)
+            throw new ArgumentOutOfRangeException(nameof(displacementFraction), "Fracciones o índices de paquete Blair inválidos.");
+        var bypass = new double[speciesCount];
+        var bypassFreshSpecies = new double[speciesCount];
+        var displacement = new double[speciesCount];
+        var mixing = new double[speciesCount];
+        var reverse = new double[speciesCount];
+        double bypassMass = 0, bypassFresh = 0, bypassEnthalpy = 0;
+        double displacementMass = 0, displacementFresh = 0, displacementEnthalpy = 0;
+        double mixingMass = 0, mixingFresh = 0, mixingEnthalpy = 0;
+        double reverseMass = 0, reverseFresh = 0, reverseEnthalpy = 0;
+        foreach (var packet in packets.OrderBy(packet => packet.Id, StringComparer.Ordinal))
+        {
+            var flux = packet.Flux.Span;
+            if (string.IsNullOrWhiteSpace(packet.Id) || flux.Length <= tagIndex ||
+                !double.IsFinite(packet.MassFlowKgPerS + packet.FreshTracerKgPerS + packet.TotalEnthalpyW))
+                throw new ModelDomainException("Paquete TransferJet inválido en la ruta Blair.");
+            if (packet.MassFlowKgPerS < 0)
+            {
+                reverseMass += packet.MassFlowKgPerS;
+                reverseFresh += packet.FreshTracerKgPerS;
+                reverseEnthalpy += packet.TotalEnthalpyW;
+                for (int i = 0; i < speciesCount; i++) reverse[i] += flux[i];
+                continue;
+            }
+            if (packet.MassFlowKgPerS == 0) continue;
+            double bypassShare = bypassFraction;
+            double displacementShare = displacementFraction * (1 - bypassFraction);
+            double mixingShare = 1 - bypassShare - displacementShare;
+            double markerFraction = packet.FreshTracerKgPerS / packet.MassFlowKgPerS;
+            double bypassFlow = packet.MassFlowKgPerS * bypassShare;
+            double displacementFlow = packet.MassFlowKgPerS * displacementShare;
+            double mixingFlow = packet.MassFlowKgPerS * mixingShare;
+            bypassMass += bypassFlow;
+            bypassFresh += packet.FreshTracerKgPerS * bypassShare;
+            bypassEnthalpy += packet.TotalEnthalpyW * bypassShare;
+            displacementMass += displacementFlow;
+            displacementFresh += packet.FreshTracerKgPerS * displacementShare;
+            displacementEnthalpy += packet.TotalEnthalpyW * displacementShare;
+            mixingMass += mixingFlow;
+            mixingFresh += packet.FreshTracerKgPerS * mixingShare;
+            mixingEnthalpy += packet.TotalEnthalpyW * mixingShare;
+            for (int i = 0; i < speciesCount; i++)
+            {
+                double bypassSpecies = flux[i] * bypassShare;
+                bypass[i] += bypassSpecies;
+                bypassFreshSpecies[i] += bypassSpecies * markerFraction;
+                displacement[i] += flux[i] * displacementShare;
+                mixing[i] += flux[i] * mixingShare;
+            }
+        }
+        return new(bypass, bypassFreshSpecies, displacement, mixing, reverse,
+            bypassMass, bypassFresh, bypassEnthalpy, displacementMass, displacementFresh, displacementEnthalpy,
+            mixingMass, mixingFresh, mixingEnthalpy, reverseMass, reverseFresh, reverseEnthalpy);
+    }
+}
+
 /// <summary>Independent parallel transfer runners, each with a distributed Euler state and two moving ports.</summary>
 internal sealed class TransferDuctMeshSet
 {

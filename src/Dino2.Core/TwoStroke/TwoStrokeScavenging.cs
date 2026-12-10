@@ -37,9 +37,27 @@ public sealed partial class TwoStrokeSimulator
 
     private static double ZoneMass(double mass)
     {
-        if (!double.IsFinite(mass) || mass < -1e-14)
-            throw new NumericalStateException("Inventario de especie fuera del dominio jet–masa.");
+        // Explicit RK predictor stages may fall a few ulps below zero at exact
+        // zone exhaustion. Accepted states are projected separately at 1e-12 kg.
+        if (!double.IsFinite(mass) || mass < -1e-8)
+            throw new NumericalStateException($"Inventario de especie fuera del dominio jet–masa: {mass:G17} kg.");
         return Math.Max(0, mass);
+    }
+
+    private void ProjectZoneRoundoff(Span<double> state)
+    {
+        const double toleranceKg = 1e-12;
+        for (int i = 0; i < 2 * N; i++)
+        {
+            int index = JetOffset + i;
+            if (state[index] >= 0) continue;
+            if (state[index] < -toleranceKg)
+                throw new NumericalStateException($"Inventario jet zonal negativo al aceptar el paso: {state[index]:G17} kg.");
+            // The zone is a subset of the already-conserved cylinder total. Setting
+            // a roundoff-sized negative subset to zero transfers that tiny amount
+            // to its complementary bulk inventory without changing cylinder totals.
+            state[index] = 0;
+        }
     }
 
     private double ApplyScavengingRates(ReadOnlySpan<double> y, Span<double> rate, EngineScavengingState zones,

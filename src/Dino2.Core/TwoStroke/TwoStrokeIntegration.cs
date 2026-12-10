@@ -427,7 +427,7 @@ public sealed partial class TwoStrokeSimulator
         throw new CycleConvergenceException($"2T a {rpm} RPM: cambio {periodic:E3} tras {maximumCycles} ciclos. Componente dominante: {diagnostic?.Dominant}.");
     }
 
-    private void ValidateAccepted(double angle, ReadOnlySpan<double> state)
+    private void ValidateAccepted(double angle, Span<double> state)
     {
         if (HasRadiatingExhaust && (!double.IsFinite(state[RadiationStateIndex] + state[RadiationEnergyIndex] + state[RadiationFluxEnergyIndex]) ||
             state[RadiationEnergyIndex] < 0))
@@ -447,6 +447,8 @@ public sealed partial class TwoStrokeSimulator
         CylinderComposition(angle, state, SliderCrank.At(c.Geometry, angle).VolumeM3, masses, out _);
         if (c.UsesBlairScavenging && !(state[BlairProgressIndex] >= 0 && double.IsFinite(state[BlairProgressIndex])))
             throw new NumericalStateException("Progreso de barrido Blair 1990 inválido.");
+        if (HasScavengingZones)
+            ProjectZoneRoundoff(state);
         if (HasScavengingZones && !burning && angle <= soc)
             _ = ReadScavengingState(state, SliderCrank.At(c.Geometry, angle).VolumeM3);
         var crankcase = state.Slice(Case, N);
