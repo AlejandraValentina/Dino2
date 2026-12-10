@@ -193,16 +193,27 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
             }
             else if (mappedPort is not null)
             {
-                var forwardMap = mappedPort.DischargeMap;
-                var reverseMap = mappedPort.ReverseDischargeMap;
                 double geometric = mappedPort.GeometricArea(pistonTravelM);
                 double opening = mappedPort.OpeningFraction(pistonTravelM);
-                facePressure = geometric <= 0
-                    ? PortBoundary.Flux(gas, mesh.ValveArea, 0, donor, plenum, face, right, inner)
-                    : PortBoundary.MappedFlux(gas, mesh.ValveArea, Math.Min(mesh.ValveArea, geometric), geometric,
-                        opening, "port_open_area", "ports-v4-equivalent-capacity-v1", forwardMap, reverseMap, true,
-                        donor, plenum, face, right, inner, out dischargeTrace,
-                        RequireMapCertificate);
+                if (mappedPort.BlairCdaMap is not null || mappedPort.BlairCdaReverseMap is not null)
+                {
+                    facePressure = PortBoundary.BlairCdaFlux(gas, mesh.ValveArea,
+                        Math.Min(mesh.ValveArea, geometric), geometric, mappedPort.Cd,
+                        mappedPort.BlairCdaMap, mappedPort.BlairCdaReverseMap, true,
+                        donor, plenum, face, right, inner, out dischargeTrace);
+                    effectiveAperture = dischargeTrace?.MapEffectiveAreaM2;
+                }
+                else
+                {
+                    var forwardMap = mappedPort.DischargeMap;
+                    var reverseMap = mappedPort.ReverseDischargeMap;
+                    facePressure = geometric <= 0
+                        ? PortBoundary.Flux(gas, mesh.ValveArea, 0, donor, plenum, face, right, inner)
+                        : PortBoundary.MappedFlux(gas, mesh.ValveArea, Math.Min(mesh.ValveArea, geometric), geometric,
+                            opening, "port_open_area", "ports-v4-equivalent-capacity-v1", forwardMap, reverseMap, true,
+                            donor, plenum, face, right, inner, out dischargeTrace,
+                            RequireMapCertificate);
+                }
                 effectiveAperture = geometric <= 0 ? 0 : dischargeTrace?.MapEffectiveAreaM2;
             }
             else

@@ -23,6 +23,12 @@ public sealed record PistonPort(double RoofM, double HeightM, double WidthM, dou
     public DischargeMap? PortsV4DischargeMap { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DischargeMap? PortsV4ReverseDischargeMap { get; init; }
+    /// <summary>Blair A2.3 Cda area map for outflow through this port (exhaust only; see BlairCdaMap).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BlairCdaMap? BlairCdaMap { get; init; }
+    /// <summary>Blair A2.3 Cda area map for inflow through this port (exhaust only; see BlairCdaMap).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BlairCdaMap? BlairCdaReverseMap { get; init; }
 
     public bool Equals(PistonPort? other) => other is not null && RoofM == other.RoofM && HeightM == other.HeightM &&
         WidthM == other.WidthM && ThroatM2 == other.ThroatM2 && Cd == other.Cd &&
@@ -30,7 +36,9 @@ public sealed record PistonPort(double RoofM, double HeightM, double WidthM, dou
         WidthProfileSource == other.WidthProfileSource && WidthProfileSha256 == other.WidthProfileSha256 &&
         MapEquals(DischargeMap, other.DischargeMap) && MapEquals(ReverseDischargeMap, other.ReverseDischargeMap) &&
         MapEquals(PortsV4DischargeMap, other.PortsV4DischargeMap) &&
-        MapEquals(PortsV4ReverseDischargeMap, other.PortsV4ReverseDischargeMap);
+        MapEquals(PortsV4ReverseDischargeMap, other.PortsV4ReverseDischargeMap) &&
+        (BlairCdaMap is null ? other.BlairCdaMap is null : BlairCdaMap.Equals(other.BlairCdaMap)) &&
+        (BlairCdaReverseMap is null ? other.BlairCdaReverseMap is null : BlairCdaReverseMap.Equals(other.BlairCdaReverseMap));
 
     private static bool MapEquals(DischargeMap? a, DischargeMap? b) => a is null ? b is null : b is not null &&
         a.Metadata == b.Metadata && a.Points.SequenceEqual(b.Points);
@@ -44,6 +52,8 @@ public sealed record PistonPort(double RoofM, double HeightM, double WidthM, dou
         if (ReverseDischargeMap is not null) { hash.Add(ReverseDischargeMap.Metadata); foreach (var point in ReverseDischargeMap.Points) hash.Add(point); }
         if (PortsV4DischargeMap is not null) { hash.Add(PortsV4DischargeMap.Metadata); foreach (var point in PortsV4DischargeMap.Points) hash.Add(point); }
         if (PortsV4ReverseDischargeMap is not null) { hash.Add(PortsV4ReverseDischargeMap.Metadata); foreach (var point in PortsV4ReverseDischargeMap.Points) hash.Add(point); }
+        if (BlairCdaMap is not null) hash.Add(BlairCdaMap);
+        if (BlairCdaReverseMap is not null) hash.Add(BlairCdaReverseMap);
         if (WidthProfile is not null) foreach (var point in WidthProfile) hash.Add(point);
         return hash.ToHashCode();
     }
@@ -516,6 +526,17 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             throw new ArgumentOutOfRangeException(nameof(Numerics.PressureSampleStepDeg), "El paso de muestreo de presión debe estar entre 0,05° y 10°.");
         ValidateAggregateTransferMap(Transfer.DischargeMap, reverse: false);
         ValidateAggregateTransferMap(Transfer.ReverseDischargeMap, reverse: true);
+        if (Transfer.BlairCdaMap is not null || Transfer.BlairCdaReverseMap is not null)
+            throw new ArgumentException("Los mapas Cda de Blair (A2.3) son mediciones de la lumbrera de escape; transfers y láminas requieren mapas propios, no publicados para este motor.");
+        if (Exhaust.BlairCdaMap is { } exhaustCda && !exhaustCda.DirectionIs("forward") ||
+            Exhaust.BlairCdaReverseMap is { } exhaustCdaReverse && !exhaustCdaReverse.DirectionIs("reverse"))
+            throw new ArgumentException("Los mapas Cda del escape deben declarar sentidos forward y reverse.");
+        if (Exhaust.BlairCdaMap is not null && Exhaust.DischargeMap is not null ||
+            Exhaust.BlairCdaReverseMap is not null && Exhaust.ReverseDischargeMap is not null)
+            throw new ArgumentException("El escape no puede combinar mapa Cda de Blair con mapa DischargeMap de la misma dirección.");
+        if ((Exhaust.BlairCdaMap is not null || Exhaust.BlairCdaReverseMap is not null) &&
+            Numerics.Exterior != ExteriorBoundary.PressureReservoir)
+            throw new ArgumentException("El mapa Cda de Blair requiere la interfaz ports-v4 de presión.");
         if (IndependentTransfers is { } independentTransfers)
         {
             if (independentTransfers.Paths.Count is < 1 or > 16)

@@ -126,7 +126,8 @@ public sealed partial class TwoStrokeSimulator
         var names = new List<string>();
         if (configuration.Reed.DischargeMap is not null || configuration.Reed.ReverseDischargeMap is not null) names.Add("reed");
         if (configuration.Transfer.DischargeMap is not null || configuration.Transfer.ReverseDischargeMap is not null) names.Add("transfer");
-        if (configuration.Exhaust.DischargeMap is not null || configuration.Exhaust.ReverseDischargeMap is not null) names.Add("exhaust");
+        if (configuration.Exhaust.DischargeMap is not null || configuration.Exhaust.ReverseDischargeMap is not null ||
+            configuration.Exhaust.BlairCdaMap is not null || configuration.Exhaust.BlairCdaReverseMap is not null) names.Add("exhaust");
         if (configuration.IndependentTransfers is { } transfers)
             for (int i = 0; i < transfers.Paths.Count; i++)
             {
@@ -276,7 +277,8 @@ public sealed partial class TwoStrokeSimulator
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex],
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedVelocityIndex], mappedReed: mappedReed ? c.Reed : null,
             forwardCd: disk?.ForwardCd ?? 1, reverseCd: disk?.ReverseCd ?? 1);
-        bool mappedExhaust = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null;
+        bool mappedExhaust = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null ||
+            c.Exhaust.BlairCdaMap is not null || c.Exhaust.BlairCdaReverseMap is not null;
         if (mappedExhaust && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
             throw new InvalidOperationException("El mapa Cd del escape 2T requiere la interfaz de presión ports-v4.");
         double exhaustOpeningArea = mappedExhaust ? c.Exhaust.GeometricArea(travel) : c.Exhaust.Area(travel);
@@ -491,7 +493,8 @@ public sealed partial class TwoStrokeSimulator
     {
         var diagnostics = new List<TwoStrokePortMapDiagnostic>();
         bool reedMapped = c.Reed.DischargeMap is not null || c.Reed.ReverseDischargeMap is not null;
-        bool exhaustMapped = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null;
+        bool exhaustMapped = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null ||
+            c.Exhaust.BlairCdaMap is not null || c.Exhaust.BlairCdaReverseMap is not null;
         if (reedMapped)
             diagnostics.Add(MapDiagnostic("reed", reedTrace, c.Reed.DynamicLeaf is { } leaf
                 ? Math.Clamp(reedLift / leaf.LimitM, 0, 1)

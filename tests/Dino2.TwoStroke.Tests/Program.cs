@@ -413,6 +413,81 @@ if (args is ["--2t-physical-domain"])
         "free decay remains bounded by seat and stop");
     Check(Rejected(() => cartwrightLeaf.ModalEffectivePressureAreaM2(.02, .032, .0196).ToString()),
         "pressure strip beyond the petal tip is rejected");
+    // Blair A2.3 Cda contract: area-ratio map in (k, P), distinct from ports-v4 mass maps.
+    var cdaSha = new string('a', 64);
+    BlairCdaMap CdaMap(string direction, BlairCdaOutsidePolicy policy) => new(
+        new(direction, "test fixture", "measured", cdaSha) { OutsidePolicy = policy },
+        [new(.437, [new(1.1, .71), new(1.3, .76), new(1.6, .805)]),
+         new(.824, [new(1.05, .596), new(1.15, .62), new(1.25, .635)])]);
+    var cdaThrow = CdaMap("forward", BlairCdaOutsidePolicy.Throw);
+    Near(cdaThrow.Evaluate(.437, 1.3).Cda, .76, 1e-15, "Cda exact node value");
+    Check(!cdaThrow.Evaluate(.437, 1.3).OutsideMeasuredDomain, "Cda inside hull is not flagged");
+    Near(cdaThrow.Evaluate(.6305, 1.15).Cda, .67125, 1e-12, "Cda bilinear interpolation in (k,P)");
+    bool cdaOutsideRejected = false;
+    try { _ = cdaThrow.Evaluate(.9, 1.15); }
+    catch (ArgumentOutOfRangeException) { cdaOutsideRejected = true; }
+    Check(cdaOutsideRejected, "Cda Throw policy rejects k beyond the measured hull");
+    var cdaPlateau = CdaMap("forward", BlairCdaOutsidePolicy.Plateau);
+    var plateauK = cdaPlateau.Evaluate(.9, 1.15);
+    Near(plateauK.Cda, .62, 1e-15, "Cda Plateau holds nearest measured k curve");
+    Check(plateauK.OutsideMeasuredDomain, "Cda Plateau flags out-of-hull use");
+    var plateauP = CdaMap("forward", BlairCdaOutsidePolicy.Plateau).Evaluate(.437, 3.0);
+    Near(plateauP.Cda, .805, 1e-15, "Cda Plateau holds last measured P value");
+    Check(plateauP.OutsideMeasuredDomain, "Cda Plateau flags P beyond the measured curve");
+
+    // Duct-level Blair Cda coupling in both directions (RecoveryExample geometry).
+    var recovery = TwoStrokeConfiguration.RecoveryExample;
+    var ductGas = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    var exhaustDuct = TwoStrokeDuct.Exhaust(recovery, ductGas, null);
+    var reversePlateau = new BlairCdaMap(
+        new("reverse", "test fixture", "measured", cdaSha) { OutsidePolicy = BlairCdaOutsidePolicy.Plateau },
+        [new(.437, [new(.6, .72), new(.8, .70), new(1.0, .69)]),
+         new(.824, [new(.6, .66), new(.8, .645), new(1.0, .638)])]);
+    var blairPort = recovery.Exhaust with { BlairCdaMap = cdaPlateau, BlairCdaReverseMap = reversePlateau, Cd = .75 };
+    double blairTravel = blairPort.RoofM + .65 * blairPort.HeightM;
+    double blairGeometric = blairPort.GeometricArea(blairTravel);
+    foreach (var (cylinderPressure, expectedForward) in new[] { (185000.0, true), (50000.0, false) })
+    {
+        var tube = new double[exhaustDuct.Size];
+        exhaustDuct.Initialize(tube);
+        var donor = new double[ductGas.Size];
+        var fractions = TwoStrokeDuct.TailMixture(recovery);
+        var chamberState = ductGas.EncodeFace(donor, fractions, cylinderPressure, 410, 0, 0);
+        var rate = new double[exhaustDuct.Size];
+        var outer = new double[ductGas.Size];
+        var inner = new double[ductGas.Size];
+        exhaustDuct.Rates(tube, rate, chamberState, donor, blairGeometric, null, outer, inner,
+            out double face, out _, out var blairTrace, mappedPort: blairPort, pistonTravelM: blairTravel);
+        Check(face > 0 && blairTrace is { } traceValue && traceValue.FlowFromReservoir == expectedForward &&
+              traceValue.MapCd is not null && traceValue.MapEffectiveAreaM2 is not null,
+            $"Blair Cda duct flux resolves {(expectedForward ? "forward outflow" : "reverse inflow")}");
+        var resolved = blairTrace!.Value;
+        Near(resolved.MapEffectiveAreaM2!.Value, resolved.MapCd!.Value * blairGeometric,
+            Math.Max(1e-18, blairGeometric * 1e-9), "Blair Cda effective area equals Cda times geometric throat");
+        double speciesMass = Enumerable.Range(0, ductGas.SpeciesCount).Sum(i => inner[i]);
+        Near(speciesMass, resolved.ThroatMassKgPerS, Math.Abs(resolved.ThroatMassKgPerS) * 2e-8 + 1e-15,
+            "Blair Cda species mass equals accepted interface mass");
+        Check(double.IsFinite(inner[ductGas.Energy]) && double.IsFinite(inner[ductGas.Momentum]),
+            "Blair Cda conservative fluxes are finite");
+    }
+    Check(Rejected(() => (recovery with { Transfer = recovery.Transfer with { BlairCdaMap = cdaThrow } }).Validate()),
+        "Blair Cda map on transfers is rejected (exhaust measurements only)");
+    Check(Rejected(() => (recovery with
+    {
+        Exhaust = blairPort,
+        Numerics = recovery.Numerics with { Exterior = ExteriorBoundary.HistoricalRiemann }
+    }).Validate()), "Blair Cda map requires the pressure-reservoir ports-v4 interface");
+    string cdaPath = Path.Combine(Path.GetTempPath(), "dino2-cda-" + Guid.NewGuid().ToString("N") + ".dino2");
+    try
+    {
+        TwoStrokeFiles.Save(cdaPath, new(recovery with { Exhaust = blairPort }, null));
+        var loadedCda = TwoStrokeFiles.Load(cdaPath).Current;
+        Check(loadedCda.Exhaust.BlairCdaMap is { Curves.Count: 2 } roundTrip &&
+              roundTrip.Metadata.OutsidePolicy == BlairCdaOutsidePolicy.Plateau &&
+              loadedCda.Exhaust.BlairCdaReverseMap is not null,
+            "Blair Cda maps survive project JSON round-trip with policy");
+    }
+    finally { if (File.Exists(cdaPath)) File.Delete(cdaPath); }
     Console.WriteLine("PASS 2T physical domain: widened CR/reed/rich guards, 4T guard unchanged, rich atom conservation");
     return;
 }

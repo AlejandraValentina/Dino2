@@ -1,0 +1,268 @@
+{
+  "forward": {
+    "metadata": {
+      "direction": "forward",
+      "source": "Blair 1996 App. A2.3 Figs. A2.4-A2.7 (125 cm3 GP exhaust port, SAE 952138); digitized in blair-a23-cda-digitized.csv sigma_Cda~0.01",
+      "dataKind": "measured_Cda_digitized_manual",
+      "dataSha256": "656b7e4189ec98fe9898345160ae7db3331480fb116b427103ad70a41f645e9f",
+      "outsidePolicy": "Plateau"
+    },
+    "curves": [
+      {
+        "k": 0.127,
+        "points": [
+          {
+            "pressureRatioP": 1.0,
+            "cda": 0.81
+          },
+          {
+            "pressureRatioP": 1.1,
+            "cda": 0.87
+          },
+          {
+            "pressureRatioP": 1.3,
+            "cda": 0.905
+          },
+          {
+            "pressureRatioP": 1.6,
+            "cda": 0.945
+          },
+          {
+            "pressureRatioP": 1.9,
+            "cda": 0.965
+          },
+          {
+            "pressureRatioP": 2.2,
+            "cda": 0.972
+          },
+          {
+            "pressureRatioP": 2.6,
+            "cda": 0.968
+          },
+          {
+            "pressureRatioP": 3.0,
+            "cda": 0.962
+          }
+        ]
+      },
+      {
+        "k": 0.437,
+        "points": [
+          {
+            "pressureRatioP": 1.02,
+            "cda": 0.685
+          },
+          {
+            "pressureRatioP": 1.1,
+            "cda": 0.705
+          },
+          {
+            "pressureRatioP": 1.2,
+            "cda": 0.735
+          },
+          {
+            "pressureRatioP": 1.3,
+            "cda": 0.76
+          },
+          {
+            "pressureRatioP": 1.4,
+            "cda": 0.79
+          },
+          {
+            "pressureRatioP": 1.6,
+            "cda": 0.815
+          },
+          {
+            "pressureRatioP": 1.8,
+            "cda": 0.828
+          },
+          {
+            "pressureRatioP": 2.0,
+            "cda": 0.832
+          },
+          {
+            "pressureRatioP": 2.2,
+            "cda": 0.835
+          }
+        ]
+      },
+      {
+        "k": 0.716,
+        "points": [
+          {
+            "pressureRatioP": 1.02,
+            "cda": 0.605
+          },
+          {
+            "pressureRatioP": 1.05,
+            "cda": 0.612
+          },
+          {
+            "pressureRatioP": 1.1,
+            "cda": 0.63
+          },
+          {
+            "pressureRatioP": 1.15,
+            "cda": 0.645
+          },
+          {
+            "pressureRatioP": 1.2,
+            "cda": 0.657
+          },
+          {
+            "pressureRatioP": 1.27,
+            "cda": 0.672
+          }
+        ]
+      },
+      {
+        "k": 0.824,
+        "points": [
+          {
+            "pressureRatioP": 1.03,
+            "cda": 0.595
+          },
+          {
+            "pressureRatioP": 1.08,
+            "cda": 0.605
+          },
+          {
+            "pressureRatioP": 1.13,
+            "cda": 0.618
+          },
+          {
+            "pressureRatioP": 1.18,
+            "cda": 0.627
+          },
+          {
+            "pressureRatioP": 1.24,
+            "cda": 0.637
+          }
+        ]
+      }
+    ]
+  },
+  "reverse": {
+    "metadata": {
+      "direction": "reverse",
+      "source": "Blair 1996 App. A2.3 Figs. A2.4-A2.7 (125 cm3 GP exhaust port, SAE 952138); digitized in blair-a23-cda-digitized.csv sigma_Cda~0.01",
+      "dataKind": "measured_Cda_digitized_manual",
+      "dataSha256": "656b7e4189ec98fe9898345160ae7db3331480fb116b427103ad70a41f645e9f",
+      "outsidePolicy": "Plateau"
+    },
+    "curves": [
+      {
+        "k": 0.127,
+        "points": [
+          {
+            "pressureRatioP": 0.5,
+            "cda": 0.848
+          },
+          {
+            "pressureRatioP": 0.6,
+            "cda": 0.818
+          },
+          {
+            "pressureRatioP": 0.7,
+            "cda": 0.803
+          },
+          {
+            "pressureRatioP": 0.8,
+            "cda": 0.797
+          },
+          {
+            "pressureRatioP": 0.9,
+            "cda": 0.798
+          },
+          {
+            "pressureRatioP": 0.95,
+            "cda": 0.83
+          },
+          {
+            "pressureRatioP": 0.98,
+            "cda": 0.82
+          }
+        ]
+      },
+      {
+        "k": 0.437,
+        "points": [
+          {
+            "pressureRatioP": 0.52,
+            "cda": 0.79
+          },
+          {
+            "pressureRatioP": 0.6,
+            "cda": 0.772
+          },
+          {
+            "pressureRatioP": 0.7,
+            "cda": 0.75
+          },
+          {
+            "pressureRatioP": 0.8,
+            "cda": 0.732
+          },
+          {
+            "pressureRatioP": 0.9,
+            "cda": 0.718
+          },
+          {
+            "pressureRatioP": 0.97,
+            "cda": 0.712
+          },
+          {
+            "pressureRatioP": 1.0,
+            "cda": 0.73
+          }
+        ]
+      },
+      {
+        "k": 0.716,
+        "points": [
+          {
+            "pressureRatioP": 0.75,
+            "cda": 0.748
+          },
+          {
+            "pressureRatioP": 0.82,
+            "cda": 0.735
+          },
+          {
+            "pressureRatioP": 0.88,
+            "cda": 0.722
+          },
+          {
+            "pressureRatioP": 0.94,
+            "cda": 0.718
+          },
+          {
+            "pressureRatioP": 1.0,
+            "cda": 0.73
+          }
+        ]
+      },
+      {
+        "k": 0.824,
+        "points": [
+          {
+            "pressureRatioP": 0.82,
+            "cda": 0.655
+          },
+          {
+            "pressureRatioP": 0.88,
+            "cda": 0.645
+          },
+          {
+            "pressureRatioP": 0.94,
+            "cda": 0.64
+          },
+          {
+            "pressureRatioP": 1.0,
+            "cda": 0.638
+          }
+        ]
+      }
+    ]
+  }
+}
