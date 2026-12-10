@@ -33,7 +33,7 @@ La prueba heterogénea da a cada runner temperatura, mezcla de especies y fracci
 
 ## Convergencia numérica
 
-La matriz ejecuta tres ramas de tres niveles: espacio-tiempo conjunto, malla con paso fijo y paso temporal con malla fija. El cambio temporal entre niveles extremos es pequeño (potencia −0,026 %, masa atrapada −0,026 %, presión pico −0,015 %). El barrido espacial puro a paso 0,65° muestra potencia +8,52 %, masa atrapada +5,63 %, presión +4,33 % y eficiencia de atrapamiento +6,05 % de 12 a 48 celdas por runner. Los caudales A/B cambian +11,74/+11,40 %. Persiste una variación de ~4 % por duplicación de malla; se identifica sensibilidad espacial dominante, pero no convergencia espacial asintótica.
+La matriz ejecuta tres ramas de tres niveles: espacio-tiempo conjunto, malla con `MaximumStepDeg` y Courant externos fijos, y paso temporal con malla fija. Con Courant fijo, el límite CFL interno también cambia con el tamaño de celda; por ello la segunda rama mide refinamiento malla/CFL, no error espacial puro a `dt` constante. El cambio temporal entre niveles extremos es pequeño (potencia −0,026 %, masa atrapada −0,026 %, presión pico −0,015 %). El barrido malla/CFL a `MaximumStepDeg=0,65°` cambia potencia +8,52 %, masa atrapada +5,63 %, presión +4,33 % y eficiencia de atrapamiento +6,05 % de 12 a 48 celdas por runner; caudales A/B cambian +11,74/+11,40 %. Persiste una variación de ~4 % por duplicación de malla. La malla no muestra convergencia asintótica bajo este refinamiento.
 
 La traza pública presenta masa de desplazamiento zonal y SR, pero no el vector temporal completo de inventarios de todas las zonas. El informe identifica esa limitación de observabilidad, además de reportar eficiencias y caudales de cada cara.
 
