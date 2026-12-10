@@ -11,10 +11,21 @@ public sealed record ScavengingProfileSource(string Reference, ScavengingEvidenc
 
 public sealed record ScavengingCurvePoint(double Sr, double Se);
 
+/// <summary>Auxiliary CFD observables and provenance retained alongside the directly tabulated SEv curve.</summary>
+public sealed record CfdScavengingCharacterization(
+    IReadOnlyList<ScavengingCurvePoint>? ExhaustPurity = null,
+    IReadOnlyList<ScavengingCurvePoint>? TrappingEfficiency = null,
+    IReadOnlyList<ScavengingCurvePoint>? ShortCircuit = null,
+    IReadOnlyList<ScavengingCurvePoint>? TracerEvolution = null,
+    string? Geometry = null, string? Conditions = null, string? ApplicationDomain = null,
+    string? Uncertainty = null, string? Resolution = null, string? Verification = null,
+    string? Validation = null, string? Provenance = null);
+
 /// <summary>Frozen cylinder characterization. A table uses direct bypass and a protected displacement
 /// inventory as its conservative realization in the equal-volume rig.</summary>
 public sealed record TwoStrokeBlairProfile(string Id, ScavengingProfileSource Source, double MaximumSr,
-    Blair1990Scavenging.Parameters? Incremental = null, IReadOnlyList<ScavengingCurvePoint>? Curve = null)
+    Blair1990Scavenging.Parameters? Incremental = null, IReadOnlyList<ScavengingCurvePoint>? Curve = null,
+    CfdScavengingCharacterization? Cfd = null)
 {
     public static TwoStrokeBlairProfile Yamaha14 => new("yamaha14-muse",
         new("Blair 1996 Fig. 3.16 and Muse profile_db.py", ScavengingEvidence.Derived, .02,
@@ -50,6 +61,27 @@ public sealed record TwoStrokeBlairProfile(string Id, ScavengingProfileSource So
             double delta = b.Se - a.Se;
             if (!(b.Sr > a.Sr && b.Se < 1 && delta >= 0 && delta <= b.Sr - a.Sr))
                 throw new ArgumentException("La curva SEv requiere inventarios positivos y pureza saliente entre cero y uno.");
+        }
+        if (Cfd is { } cfd)
+        {
+            ValidateObservable(cfd.ExhaustPurity, "pureza", 0, 1, monotone: false);
+            ValidateObservable(cfd.TrappingEfficiency, "eficiencia de atrapamiento", 0, 1, monotone: false);
+            ValidateObservable(cfd.ShortCircuit, "cortocircuito", 0, 1, monotone: false);
+            ValidateObservable(cfd.TracerEvolution, "evolución del trazador", 0, 1, monotone: false);
+        }
+    }
+
+    private static void ValidateObservable(IReadOnlyList<ScavengingCurvePoint>? points, string name,
+        double minimum, double maximum, bool monotone)
+    {
+        if (points is null) return;
+        if (points.Count == 0) throw new ArgumentException($"La tabla de {name} está vacía.");
+        for (int i = 0; i < points.Count; i++)
+        {
+            var p = points[i];
+            if (!double.IsFinite(p.Sr + p.Se) || p.Sr < 0 || p.Se < minimum || p.Se > maximum ||
+                (i > 0 && (p.Sr <= points[i - 1].Sr || (monotone && p.Se < points[i - 1].Se))))
+                throw new ArgumentException($"Tabla de {name}: dato inválido en la fila {i + 1}; se preservan los datos originales y no se corrigen automáticamente.");
         }
     }
 

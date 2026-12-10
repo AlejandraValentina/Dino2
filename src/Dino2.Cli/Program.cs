@@ -9,6 +9,18 @@ using Dino2.Core.Thermochemistry;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.Calibration;
 
+if (args.Length == 3 && args[0] == "--import-cfd-scavenging-profile")
+{
+    try
+    {
+        var profile = CfdScavengingProfileImporter.Load(args[1]);
+        File.WriteAllText(args[2], JsonSerializer.Serialize(profile, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+        Console.WriteLine($"CFD scavenging profile imported: {profile.Id}; points={profile.Curve!.Count}; SR=[0,{profile.MaximumSr:G6}]; evidence={profile.Source.Evidence}; source SHA-256={profile.Source.Sha256}");
+        return 0;
+    }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+
 if (args is ["--experimental", var caseId, var repository, var comparisonOutput])
 {
     using var cancellation = new CancellationTokenSource();

@@ -38,6 +38,18 @@ if (args is ["--2t-predictive-contracts"])
     var fit = TwoStrokeBlairProfile.Reconstruct("yam14-bank", "B96 Fig. 3.16", .029204, -1.0508, -.34226,
         .2, 1.8, 1.8, .02);
     Check(fit.Incremental is { ScavengeRatioAtZeroDisplacement: > .85 and < 1.05 }, "admissible B96 reconstruction");
+    var cfdProfilePath = Path.GetFullPath("evidence/2t-cfd-scavenging-development/configuraciones/perfil_cilindro_slice.json");
+    var importedCfd = CfdScavengingProfileImporter.Load(cfdProfilePath);
+    var sourceCfdRows = File.ReadAllLines(Path.GetFullPath("evidence/2t-cfd-scavenging-development/resultados/cilindro_alpha0.csv"));
+    Check(importedCfd.Curve is { Count: > 10 } && importedCfd.Curve.Count == sourceCfdRows.Length - 1,
+        "CFD importer preserves every tabulated SEv(SR) sample");
+    Check(importedCfd.Curve!.SequenceEqual(sourceCfdRows.Skip(1).Select(row =>
+        { var fields = row.Split(','); return new ScavengingCurvePoint(double.Parse(fields[0], CultureInfo.InvariantCulture), double.Parse(fields[1], CultureInfo.InvariantCulture)); })),
+        "CFD importer does not smooth or refit source curve");
+    Check(importedCfd.Source.Evidence == ScavengingEvidence.Cfd && importedCfd.Source.StandardUncertaintySe == .06 &&
+        importedCfd.Cfd?.ExhaustPurity?.Count == importedCfd.Curve.Count && importedCfd.Cfd.Geometry is not null &&
+        importedCfd.Source.Sha256?.Length == 64,
+        "CFD importer retains purity, geometry, declared uncertainty, evidence and source hash");
     var curve = new TwoStrokeBlairProfile("synthetic", new("bank", ScavengingEvidence.Estimated, .05), 2,
         Curve: [new(0, 0), new(.5, .4), new(2, .85)]);
     curve.Validate();
