@@ -23,7 +23,7 @@ d=WORK/tag
 w(d/"system/controlDict", control("buoyantBoussinesqPimpleFoam", round(tend,4), 0.0002, 0.005, 0.001, extra="""
 functions {
  volT { type volFieldValue; libs (fieldFunctionObjects); operation volIntegrate; fields (T); writeFields false; executeControl timeStep; writeInterval 10; }
- outPhi { type surfaceFieldValue; libs (fieldFunctionObjects); regionType patch; name escape; operation areaIntegrate; fields (phi); writeFields false; executeControl timeStep; writeInterval 10; }
+ outPhi { type surfaceFieldValue; libs (fieldFunctionObjects); regionType patch; name escape; operation sum; fields (phi); writeFields false; executeControl timeStep; writeInterval 10; }
  outPur { type surfaceFieldValue; libs (fieldFunctionObjects); regionType patch; name escape; operation weightedAverage; weightField phi; fields (T); writeFields false; executeControl timeStep; writeInterval 10; }
 }
 """))

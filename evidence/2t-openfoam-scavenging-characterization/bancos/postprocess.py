@@ -10,6 +10,11 @@ WORK = pathlib.Path(r"E:\Dino2-CFD\work")
 OUT = pathlib.Path(__file__).parent.parent/"resultados"; OUT.mkdir(exist_ok=True)
 case = sys.argv[1]; d = WORK/case
 
+def find_dat(case_dir, sub, name):
+    cands = sorted((case_dir/"postProcessing"/sub/"0").glob(name+"*.dat"), key=lambda q: q.stat().st_size, reverse=True)
+    cands = [c for c in cands if c.stat().st_size>0]
+    return cands[0] if cands else None
+
 def read_dat(p):
     rows=[]
     for l in open(p,encoding='utf-8',errors='ignore'):
@@ -44,9 +49,9 @@ elif case=="chorro":
     print("chorro penetracion (t,L):", list(zip(np.round(tt[::max(1,len(tt)//10)],2), pen[::max(1,len(tt)//10)])))
 else:
     # cilindro: volT (volIntegrate), outPur (weightedAverage), outPhi (areaIntegrate phi)
-    vol=read_dat(d/"postProcessing/volT/0/volFieldValue_0.dat")
-    pur=read_dat(d/"postProcessing/outPur/0/surfaceFieldValue_0.dat")
-    phi=read_dat(d/"postProcessing/outPhi/0/surfaceFieldValue_0.dat")
+    vol=read_dat(find_dat(d,"volT","volFieldValue"))
+    pur=read_dat(find_dat(d,"outPur","surfaceFieldValue"))
+    phi=read_dat(find_dat(d,"outPhi","surfaceFieldValue"))
     V=math.pi*0.07**2*0.11; Q=2*0.03*0.028*6.0
     # alinear tiempos (mismo writeInterval en pasos; usar interseccion por tiempo)
     t=vol[:,0]; SE=vol[:,1]/V; SR=Q*t/V
