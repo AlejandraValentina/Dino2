@@ -85,11 +85,53 @@ public sealed partial class TwoStrokeSimulator
         access == 0 || jetMass == 0 ? 0 : 1 / (1 + bulkMass / jetMass / access);
 
     private double ApplyBlairScavengingRates(ReadOnlySpan<double> state, Span<double> rate, EngineScavengingState zones,
+        ReadOnlySpan<double> acceptedTransfer, double displacementIn,
+        double volume, double volumeRate, double signedMixingOut, double signedDisplacementOut, double zoneHeatW)
+    {
+        // The displacement inventory is a subset of the cylinder. Use the accepted
+        // cylinder-face packet so runner storage and its thermodynamic state are retained.
+        if (acceptedTransfer.Length != Width)
+            throw new ArgumentException("El paquete aceptado del transfer debe incluir especies, energía y trazador.", nameof(acceptedTransfer));
+        double acceptedMass = SpeciesThermodynamics.TotalMass(acceptedTransfer[..N]);
+        if (displacementIn > 0 && !(acceptedMass > 0))
+            throw new ModelDomainException("Blair solicita desplazamiento sin paquete aceptado en la cara del cilindro.");
+        double markerShare = acceptedMass > 0 ? Math.Clamp(acceptedTransfer[gas.Tag] / acceptedMass, 0, 1) : 0;
+        var displacementSpecies = new double[N];
+        var mixingSpecies = new double[N];
+        var displacementInflow = new double[N];
+        double mixingMarker = 0, displacementMarker = 0;
+        for (int i = 0; i < N; i++)
+        {
+            double supplied = Math.Max(0, acceptedTransfer[i]);
+            displacementInflow[i] = supplied;
+            double marked = supplied * markerShare;
+            rate[JetOffset + i] = marked + signedDisplacementOut * state[JetOffset + i];
+            rate[JetOffset + N + i] = supplied - marked + signedDisplacementOut * state[JetOffset + N + i];
+            displacementSpecies[i] = rate[JetOffset + i] + rate[JetOffset + N + i];
+            mixingSpecies[i] = (rate[i] + rate[Old + i]) * dps - displacementSpecies[i];
+            displacementMarker += rate[JetOffset + i];
+            mixingMarker += rate[i] * dps - rate[JetOffset + i];
+        }
+        double displacementPower = acceptedTransfer[gas.Energy] - zoneHeatW;
+        if (signedDisplacementOut != 0)
+            displacementPower += signedDisplacementOut * zones.Jet.MassKg *
+                SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg, zones.Closure.JetTemperatureK);
+        double mixingPower = rate[Uc] * dps + zones.Closure.PressurePa * volumeRate - displacementPower;
+        double birth = displacementIn > 0
+            ? ScavengingZones.InflowPressureVolume(displacementInflow, acceptedTransfer[gas.Energy], 1)
+            : 0;
+        var closure = ScavengingZones.CloseRates(zones.Jet, zones.Bulk,
+            new(displacementSpecies, displacementPower, displacementMarker),
+            new(mixingSpecies, mixingPower, mixingMarker), volume, volumeRate, birth);
+        rate[JetEnergyIndex] = closure.JetInternalEnergyJPerS;
+        double depletionRate = Math.Max(-signedMixingOut, -signedDisplacementOut);
+        return depletionRate > 0 ? 1 / depletionRate : double.PositiveInfinity;
+    }
+
+    private double ApplyBlairScavengingRates(ReadOnlySpan<double> state, Span<double> rate, EngineScavengingState zones,
         ReadOnlySpan<double> donor, double freshFraction, double donorTemperature, double displacementIn,
         double volume, double volumeRate, double signedMixingOut, double signedDisplacementOut, double zoneHeatW)
     {
-        // The displacement inventory is a subset of the cylinder. The mixing
-        // inventory receives the complementary species, enthalpy and wall heat.
         var displacementSpecies = new double[N];
         var mixingSpecies = new double[N];
         double mixingMarker = 0, displacementMarker = 0;

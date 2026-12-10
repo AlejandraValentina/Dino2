@@ -563,10 +563,15 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 FreshExtractionRatio != 1)
                 throw new ArgumentException("El barrido jet–masa requiere transfers 1D, ports-v4 y extracción homogénea en cada zona.");
         }
-        if (UsesBlairScavenging && (Scavenging is not null || IndependentTransfers is not null ||
+        if (UsesBlairScavenging && (Scavenging is not null ||
             Numerics.Exterior != ExteriorBoundary.PressureReservoir || FreshExtractionRatio != 1 ||
             (Blair1990Scavenging is { } blair && (!Enum.IsDefined(blair) || CustomBlairProfile is not null))))
-            throw new ArgumentException("El barrido Blair 1990 requiere un perfil publicado, transfer agregado, ports-v4 y extracción homogénea por zona.");
+            throw new ArgumentException("El barrido Blair requiere ports-v4 y extracción homogénea por zona; su acoplamiento CFD requiere paquetes de cara identificados.");
+        if (UsesBlairScavenging && IndependentTransfers is { Paths.Count: > 1 } multiTransfer &&
+            multiTransfer.Paths.Any(path => path.Jet is null))
+            throw new ArgumentException("El barrido Blair multicara requiere un TransferJet con identificador único en cada runner para fijar un orden reproducible.");
+        if (UsesBlairScavenging && IndependentTransfers is not null && BlairExtraction?.JetReach is not null)
+            throw new ArgumentException("La extracción orientada BlairJetReach no está caracterizada para combinar varios paquetes 1D; use extracción volumétrica o la regla bulk predeterminada.");
         CustomBlairProfile?.Validate();
         if (BlairExtraction is { } extraction)
         {

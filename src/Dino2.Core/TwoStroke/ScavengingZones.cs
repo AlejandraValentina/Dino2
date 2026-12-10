@@ -195,10 +195,16 @@ public static class ScavengingZones
     private static ScavengingZoneState Clone(ScavengingZoneState x) => new((double[])x.SpeciesKg.Clone(), x.InternalEnergyJ, x.FreshTracerKg);
     private static void Validate(ScavengingZoneState x)
     {
-        if (x.SpeciesKg is null || x.SpeciesKg.Length != SpeciesThermodynamics.ExtendedCount ||
-            !double.IsFinite(x.InternalEnergyJ + x.FreshTracerKg) ||
-            x.FreshTracerKg < 0 || x.FreshTracerKg > x.MassKg + 1e-12 ||
-            x.SpeciesKg.Any(m => !double.IsFinite(m) || m < 0))
-            throw new ArgumentException("Inventario multizona inválido.");
+        if (x.SpeciesKg is null || x.SpeciesKg.Length != SpeciesThermodynamics.ExtendedCount)
+            throw new ArgumentException("Inventario multizona: vector de especies ausente o con longitud incorrecta.");
+        if (!double.IsFinite(x.InternalEnergyJ))
+            throw new ArgumentException($"Inventario multizona: energía interna no finita ({x.InternalEnergyJ:G17} J).");
+        if (!double.IsFinite(x.FreshTracerKg))
+            throw new ArgumentException($"Inventario multizona: trazador no finito ({x.FreshTracerKg:G17} kg).");
+        for (int i = 0; i < x.SpeciesKg.Length; i++)
+            if (!double.IsFinite(x.SpeciesKg[i]) || x.SpeciesKg[i] < 0)
+                throw new ArgumentException($"Inventario multizona: especie {SpeciesThermodynamics.Name(i)} negativa o no finita ({x.SpeciesKg[i]:G17} kg).");
+        if (x.FreshTracerKg < 0 || x.FreshTracerKg > x.MassKg + 1e-12)
+            throw new ArgumentException($"Inventario multizona: trazador {x.FreshTracerKg:G17} kg fuera de [0, masa {x.MassKg:G17} kg].");
     }
 }

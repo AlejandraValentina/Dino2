@@ -219,6 +219,29 @@ public sealed partial class TwoStrokeSimulator
             : SpeciesThermodynamics.Temperature(masses, y[Uc]);
     }
 
+    private static double TransferPacketTemperature(ReadOnlySpan<double> speciesFlow, double totalEnthalpyW)
+    {
+        double massFlow = SpeciesThermodynamics.TotalMass(speciesFlow);
+        if (!(massFlow > 0) || !double.IsFinite(massFlow + totalEnthalpyW))
+            throw new ModelDomainException("Paquete de transfer sin masa positiva o con entalpía no finita.");
+        double lo = 200, hi = 6000;
+        for (int iteration = 0; iteration < 64; iteration++)
+        {
+            double mid = (lo + hi) * .5, enthalpy = 0;
+            for (int i = 0; i < speciesFlow.Length; i++)
+                enthalpy += speciesFlow[i] * SpeciesThermodynamics.H(i, mid);
+            if (enthalpy < totalEnthalpyW) lo = mid; else hi = mid;
+        }
+        return (lo + hi) * .5;
+    }
+
+    private static double SumFractions(ReadOnlySpan<double> fractions)
+    {
+        double sum = 0;
+        for (int i = 0; i < fractions.Length; i++) sum += fractions[i];
+        return sum;
+    }
+
     private double Evaluate(double angle, ReadOnlySpan<double> y, Span<double> rate, out TwoStrokeSample sample)
         => Evaluate(angle, y, rate, out sample, null, null, default, default);
 
@@ -272,6 +295,8 @@ public sealed partial class TwoStrokeSimulator
         var k = gas.EncodeFace(caseDonor, fractions, pk, tk, 0, fk);
         Span<double> cylinderFractions = stackalloc double[N];
         for (int i = 0; i < N; i++) cylinderFractions[i] = zoned ? outFractions[i] : masses[i] / mc;
+        if (zoned && Math.Abs(SumFractions(cylinderFractions) - 1) > 1e-9)
+            throw new ModelDomainException($"El donante zonal de transfer no está normalizado: suma={SumFractions(cylinderFractions):G17}, masa_bulk={zones.Bulk.MassKg:G17} kg.");
         var transferCylinder = gas.EncodeFace(transferDonor, cylinderFractions, pc, tc, 0, zoned ? extracted : fc);
         Span<double> reedFlux = stackalloc double[Width], exhaustFlux = stackalloc double[Width];
         Span<double> outerIntake = stackalloc double[Width], outerExhaust = stackalloc double[Width];
@@ -293,6 +318,9 @@ public sealed partial class TwoStrokeSimulator
         double exhaustOpeningArea = mappedExhaust ? c.Exhaust.GeometricArea(travel) : c.Exhaust.Area(travel);
         Span<double> transferCaseSource = stackalloc double[Width], transferCylinderSource = stackalloc double[Width];
         Span<double> deliveredFreshSpecies = stackalloc double[N];
+        Span<double> blairDisplacementPacket = stackalloc double[Width];
+        Span<double> blairBypassSpecies = stackalloc double[N];
+        Span<double> blairBypassFreshSpecies = stackalloc double[N];
         Span<double> incomingCylinderSource = stackalloc double[zoned ? Width : 0];
         double transferWallHeat = 0, transferSupportReaction = 0;
         double dtT = double.PositiveInfinity;
@@ -323,6 +351,12 @@ public sealed partial class TwoStrokeSimulator
                 : SpeciesThermodynamics.Enthalpy(masses, tc));
             transferCaseSource.Clear();
             transferCylinderSource.Clear();
+            if (transfer > 0)
+            {
+                for (int i = 0; i < N; i++) transferCylinderSource[i] = transfer * fractions[i];
+                transferCylinderSource[gas.Energy] = transferH;
+                transferCylinderSource[gas.Tag] = transferTag;
+            }
         }
         else
         {
@@ -335,28 +369,76 @@ public sealed partial class TwoStrokeSimulator
             transferH = transferCylinderSource[gas.Energy];
         }
         double progressRate = 0, displacementFraction = 0, requestedBypass = 0;
-        if (blair && transfer > 0)
+        double displacementIn = 0, signedTransferOut = 0, blairBypassEnthalpy = 0, blairBypassFresh = 0;
+        if (blair)
         {
-            progressRate = transfer * rk * tk / (pc * c.Geometry.DisplacementM3);
             double sr = y[BlairProgressIndex];
             if (customBlairProfile is { } custom)
             {
-                var (displacement, bypass) = custom.Route(sr);
+                var (displacement, _) = custom.Route(sr);
                 displacementFraction = displacement;
-                requestedBypass = bypass * transfer;
             }
             else
             {
                 var mechanism = Blair1990Scavenging.PlanIncrement(blairParameters!.Value, sr, 1);
                 displacementFraction = mechanism.DisplacementFraction;
-                requestedBypass = mechanism.ShortCircuitFraction * transfer;
+            }
+            double shortCircuitFraction;
+            if (customBlairProfile is { } customAgain) shortCircuitFraction = customAgain.Route(sr).Bypass;
+            else shortCircuitFraction = Blair1990Scavenging.PlanIncrement(blairParameters!.Value, sr, 1).ShortCircuitFraction;
+            if (transferDucts is null)
+            {
+                if (transfer > 0)
+                {
+                    progressRate = transfer * rk * tk / (pc * c.Geometry.DisplacementM3);
+                    requestedBypass = shortCircuitFraction * transfer;
+                    displacementIn = displacementFraction * (transfer - requestedBypass);
+                    double share = transfer > 0 ? displacementIn / transfer : 0;
+                    for (int i = 0; i < Width; i++) blairDisplacementPacket[i] = transferCylinderSource[i] * share;
+                    for (int i = 0; i < N; i++)
+                    {
+                        double marker = transferTag / transfer;
+                        blairBypassSpecies[i] = transferCylinderSource[i] * shortCircuitFraction;
+                        blairBypassFreshSpecies[i] = blairBypassSpecies[i] * marker;
+                    }
+                    blairBypassFresh = transferTag * shortCircuitFraction;
+                    blairBypassEnthalpy = transferH * shortCircuitFraction;
+                }
+            }
+            else
+            {
+                foreach (var packet in transferDucts.LastCylinderFacePackets.OrderBy(packet => packet.Id, StringComparer.Ordinal))
+                {
+                    double packetMass = packet.MassFlowKgPerS;
+                    if (packetMass < 0) { signedTransferOut += packetMass; continue; }
+                    if (!(packetMass > 0)) continue;
+                    var flux = packet.Flux.Span;
+                    double temperature = packet.ThroatTemperatureK is > 0 and var throat
+                        ? throat : TransferPacketTemperature(flux[..N], packet.TotalEnthalpyW);
+                    double gasConstant = SpeciesThermodynamics.GasConstant(flux[..N]);
+                    progressRate += packetMass * gasConstant * temperature / (pc * c.Geometry.DisplacementM3);
+                    double bypass = shortCircuitFraction * packetMass;
+                    double routeShare = displacementFraction * (1 - shortCircuitFraction);
+                    requestedBypass += bypass;
+                    displacementIn += routeShare * packetMass;
+                    blairBypassFresh += packet.FreshTracerKgPerS * shortCircuitFraction;
+                    blairBypassEnthalpy += packet.TotalEnthalpyW * shortCircuitFraction;
+                    for (int i = 0; i < N; i++)
+                    {
+                        blairDisplacementPacket[i] += flux[i] * routeShare;
+                        blairBypassSpecies[i] += flux[i] * shortCircuitFraction;
+                        blairBypassFreshSpecies[i] += flux[i] * (packet.FreshTracerKgPerS / packetMass) * shortCircuitFraction;
+                    }
+                    blairDisplacementPacket[gas.Energy] += packet.TotalEnthalpyW * routeShare;
+                    blairDisplacementPacket[gas.Tag] += packet.FreshTracerKgPerS * routeShare;
+                }
             }
         }
 
         if (blair && zones.Closure.JetVolumeM3 > 0 && c.BlairExtraction is { } extraction)
         {
             double access = extraction.ByVolume ? 1 : 0;
-            if (extraction.JetReach is { } reach && transfer > 0 && aggregateTransferArea > 0)
+            if (extraction.JetReach is { } reach && progressRate > 0 && aggregateTransferArea > 0)
             {
                 double jetSpeed = transfer / (k.Density * aggregateTransferArea);
                 double elapsed = Math.Max(0, angle - c.Transfer.Opening(c.Geometry)) / dps;
@@ -373,6 +455,16 @@ public sealed partial class TwoStrokeSimulator
         }
         Span<double> exhaustZoneFractions = stackalloc double[N];
         outFractions.CopyTo(exhaustZoneFractions);
+        if (Math.Abs(SumFractions(outFractions) - 1) > 1e-9)
+            throw new ModelDomainException($"El donante de escape Blair no está normalizado antes del cierre: suma={SumFractions(outFractions):G17}.");
+        Span<double> bypassFractions = stackalloc double[N];
+        double bypassTemperature = tk, bypassFreshFraction = 0;
+        if (requestedBypass > 0)
+        {
+            for (int i = 0; i < N; i++) bypassFractions[i] = blairBypassSpecies[i] / requestedBypass;
+            bypassTemperature = TransferPacketTemperature(blairBypassSpecies, blairBypassEnthalpy);
+            bypassFreshFraction = Math.Clamp(blairBypassFresh / requestedBypass, 0, 1);
+        }
         var e = gas.EncodeFace(cylinderDonor, outFractions, pc, exhaustTemperature, 0, extracted);
 
         // Find the bypass share against the outflow of the same thermodynamic
@@ -390,25 +482,75 @@ public sealed partial class TwoStrokeSimulator
                 out exhaustMapTrace, out exhaustArea, exhaustBoundary,
                 mappedPort: mappedExhaust ? c.Exhaust : null, pistonTravelM: travel);
             exhaustMass = SpeciesThermodynamics.TotalMass(exhaustFlux[..N]);
-            if (requestedBypass == 0 || (iteration == 0 && exhaustMass >= 0)) break;
-            double target = exhaustMass < 0 ? Math.Min(1, requestedBypass / -exhaustMass) : 1;
-            if (Math.Abs(bypassShare - target) <= 1e-8 && exhaustMass < 0) break;
+            if (requestedBypass <= 0 || (iteration == 0 && exhaustMass >= 0)) break;
+            if (transferDucts is null)
+            {
+                double target = exhaustMass < 0 ? Math.Min(1, requestedBypass / -exhaustMass) : 1;
+                if (Math.Abs(bypassShare - target) <= 1e-8 && exhaustMass < 0) break;
+                if (iteration == 32) throw new ModelDomainException("La cara de escape Blair 1990 no cerró el reparto de cortocircuito.");
+                if (bypassShare < target) lo = bypassShare; else hi = bypassShare;
+                bypassShare = iteration < 6 && target > lo && target <= hi ? target : (lo + hi) * .5;
+                for (int i = 0; i < N; i++) outFractions[i] = (1 - bypassShare) * exhaustZoneFractions[i] + bypassShare * fractions[i];
+                double aggregateTemperature = MixedDonorTemperature(outFractions, exhaustTemperature, tk,
+                    SpeciesThermodynamics.Enthalpy(exhaustZoneFractions, exhaustTemperature),
+                    SpeciesThermodynamics.Enthalpy(crankcase, tk), bypassShare);
+                e = gas.EncodeFace(cylinderDonor, outFractions, pc, aggregateTemperature, 0,
+                    (1 - bypassShare) * extracted + bypassShare * fk);
+                continue;
+            }
+            if (iteration == 0)
+            {
+                bypassShare = 1;
+                continue;
+            }
+            if (exhaustMass >= 0)
+            {
+                hi = bypassShare;
+                bypassShare = .5 * (lo + hi);
+                continue;
+            }
+            double achievedBypass = bypassShare * -exhaustMass;
+            double residualBypass = achievedBypass - requestedBypass;
+            if (Math.Abs(residualBypass) <= Math.Max(1e-10, requestedBypass * 1e-8)) break;
+            if (bypassShare == 1 && residualBypass < 0) break; // Exhaust capacity limits the requested short circuit.
             if (iteration == 32)
-                throw new ModelDomainException("La cara de escape Blair 1990 no cerró el reparto de cortocircuito.");
-            if (bypassShare < target) lo = bypassShare;
+                throw new ModelDomainException($"La cara de escape Blair no cerró el reparto: solicitado={requestedBypass:G6} kg/s, alcanzado={achievedBypass:G6} kg/s, share={bypassShare:G6}.");
+            if (residualBypass < 0) lo = bypassShare;
             else hi = bypassShare;
-            bypassShare = iteration < 6 && target > lo && target <= hi ? target : (lo + hi) * .5;
+            bypassShare = .5 * (lo + hi);
             for (int i = 0; i < N; i++)
-                outFractions[i] = (1 - bypassShare) * exhaustZoneFractions[i] + bypassShare * fractions[i];
-            double temperature = MixedDonorTemperature(outFractions, exhaustTemperature, tk,
+                outFractions[i] = (1 - bypassShare) * exhaustZoneFractions[i] + bypassShare * bypassFractions[i];
+            if (Math.Abs(SumFractions(outFractions) - 1) > 1e-9)
+                throw new ModelDomainException($"La mezcla del donante de bypass no conserva la fracción total: suma={SumFractions(outFractions):G17}, base={SumFractions(exhaustZoneFractions):G17}, bypass={SumFractions(bypassFractions):G17}, solicitado={requestedBypass:G17}, especie_bypass={SpeciesThermodynamics.TotalMass(blairBypassSpecies):G17}, share={bypassShare:G17}.");
+            double temperature = MixedDonorTemperature(outFractions, exhaustTemperature, bypassTemperature,
                 SpeciesThermodynamics.Enthalpy(exhaustZoneFractions, exhaustTemperature),
-                SpeciesThermodynamics.Enthalpy(crankcase, tk), bypassShare);
+                SpeciesThermodynamics.Enthalpy(bypassFractions, bypassTemperature), bypassShare);
             e = gas.EncodeFace(cylinderDonor, outFractions, pc, temperature, 0,
-                (1 - bypassShare) * extracted + bypassShare * fk);
+                (1 - bypassShare) * extracted + bypassShare * bypassFreshFraction);
         }
         for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
         for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
         double bypassMass = bypassShare * Math.Max(0, -exhaustMass);
+        if (blair && requestedBypass > 0)
+        {
+            double bypassCoverage = Math.Clamp(bypassMass / requestedBypass, 0, 1);
+            double reroutedDisplacement = displacementFraction * requestedBypass * (1 - bypassCoverage);
+            if (reroutedDisplacement > 0)
+            {
+                double scale = reroutedDisplacement / requestedBypass;
+                for (int i = 0; i < N; i++) blairDisplacementPacket[i] += blairBypassSpecies[i] * scale;
+                blairDisplacementPacket[gas.Energy] += blairBypassEnthalpy * scale;
+                blairDisplacementPacket[gas.Tag] += blairBypassFresh * scale;
+                displacementIn += reroutedDisplacement;
+            }
+            for (int i = 0; i < N; i++)
+            {
+                blairBypassSpecies[i] *= bypassCoverage;
+                blairBypassFreshSpecies[i] *= bypassCoverage;
+            }
+            blairBypassEnthalpy *= bypassCoverage;
+            blairBypassFresh *= bypassCoverage;
+        }
         double exhaustTag = exhaustFlux[gas.Tag];
         double inletMass = SpeciesThermodynamics.TotalMass(reedFlux[..N]);
         if (c.Reed.DynamicLeaf is { } leaf)
@@ -428,7 +570,8 @@ public sealed partial class TwoStrokeSimulator
         }
         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
         double signedBulkOut = blair
-            ? (Math.Min(0, transfer) + (1 - bypassShare) * (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) / zones.Bulk.MassKg
+            ? ((transferDucts is null ? Math.Min(0, transfer) : signedTransferOut) +
+                (1 - bypassShare) * (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) / zones.Bulk.MassKg
             : zoned
             ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) +
                 (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) /
@@ -446,7 +589,10 @@ public sealed partial class TwoStrokeSimulator
                 : deliveredFreshSpecies[i] - (fresh > 0 ? returnedFresh * y[i] / fresh : 0);
             double taggedExhaust = exhaustMass >= 0 ? exhaustFlux[i] * enteringTag
                 : fresh > 0 ? exhaustTag * y[i] / fresh : 0;
-            double tagged = blair ? (Math.Max(0, transfer) - bypassMass) * fk * fractions[i] +
+            double taggedTransferIn = transferDucts is null ? Math.Max(0, transfer) * fk * fractions[i] : deliveredFreshSpecies[i];
+            double tagged = blair ? (transferDucts is null
+                ? (Math.Max(0, transfer) - bypassMass) * fk * fractions[i]
+                : taggedTransferIn - blairBypassFreshSpecies[i]) +
                 exhaustFlux[i] * enteringTag + signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i]
                 : zoned ? deliveredFreshSpecies[i] + exhaustFlux[i] * enteringTag +
                 signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i] : taggedTransfer + taggedExhaust;
@@ -473,9 +619,12 @@ public sealed partial class TwoStrokeSimulator
         double dtZone = double.PositiveInfinity;
         if (blair)
         {
-            double displacementIn = displacementFraction * (Math.Max(0, transfer) - bypassMass);
-            dtZone = ApplyBlairScavengingRates(y, rate, zones, fractions, fk, tk, displacementIn,
-                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut, displacementHeat * dps);
+            dtZone = transferDucts is null
+                ? ApplyBlairScavengingRates(y, rate, zones, fractions, fk, tk,
+                    displacementFraction * (Math.Max(0, transfer) - bypassMass), vc,
+                    piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut, displacementHeat * dps)
+                : ApplyBlairScavengingRates(y, rate, zones, blairDisplacementPacket, displacementIn,
+                    vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut, displacementHeat * dps);
             rate[BlairProgressIndex] = progressRate;
         }
         else if (zoned)
