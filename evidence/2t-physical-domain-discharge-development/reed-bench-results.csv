@@ -1,0 +1,22 @@
+quantity,value,note
+int_phi_tip_normalized,0.3914958780198147,exact first mode (expect ~0.3915)
+int_phi2_tip_normalized,0.25000000000000006,exact first mode (expect 0.25)
+f_exact_beam_Hz,160.17536558229577,Blair Prog.6.4 reports 160 Hz
+f_reduced_model_Hz,162.4237740322345,Dino pairing k_tip + 0.236*M
+k_tip_N_per_m,164.7408897069544,
+aeff_port_m2,0.00025331545331275853,modal integral over port strip
+aeff_full_petal_m2,0.0003377043443798922,modal integral over whole petal
+aeff_historical_plan_m2,0.0006272,plan port area used in old dynreed case
+strip_tip_deflection_modal_dp6385_m,0.009817958202599687,
+strip_tip_deflection_beam_dp6385_m,0.009349309404836272,unit-load integral
+strip_modal_vs_beam_ratio_dp6385,1.0501265684416208,
+strip_tip_deflection_modal_dp10000_m,0.015376598594517912,
+strip_tip_deflection_beam_dp10000_m,0.014642614572962039,unit-load integral
+strip_modal_vs_beam_ratio_dp10000,1.050126568441622,
+free_decay_max_energy_increase_J,0.0,must be <= ~0
+free_decay_final_lift_m,0.0,
+free_decay_seat_steps,48410,
+forced_fine_period1_deviation_m,6.347500266037443e-06,isolated petal under periodic forcing
+forced_fine_max_lift_m,0.009162363136806921,
+forced_heun_coarse_period1_deviation_m,6.150770937424568e-05,isolated petal under periodic forcing
+forced_heun_coarse_max_lift_m,0.009162406665330783,

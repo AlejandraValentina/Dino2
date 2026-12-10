@@ -221,7 +221,7 @@ public sealed partial class TwoStrokeSimulator
         configuration.Validate();
         configuration.ValidateOperatingPoint(rpm);
         var simulator = new TwoStrokeSimulator(configuration, rpm);
-        double[]? initial = simulator.EstablishOxidationStart(cancellation);
+        double[]? initial = simulator.EstablishOxidationStart(cancellation, out _);
         return simulator.Run(trace, cancellation, initial, out _, out _);
     }
 
@@ -253,7 +253,7 @@ public sealed partial class TwoStrokeSimulator
         {
             configuration.ValidateOperatingPoint(rpm);
             var simulator = new TwoStrokeSimulator(configuration, rpm, observeVisuals: observeDuctPressure);
-            seed ??= simulator.EstablishOxidationStart(cancellation);
+            seed ??= simulator.EstablishOxidationStart(cancellation, out diagnostic);
             var point = simulator.Run(trace, cancellation, seed,
                 out periodicState, out diagnostic, initialStepAttempts: priorAttempts,
                 completedCycleOffset: completedCycleOffset, initialAcceptedSteps: priorAccepted,
@@ -274,8 +274,9 @@ public sealed partial class TwoStrokeSimulator
         }
     }
 
-    private double[]? EstablishOxidationStart(CancellationToken cancellation)
+    private double[]? EstablishOxidationStart(CancellationToken cancellation, out TwoStrokeConvergence? pilotDiagnostic)
     {
+        pilotDiagnostic = null;
         if (c.Combustion.PartialOxidation is null || c.Combustion.BurnFraction == 0) return null;
         // The research closure is for an already fired engine. Initialize it
         // with the conservative state from a periodic stoichiometric pilot,
@@ -284,7 +285,19 @@ public sealed partial class TwoStrokeSimulator
         {
             PartialOxidation = null, AirFuelRatio = SpeciesThermodynamics.StoichiometricAfr
         } };
-        new TwoStrokeSimulator(pilot, rpm).Run(false, cancellation, null, out var state, out _);
-        return state;
+        TwoStrokeConvergence? diagnostic = null;
+        try
+        {
+            new TwoStrokeSimulator(pilot, rpm).Run(false, cancellation, null, out var state, out diagnostic);
+            pilotDiagnostic = diagnostic;
+            return state;
+        }
+        catch (CycleConvergenceException)
+        {
+            // The pilot Run assigns its diagnostic each cycle before throwing; preserve that
+            // history instead of reporting the rich run as failed without a cause.
+            pilotDiagnostic = diagnostic;
+            throw;
+        }
     }
 }

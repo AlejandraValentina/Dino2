@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Dino2.TwoStroke.Tests</AssemblyName>
+    <RootNamespace>ReedBench</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Dino2.Core\Dino2.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Dino2.Storage\Dino2.Storage.csproj" />
+  </ItemGroup>
+</Project>
