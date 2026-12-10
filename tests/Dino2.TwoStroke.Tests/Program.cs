@@ -39,17 +39,27 @@ if (args is ["--2t-predictive-contracts"])
         .2, 1.8, 1.8, .02);
     Check(fit.Incremental is { ScavengeRatioAtZeroDisplacement: > .85 and < 1.05 }, "admissible B96 reconstruction");
     var cfdProfilePath = Path.GetFullPath("evidence/2t-cfd-scavenging-development/configuraciones/perfil_cilindro_slice.json");
-    var importedCfd = CfdScavengingProfileImporter.Load(cfdProfilePath);
-    var sourceCfdRows = File.ReadAllLines(Path.GetFullPath("evidence/2t-cfd-scavenging-development/resultados/cilindro_alpha0.csv"));
-    Check(importedCfd.Curve is { Count: > 10 } && importedCfd.Curve.Count == sourceCfdRows.Length - 1,
-        "CFD importer preserves every tabulated SEv(SR) sample");
-    Check(importedCfd.Curve!.SequenceEqual(sourceCfdRows.Skip(1).Select(row =>
-        { var fields = row.Split(','); return new ScavengingCurvePoint(double.Parse(fields[0], CultureInfo.InvariantCulture), double.Parse(fields[1], CultureInfo.InvariantCulture)); })),
-        "CFD importer does not smooth or refit source curve");
-    Check(importedCfd.Source.Evidence == ScavengingEvidence.Cfd && importedCfd.Source.StandardUncertaintySe == .06 &&
-        importedCfd.Cfd?.ExhaustPurity?.Count == importedCfd.Curve.Count && importedCfd.Cfd.Geometry is not null &&
-        importedCfd.Source.Sha256?.Length == 64,
-        "CFD importer retains purity, geometry, declared uncertainty, evidence and source hash");
+    bool sourceDomainMismatch = false;
+    try { _ = CfdScavengingProfileImporter.Load(cfdProfilePath); }
+    catch (ArgumentException ex) { sourceDomainMismatch = ex.Message.Contains("termina en SR=1.9694", StringComparison.Ordinal); }
+    Check(sourceDomainMismatch, "CFD importer identifies the source CSV ending at SR=1.9694 instead of the declared 2.0, without extrapolation");
+    string cfdFixture = Path.Combine(Path.GetTempPath(), "dino2-cfd-profile-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(cfdFixture);
+    try
+    {
+        File.WriteAllText(Path.Combine(cfdFixture, "curve.csv"), "SR,SEv,pureza_salida\n0,0,0\n0.5,0.4,0.2\n1,0.75,0.35\n");
+        File.WriteAllText(Path.Combine(cfdFixture, "profile.json"), "{\"id\":\"synthetic-import-check\",\"source\":\"interoperability fixture\",\"maximumSr\":1,\"curveFile\":\"curve.csv\",\"uncertainty\":0.04,\"geometry\":\"test geometry\",\"conditions\":\"test conditions\"}");
+        var importedCfd = CfdScavengingProfileImporter.Load(Path.Combine(cfdFixture, "profile.json"));
+        var importedCurve = importedCfd.Curve ?? throw new Exception("Imported CFD profile lost its tabulated curve.");
+        Check(importedCurve.SequenceEqual(new[] { new ScavengingCurvePoint(0, 0), new(.5, .4), new(1, .75) }),
+            "CFD importer preserves every tabulated SEv(SR) sample without smoothing or refitting");
+        Check(importedCfd.Source.Evidence == ScavengingEvidence.Cfd && importedCfd.Source.StandardUncertaintySe == .04,
+            "CFD importer retains evidence class and uncertainty");
+        Check(importedCfd.Cfd?.ExhaustPurity?.Count == importedCurve.Count, "CFD importer retains exhaust purity samples");
+        Check(importedCfd.Cfd?.Geometry == "test geometry", "CFD importer retains associated geometry");
+        Check(importedCfd.Source.Sha256?.Length == 64, "CFD importer records source CSV hash");
+    }
+    finally { Directory.Delete(cfdFixture, recursive: true); }
     var curve = new TwoStrokeBlairProfile("synthetic", new("bank", ScavengingEvidence.Estimated, .05), 2,
         Curve: [new(0, 0), new(.5, .4), new(2, .85)]);
     curve.Validate();

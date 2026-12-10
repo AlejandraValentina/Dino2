@@ -49,14 +49,15 @@ public static class CfdScavengingProfileImporter
             JsonElement purityTable = Property(root, "pureza_salida_SR", "exhaustPurity");
             if (purityTable.ValueKind == JsonValueKind.Array) purity = ReadJsonCurve(purityTable, "pureza");
         }
-        if (se.Count < 2 || se[0] != new ScavengingCurvePoint(0, 0) || se[^1].Sr != maxSr)
+        if (se.Count < 2 || se[0] != new ScavengingCurvePoint(0, 0))
         {
             double firstSr = se.Count == 0 ? double.NaN : se[0].Sr;
-            double lastSr = se.Count == 0 ? double.NaN : se[^1].Sr;
-            throw Invalid($"SEv(SR) debe empezar en (0,0) y cubrir exactamente SR={maxSr:G6}; recibido [{firstSr:G6}, {lastSr:G6}].");
+            throw Invalid($"SEv(SR) debe contener al menos dos puntos y empezar en (0,0); primer SR recibido={firstSr:G6}.");
         }
+        if (se[^1].Sr != maxSr)
+            throw Invalid($"el CSV SEv termina en SR={se[^1].Sr:G6}, pero el JSON declara SR máximo={maxSr:G6}; no se extrapola ni completa automáticamente.");
 
-        double uncertainty = ParseUncertainty(String(root, "incertidumbre_declarada", "uncertainty"));
+        double uncertainty = ParseUncertainty(Property(root, "incertidumbre_declarada", "uncertainty"));
         string? legacyNote = String(root, "nota", "note");
         var characterization = new CfdScavengingCharacterization(
             ExhaustPurity: purity,
@@ -133,11 +134,19 @@ public static class CfdScavengingProfileImporter
         return found ?? throw Invalid($"no se encuentra el archivo CFD referenciado '{reference}' (buscado junto al perfil y hasta dos niveles superiores).");
     }
 
-    private static double ParseUncertainty(string? text)
+    private static double ParseUncertainty(JsonElement value)
     {
-        if (text is null) return 0;
+        if (value.ValueKind == JsonValueKind.Undefined || value.ValueKind == JsonValueKind.Null) return 0;
+        if (value.ValueKind == JsonValueKind.Number)
+        {
+            double numeric = value.GetDouble();
+            if (numeric is >= 0 and <= 1 && double.IsFinite(numeric)) return numeric;
+            throw Invalid("la incertidumbre estándar numérica debe estar entre cero y uno.");
+        }
+        string? text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (text is null) throw Invalid("la incertidumbre debe ser un valor estándar de SEv o una expresión ±valor.");
         var match = System.Text.RegularExpressions.Regex.Match(text, @"(?:±\s*|\+/-\s*)([0-9]+(?:\.[0-9]+)?)");
-        if (match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)) return value;
+        if (match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)) return parsed;
         if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double direct)) return direct;
         throw Invalid($"incertidumbre no reconocida: '{text}'. Use un valor estándar de SEv o una expresión ±valor.");
     }
