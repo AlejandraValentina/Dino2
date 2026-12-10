@@ -84,33 +84,38 @@ public sealed partial class TwoStrokeSimulator
     internal static double ExhaustJetShare(double access, double jetMass, double bulkMass) =>
         access == 0 || jetMass == 0 ? 0 : 1 / (1 + bulkMass / jetMass / access);
 
-    private double ApplyBlairScavengingRates(Span<double> rate, EngineScavengingState zones,
+    private double ApplyBlairScavengingRates(ReadOnlySpan<double> state, Span<double> rate, EngineScavengingState zones,
         ReadOnlySpan<double> donor, double freshFraction, double donorTemperature, double displacementIn,
-        double volume, double volumeRate, double signedMixingOut, double zoneHeatW)
+        double volume, double volumeRate, double signedMixingOut, double signedDisplacementOut, double zoneHeatW)
     {
         // The displacement inventory is a subset of the cylinder. The mixing
         // inventory receives the complementary species, enthalpy and wall heat.
         var displacementSpecies = new double[N];
         var mixingSpecies = new double[N];
-        double mixingMarker = 0;
+        double mixingMarker = 0, displacementMarker = 0;
         for (int i = 0; i < N; i++)
         {
             double supplied = displacementIn * donor[i];
             double marked = supplied * freshFraction;
-            rate[JetOffset + i] = marked;
-            rate[JetOffset + N + i] = supplied - marked;
-            displacementSpecies[i] = supplied;
-            mixingSpecies[i] = (rate[i] + rate[Old + i]) * dps - supplied;
-            mixingMarker += rate[i] * dps - marked;
+            rate[JetOffset + i] = marked + signedDisplacementOut * state[JetOffset + i];
+            rate[JetOffset + N + i] = supplied - marked + signedDisplacementOut * state[JetOffset + N + i];
+            displacementSpecies[i] = rate[JetOffset + i] + rate[JetOffset + N + i];
+            mixingSpecies[i] = (rate[i] + rate[Old + i]) * dps - displacementSpecies[i];
+            displacementMarker += rate[JetOffset + i];
+            mixingMarker += rate[i] * dps - rate[JetOffset + i];
         }
         double displacementPower = displacementIn * SpeciesThermodynamics.Enthalpy(donor, donorTemperature) - zoneHeatW;
+        if (signedDisplacementOut != 0)
+            displacementPower += signedDisplacementOut * zones.Jet.MassKg *
+                SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg, zones.Closure.JetTemperatureK);
         double mixingPower = rate[Uc] * dps + zones.Closure.PressurePa * volumeRate - displacementPower;
         double birth = displacementIn * SpeciesThermodynamics.GasConstant(donor) * donorTemperature;
         var closure = ScavengingZones.CloseRates(zones.Jet, zones.Bulk,
-            new(displacementSpecies, displacementPower, displacementIn * freshFraction),
+            new(displacementSpecies, displacementPower, displacementMarker),
             new(mixingSpecies, mixingPower, mixingMarker), volume, volumeRate, birth);
         rate[JetEnergyIndex] = closure.JetInternalEnergyJPerS;
-        return signedMixingOut < 0 ? -1 / signedMixingOut : double.PositiveInfinity;
+        double depletionRate = Math.Max(-signedMixingOut, -signedDisplacementOut);
+        return depletionRate > 0 ? 1 / depletionRate : double.PositiveInfinity;
     }
 
     private static double MixExhaustDonors(EngineScavengingState zones, double jetShare, Span<double> mixture)

@@ -359,6 +359,20 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
 }
 
 /// <summary>Gas-wetted areas and uniform wall temperatures by surface. Head area includes its squish band.</summary>
+/// <summary>Experimental access to the displaced charge during forward transfer.</summary>
+public sealed record BlairJetReach(double PathLengthM, double AngleToExhaustDeg, double PenetrationCoefficient = 3)
+{
+    internal double Access(double elapsedSeconds, double speed, double momentum, double ambientDensity)
+    {
+        double near = .5 * speed * elapsedSeconds;
+        double far = PenetrationCoefficient * Math.Sqrt(elapsedSeconds) * Math.Pow(momentum / ambientDensity, .25);
+        double axial = Math.Max(0, Math.Cos(AngleToExhaustDeg * Math.PI / 180));
+        return axial * Math.Min(1, Math.Min(near, far) / PathLengthM);
+    }
+}
+
+public sealed record BlairZoneExtraction(bool ByVolume = false, BlairJetReach? JetReach = null);
+
 public sealed record TwoStrokeHeatTransfer(bool SplitByZoneVolume = false, double? AnnandCoefficient = null);
 
 public sealed record TwoStrokeChamberWalls(double HeadAreaM2, double PistonAreaM2, double LinerAtTdcM2,
@@ -396,6 +410,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(JsonStringEnumConverter<Blair1990ScavengingProfile>))]
     public Blair1990ScavengingProfile? Blair1990Scavenging { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BlairZoneExtraction? BlairExtraction { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedWorkLengthM { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -439,6 +455,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
         (Blair1990Scavenging is null ? "" : "-scavenging-blair-1990-thermodynamic-v1") +
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
+        (BlairExtraction is null ? "" : "-blair-extraction-v1") +
         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
         (DryMotoring ? "-dry-motoring-v1" : "") +
         (ChamberWalls is null ? "" : "-measured-chamber-walls-v1") +
@@ -546,6 +563,17 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             IndependentTransfers is not null || Numerics.Exterior != ExteriorBoundary.PressureReservoir ||
             FreshExtractionRatio != 1))
             throw new ArgumentException("El barrido Blair 1990 requiere un perfil publicado, transfer agregado, ports-v4 y extracción homogénea por zona.");
+        if (BlairExtraction is { } extraction)
+        {
+            if (Blair1990Scavenging is null || (extraction.ByVolume && extraction.JetReach is not null))
+                throw new ArgumentException("La extracción zonal Blair requiere barrido Blair y una sola regla.");
+            if (extraction.JetReach is { } reach)
+            {
+                Check(reach.PathLengthM, .001, 1, "Trayectoria de chorro al escape");
+                Check(reach.AngleToExhaustDeg, 0, 180, "Ángulo de chorro al escape");
+                Check(reach.PenetrationCoefficient, .1, 10, "Coeficiente de penetración");
+            }
+        }
         if (Numerics.TraceSampleStepDeg is { } traceStep &&
             (!double.IsFinite(traceStep) || traceStep is < .05 or > 1))
             throw new ArgumentOutOfRangeException(nameof(Numerics.TraceSampleStepDeg), "El paso de muestreo de traza debe estar entre 0,05° y 1°.");

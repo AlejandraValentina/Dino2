@@ -270,13 +270,6 @@ public sealed partial class TwoStrokeSimulator
         Span<double> cylinderFractions = stackalloc double[N];
         for (int i = 0; i < N; i++) cylinderFractions[i] = zoned ? outFractions[i] : masses[i] / mc;
         var transferCylinder = gas.EncodeFace(transferDonor, cylinderFractions, pc, tc, 0, zoned ? extracted : fc);
-        double exhaustTemperature = tc;
-        if (jetExhaustShare > 0)
-        {
-            exhaustTemperature = MixExhaustDonors(zones, jetExhaustShare, outFractions);
-            extracted += jetExhaustShare * (zones.Closure.JetFreshFraction - extracted);
-        }
-        var e = gas.EncodeFace(cylinderDonor, outFractions, pc, exhaustTemperature, 0, extracted);
         Span<double> reedFlux = stackalloc double[Width], exhaustFlux = stackalloc double[Width];
         Span<double> outerIntake = stackalloc double[Width], outerExhaust = stackalloc double[Width];
         bool mappedReed = c.Reed.DischargeMap is not null || c.Reed.ReverseDischargeMap is not null;
@@ -347,6 +340,28 @@ public sealed partial class TwoStrokeSimulator
             requestedBypass = mechanism.ShortCircuitFraction * transfer;
         }
 
+        if (blair && zones.Closure.JetVolumeM3 > 0 && c.BlairExtraction is { } extraction)
+        {
+            double access = extraction.ByVolume ? 1 : 0;
+            if (extraction.JetReach is { } reach && transfer > 0 && aggregateTransferArea > 0)
+            {
+                double jetSpeed = transfer / (k.Density * aggregateTransferArea);
+                double elapsed = Math.Max(0, angle - c.Transfer.Opening(c.Geometry)) / dps;
+                access = reach.Access(elapsed, jetSpeed, transfer * jetSpeed,
+                    zones.Bulk.MassKg / zones.Closure.BulkVolumeM3);
+            }
+            jetExhaustShare = ExhaustJetShare(access, zones.Jet.MassKg, zones.Bulk.MassKg);
+        }
+        double exhaustTemperature = tc;
+        if (jetExhaustShare > 0)
+        {
+            exhaustTemperature = MixExhaustDonors(zones, jetExhaustShare, outFractions);
+            extracted += jetExhaustShare * (zones.Closure.JetFreshFraction - extracted);
+        }
+        Span<double> exhaustZoneFractions = stackalloc double[N];
+        outFractions.CopyTo(exhaustZoneFractions);
+        var e = gas.EncodeFace(cylinderDonor, outFractions, pc, exhaustTemperature, 0, extracted);
+
         // Find the bypass share against the outflow of the same thermodynamic
         // face donor that supplies the duct. Reverse flow uses the actual duct donor.
         double dtE, pExhaust, exhaustHeat, exhaustSupportReaction, radiationStateRate, radiatedPower, acousticPowerOut;
@@ -370,14 +385,13 @@ public sealed partial class TwoStrokeSimulator
             if (bypassShare < target) lo = bypassShare;
             else hi = bypassShare;
             bypassShare = iteration < 6 && target > lo && target <= hi ? target : (lo + hi) * .5;
-            var bulk = zones.Bulk;
             for (int i = 0; i < N; i++)
-                outFractions[i] = (1 - bypassShare) * bulk.SpeciesKg[i] / bulk.MassKg + bypassShare * fractions[i];
-            double temperature = MixedDonorTemperature(outFractions, tc, tk,
-                SpeciesThermodynamics.Enthalpy(bulk.SpeciesKg, tc),
+                outFractions[i] = (1 - bypassShare) * exhaustZoneFractions[i] + bypassShare * fractions[i];
+            double temperature = MixedDonorTemperature(outFractions, exhaustTemperature, tk,
+                SpeciesThermodynamics.Enthalpy(exhaustZoneFractions, exhaustTemperature),
                 SpeciesThermodynamics.Enthalpy(crankcase, tk), bypassShare);
             e = gas.EncodeFace(cylinderDonor, outFractions, pc, temperature, 0,
-                (1 - bypassShare) * zones.Closure.BulkFreshFraction + bypassShare * fk);
+                (1 - bypassShare) * extracted + bypassShare * fk);
         }
         for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
         for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
@@ -401,13 +415,13 @@ public sealed partial class TwoStrokeSimulator
         }
         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
         double signedBulkOut = blair
-            ? (Math.Min(0, transfer) + (1 - bypassShare) * Math.Min(0, exhaustMass)) / zones.Bulk.MassKg
+            ? (Math.Min(0, transfer) + (1 - bypassShare) * (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) / zones.Bulk.MassKg
             : zoned
             ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) +
                 (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) /
                 zones.Bulk.MassKg
             : 0;
-        double signedJetOut = jetExhaustShare > 0 ? jetExhaustShare * Math.Min(0, exhaustMass) / zones.Jet.MassKg : 0;
+        double signedJetOut = jetExhaustShare > 0 ? (1 - bypassShare) * jetExhaustShare * Math.Min(0, exhaustMass) / zones.Jet.MassKg : 0;
         for (int i = 0; i < N; i++)
         {
             double fromTransfer = transferDucts is null
@@ -420,7 +434,7 @@ public sealed partial class TwoStrokeSimulator
             double taggedExhaust = exhaustMass >= 0 ? exhaustFlux[i] * enteringTag
                 : fresh > 0 ? exhaustTag * y[i] / fresh : 0;
             double tagged = blair ? (Math.Max(0, transfer) - bypassMass) * fk * fractions[i] +
-                exhaustFlux[i] * enteringTag + signedBulkOut * (y[i] - y[JetOffset + i])
+                exhaustFlux[i] * enteringTag + signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i]
                 : zoned ? deliveredFreshSpecies[i] + exhaustFlux[i] * enteringTag +
                 signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i] : taggedTransfer + taggedExhaust;
             rate[i] = tagged / dps;
@@ -447,8 +461,8 @@ public sealed partial class TwoStrokeSimulator
         if (blair)
         {
             double displacementIn = displacementFraction * (Math.Max(0, transfer) - bypassMass);
-            dtZone = ApplyBlairScavengingRates(rate, zones, fractions, fk, tk, displacementIn,
-                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, displacementHeat * dps);
+            dtZone = ApplyBlairScavengingRates(y, rate, zones, fractions, fk, tk, displacementIn,
+                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut, displacementHeat * dps);
             rate[BlairProgressIndex] = progressRate;
         }
         else if (zoned)
@@ -509,8 +523,8 @@ public sealed partial class TwoStrokeSimulator
             double freshFuelOut = 0;
             if (exhaustMass < 0 && fresh > 0)
                 freshFuelOut = blair
-                    ? bypassMass * fk * fractions[0] - exhaustMass * (1 - bypassShare) *
-                        (y[0] - y[JetOffset]) / zones.Bulk.MassKg
+                    ? bypassMass * fk * fractions[0] - exhaustMass * (1 - bypassShare) * (1 - jetExhaustShare) *
+                        (y[0] - y[JetOffset]) / zones.Bulk.MassKg - signedJetOut * y[JetOffset]
                     : zoned
                     ? -exhaustMass * (1 - jetExhaustShare) * (y[0] - y[JetOffset]) / zones.Bulk.MassKg
                         - signedJetOut * y[JetOffset]
