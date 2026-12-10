@@ -324,6 +324,71 @@ if (args is ["--2t-physical-domain"])
     double temperature = SpeciesThermodynamics.Temperature(boundary,
         SpeciesThermodynamics.Energy(boundary, 900));
     Near(temperature, 900, 1e-6, "temperature inversion closes on rich boundary products");
+    // Segmented A2 expansion (Blair 1996 Fig. 5.7): three-piece diffuser, single rear cone.
+    var a2 = new ExpansionChamber(.0375, .083, .463, .116, .078, .205, .021, .25, 64)
+    {
+        DiffuserSegments = [new(.189, .0485), new(.209, .100), new(.065, .116)],
+        ConeSegments = [new(.205, .021)]
+    };
+    Near(a2.LengthM, 1.079, 1e-12, "A2 total length from tail");
+    foreach (var (x, diameter) in new[]
+    {
+        (0.0, .021), (.25, .021), (.455, .116), (.533, .116), (.598, .100), (.807, .0485), (.996, .0375), (1.079, .0375)
+    })
+        Near(a2.DiameterFromTail(x), diameter, 1e-12, $"A2 diameter at joint x={x}");
+    foreach (double joint in new[] { .25, .455, .533, .598, .807, .996 })
+        Check(Math.Abs(a2.DiameterFromTail(joint + 1e-7) - a2.DiameterFromTail(joint - 1e-7)) < 1e-6,
+            $"A2 diameter is continuous at joint x={joint}");
+    double Frustum(double length, double d1, double d2) => Math.PI * length / 12 * (d1 * d1 + d1 * d2 + d2 * d2);
+    double analyticVolume = Math.PI / 4 * .0375 * .0375 * .083
+        + Frustum(.189, .0375, .0485) + Frustum(.209, .0485, .100) + Frustum(.065, .100, .116)
+        + Math.PI / 4 * .116 * .116 * .078 + Frustum(.205, .116, .021)
+        + Math.PI / 4 * .021 * .021 * .25;
+    var equation = new GasEquation(SpeciesThermodynamics.ExtendedCount);
+    double MeshVolume(ExpansionChamber chamber)
+    {
+        var mesh = TwoStrokeDuct.ExpansionMesh(chamber, equation, DuctScheme.Muscl);
+        return Enumerable.Range(0, mesh.Cells).Sum(mesh.Volume);
+    }
+    Near(MeshVolume(a2), analyticVolume, analyticVolume * 1e-7, "A2 mesh volume matches piecewise frustum volume");
+    Near(MeshVolume(a2 with { Cells = 32 }), analyticVolume, analyticVolume * 1e-7,
+        "A2 mesh volume is cell-count independent with segment knots");
+    var legacy = a2 with { DiffuserSegments = null, ConeSegments = null };
+    double LegacyDiameter(double x)
+    {
+        if (x <= .25) return .021;
+        x -= .25;
+        if (x <= .205) return .021 + (.116 - .021) * x / .205;
+        x -= .205 + .078;
+        if (x <= 0) return .116;
+        if (x <= .463) return .116 + (.0375 - .116) * x / .463;
+        return .0375;
+    }
+    foreach (double x in new[] { 0.0, .1, .25, .35, .455, .533, .7, .9, 1.0, 1.079 })
+        Near(legacy.DiameterFromTail(x), LegacyDiameter(x), 1e-15, $"legacy single-cone diameter preserved at x={x}");
+    Check(Math.Abs(a2.DiameterFromTail(.7) - legacy.DiameterFromTail(.7)) > .01,
+        "segmented diffuser differs from the linearized legacy cone inside the diffuser");
+    Check(Math.Abs(a2.DiameterFromTail(.35) - legacy.DiameterFromTail(.35)) < 1e-15,
+        "segmented single-piece cone coincides with legacy outside the diffuser");
+    (domainConfig with { Expansion = a2 }).Validate();
+    Check(Rejected(() => (domainConfig with { Expansion = a2 with { DiffuserM = .46 } }).Validate()),
+        "segment lengths must sum to the declared diffuser length");
+    Check(Rejected(() => (domainConfig with
+    {
+        Expansion = a2 with { DiffuserSegments = [new(.189, .0485), new(.209, .100), new(.065, .115)] }
+    }).Validate()), "last diffuser segment must end at the belly diameter");
+    string segmentPath = Path.Combine(Path.GetTempPath(), "dino2-a2-" + Guid.NewGuid().ToString("N") + ".dino2");
+    try
+    {
+        var segmented = domainConfig with { Expansion = a2 };
+        TwoStrokeFiles.Save(segmentPath, new(segmented, null));
+        var loaded = TwoStrokeFiles.Load(segmentPath).Current;
+        Check(loaded.Expansion.DiffuserSegments is { Count: 3 } segments && segments[1].EndDiameterM == .100 &&
+              loaded.Expansion.ConeSegments is { Count: 1 },
+            "segmented expansion survives project JSON round-trip");
+        Check(loaded.Revision.Contains("expansion-segments-v1"), "segmented expansion is revisioned for provenance");
+    }
+    finally { if (File.Exists(segmentPath)) File.Delete(segmentPath); }
     Console.WriteLine("PASS 2T physical domain: widened CR/reed/rich guards, 4T guard unchanged, rich atom conservation");
     return;
 }

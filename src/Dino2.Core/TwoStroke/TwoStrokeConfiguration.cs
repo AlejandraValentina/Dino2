@@ -152,6 +152,9 @@ public sealed record Reed(double ThroatM2, double PerimeterM, double LimitM, dou
     public double DynamicArea(double liftM) => Cd * GeometricDynamicArea(liftM);
 }
 
+/// <summary>One linear-diameter conical piece of a diffuser or rear cone, listed in flow order.</summary>
+public sealed record ExpansionSegment(double LengthM, double EndDiameterM);
+
 // Listed outward, from the cylinder to the tail. Diameter is linear within each conical section.
 public sealed record ExpansionChamber(double InletDiameterM, double HeaderM, double DiffuserM, double BellyDiameterM,
     double BellyM, double ConeM, double StingerDiameterM, double StingerM, int Cells)
@@ -159,17 +162,82 @@ public sealed record ExpansionChamber(double InletDiameterM, double HeaderM, dou
     public DuctWall? Wall { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DuctRestriction? Restriction { get; init; }
+    /// <summary>Optional multi-piece diffuser in flow order (inlet to belly); null preserves the single linear cone. Segment lengths must sum to DiffuserM and the last end diameter must equal BellyDiameterM.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ExpansionSegment>? DiffuserSegments { get; init; }
+    /// <summary>Optional multi-piece rear cone in flow order (belly to stinger); null preserves the single linear cone. Segment lengths must sum to ConeM and the last end diameter must equal StingerDiameterM.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ExpansionSegment>? ConeSegments { get; init; }
+
+    public bool Equals(ExpansionChamber? other) => other is not null &&
+        InletDiameterM == other.InletDiameterM && HeaderM == other.HeaderM && DiffuserM == other.DiffuserM &&
+        BellyDiameterM == other.BellyDiameterM && BellyM == other.BellyM && ConeM == other.ConeM &&
+        StingerDiameterM == other.StingerDiameterM && StingerM == other.StingerM && Cells == other.Cells &&
+        Wall == other.Wall && Restriction == other.Restriction &&
+        SegmentsEqual(DiffuserSegments, other.DiffuserSegments) && SegmentsEqual(ConeSegments, other.ConeSegments);
+
+    private static bool SegmentsEqual(IReadOnlyList<ExpansionSegment>? a, IReadOnlyList<ExpansionSegment>? b) =>
+        a is null ? b is null : b is not null && a.SequenceEqual(b);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(InletDiameterM); hash.Add(HeaderM); hash.Add(DiffuserM); hash.Add(BellyDiameterM);
+        hash.Add(BellyM); hash.Add(ConeM); hash.Add(StingerDiameterM); hash.Add(StingerM); hash.Add(Cells);
+        hash.Add(Wall); hash.Add(Restriction);
+        if (DiffuserSegments is not null) foreach (var segment in DiffuserSegments) hash.Add(segment);
+        if (ConeSegments is not null) foreach (var segment in ConeSegments) hash.Add(segment);
+        return hash.ToHashCode();
+    }
+
     public double LengthM => HeaderM + DiffuserM + BellyM + ConeM + StingerM;
-    internal double[] MeshKnots() => [0, StingerM, StingerM + ConeM, StingerM + ConeM + BellyM, LengthM - HeaderM, LengthM];
+    internal double[] MeshKnots()
+    {
+        var knots = new List<double> { 0, StingerM, StingerM + ConeM, StingerM + ConeM + BellyM, LengthM - HeaderM, LengthM };
+        AddSegmentKnots(knots, ConeSegments, StingerM);
+        AddSegmentKnots(knots, DiffuserSegments, StingerM + ConeM + BellyM);
+        knots.Sort();
+        return knots.ToArray();
+
+        static void AddSegmentKnots(List<double> knots, IReadOnlyList<ExpansionSegment>? segments, double originFromTail)
+        {
+            if (segments is null) return;
+            double cumulative = 0;
+            for (int i = segments.Count - 1; i >= 0; i--)
+            {
+                cumulative += segments[i].LengthM;
+                knots.Add(originFromTail + cumulative);
+            }
+        }
+    }
     public double DiameterFromTail(double x)
     {
         if (x <= StingerM) return StingerDiameterM;
-        x -= StingerM;
-        if (x <= ConeM) return StingerDiameterM + (BellyDiameterM - StingerDiameterM) * x / ConeM;
-        x -= ConeM + BellyM;
-        if (x <= 0) return BellyDiameterM;
-        if (x <= DiffuserM) return BellyDiameterM + (InletDiameterM - BellyDiameterM) * x / DiffuserM;
+        double s = x - StingerM;
+        if (s <= ConeM) return Segmented(s, ConeSegments, BellyDiameterM, StingerDiameterM, ConeM);
+        s -= ConeM;
+        if (s <= BellyM) return BellyDiameterM;
+        s -= BellyM;
+        if (s <= DiffuserM) return Segmented(s, DiffuserSegments, InletDiameterM, BellyDiameterM, DiffuserM);
         return InletDiameterM;
+
+        // Distance s is measured from the wide end of the piece (belly side); segments are in flow order.
+        static double Segmented(double s, IReadOnlyList<ExpansionSegment>? segments, double flowStartDiameter, double flowEndDiameter, double totalLength)
+        {
+            if (segments is null)
+                return flowEndDiameter + (flowStartDiameter - flowEndDiameter) * s / totalLength;
+            double remaining = s, wideDiameter = flowEndDiameter;
+            for (int i = segments.Count - 1; i >= 0; i--)
+            {
+                var segment = segments[i];
+                double narrowDiameter = i == 0 ? flowStartDiameter : segments[i - 1].EndDiameterM;
+                if (remaining <= segment.LengthM)
+                    return wideDiameter + (narrowDiameter - wideDiameter) * remaining / segment.LengthM;
+                remaining -= segment.LengthM;
+                wideDiameter = narrowDiameter;
+            }
+            return flowStartDiameter;
+        }
     }
 }
 
@@ -343,6 +411,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (ChamberWalls is null ? "" : "-measured-chamber-walls-v1") +
         (RotaryIntake is null ? "" : "-rotary-intake-v1") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
+        (Expansion.DiffuserSegments is null && Expansion.ConeSegments is null ? "" : "-expansion-segments-v1") +
         (IntakeDuct.InteriorSections is not null ||
             IndependentTransfers?.Paths.Any(path => path.Geometry.InteriorSections is not null) == true
             ? "-duct-sections-v1" : "") +
@@ -490,6 +559,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Expansion.InletDiameterM, .015, .12, "Diámetro de colector");
         Check(Expansion.StingerDiameterM, .012, Expansion.InletDiameterM, "Diámetro de salida");
         Check(Expansion.BellyDiameterM, Expansion.InletDiameterM, .18, "Diámetro central");
+        ValidateExpansionSegments(Expansion.DiffuserSegments, Expansion.DiffuserM, Expansion.BellyDiameterM, "difusor del escape");
+        ValidateExpansionSegments(Expansion.ConeSegments, Expansion.ConeM, Expansion.StingerDiameterM, "cono trasero del escape");
         if (Expansion.Cells is < 12 or > 256) throw new ArgumentException("Escape: 12–256 celdas.");
         Expansion.Wall?.Validate(Expansion.StingerDiameterM);
         if (Expansion.Restriction is { } restriction)
@@ -582,6 +653,26 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 throw new ArgumentException("El contorno requiere alturas crecientes y anchos entre cero y el ancho agregado [m].");
             previous = point.HeightM;
         }
+    }
+
+    private static void ValidateExpansionSegments(IReadOnlyList<ExpansionSegment>? segments, double totalLengthM,
+        double finalDiameterM, string label)
+    {
+        if (segments is null) return;
+        if (segments.Count is < 1 or > 8)
+            throw new ArgumentException($"La segmentación del {label} requiere de 1 a 8 tramos.");
+        double length = 0;
+        foreach (var segment in segments)
+        {
+            if (segment is null || !double.IsFinite(segment.LengthM + segment.EndDiameterM) ||
+                segment.LengthM is <= 0 or > .8 || segment.EndDiameterM is < .012 or > .18)
+                throw new ArgumentException($"Cada tramo del {label} requiere longitud positiva y diámetro de salida entre 12 y 180 mm.");
+            length += segment.LengthM;
+        }
+        if (Math.Abs(length - totalLengthM) > 1e-9)
+            throw new ArgumentException($"Los tramos del {label} deben sumar la longitud total declarada.");
+        if (Math.Abs(segments[^1].EndDiameterM - finalDiameterM) > 1e-9)
+            throw new ArgumentException($"El último tramo del {label} debe terminar en el diámetro declarado de la sección siguiente.");
     }
 
     private static void ValidatePortsV4Map(DischargeMap map)
