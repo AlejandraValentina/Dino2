@@ -444,7 +444,7 @@ public sealed partial class TwoStrokeSimulator
         }
         Span<double> masses = stackalloc double[N];
         CylinderComposition(angle, state, SliderCrank.At(c.Geometry, angle).VolumeM3, masses, out _);
-        if (blairParameters is not null && !(state[BlairProgressIndex] >= 0 && double.IsFinite(state[BlairProgressIndex])))
+        if (c.UsesBlairScavenging && !(state[BlairProgressIndex] >= 0 && double.IsFinite(state[BlairProgressIndex])))
             throw new NumericalStateException("Progreso de barrido Blair 1990 inválido.");
         if (HasScavengingZones && !burning && angle <= soc)
             _ = ReadScavengingState(state, SliderCrank.At(c.Geometry, angle).VolumeM3);
@@ -526,7 +526,7 @@ public sealed partial class TwoStrokeSimulator
             if (HasRadiatingExhaust && (i == RadiationEnergyIndex || i == RadiationFluxEnergyIndex || i == RadiationCorrectionIndex)) continue;
             // Keep the stage 6 normalization to compare convergence under the same acceptance criterion.
             double floor = HasRadiatingExhaust && i == RadiationStateIndex ? 1e-4
-                : blairParameters is not null && i == BlairProgressIndex ? 1
+                : c.UsesBlairScavenging && i == BlairProgressIndex ? 1
                 : i >= JetOffset ? (i == JetEnergyIndex ? referenceMass * 1e6 : referenceMass)
                 : i < Wc ? (i is Uc or Uk ? referenceMass * 1e6 : referenceMass)
                 : i >= ReedLiftIndex ? ((i - IntakeOffset) % Width) switch { N => 350, N + 1 => 1e6, _ => 1 }
@@ -569,10 +569,10 @@ public sealed partial class TwoStrokeSimulator
         if (index < Uk) return $"cárter · {SpeciesThermodynamics.Name(index - Case)}";
         if (index == Uk) return "energía del cárter";
         if (index == CaseTag) return "marcador fresco del cárter";
-        if (blairParameters is not null && index == BlairProgressIndex) return "progreso SR Blair 1990";
+        if (c.UsesBlairScavenging && index == BlairProgressIndex) return "progreso SR Blair 1990";
         if (index >= JetOffset)
         {
-            string zone = blairParameters is null ? "jet" : "desplazamiento Blair 1990";
+            string zone = !c.UsesBlairScavenging ? "jet" : "desplazamiento Blair 1990";
             return index == JetEnergyIndex ? $"energía de zona {zone}" :
                 $"zona {zone} · {(index - JetOffset < N ? "fresco" : "residual")} · {SpeciesThermodynamics.Name((index - JetOffset) % N)}";
         }

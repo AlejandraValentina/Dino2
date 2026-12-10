@@ -186,7 +186,7 @@ public sealed partial class TwoStrokeSimulator
             scales.AsSpan(JetOffset, 2 * N).Fill(mass);
             scales[JetEnergyIndex] = mass * specificEnergy;
         }
-        if (blairParameters is not null) scales[BlairProgressIndex] = 1;
+        if (c.UsesBlairScavenging) scales[BlairProgressIndex] = 1;
         if (HasRadiatingExhaust) scales[RadiationStateIndex] = 1e-4;
         for (int i = 0; i < dimension; i++)
             if (scales[i] > 0) scales[i] = Math.Max(scales[i], Math.Abs(state[i]));

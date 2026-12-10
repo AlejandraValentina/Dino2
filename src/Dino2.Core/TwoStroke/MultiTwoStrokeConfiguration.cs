@@ -65,7 +65,7 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
     {
         if (Cylinder is null || Phases is null) throw new ArgumentException("Falta la configuración 2T o sus fases.");
         Cylinder.Validate();
-        if (Cylinder.Blair1990Scavenging is not null)
+        if (Cylinder.UsesBlairScavenging)
             throw new ArgumentException("El barrido Blair 1990 se admite actualmente en el simulador monocilíndrico.");
         if (Cylinder.Numerics.IntakeRadialMouth is not null || Cylinder.Numerics.ExhaustRadialMouth is not null)
             throw new ArgumentException("El exterior radial se admite actualmente en el simulador monocilíndrico.");

@@ -38,10 +38,11 @@ public sealed partial class TwoStrokeSimulator
     private int JetOffset => ReedLiftIndex + (c.Reed.DynamicLeaf is null ? 0 : 8);
     private int JetEnergyIndex => JetOffset + 2 * N;
     private readonly Blair1990Scavenging.Parameters? blairParameters;
-    private bool HasScavengingZones => c.Scavenging is not null || blairParameters is not null;
+    private readonly TwoStrokeBlairProfile? customBlairProfile;
+    private bool HasScavengingZones => c.Scavenging is not null || c.UsesBlairScavenging;
     private int BlairProgressIndex => JetEnergyIndex + 1;
     private int RadiationStateIndex => JetOffset + (HasScavengingZones ? 2 * N + 1 : 0) +
-        (blairParameters is null ? 0 : 1);
+        (c.UsesBlairScavenging ? 1 : 0);
     private int RadiationEnergyIndex => RadiationStateIndex + 1;
     private int RadiationFluxEnergyIndex => RadiationStateIndex + 2;
     private int RadiationCorrectionIndex => RadiationStateIndex + 3;
@@ -56,6 +57,8 @@ public sealed partial class TwoStrokeSimulator
         DuctGeometry? exhaustPrimary = null, bool observeVisuals = false)
     {
         c = configuration;
+        customBlairProfile = c.Blair1990Scavenging == Blair1990ScavengingProfile.Yamaha14
+            ? TwoStrokeBlairProfile.Yamaha14 : c.CustomBlairProfile;
         blairParameters = c.Blair1990Scavenging switch
         {
             Blair1990ScavengingProfile.Scre => Blair1990Scavenging.Scre,
@@ -244,7 +247,7 @@ public sealed partial class TwoStrokeSimulator
         double pc = mc * rc * tc / vc, pk = mk * rk * tk / vk;
         double fresh = SpeciesThermodynamics.TotalMass(y[..N]), fc = Fraction(fresh, mc), fk = Fraction(y[CaseTag], mk);
         bool zoned = HasScavengingZones && !burning && angle <= soc;
-        bool blair = zoned && blairParameters is not null;
+        bool blair = zoned && c.UsesBlairScavenging;
         EngineScavengingState zones = default;
         if (zoned)
         {
@@ -335,9 +338,19 @@ public sealed partial class TwoStrokeSimulator
         if (blair && transfer > 0)
         {
             progressRate = transfer * rk * tk / (pc * c.Geometry.DisplacementM3);
-            var mechanism = Blair1990Scavenging.PlanIncrement(blairParameters!.Value, y[BlairProgressIndex], 1);
-            displacementFraction = mechanism.DisplacementFraction;
-            requestedBypass = mechanism.ShortCircuitFraction * transfer;
+            double sr = y[BlairProgressIndex];
+            if (customBlairProfile is { } custom)
+            {
+                var (displacement, bypass) = custom.Route(sr);
+                displacementFraction = displacement;
+                requestedBypass = bypass * transfer;
+            }
+            else
+            {
+                var mechanism = Blair1990Scavenging.PlanIncrement(blairParameters!.Value, sr, 1);
+                displacementFraction = mechanism.DisplacementFraction;
+                requestedBypass = mechanism.ShortCircuitFraction * transfer;
+            }
         }
 
         if (blair && zones.Closure.JetVolumeM3 > 0 && c.BlairExtraction is { } extraction)

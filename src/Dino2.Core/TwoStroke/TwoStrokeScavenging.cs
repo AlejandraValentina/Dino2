@@ -148,7 +148,7 @@ public sealed partial class TwoStrokeSimulator
     private void MergeScavengingZones(Span<double> y)
     {
         if (HasScavengingZones) ClearJetState(y, JetOffset, N);
-        if (blairParameters is not null) y[BlairProgressIndex] = 0;
+        if (c.UsesBlairScavenging) y[BlairProgressIndex] = 0;
     }
 
     internal static void ClearJetState(Span<double> state, int offset, int speciesCount) =>

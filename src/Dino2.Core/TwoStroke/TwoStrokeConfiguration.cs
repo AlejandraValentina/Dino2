@@ -283,7 +283,7 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
 public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
 public enum CdMapPolicy { Exploratory, Certified }
 public enum TwoStrokeFrictionModel { LegacyCoefficients, Blair1996 }
-public enum Blair1990ScavengingProfile { Scre, Yamaha6 }
+public enum Blair1990ScavengingProfile { Scre, Yamaha6, Yamaha14 }
 
 public sealed record TwoStrokeScavenging(double JetMixingTimeS)
 {
@@ -412,6 +412,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public Blair1990ScavengingProfile? Blair1990Scavenging { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BlairZoneExtraction? BlairExtraction { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeBlairProfile? CustomBlairProfile { get; init; }
+    internal bool UsesBlairScavenging => Blair1990Scavenging is not null || CustomBlairProfile is not null;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedWorkLengthM { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -453,7 +456,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true
             ? "-cell-wall-v1" : "") +
         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
-        (Blair1990Scavenging is null ? "" : "-scavenging-blair-1990-thermodynamic-v1") +
+        (UsesBlairScavenging ? "-scavenging-blair-1990-thermodynamic-v1" : "") +
+        (CustomBlairProfile is not null || Blair1990Scavenging == Blair1990ScavengingProfile.Yamaha14 ? "-profile-v1" : "") +
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
         (BlairExtraction is null ? "" : "-blair-extraction-v1") +
         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
@@ -559,13 +563,14 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 FreshExtractionRatio != 1)
                 throw new ArgumentException("El barrido jet–masa requiere transfers 1D, ports-v4 y extracción homogénea en cada zona.");
         }
-        if (Blair1990Scavenging is { } blair && (!Enum.IsDefined(blair) || Scavenging is not null ||
-            IndependentTransfers is not null || Numerics.Exterior != ExteriorBoundary.PressureReservoir ||
-            FreshExtractionRatio != 1))
+        if (UsesBlairScavenging && (Scavenging is not null || IndependentTransfers is not null ||
+            Numerics.Exterior != ExteriorBoundary.PressureReservoir || FreshExtractionRatio != 1 ||
+            (Blair1990Scavenging is { } blair && (!Enum.IsDefined(blair) || CustomBlairProfile is not null))))
             throw new ArgumentException("El barrido Blair 1990 requiere un perfil publicado, transfer agregado, ports-v4 y extracción homogénea por zona.");
+        CustomBlairProfile?.Validate();
         if (BlairExtraction is { } extraction)
         {
-            if (Blair1990Scavenging is null || (extraction.ByVolume && extraction.JetReach is not null))
+            if (!UsesBlairScavenging || (extraction.ByVolume && extraction.JetReach is not null))
                 throw new ArgumentException("La extracción zonal Blair requiere barrido Blair y una sola regla.");
             if (extraction.JetReach is { } reach)
             {
