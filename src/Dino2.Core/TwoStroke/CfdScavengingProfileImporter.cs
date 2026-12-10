@@ -50,9 +50,12 @@ public static class CfdScavengingProfileImporter
             if (purityTable.ValueKind == JsonValueKind.Array) purity = ReadJsonCurve(purityTable, "pureza");
         }
         if (se.Count < 2 || se[0] != new ScavengingCurvePoint(0, 0) || se[^1].Sr != maxSr)
-            throw Invalid($"SEv(SR) debe empezar en (0,0) y cubrir exactamente SR={maxSr:G6}; recibido [{se.FirstOrDefault().Sr:G6}, {se.LastOrDefault().Sr:G6}].");
+        {
+            double firstSr = se.Count == 0 ? double.NaN : se[0].Sr;
+            double lastSr = se.Count == 0 ? double.NaN : se[^1].Sr;
+            throw Invalid($"SEv(SR) debe empezar en (0,0) y cubrir exactamente SR={maxSr:G6}; recibido [{firstSr:G6}, {lastSr:G6}].");
+        }
 
-        bool measured = Boolean(root, "medido", "measured") ?? false;
         double uncertainty = ParseUncertainty(String(root, "incertidumbre_declarada", "uncertainty"));
         string? legacyNote = String(root, "nota", "note");
         var characterization = new CfdScavengingCharacterization(
