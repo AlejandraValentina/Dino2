@@ -1,32 +1,33 @@
-# Desarrollo 2T: importación CFD y estado de integración
+# Dino2: transfers independientes y estado multicilíndrico Blair
 
-Fecha de trabajo: 2026-12-10. Base solicitada: `4c8b61d` en `research/2t-scavenging-physical-model`.
+Fecha: 2026-12-10. Rama: `research/2t-scavenging-physical-model`. Base de esta etapa: `1302f50`.
 
-## Resultado implementado
+## Implementado en esta continuación
 
-- `CfdScavengingProfileImporter` lee el JSON heredado de Muse, resuelve el CSV de curva relativa al perfil, y carga SEv(SR) directamente. También acepta tablas JSON y retiene pureza, eficiencia de atrapamiento, cortocircuito, evolución del trazador, geometría, condiciones, dominio, incertidumbre, resolución, verificación, validación y procedencia cuando existan.
-- La importación no ajusta la curva a Blair 1990. El validador de perfil comprueba el origen residual, cobertura del dominio, orden SR, monotonía SEv, pendiente secante físicamente admisible y límites de pureza. Los datos de origen no se editan ni se recortan.
-- El comando de CLI genera el objeto `customBlairProfile` en JSON y presenta la clasificación de evidencia `Cfd`. `Source.Sha256` identifica el CSV tabulado de SEv.
-- Se añadieron contratos de prueba con un CSV de interoperabilidad que compara todos los pares SR/SEv sin refit, verifica pureza/metadatos/hash y comprueba que el perfil slice disponible se rechaza con la causa de cobertura insuficiente. El caso sigue siendo sintético/no validado.
+- Se conservan paquetes de cara por `TransferJet`: identidad estable, flujo firmado de especies, masa, trazador, entalpía, presión y estado termodinámico. Los paquetes se ordenan por ID antes del cierre; permutar la enumeración de runners no cambia la presión ni los resultados del ciclo.
+- La ruta Blair zonal admite transfers independientes. Cada paquete entrante contribuye su propia temperatura, composición, entalpía y trazador al suministro; el cortocircuito usa las caras individuales; los flujos inversos salen del donante zonal correcto. El progreso SR responde al suministro aceptado y al estado/presión instantáneos del cilindro.
+- Se quitó la guarda que impedía Blair con transfers independientes. Se conserva la restricción explícita de `BlairJetReach` para múltiples caras, cuya partición geométrica aún no tiene una regla caracterizada.
+- Se quitó la guarda multicilíndrica para Blair. El ciclo conjunto ya mantiene inventarios y progreso de cada cilindro mediante su estado local; se agregó selección opcional de perfil personalizado en orden de fase con `BlairProfilesByCylinder`.
+- La muestra pública `TransferJetSample` ahora conserva el vector de flujos de especie firmado por cara, además de masa, trazador, entalpía y condición de garganta.
 
-## Ejecución y limitación del entorno
+## Verificaciones ejecutadas
 
-El entorno inicialmente solo tenía SDK `9.0.312`, mientras `global.json` fija `10.0.100`. A petición del usuario se instaló .NET SDK `10.0.100` en `%USERPROFILE%\.dotnet`; `global.json` no se modificó. Resultado de `dotnet run --project tests/Dino2.TwoStroke.Tests -- --2t-predictive-contracts`: `2T_PREDICTIVE_CONTRACTS=PASS`.
+- SDK .NET 10.0.100 existente, sin reinstalación.
+- `--blair-independent-single`: PASS; cara identificada, progreso zonal, balance energético y trazador.
+- `--blair-independent-multi-order`: PASS; dos caras identificadas, cierre energético/trazador y resultados invariantes al invertir el orden de runners.
+- `--blair-thermodynamic-bank`: PASS; compresión, expansión, suministro simultáneo, intercambio, bypass, retorno inverso, nacimiento y agotamiento zonal. Residuos de masa/especies/trazador están en precisión de redondeo; energía de agotamiento `1.23e-6 J` (`2.02e-8` relativo).
+- `--2t-predictive-contracts`: PASS, incluidos los contratos históricos de perfil agregado.
+- `--blair-multicylinder-bank`: PASS para dos, tres y cuatro cilindros genéricos, con periodicidad global y balance por cilindro.
+- `--blair-multicylinder-special`: PASS para perfiles incrementales propios por miembro y comparación contra monocilíndricos sin colectores compartidos. Desviación máxima observada: `0.72 W` y `1.11e-8 kg` de masa fresca atrapada.
 
-La prueba comprueba además la incompatibilidad real del artefacto heredado: `perfil_cilindro_slice.json` declara SR máximo 2,0, pero `cilindro_alpha0.csv` termina en SR=1,9694. El importador informa la discrepancia en vez de extrapolar o insertar un punto final.
+## Pendiente antes de declarar completa la etapa
 
-## Hallazgos físicos y trabajo pendiente
+- Completar verificación de reinicio y de elementos compartidos; los bancos de 2/3/4 cilindros, perfiles propios y equivalencia sin elementos compartidos ya pasan.
+- Probar interfaces compartidas, entrada y salida simultáneas, retorno de escape, cortocircuito con múltiples donantes, inversión anterior a suministro fresco, agotamiento de zonas y convergencia temporal/espacial con paquetes independientes.
+- Ejecutar X30 Senior y Junior a 8.500, 11.500 y 13.500 RPM, contrastar con resultados agregados sin ajustar parámetros a potencia experimental y documentar resultados. Los proyectos congelados de esos motores no declaran `IndependentTransfers` ni geometría 1D de esos runners; asignar tubos arbitrarios no sería un contraste experimental físico. Hace falta recuperar las longitudes/secciones de los transfers antes de esa campaña.
+- No se debe usar `BlairJetReach` con múltiples caras hasta que exista una partición de acceso por geometría caracterizada. Los perfiles por volumen o la extracción bulk predeterminada continúan disponibles.
+- No se modificaron ni se deben incluir archivos de Muse del trabajo CFD concurrente.
 
-- `TwoStrokeConfiguration.Validate` todavía rechaza explícitamente `UsesBlairScavenging && IndependentTransfers != null`. El flujo 1D actual suma las caras antes de que el mecanismo Blair aplique su ruta de desplazamiento/cortocircuito. Habilitarlo sin cambiar ese armado daría donors zonales incorrectos y no satisface el paquete individual, retorno por cara ni simetría de orden. Por eso la importación no relaja esa guarda.
-- `MultiTwoStrokeConfiguration.Validate` rechaza perfiles Blair. El solver multicilíndrico 2T mantiene estado por miembro, pero aún no reserva y propaga el progreso Blair y los inventarios de zona por cilindro. No se declara integración multicilíndrica.
-- Los runners ya observan geometría TransferJet y paquetes firmados de sus caras; no hay aún banco de permutación de orden ni cierre Blair por cara.
-- El perfil CFD slice disponible solo contiene SEv, pureza de salida, incertidumbre agregada y metadatos cualitativos. No identifica de forma independiente mezcla, desplazamiento, cortocircuito ni intercambio zonal. El importador conserva canales auxiliares si un exportador futuro los suministra, pero no los inventa.
-- No se ejecutaron campañas de motor, contrastes X30/Cartwright, bancos de integradores, caracterización de período 2 ni el V4. El archivo de investigación de Muse bajo `evidence/2t-cfd-scavenging-development/` permanece intacto.
+## Restricciones del alcance
 
-## Comando
-
-```text
-Dino2.Cli --import-cfd-scavenging-profile <perfil-muse.json> <perfil-dino.json>
-```
-
-El archivo producido se asigna a `customBlairProfile` de una configuración 2T. El solver actual admite ese perfil únicamente con transfer agregado, límite que continúa siendo explícito.
+Sin cambios 4T, V4, portables, push o integración en `main`. No se ajustaron parámetros a potencia experimental.
