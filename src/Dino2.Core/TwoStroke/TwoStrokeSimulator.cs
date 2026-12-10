@@ -342,7 +342,7 @@ public sealed partial class TwoStrokeSimulator
             if ((y[ReedLiftIndex] <= 0 && y[ReedVelocityIndex] <= 0 && acceleration < 0) ||
                 (y[ReedLiftIndex] >= leaf.LimitM && y[ReedVelocityIndex] >= 0 && acceleration > 0)) acceleration = 0;
             rate[ReedVelocityIndex] = acceleration;
-            rate[ReedDissipationIndex] = leaf.ModalDampingNsPerM *
+            rate[ReedDissipationIndex] = leaf.PetalCount * leaf.ModalDampingNsPerM *
                 y[ReedVelocityIndex] * y[ReedVelocityIndex];
             // All distributed states (ducts and the modal leaf appended after them)
             // are converted from per-second to per-degree once in the shared tail.
@@ -389,7 +389,7 @@ public sealed partial class TwoStrokeSimulator
             ClearJetState(rate, JetOffset, N);
         rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - workK +
             (c.Reed.DynamicLeaf is { } activeLeaf
-                ? pk * activeLeaf.EffectivePressureAreaM2 * y[ReedVelocityIndex] / dps : 0);
+                ? pk * activeLeaf.TotalPressureAreaM2 * y[ReedVelocityIndex] / dps : 0);
         rate[CaseTag] = (reedFlux[gas.Tag] + (transferDucts is null ? -transferTag : transferCaseSource[gas.Tag])) / dps;
         rate[Wc] = workC;
         rate[Wk] = workK;
@@ -522,9 +522,10 @@ public sealed partial class TwoStrokeSimulator
         if ((x <= 0 && v < 0) || (x >= leaf.LimitM && v > 0))
         {
             bool stop = x >= leaf.LimitM;
-            double energyBefore = ReedDynamics.StoredEnergy(leaf, new(x, v));
+            double energyBefore = leaf.StoredEnergyTotalJ(new(x, v));
             var impact = ReedDynamics.ResolveImpact(leaf, new(x, v), stop);
-            double projectionCorrection = energyBefore - ReedDynamics.StoredEnergy(leaf, impact.State) - impact.EnergyLossJ;
+            double projectionCorrection = energyBefore - leaf.StoredEnergyTotalJ(impact.State) -
+                leaf.PetalCount * impact.EnergyLossJ;
             state[ReedLiftIndex] = impact.State.LiftM;
             state[ReedVelocityIndex] = impact.State.VelocityMps;
             if (projectionCorrection != 0)
@@ -533,9 +534,9 @@ public sealed partial class TwoStrokeSimulator
                 state[ReedEnergyCorrectionIndex] += Math.Abs(projectionCorrection);
                 state[ReedEnergySignedCorrectionIndex] += projectionCorrection;
             }
-            if (stop) state[ReedStopImpulseIndex] += impact.ImpulseNs;
-            else state[ReedSeatImpulseIndex] += impact.ImpulseNs;
-            state[ReedImpactDissipationIndex] += impact.EnergyLossJ;
+            if (stop) state[ReedStopImpulseIndex] += leaf.PetalCount * impact.ImpulseNs;
+            else state[ReedSeatImpulseIndex] += leaf.PetalCount * impact.ImpulseNs;
+            state[ReedImpactDissipationIndex] += leaf.PetalCount * impact.EnergyLossJ;
         }
         else if (x < 0) state[ReedLiftIndex] = 0;
         else if (x > leaf.LimitM) state[ReedLiftIndex] = leaf.LimitM;

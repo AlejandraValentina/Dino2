@@ -266,7 +266,7 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
         {
             // A moving leaf performs pressure work on the intake-side control volume.
             // The crankcase receives its own p dV term in TwoStrokeSimulator.
-            mesh.AddValvePower(rate, -facePressure * leaf.EffectivePressureAreaM2 * dynamicReedVelocityMps,
+            mesh.AddValvePower(rate, -facePressure * leaf.TotalPressureAreaM2 * dynamicReedVelocityMps,
                 reedWorkLength);
         }
         if (profile is not null) profile.DuctBalance += TwoStrokeProfile.Timestamp() - start;

@@ -474,9 +474,9 @@ public sealed partial class TwoStrokeSimulator
                                         int dissipation = member.Cylinder.ReedDissipationIndex;
                                         int correctionIndex = member.Cylinder.ReedEnergyCorrectionIndex;
                                         int signedCorrectionIndex = member.Cylinder.ReedEnergySignedCorrectionIndex;
-                                        double initialEnergy = ReedDynamics.StoredEnergy(energyLeaf, new(a[lift], a[velocity]));
-                                        double finalEnergy = ReedDynamics.StoredEnergy(energyLeaf, new(b[lift], b[velocity]));
-                                        double pressureWork = step * energyLeaf.EffectivePressureAreaM2 / (6.0 * rpm) * .5 *
+                                        double initialEnergy = energyLeaf.StoredEnergyTotalJ(new(a[lift], a[velocity]));
+                                        double finalEnergy = energyLeaf.StoredEnergyTotalJ(new(b[lift], b[velocity]));
+                                        double pressureWork = step * energyLeaf.TotalPressureAreaM2 / (6.0 * rpm) * .5 *
                                             ((first[memberIndex].IntakeValvePressurePa - first[memberIndex].CrankcasePressurePa) * a[velocity] +
                                              (second[memberIndex].IntakeValvePressurePa - second[memberIndex].CrankcasePressurePa) *
                                              (a[velocity] + step * member.State(k1)[velocity]));

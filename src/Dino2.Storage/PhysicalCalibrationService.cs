@@ -1475,7 +1475,7 @@ public static class PhysicalCalibrationService
                 "exhaust_flow_kg_s" => s.ExhaustOutKgPerS, "reed_lift_m" when leaf is not null => s.ReedLiftM,
                 "reed_differential_pressure_pa" => s.IntakeValvePressurePa - s.CrankcasePressurePa,
                 "reed_pressure_force_n" when leaf is not null =>
-                    (s.IntakeValvePressurePa - s.CrankcasePressurePa) * leaf.EffectivePressureAreaM2,
+                    (s.IntakeValvePressurePa - s.CrankcasePressurePa) * leaf.TotalPressureAreaM2,
                 "intake_wall_mean_temperature_k" or "intake_duct_wall_temperature_k" => s.IntakeWallMeanTemperatureK ?? double.NaN,
                 "expansion_wall_mean_temperature_k" or "exhaust_expansion_wall_temperature_k" => s.ExpansionWallMeanTemperatureK ?? double.NaN,
                 "fresh_cylinder_kg" => s.FreshCylinderKg, "jet_mass_kg" => s.JetMassKg ?? double.NaN,

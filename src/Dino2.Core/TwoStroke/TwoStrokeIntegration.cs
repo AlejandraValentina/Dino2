@@ -155,11 +155,11 @@ public sealed partial class TwoStrokeSimulator
                                 if (ShortenReedImpact(state, candidate, ref h)) { rejected++; continue; }
                                 if (c.Reed.DynamicLeaf is { } energyLeaf)
                                 {
-                                    double initialEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                    double initialEnergy = energyLeaf.StoredEnergyTotalJ(
                                         new(state[ReedLiftIndex], state[ReedVelocityIndex]));
-                                    double finalEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                    double finalEnergy = energyLeaf.StoredEnergyTotalJ(
                                         new(candidate[ReedLiftIndex], candidate[ReedVelocityIndex]));
-                                    double pressureWork = h * energyLeaf.EffectivePressureAreaM2 / dps * .5 *
+                                    double pressureWork = h * energyLeaf.TotalPressureAreaM2 / dps * .5 *
                                         ((first.IntakeValvePressurePa - first.CrankcasePressurePa) * state[ReedVelocityIndex] +
                                          (last.IntakeValvePressurePa - last.CrankcasePressurePa) * predictor[ReedVelocityIndex]);
                                     double damping = candidate[ReedDissipationIndex] - state[ReedDissipationIndex];
@@ -191,11 +191,11 @@ public sealed partial class TwoStrokeSimulator
                                      2 * stage3.SupportReactionForceN + last.SupportReactionForceN);
                                 if (c.Reed.DynamicLeaf is { } energyLeaf)
                                 {
-                                    double initialEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                    double initialEnergy = energyLeaf.StoredEnergyTotalJ(
                                         new(state[ReedLiftIndex], state[ReedVelocityIndex]));
-                                    double finalEnergy = ReedDynamics.StoredEnergy(energyLeaf,
+                                    double finalEnergy = energyLeaf.StoredEnergyTotalJ(
                                         new(candidate[ReedLiftIndex], candidate[ReedVelocityIndex]));
-                                    double pressureWork = h * energyLeaf.EffectivePressureAreaM2 / (6 * dps) *
+                                    double pressureWork = h * energyLeaf.TotalPressureAreaM2 / (6 * dps) *
                                         ((first.IntakeValvePressurePa - first.CrankcasePressurePa) * state[ReedVelocityIndex] +
                                          2 * (stage2.IntakeValvePressurePa - stage2.CrankcasePressurePa) *
                                              (state[ReedVelocityIndex] + .5 * h * k1[ReedVelocityIndex]) +
@@ -318,8 +318,8 @@ public sealed partial class TwoStrokeSimulator
             for (int cell = 0; cell < outlet.Cells; cell++) exhaustVolume += outlet.Volume(cell);
             double reedEnergyDelta = 0;
             if (c.Reed.DynamicLeaf is { } cycleLeaf)
-                reedEnergyDelta = ReedDynamics.StoredEnergy(cycleLeaf,
-                    new(state[ReedLiftIndex], state[ReedVelocityIndex])) - ReedDynamics.StoredEnergy(cycleLeaf,
+                reedEnergyDelta = cycleLeaf.StoredEnergyTotalJ(
+                    new(state[ReedLiftIndex], state[ReedVelocityIndex])) - cycleLeaf.StoredEnergyTotalJ(
                     new(previous[ReedLiftIndex], previous[ReedVelocityIndex]));
             double radiationClosure = HasRadiatingExhaust ? state[RadiationFluxEnergyIndex] + state[RadiationEnergyIndex] : 0;
             double cycleEnergyResidual = final - initial + state[Wc] + state[Wk] + state[Q] -
@@ -469,7 +469,7 @@ public sealed partial class TwoStrokeSimulator
         AddDuct(outlet, state[outletOffset..], species, ref energy, ref fresh);
         transferDucts?.AddInventory(state[transferOffset..], species, ref energy, ref fresh);
         if (c.Reed.DynamicLeaf is { } leaf)
-            energy += ReedDynamics.StoredEnergy(leaf, new(state[ReedLiftIndex], state[ReedVelocityIndex]));
+            energy += leaf.StoredEnergyTotalJ(new(state[ReedLiftIndex], state[ReedVelocityIndex]));
         if (outlet.Radiation is { } radiation) energy += radiation.StoredEnergy(state[RadiationStateIndex]);
         marker = fresh;
         return energy;

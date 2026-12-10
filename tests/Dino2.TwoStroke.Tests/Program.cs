@@ -389,6 +389,30 @@ if (args is ["--2t-physical-domain"])
         Check(loaded.Revision.Contains("expansion-segments-v1"), "segmented expansion is revisioned for provenance");
     }
     finally { if (File.Exists(segmentPath)) File.Delete(segmentPath); }
+    // Cartwright glass-fibre petal (Blair 1996 §6.3.2: E=21.5 GPa, rho=1850 kg/m3, f1=160 Hz).
+    var cartwrightLeaf = new ReedLeaf(.038, .0227, .00042, 1850, 21.5e9, .05, .013, 6.272e-4) { PetalCount = 6 };
+    double exactHz = Math.Pow(1.875104068711961, 2) * Math.Sqrt(21.5e9 * cartwrightLeaf.SecondMomentM4 /
+        (1850 * .0227 * .00042 * Math.Pow(.038, 4))) / (2 * Math.PI);
+    Near(exactHz, 160.2, .5, "Blair Prog.6.4 reed natural frequency");
+    Near(cartwrightLeaf.NaturalFrequencyHz, exactHz, exactHz * .02, "reduced modal frequency within 2% of beam theory");
+    double fullArea = cartwrightLeaf.ModalEffectivePressureAreaM2(0, .038, .0227);
+    Near(fullArea, .0227 * .038 * .3914958780226806, fullArea * 1e-9, "full-petal modal pressure area from first mode");
+    double portArea = cartwrightLeaf.ModalEffectivePressureAreaM2(.004, .032, .0196);
+    Check(portArea > 0 && portArea < .032 * .0196 * .6,
+        "port-strip modal area is well below the plan port area (historical dynreed parametrization)");
+    double modalLift = 10000 * fullArea / cartwrightLeaf.TipStiffnessNPerM;
+    double beamLift = 10000 * .0227 * Math.Pow(.038, 4) / (8 * 21.5e9 * cartwrightLeaf.SecondMomentM4);
+    Near(modalLift, beamLift, beamLift * .06, "modal static lift under full-petal pressure vs uniform-load beam");
+    var reedState = new ReedState(.005, 1.5);
+    Near(cartwrightLeaf.StoredEnergyTotalJ(reedState), 6 * ReedDynamics.StoredEnergy(cartwrightLeaf, reedState), 1e-18,
+        "stored reed energy totals over six petals");
+    Near(cartwrightLeaf.TotalPressureAreaM2, 6 * 6.272e-4, 1e-18, "total pressure area totals over six petals");
+    var decayed = ReedDynamics.Advance(cartwrightLeaf with { EffectivePressureAreaM2 = portArea },
+        new(.010, 0), 0, .05);
+    Check(decayed.LiftM >= 0 && decayed.LiftM <= .013 && double.IsFinite(decayed.VelocityMps),
+        "free decay remains bounded by seat and stop");
+    Check(Rejected(() => cartwrightLeaf.ModalEffectivePressureAreaM2(.02, .032, .0196).ToString()),
+        "pressure strip beyond the petal tip is rejected");
     Console.WriteLine("PASS 2T physical domain: widened CR/reed/rich guards, 4T guard unchanged, rich atom conservation");
     return;
 }

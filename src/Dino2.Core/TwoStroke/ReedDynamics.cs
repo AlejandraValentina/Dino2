@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Dino2.Core.TwoStroke;
 
 /// <summary>Uniform rectangular cantilever leaf reduced to its first bending mode, normalized to unit tip motion.</summary>
@@ -11,11 +13,38 @@ public sealed record ReedLeaf(double LengthM, double WidthM, double ThicknessM, 
     public double TipStiffnessNPerM => 3 * YoungModulusPa * SecondMomentM4 / Math.Pow(LengthM, 3);
     public double ModalDampingNsPerM => 2 * DampingRatio * Math.Sqrt(ModalMassKg * TipStiffnessNPerM);
     public double NaturalFrequencyHz => Math.Sqrt(TipStiffnessNPerM / ModalMassKg) / (2 * Math.PI);
+    /// <summary>Identical petals sharing the representative lift. Dynamics are per petal; gas work and stored energy total over all petals.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PetalCount { get; init; } = 1;
+    public double TotalPressureAreaM2 => EffectivePressureAreaM2 * PetalCount;
+    public double StoredEnergyTotalJ(ReedState state) => PetalCount * ReedDynamics.StoredEnergy(this, state);
+
+    /// <summary>Generalized pressure area of one petal for uniform differential pressure over a port strip,
+    /// from the tip-normalized first cantilever mode: Aeff = width · ∫port φ(x) dx.</summary>
+    public double ModalEffectivePressureAreaM2(double portStartM, double portLengthM, double portWidthM)
+    {
+        if (!(portStartM >= 0 && portLengthM > 0 && portWidthM > 0 &&
+              portStartM + portLengthM <= LengthM * (1 + 1e-12)) ||
+            !double.IsFinite(portStartM + portLengthM + portWidthM))
+            throw new ArgumentOutOfRangeException(nameof(portStartM),
+                "La franja de presión debe caber en la lámina con dimensiones positivas.");
+        const double beta = 1.875104068711961;
+        double sigma = (Math.Sinh(beta) - Math.Sin(beta)) / (Math.Cosh(beta) + Math.Cos(beta));
+        double Shape(double xi) => ((Math.Cosh(beta * xi) - Math.Cos(beta * xi)) -
+            sigma * (Math.Sinh(beta * xi) - Math.Sin(beta * xi))) / 2;
+        double a = portStartM / LengthM, b = (portStartM + portLengthM) / LengthM;
+        const int intervals = 2000;
+        double h = (b - a) / intervals, sum = Shape(a) + Shape(b);
+        for (int i = 1; i < intervals; i++)
+            sum += (i % 2 == 0 ? 2 : 4) * Shape(a + i * h);
+        return portWidthM * LengthM * h / 3 * sum;
+    }
 
     public void Validate()
     {
         if (!(LengthM > 0 && WidthM > 0 && ThicknessM > 0 && DensityKgM3 > 0 && YoungModulusPa > 0 &&
-              DampingRatio >= 0 && DampingRatio < 1 && LimitM > 0 && EffectivePressureAreaM2 > 0) ||
+              DampingRatio >= 0 && DampingRatio < 1 && LimitM > 0 && EffectivePressureAreaM2 > 0 &&
+              PetalCount is >= 1 and <= 64) ||
             !double.IsFinite(NaturalFrequencyHz))
             throw new ArgumentException("Parámetros físicos inválidos para la lámina modal.");
     }
