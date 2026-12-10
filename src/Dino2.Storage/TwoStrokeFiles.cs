@@ -205,12 +205,14 @@ public static partial class TwoStrokeFiles
         bool zoned = point.Trace.Any(s => s.JetMassKg is not null);
         csv.Write("rpm,angle_from_tdc_deg,p_cylinder_pa,t_cylinder_k,p_crankcase_pa,t_crankcase_k,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,v_cylinder_m3,v_crankcase_m3,fresh_cylinder_kg,total_cylinder_kg,reed_face_pressure_pa,exhaust_face_pressure_pa,reed_lift_m,reed_map_cd,reed_map_mass_residual_kg_s,reed_map_capacity_limited,reed_map_out_of_domain_samples,exhaust_map_cd,exhaust_map_mass_residual_kg_s,exhaust_map_capacity_limited,exhaust_map_out_of_domain_samples,reed_seat_impulse_ns,reed_stop_impulse_ns,support_reaction_force_n,radiated_acoustic_power_w,acoustic_power_out_w,cd_face_diagnostics_json");
         bool access = point.Trace.Any(s => s.JetFreshExhaustKgPerS is not null);
+        bool blair = point.Trace.Any(s => s.BlairScavengeRatio.HasValue);
         if (zoned) csv.Write(",jet_mass_kg,jet_temperature_k");
         bool ledger = point.Trace.Any(s => s.FreshIntakeKgPerS.HasValue);
         if (access) csv.Write(",jet_fresh_exhaust_kg_s");
         if (ledger) csv.Write(",fresh_intake_kg_s");
         bool waves = point.Trace.Any(s => s.ExhaustCellTemperatureK.HasValue);
         if (waves) csv.Write(",fresh_exhaust_out_kg_s,exhaust_first_cell_t_k,exhaust_first_cell_sound_speed_m_s");
+        if (blair) csv.Write(",blair_sr,blair_displacement_mass_kg,blair_bypass_kg_s");
         csv.WriteLine();
         foreach (var s in point.Trace)
         {
@@ -224,6 +226,8 @@ public static partial class TwoStrokeFiles
             if (ledger) csv.Write(FormattableString.Invariant($",{s.FreshIntakeKgPerS:R}"));
             if (waves) csv.Write(FormattableString.Invariant(
                 $",{s.FreshExhaustOutKgPerS:R},{s.ExhaustCellTemperatureK:R},{s.ExhaustCellSoundSpeedMPerS:R}"));
+            if (blair) csv.Write(FormattableString.Invariant(
+                $",{s.BlairScavengeRatio:R},{s.BlairDisplacementMassKg:R},{s.BlairBypassKgPerS:R}"));
             csv.WriteLine();
         }
         CsvProvenance(csv, provenance, "provenance");

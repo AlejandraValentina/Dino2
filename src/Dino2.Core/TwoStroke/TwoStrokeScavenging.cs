@@ -84,6 +84,35 @@ public sealed partial class TwoStrokeSimulator
     internal static double ExhaustJetShare(double access, double jetMass, double bulkMass) =>
         access == 0 || jetMass == 0 ? 0 : 1 / (1 + bulkMass / jetMass / access);
 
+    private double ApplyBlairScavengingRates(Span<double> rate, EngineScavengingState zones,
+        ReadOnlySpan<double> donor, double freshFraction, double donorTemperature, double displacementIn,
+        double volume, double volumeRate, double signedMixingOut)
+    {
+        // The displacement inventory is a subset of the cylinder. The mixing
+        // inventory receives the complementary species, enthalpy and wall heat.
+        var displacementSpecies = new double[N];
+        var mixingSpecies = new double[N];
+        double mixingMarker = 0;
+        for (int i = 0; i < N; i++)
+        {
+            double supplied = displacementIn * donor[i];
+            double marked = supplied * freshFraction;
+            rate[JetOffset + i] = marked;
+            rate[JetOffset + N + i] = supplied - marked;
+            displacementSpecies[i] = supplied;
+            mixingSpecies[i] = (rate[i] + rate[Old + i]) * dps - supplied;
+            mixingMarker += rate[i] * dps - marked;
+        }
+        double displacementPower = displacementIn * SpeciesThermodynamics.Enthalpy(donor, donorTemperature);
+        double mixingPower = rate[Uc] * dps + zones.Closure.PressurePa * volumeRate - displacementPower;
+        double birth = displacementIn * SpeciesThermodynamics.GasConstant(donor) * donorTemperature;
+        var closure = ScavengingZones.CloseRates(zones.Jet, zones.Bulk,
+            new(displacementSpecies, displacementPower, displacementIn * freshFraction),
+            new(mixingSpecies, mixingPower, mixingMarker), volume, volumeRate, birth);
+        rate[JetEnergyIndex] = closure.JetInternalEnergyJPerS;
+        return signedMixingOut < 0 ? -1 / signedMixingOut : double.PositiveInfinity;
+    }
+
     private static double MixExhaustDonors(EngineScavengingState zones, double jetShare, Span<double> mixture)
     {
         double jetTemperature = zones.Closure.JetTemperatureK;
@@ -91,9 +120,16 @@ public sealed partial class TwoStrokeSimulator
         double jetMass = zones.Jet.MassKg;
         for (int i = 0; i < mixture.Length; i++)
             mixture[i] = (1 - jetShare) * mixture[i] + jetShare * zones.Jet.SpeciesKg[i] / jetMass;
-        double enthalpy = (1 - jetShare) * SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, bulkTemperature) +
-            jetShare * SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg, jetTemperature);
-        double lo = Math.Min(jetTemperature, bulkTemperature), hi = Math.Max(jetTemperature, bulkTemperature);
+        return MixedDonorTemperature(mixture, bulkTemperature, jetTemperature,
+            SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, bulkTemperature),
+            SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg, jetTemperature), jetShare);
+    }
+
+    private static double MixedDonorTemperature(ReadOnlySpan<double> mixture, double firstTemperature,
+        double secondTemperature, double firstEnthalpy, double secondEnthalpy, double secondShare)
+    {
+        double enthalpy = (1 - secondShare) * firstEnthalpy + secondShare * secondEnthalpy;
+        double lo = Math.Min(firstTemperature, secondTemperature), hi = Math.Max(firstTemperature, secondTemperature);
         // Positive cp makes the mixed enthalpy strictly increasing with temperature.
         while (hi - lo > 1e-9)
         {
@@ -106,7 +142,8 @@ public sealed partial class TwoStrokeSimulator
 
     private void MergeScavengingZones(Span<double> y)
     {
-        if (c.Scavenging is not null) ClearJetState(y, JetOffset, N);
+        if (HasScavengingZones) ClearJetState(y, JetOffset, N);
+        if (blairParameters is not null) y[BlairProgressIndex] = 0;
     }
 
     internal static void ClearJetState(Span<double> state, int offset, int speciesCount) =>

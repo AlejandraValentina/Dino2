@@ -271,6 +271,8 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
 public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
 public enum CdMapPolicy { Exploratory, Certified }
 public enum TwoStrokeFrictionModel { LegacyCoefficients, Blair1996 }
+public enum Blair1990ScavengingProfile { Scre, Yamaha6 }
+
 public sealed record TwoStrokeScavenging(double JetMixingTimeS)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -377,6 +379,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public TransferDuctSet? IndependentTransfers { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeScavenging? Scavenging { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(JsonStringEnumConverter<Blair1990ScavengingProfile>))]
+    public Blair1990ScavengingProfile? Blair1990Scavenging { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedWorkLengthM { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -415,6 +420,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true
             ? "-cell-wall-v1" : "") +
         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
+        (Blair1990Scavenging is null ? "" : "-scavenging-blair-1990-thermodynamic-v1") +
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
         (DryMotoring ? "-dry-motoring-v1" : "") +
@@ -518,6 +524,10 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 FreshExtractionRatio != 1)
                 throw new ArgumentException("El barrido jet–masa requiere transfers 1D, ports-v4 y extracción homogénea en cada zona.");
         }
+        if (Blair1990Scavenging is { } blair && (!Enum.IsDefined(blair) || Scavenging is not null ||
+            IndependentTransfers is not null || Numerics.Exterior != ExteriorBoundary.PressureReservoir ||
+            FreshExtractionRatio != 1))
+            throw new ArgumentException("El barrido Blair 1990 requiere un perfil publicado, transfer agregado, ports-v4 y extracción homogénea por zona.");
         if (Numerics.TraceSampleStepDeg is { } traceStep &&
             (!double.IsFinite(traceStep) || traceStep is < .05 or > 1))
             throw new ArgumentOutOfRangeException(nameof(Numerics.TraceSampleStepDeg), "El paso de muestreo de traza debe estar entre 0,05° y 1°.");
