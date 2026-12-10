@@ -10,6 +10,65 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--2t-predictive-contracts"])
+{
+    var law = new TwoStrokeWiebe(5.25);
+    var combustion = TwoStrokeConfiguration.Example.Combustion with { BurnFraction = .85, WiebeExponent = 1.25, Wiebe = law };
+    foreach (double z in new[] { 0, .1, .5, .9, 1 })
+        Near(combustion.EffectiveBurnFraction * law.Shape(z, 1.25),
+            .85 * (1 - Math.Exp(-5.25 * Math.Pow(z, 2.25))), 1e-15, "original Blair Wiebe amplitude");
+    foreach (var (fraction, expected) in new[] { (.1, .176), (.5, .405), (.9, .687) })
+    {
+        double phase = law.Phase(fraction, 1.25);
+        Near(phase, expected, .001, "Blair CA fraction from combustion bank");
+        Near(law.Shape(phase, 1.25), fraction, 1e-15, "Wiebe inverse for attained heat");
+    }
+    Near((combustion with { Wiebe = law with { Normalize = true } }).EffectiveBurnFraction, .85, 0,
+        "explicit normalization preserves target burn");
+
+    var charge = new TwoStrokeChargeIndicators(.2, .21, .20, .20, 1.2, 900, .15, .22, .02, .10, .05);
+    Near(charge.TeGrossTransfer!.Value, .15 / .22, 1e-14, "gross TE");
+    Near(charge.TeNetSupply!.Value, .15 / .25, 1e-14, "net TE with reverse flows");
+    Near(charge.TeIncludingExhaustReturn!.Value, .15 / .27, 1e-14, "historic TE");
+    Near(charge.TeMetered!.Value, .15 / .20, 1e-14, "metered TE");
+
+    var yamaha = TwoStrokeBlairProfile.Yamaha14;
+    yamaha.Validate();
+    Check(yamaha.Source.Evidence == ScavengingEvidence.Derived, "Yamaha 14 provenance");
+    var fit = TwoStrokeBlairProfile.Reconstruct("yam14-bank", "B96 Fig. 3.16", .029204, -1.0508, -.34226,
+        .2, 1.8, 1.8, .02);
+    Check(fit.Incremental is { ScavengeRatioAtZeroDisplacement: > .85 and < 1.05 }, "admissible B96 reconstruction");
+    var curve = new TwoStrokeBlairProfile("synthetic", new("bank", ScavengingEvidence.Estimated, .05), 2,
+        Curve: [new(0, 0), new(.5, .4), new(2, .85)]);
+    curve.Validate();
+    Near(curve.Route(.25).Bypass, .2, 1e-15, "table exhaust purity");
+    Near(curve.Route(1).Bypass, .7, 1e-15, "table segment purity");
+    bool rejected = false;
+    try { (curve with { Curve = [new(0, 0), new(.5, .6), new(2, .85)] }).Validate(); }
+    catch (ArgumentException) { rejected = true; }
+    Check(rejected, "impossible table rejected");
+    var reach = new BlairJetReach(.06, 0);
+    Near(reach.Access(0, 30, 3, 1), 0, 0, "zero penetration");
+    Near((reach with { AngleToExhaustDeg = 180 }).Access(.01, 30, 3, 1), 0, 0, "jet points away");
+    Near(reach.Access(.01, 30, 3, 1), 1, 0, "aligned jet reaches escape");
+    var scavengingFixture = TwoStrokeConfiguration.RecoveryExample;
+    var tabulated = curve with { MaximumSr = 3, Curve = [new(0, 0), new(3, .45)] };
+    foreach (var scenario in new[]
+    {
+        scavengingFixture with { CustomBlairProfile = tabulated },
+        scavengingFixture with { Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+            BlairExtraction = new(JetReach: reach) }
+    })
+    {
+        var point = TwoStrokeSimulator.Simulate(scenario, 4000);
+        Near(point.Balance.EnergyJ, 0, 1e-7, "experimental scavenging cycle energy");
+        Near(point.FreshAccountingResidualKg, 0, 1e-13, "experimental scavenging cycle tracer");
+        Check(point.Trace.Any(s => s.BlairDisplacementMassKg > 0), "experimental scavenging activates displacement");
+    }
+    TransferFaceContractChecks();
+    Console.WriteLine("2T_PREDICTIVE_CONTRACTS=PASS");
+    return;
+}
 if (args is ["--blair-scavenging-bank"])
 {
     foreach (var (name, parameters, publishedM, publishedC) in new[]
@@ -389,7 +448,7 @@ if (args is ["--2t-physical-domain"])
         Check(loaded.Revision.Contains("expansion-segments-v1"), "segmented expansion is revisioned for provenance");
     }
     finally { if (File.Exists(segmentPath)) File.Delete(segmentPath); }
-    // Cartwright glass-fibre petal (Blair 1996 §6.3.2: E=21.5 GPa, rho=1850 kg/m3, f1=160 Hz).
+    // Cartwright glass-fibre petal (Blair 1996 Â§6.3.2: E=21.5 GPa, rho=1850 kg/m3, f1=160 Hz).
     var cartwrightLeaf = new ReedLeaf(.038, .0227, .00042, 1850, 21.5e9, .05, .013, 6.272e-4) { PetalCount = 6 };
     double exactHz = Math.Pow(1.875104068711961, 2) * Math.Sqrt(21.5e9 * cartwrightLeaf.SecondMomentM4 /
         (1850 * .0227 * .00042 * Math.Pow(.038, 4))) / (2 * Math.PI);
@@ -536,7 +595,7 @@ var example = TwoStrokeConfiguration.Example;
         double incomingVelocity = atStop ? 3 : -3;
         var resolved = ReedDynamics.ResolveImpact(leaf,
             new(atStop ? leaf.LimitM + 1e-8 : -1e-8, incomingVelocity), atStop);
-        Near(resolved.ImpulseNs, leaf.ModalMassKg * 3, 1e-15, "unilateral impact impulse J=m Δv");
+        Near(resolved.ImpulseNs, leaf.ModalMassKg * 3, 1e-15, "unilateral impact impulse J=m Î”v");
         Near(resolved.EnergyLossJ, .5 * leaf.ModalMassKg * 9, 1e-15, "inelastic impact energy loss");
         Check(resolved.State.LiftM == (atStop ? leaf.LimitM : 0) && resolved.State.VelocityMps == 0,
             "seat and stop impacts resolve to nonpenetrating rest");
@@ -762,7 +821,7 @@ Check(pointA.Trace.Count > 250 && pointA.Trace.Zip(pointA.Trace.Skip(1)).All(x =
     var profiled = TwoStrokeSimulator.Simulate(config with { Transfer = port }, 5000, false);
     Check(double.IsFinite(profiled.ShaftPowerW) && Math.Abs(profiled.ShaftPowerW - pointA.ShaftPowerW) > .1,
         "contour geometry changes a complete 2T cycle");
-    Console.WriteLine($"PORT CONTOUR 2T 5000 RPM reference={pointA.ShaftPowerW:F5} W profile={profiled.ShaftPowerW:F5} W · synthetic verification, not experiment");
+    Console.WriteLine($"PORT CONTOUR 2T 5000 RPM reference={pointA.ShaftPowerW:F5} W profile={profiled.ShaftPowerW:F5} W Â· synthetic verification, not experiment");
     var profiledConfiguration = config with { Transfer = port };
     var profiledSweep = new TwoStrokeSweep(profiledConfiguration,
         [new(5000, profiled, null, TwoStrokeRunStatus.Periodic)]);
@@ -1852,7 +1911,7 @@ static void ScavengingZonesChecks()
     var born = ScavengingZones.FromInflow(packetMasses, packetEnthalpy, 0.8e-15, packetPressure);
     Near(SpeciesThermodynamics.Temperature(born.SpeciesKg.Select(x => x / born.MassKg).ToArray(),
         born.InternalEnergyJ / born.MassKg), packetTemperature, 1e-7,
-        "15C empty-zone birth recovers inflow temperature through H−pΔV down to 1e−15 kg");
+        "15C empty-zone birth recovers inflow temperature through Hâˆ’pÎ”V down to 1eâˆ’15 kg");
     Check(ScavengingZones.ClosePressure(born, mixed.Bulk, .0001).JetVolumeM3 > 0,
         "15C every positive jet inventory has its thermodynamic pressure volume");
     foreach (double scale in new[] { 1e-15, 1e-13, 1e-11, 1e-9, 1e-7 })
@@ -1927,9 +1986,9 @@ static void TwoStrokeStateLabelChecks()
         outletOffset + SpeciesThermodynamics.ExtendedCount + 1);
     string secondTransfer = TwoStrokeSimulator.DescribeStateComponent(configuration, 5000,
         transferOffset + 12 * width + SpeciesThermodynamics.ExtendedCount + 1);
-    Check(exhaust == "escape · celda 1 · energía",
+    Check(exhaust == "escape Â· celda 1 Â· energÃ­a",
         "2T periodicity dominant maps exhaust indices inside the exhaust mesh");
-    Check(secondTransfer == "transfer rama 2 · celda 1 · energía",
+    Check(secondTransfer == "transfer rama 2 Â· celda 1 Â· energÃ­a",
         "2T periodicity dominant identifies transfer runner rather than mislabeling it as exhaust");
     Console.WriteLine("PASS 2T state labels: exhaust and independent transfer branches are mapped to their actual meshes");
 }
@@ -1993,7 +2052,7 @@ static void TransferFaceContractChecks()
     var closed = new PistonPort(.05, .004, .02, .0004, .8);
     var open = new PistonPort(0, .02, .02, .0004, .8);
     var first = new TransferDuctPath(new DuctGeometry(.12, .030, .030, 16), 1)
-    { CrankcaseFace = closed, CylinderFace = open, CylinderPhaseDeg = 0 };
+    { CrankcaseFace = closed, CylinderFace = open, CylinderPhaseDeg = 0, Jet = new("synthetic-1", 40, 15, 20, .012) };
     var system = new TransferDuctMeshSet(new TransferDuctSet([first]), gas, DuctScheme.Muscl, 0,
         basis.Geometry, basis.Transfer);
     var state = new double[system.Size];
@@ -2006,6 +2065,12 @@ static void TransferFaceContractChecks()
     Check(caseFlux.Take(gas.SpeciesCount).All(x => x == 0) &&
         SpeciesThermodynamics.TotalMass(cylinderFlux.AsSpan(0, gas.SpeciesCount)) < 0,
         "a closed crankcase face and independently open cylinder face admit cylinder-to-duct reflux only");
+    var jet = system.ObserveJets()!.Single();
+    Check(jet.Geometry.Id == "synthetic-1" && jet.VelocityMps < 0 && jet.DensityKgPerM3 > 0 &&
+        jet.MomentumFluxN?.InwardRadial < 0, "TransferJet reverse donor and signed momentum");
+    Near(jet.MassKgPerS, SpeciesThermodynamics.TotalMass(cylinderFlux.AsSpan(0, gas.SpeciesCount)), 0,
+        "TransferJet observes the accepted face");
+    Near(jet.EnthalpyW, cylinderFlux[gas.Energy], 0, "TransferJet observes accepted enthalpy");
     var areas = system.ObserveAreas().Single();
     Check(areas.Branch == 1 && areas.CrankcaseEffectiveM2 == 0 && areas.CylinderEffectiveM2 > 0,
         "closed crankcase and open cylinder face effective areas are independent");
@@ -2136,7 +2201,7 @@ static void AcousticModelsChecks()
     var apertureDc = AcousticModels.PassiveApertureImpedance(0, 2e5, 4e8);
     var apertureAc = AcousticModels.PassiveApertureImpedance(200, 2e5, 4e8);
     Near(apertureDc.Real, 4e8, 0, "incremental aperture impedance preserves its declared DC resistance");
-    Near(apertureAc.Imaginary, 4e7, 0, "compact aperture inertance has the exp(iωt) positive phase sign");
+    Near(apertureAc.Imaginary, 4e7, 0, "compact aperture inertance has the exp(iÏ‰t) positive phase sign");
     Check(apertureDc.Real >= 0 && apertureAc.Real >= 0, "incremental acoustic impedance is passive across DC and AC");
     Near(unflanged.Real, ka * ka / 4, 1e-15, "unflanged radiation resistance low-ka reference");
     Near(unflanged.Imaginary, .6133 * ka, 1e-15, "unflanged radiation inertance low-ka reference");
