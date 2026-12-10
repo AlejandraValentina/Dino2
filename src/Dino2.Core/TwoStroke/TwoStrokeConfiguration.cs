@@ -359,6 +359,8 @@ public sealed record TwoStrokeNumerics(double MaximumStepDeg, double Courant, do
 }
 
 /// <summary>Gas-wetted areas and uniform wall temperatures by surface. Head area includes its squish band.</summary>
+public sealed record TwoStrokeHeatTransfer(bool SplitByZoneVolume = false, double? AnnandCoefficient = null);
+
 public sealed record TwoStrokeChamberWalls(double HeadAreaM2, double PistonAreaM2, double LinerAtTdcM2,
     double HeadTemperatureK, double PistonTemperatureK, double LinerTemperatureK)
 {
@@ -402,6 +404,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public RotaryIntake? RotaryIntake { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeChamberWalls? ChamberWalls { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeHeatTransfer? CylinderHeatTransfer { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public TwoStrokeFrictionModel FrictionModel { get; init; }
@@ -438,6 +442,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
         (DryMotoring ? "-dry-motoring-v1" : "") +
         (ChamberWalls is null ? "" : "-measured-chamber-walls-v1") +
+        (CylinderHeatTransfer is null ? "" : "-cylinder-heat-transfer-v1") +
         (RotaryIntake is null ? "" : "-rotary-intake-v1") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
         (Expansion.DiffuserSegments is null && Expansion.ConeSegments is null ? "" : "-expansion-segments-v1") +
@@ -629,7 +634,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Combustion.WiebeExponent, 1, 5, "Exponente Wiebe");
         if (Combustion.Wiebe is { } law) Check(law.A, .001, 100, "Constante Wiebe a");
         Check(Thermal.WallTemperatureK, 260, 700, "Temperatura de pared");
-        Check(Thermal.HohenbergMultiplier, 0, 3, "Factor Hohenberg");
+        Check(Thermal.HohenbergMultiplier, 0, 3, "Multiplicador térmico del cilindro");
+        if (CylinderHeatTransfer?.AnnandCoefficient is double annand)
+            Check(annand, .1, 1, "Coeficiente convectivo Annand");
         if (ChamberWalls is { } walls)
         {
             double projectedArea = Geometry.DisplacementM3 / Geometry.StrokeM;

@@ -44,7 +44,7 @@ public sealed partial class TwoStrokeSimulator
 
     private double ApplyScavengingRates(ReadOnlySpan<double> y, Span<double> rate, EngineScavengingState zones,
         ReadOnlySpan<double> inflow, ReadOnlySpan<double> freshInflow, double volume, double volumeRate,
-        double signedBulkOut, double signedJetOut)
+        double signedBulkOut, double signedJetOut, double zoneHeatW)
     {
         double mixingTime = c.Scavenging!.JetMixingTimeS;
         double jetMass = zones.Jet.MassKg;
@@ -67,7 +67,7 @@ public sealed partial class TwoStrokeSimulator
         }
         double jetEnthalpy = active ? SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg,
             zones.Closure.JetTemperatureK) : 0;
-        double jetPower = inflow[gas.Energy] - jetMass * jetRemoval * jetEnthalpy;
+        double jetPower = inflow[gas.Energy] - jetMass * jetRemoval * jetEnthalpy - zoneHeatW;
         double bulkPower = rate[Uc] * dps + zones.Closure.PressurePa * volumeRate - jetPower;
         double birth = !active && SpeciesThermodynamics.TotalMass(inflow[..N]) > 0
             ? ScavengingZones.InflowPressureVolume(inflow[..N], inflow[gas.Energy], 1) : 0;
@@ -86,7 +86,7 @@ public sealed partial class TwoStrokeSimulator
 
     private double ApplyBlairScavengingRates(Span<double> rate, EngineScavengingState zones,
         ReadOnlySpan<double> donor, double freshFraction, double donorTemperature, double displacementIn,
-        double volume, double volumeRate, double signedMixingOut)
+        double volume, double volumeRate, double signedMixingOut, double zoneHeatW)
     {
         // The displacement inventory is a subset of the cylinder. The mixing
         // inventory receives the complementary species, enthalpy and wall heat.
@@ -103,7 +103,7 @@ public sealed partial class TwoStrokeSimulator
             mixingSpecies[i] = (rate[i] + rate[Old + i]) * dps - supplied;
             mixingMarker += rate[i] * dps - marked;
         }
-        double displacementPower = displacementIn * SpeciesThermodynamics.Enthalpy(donor, donorTemperature);
+        double displacementPower = displacementIn * SpeciesThermodynamics.Enthalpy(donor, donorTemperature) - zoneHeatW;
         double mixingPower = rate[Uc] * dps + zones.Closure.PressurePa * volumeRate - displacementPower;
         double birth = displacementIn * SpeciesThermodynamics.GasConstant(donor) * donorTemperature;
         var closure = ScavengingZones.CloseRates(zones.Jet, zones.Bulk,

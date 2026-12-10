@@ -432,23 +432,28 @@ public sealed partial class TwoStrokeSimulator
             rate[Outer + i] = (outerIntake[i] + outerExhaust[i]) / dps;
         }
         double workC = pc * piston.VolumeDerivativeM3PerDeg, workK = -pk * piston.VolumeDerivativeM3PerDeg;
-        double heat = c.ChamberWalls is { } walls
-            ? c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(vc, pc, tc, meanSpeed) *
-                walls.AreaTemperatureDifference(c.Geometry.BoreM, travel, tc) / dps
-            : c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(vc, pc, tc, meanSpeed) *
-                piston.WettedAreaM2 * (tc - c.Thermal.WallTemperatureK) / dps;
+        double areaShare = zoned && c.CylinderHeatTransfer?.SplitByZoneVolume == true
+            ? zones.Closure.JetVolumeM3 / vc : 0;
+        double meanTemperature = areaShare > 0
+            ? (1 - areaShare) * tc + areaShare * zones.Closure.JetTemperatureK : tc;
+        double wallCoefficient = c.Thermal.HohenbergMultiplier * CylinderWallCoefficient(vc, pc, meanTemperature,
+            mc / vc);
+        double displacementHeat = areaShare > 0
+            ? wallCoefficient * areaShare * WallTemperatureArea(travel, piston.WettedAreaM2, zones.Closure.JetTemperatureK) / dps : 0;
+        double heat = wallCoefficient * (1 - areaShare) * WallTemperatureArea(travel, piston.WettedAreaM2, tc) / dps
+            + displacementHeat;
         rate[Uc] = ((transferDucts is null ? transferH : transferCylinderSource[gas.Energy]) + exhaustFlux[gas.Energy]) / dps - workC - heat;
         double dtZone = double.PositiveInfinity;
         if (blair)
         {
             double displacementIn = displacementFraction * (Math.Max(0, transfer) - bypassMass);
             dtZone = ApplyBlairScavengingRates(rate, zones, fractions, fk, tk, displacementIn,
-                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut);
+                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, displacementHeat * dps);
             rate[BlairProgressIndex] = progressRate;
         }
         else if (zoned)
             dtZone = ApplyScavengingRates(y, rate, zones, incomingCylinderSource, deliveredFreshSpecies,
-                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut);
+                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut, displacementHeat * dps);
         else if (HasScavengingZones)
             rate.Slice(JetOffset, RadiationStateIndex - JetOffset).Clear();
         rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - workK +
@@ -556,6 +561,21 @@ public sealed partial class TwoStrokeSimulator
             BlairBypassKgPerS = blair ? bypassMass : null
         };
         return Math.Min(Math.Min(dtI, dtE), Math.Min(dtT, dtZone)) * c.Numerics.Courant * dps;
+    }
+
+    private double WallTemperatureArea(double travel, double wettedArea, double temperature) =>
+        c.ChamberWalls is { } walls ? walls.AreaTemperatureDifference(c.Geometry.BoreM, travel, temperature)
+            : wettedArea * (temperature - c.Thermal.WallTemperatureK);
+
+    private double CylinderWallCoefficient(double volume, double pressure, double temperature, double density)
+    {
+        if (c.CylinderHeatTransfer?.AnnandCoefficient is not double annand)
+            return LossModels.HeatTransferCoefficient(volume, pressure, temperature, meanSpeed);
+        // Convective comparison in the independent bank, using its air transport surrogate.
+        double bore = c.Geometry.BoreM;
+        double reynolds = density * meanSpeed * bore / 1.8e-5;
+        double conductivity = .026 * Math.Pow(temperature / 300, .8);
+        return annand * Math.Pow(reynolds, .7) * conductivity / bore;
     }
 
     private double WiebeRate(double angle)
