@@ -1,0 +1,13 @@
+caso,cc,tipo,geometria,distribution,escape,admision,presion_angular,caudal_cd,consumo_bsfc,TE_DR_medido,temperaturas,curva_potencia,clase_reproducibilidad,uso_validacion,fuente
+IAME X30 Senior,125,kart reed,parcial (fig9 aprox),parcial,parcial (silenciador interno),laminas,no,no,parcial,no,no,si (digitalizada),C - media,sistema completo (sin p-theta),Ortenzi 2023 + evidencia local
+IAME X30 Junior,125,kart reed+restrictor,parcial,parcial,parcial,laminas,no,no,parcial,no,no,si,C - media,sistema completo (sin p-theta),Ortenzi 2023
+IAME Screamer III KZ,125,kart gearbox,confidencial,no,no,laminas,no,no,no,no,no,normalizada,D - baja,solo forma normalizada,Ortenzi 2023
+Cartwright 125 (Blair),125,racing reed,si (B56/S50.6),si,si (A2 7 seg),laminas 6 petalos,SI cilindro+escape@100mm,no (mapa en libro),parcial (AFR 11.5),SI TE~0.68 DR CE,parcial (fig temp),si,A - alta (11740 rpm v.levantada),subsistemas + motor completo,B96 cap5
+Honda RS125 (QUB),125,GP monocilindrico,si,si,si,si,SI cilindro+escape,SI,parcial,si DR,parcial,si (9000-13000),A - alta,multizona+CFD+motor,Fleck SAE 2004-01-3561
+Aprilia RSA125,125,GP disco+valvula escape,parcial (datasheet Thiel),si,si,disco,no,no,parcial,no,no,parcial (54hp@13000 reportado),C - media,sistema (sin p-theta publico),Thiel/Overmars via foros (no peer-review)
+Yamaha TZ125/TZ250,125/250,GP,parcial en literatura secundaria,no,no,variable,no,no,no,no,no,no comercial,D - baja,no,Blair cap ejemplos (sin datos crudos)
+Rotax 125 Max/KZ,125,kart,parcial,no,parcial,laminas,no,no,parcial,no,no,si homologacion,C - media,curva completa,Randex/homologaciones
+QUB 400 (Blair),~400,industrial/prueba,parcial,parcial (convencion a confirmar),silenciador simple,piston-port,no,no,SI fig DR/TE O2,SI TE O2 WOT~0.60,no,si BMEP/BSFC/HC/CO/O2,B - media-alta,combustion+barrido no afinado,B96 7.2
+Motosierra 65 (Blair),65,portatil piston-port,parcial,si (EVO108 TPO121),silenciador 560cc,piston-port+carburador,no,no,parcial,SI DR/TE,no,si fig,B - media,sistema,B96 5.5.1
+LJ465Q,465,4T (fuera de alcance 2T),nominal,no,no,no,no,no,si nominal,no,no,si nominal,D (para 2T),NO usar para 2T,evidence/real-engines
+V4 2T estudio (interno),500,multicilindrico estudio,propia,no,no,no,no,no,no,no,no,no estudio,E - diseno,no validar con el,no simular en esta investigacion

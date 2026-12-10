@@ -1,0 +1,17 @@
+id,subsistema,limitacion,severidad,evidencia,consecuencia,mitigacion
+L1,barrido,solo perfiles SCRE/YAM6 prestados,Alta,TwoStrokeSimulator.cs:59-62; dispersion 2.5-12% X30,potencia motor nuevo no fiable,curva propia rig/CFD (P1)
+L2,barrido,proteccion total de desplazamiento,Alta,TwoStrokeSimulator.cs:401; replica -7.3% atrapado,sesgo atrapado +potencia,regla Lj/H (P2)
+L3,barrido,sin transfers 1D con Blair (donante agregado),Alta,TwoStrokeSimulator.cs:420; MultiTwoStrokeConfiguration.cs:68,no ramales independientes,rutear especies por conducto (P9)
+L4,combustion,a=6.908 fijo: Vibe Blair no traducible,Alta,Physics.cs:107; CA50 difiere 2.4deg,error compensatorio pmax,exponer a (P3)
+L5,combustion,2T sin escalado por estado,Alta,ruta 2T prescrita vs ConditionedBurn 4T,duracion erronea en motores nuevos,portar MK (P4)
+L6,combustion,sin prediccion de knock,Media,solo pmax/gradiente,riesgo no evaluado,presupuesto de margen (no modelo)
+L7,termica,Hohenberg con T_mezcla y Q todo a mezcla,Media,TwoStrokeSimulator.cs:251,433; replica 5.5 vs 3.2J,sesgo termico barrido 1-2%,T media + reparto superficie (P5)
+L8,termica,correlacion unica sin banda (Hohenberg vs Annand x1.8),Media,banco combustion_ht,incertidumbre Q 41-75J,opcion Annand + banda (P5b)
+L9,gas/Cd,plateau Cda 76-79% muestras Cartwright D,Alta,auditoria runs cd09/cd11 +-10% Cd=5% P,validacion fuera de casco,Throw default (P6)
+L10,gas/Cd,Cd escalar sin procedencia por puerto,Media,configuraciones heredadas,imposible auditar,mapas con MeasurementClass (P7)
+L11,indicadores,TE exportada doble-cuenta retorno,Alta,indicators.csv 0.558 vs 0.723,comparaciones falsas F2,exportar definiciones (P10)
+L12,sistema,power-only no identificable,Alta,banco sensibilidad 11/240 iso-potencia,calibraciones falsas,protocolo 07 (P11)
+L13,admision,lamina solo primer modo; disco Cd escalar,Media,ReedDynamics.cs; RotaryIntake.cs,error fase admision en disco,mapa disco / 2o modo (P8)
+L14,friccion,familias globales sin componentes,Media,TwoStrokeConfiguration.cs:401,error 1-3% potencia,prior banda +-50%
+L15,proceso,integracion Codex sin commitear,Alta,git status; REGISTRO-CODEX.md F0,reproducibilidad nula desde Git,commit separado (P0)
+L16,numerica,cancelacion complemento si disp->total,Media,TwoStrokeScavenging.cs:22 (mezcla min 26mg observada),falla dominio SRM grande,guarda explicita (P12)

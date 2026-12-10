@@ -1,0 +1,9 @@
+parametro,rho_P,rho_pmax,rho_Tesc,rho_Qw
+mtrap_f(0.85-1.15),0.964,0.611,-0.013,0.298
+soc_shift(-4..4deg),-0.006,-0.337,0.268,-0.088
+dur_f(0.8-1.25),-0.152,-0.644,0.294,-0.04
+m_wiebe(1.2-3),0.106,-0.122,0.205,-0.061
+hmult(0.5-1.6),-0.12,-0.011,-0.832,0.954
+fric_J(4-12),-0.18,-0.076,0.018,-0.023
+
+nota,"Spearman sobre LHS N=240, modelo reducido; ver informe 07"

@@ -1,0 +1,24 @@
+subsistema,modelo,ecuacion_clave,tipo,parametros_a_medir,coste,evidencia,estado_en_dino,veredicto
+barrido,mezcla perfecta,"SEv=1-exp(-SRv)",0D mono,ninguno,minimo,limite teorico,como FreshExtractionRatio/base,control (no predictivo)
+barrido,desplazamiento perfecto,"SEv=min(SRv,1)",0D mono,ninguno,minimo,limite teorico,no directo,control (no predictivo)
+barrido,Blair 1996 K,"SEv=1-exp(K0+K1 SR+K2 SR^2); Pi=1+g'exp(g)",curva,rig SEv(SRv),bajo,10 familias publicadas,banco no integrado,candidato principal (integrar)
+barrido,Blair 1990 incremental,"dVdisp=Y dVrem; bypass S dSR",multizona bancos,SRM/SRPD/SCPD/SCAT por cilindro,medio,Prog 3.2 + rigs SCRE/YAM,integrado agregado (Codex),mantener + Lj/H
+barrido,multizona Bozza (velocidad/turbulencia),"cortocircuito ligado a Uin/Uout y regimen",multizona,coeficientes de flujo,bajo-medio,SAE 2004 validado en motor,reimplementable,alternativa predictiva
+barrido,multizona CFD-reducida (Brynych/Fleck),SEv(SR) desde CFD 3D,1D+CFD,CFD del cilindro,alto una vez,RS125 validado,no,via para motores nuevos
+barrido,marino 3-zonas/multi-etapa,Foteinos/Liu coeficientes CFD,0D,CFD uniflow GRANDE,medio,CFD solo,analogia estructural,leccion metodologica (no transplantar)
+combustion,Wiebe prescrita Dino,"(1-exp(-6.908 z^(m+1)))/norm",prescrita,SOC duracion m BurnFraction,nulo,ninguna (prescripcion),actual 2T,insuficiente (ver 02)
+combustion,Vibe Blair,"Cburn(1-exp(-5.25 z^2.25))",prescrita,SOC 41deg a m Cburn,nulo,Cartwright p-theta,no traducible hoy (a fijo),exponer a (P3)
+combustion,escalada Metghalchi-Keck,"Su(T,p,phi,f); dur~B/Su",correlacion,masa residual en SOC + Cturb,bajo,bomba 1982,existe en 4T no en 2T,portar a 2T (P4)
+combustion,entrainment turbulento (Keck/Ortenzi),"eddy entrainment + burnout / K-k-eps",cuasi-1D,UT lT tumble squish,medio,presión en varios motores,no en 2T,objetivo medio plazo
+combustion,oxidacion parcial restringida,reparto CO-primero phi<=1.47,termoquimica,phi atrapada,bajo,conservacion 1e-12,actual,correcta dentro de dominio
+calor,Hohenberg,"130 V^-0.06 p^0.8 T^-0.4 (cm+1.4)^0.8",correlacion multiplicador,actual (x1),minimo,diesel validado; SI mixto,actual,mantener default
+calor,Annand,"Nu=a Re^0.7 + radiacion",correlacion a=0.26 2T,minimo,SI original; 2T de ajuste,no,opcion incertidumbre (P5b)
+calor,Woschni,"C B^-0.2 p^0.8 T^-0.53 w^0.8",correlacion C,gas velocidad instantanea,no en Dino,no comparable sin calibrar
+gases,FV MUSCL 1D (Dino),"conservativo, fuente area",1D,cfriction calor pared,medio,QUB-SP favorable,actual,mantener
+gases,GPB / caracteristicas (Blair/EngMod),"ondas simples + volumenes",1D,Cd por frontera,medio,QUB-SP + motores,alternativa historica,data (no cambiar sin banco)
+Cd,Cda Blair por k,"Aeff=Cda(P;k,sentido) At",mapa,medir por puerto/sentido,medio,SAE 952138/980764,contrato implementado,faltan datos (P6)
+Cd,escalar heredado,Cd constante,escalar,ninguno,bajo,ninguna,fallback senalizado,solo exploratorio
+admision,lamina modal 1 modo,"m q''+c q'+k q = dP Aeff",dinamico,lamina material tope damping,bajo,Fleck lift/DR,no segundo modo,mejorar (P8)
+admision,disco rigido+Cd,"A(theta) x Cd f/r",geometrico,fases Cd, minimo,RSA parcial,en Dino (escalar),mapas (P8)
+friccion,Blair1996 FMEP=105SN,"constante por familia",empirico,ninguno,minimo,ejemplos libro,opcion,prior con banda
+friccion,legado componentes,"c0+c1 pmax+c2 cm+c3 cm^2",empirico,4 coeficientes,minimo,ninguna,default actual,no validar con potencia

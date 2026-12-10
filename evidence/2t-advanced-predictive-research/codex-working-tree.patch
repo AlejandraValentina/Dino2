@@ -1,0 +1,460 @@
+diff --git a/docs/investigacion/05-barrido.md b/docs/investigacion/05-barrido.md
+index 875c546..00789c0 100644
+--- a/docs/investigacion/05-barrido.md
++++ b/docs/investigacion/05-barrido.md
+@@ -18,4 +18,6 @@ Para Blair 1996, al invertir SEv resolver g(s)=ln(1-SEv), seleccionar rama monó
+ ### Evaluación de adaptación termodinámica B90 (diciembre 2026)
+ Se añadió y probó únicamente la conversión de pureza volumétrica a participación másica usando `ρ∝1/(R·T)` con temperatura y constante de gas por donante. Un ensayo diagnóstico del X30 SCRE a 8500 rpm, aún sin incorporar como modelo seleccionable, falló en ciclo 2 cerca de 180.2°: primero la pureza solicitada no podía formarse con los inventarios fresco/residual disponibles; una variante exploratoria que proyectaba la composición al único inventario restante avanzó hasta una incompatibilidad entre presión/densidad y estado conservativo. Esa proyección fue descartada y no forma parte del código final. No se generaron resultados válidos del motor ni se ejecutaron los otros dos regímenes o Yamaha 6.
+ 
+-El banco termodinámico independiente conserva balances y positividad en pruebas sintéticas, sin conexión al solver. La reproducción de trayectorias históricas 8500/11500/13500 rpm, SCRE y Yamaha 6 mantiene cierre de masa, energía y trazador, pero la presión emergente difiere hasta 16.8% y la temperatura equivalente hasta 37.3% de la historia. Las trazas no contienen composición ni estados extensivos por zona; por ello el resultado es verificación del banco bajo reconstrucciones declaradas, no validación del modelo físico. La formulación aún no está lista para integrarse. Métodos y resultados: [informe de trayectorias](../../evidence/blair1990-trajectory-validation/INFORME-TRAYECTORIAS.md).
++El banco termodinámico independiente conserva balances y positividad en pruebas sintéticas. La reproducción de trayectorias históricas 8500/11500/13500 rpm con SCRE y Yamaha 6 mantiene cierre de masa, energía y trazador. Con las entradas reconstruidas, la presión emergente difiere hasta 16,8 % y la temperatura equivalente hasta 37,3 % de las trazas archivadas. Estas trazas carecen de composición y estados extensivos por zona. [Informe de trayectorias](../../evidence/blair1990-trajectory-validation/INFORME-TRAYECTORIAS.md).
++
++El solver monocilíndrico admite el acoplamiento experimental B90 mediante `blair1990Scavenging` con el perfil `Scre` o `Yamaha6`, transfer agregado y ports-v4. Integra especies, energía y trazador a presión común y usa los flujos de cara calculados durante cada subetapa. La campaña compara Cartwright D/C con los controles históricos y contrasta los perfiles en el X30 Senior. [Informe de integración](../../evidence/blair1990-engine-integration/INFORME.md).
+diff --git a/src/Dino2.Core/TwoStroke/MultiTwoStrokeConfiguration.cs b/src/Dino2.Core/TwoStroke/MultiTwoStrokeConfiguration.cs
+index 143a419..5393fe6 100644
+--- a/src/Dino2.Core/TwoStroke/MultiTwoStrokeConfiguration.cs
++++ b/src/Dino2.Core/TwoStroke/MultiTwoStrokeConfiguration.cs
+@@ -65,6 +65,8 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
+     {
+         if (Cylinder is null || Phases is null) throw new ArgumentException("Falta la configuración 2T o sus fases.");
+         Cylinder.Validate();
++        if (Cylinder.Blair1990Scavenging is not null)
++            throw new ArgumentException("El barrido Blair 1990 se admite actualmente en el simulador monocilíndrico.");
+         if (Cylinder.Numerics.IntakeRadialMouth is not null || Cylinder.Numerics.ExhaustRadialMouth is not null)
+             throw new ArgumentException("El exterior radial se admite actualmente en el simulador monocilíndrico.");
+         if (Cylinder.Combustion.PartialOxidation is not null)
+diff --git a/src/Dino2.Core/TwoStroke/TwoStrokeConfiguration.cs b/src/Dino2.Core/TwoStroke/TwoStrokeConfiguration.cs
+index 6077e4c..67733ee 100644
+--- a/src/Dino2.Core/TwoStroke/TwoStrokeConfiguration.cs
++++ b/src/Dino2.Core/TwoStroke/TwoStrokeConfiguration.cs
+@@ -271,6 +271,8 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
+ public enum TwoStrokeIntegrator { Heun, RungeKutta4 }
+ public enum CdMapPolicy { Exploratory, Certified }
+ public enum TwoStrokeFrictionModel { LegacyCoefficients, Blair1996 }
++public enum Blair1990ScavengingProfile { Scre, Yamaha6 }
++
+ public sealed record TwoStrokeScavenging(double JetMixingTimeS)
+ {
+     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+@@ -377,6 +379,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
+     public TransferDuctSet? IndependentTransfers { get; init; }
+     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+     public TwoStrokeScavenging? Scavenging { get; init; }
++    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
++    [JsonConverter(typeof(JsonStringEnumConverter<Blair1990ScavengingProfile>))]
++    public Blair1990ScavengingProfile? Blair1990Scavenging { get; init; }
+     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+     public double ReedWorkLengthM { get; init; }
+     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+@@ -415,6 +420,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
+             IndependentTransfers?.Paths.Any(p => p.Geometry.Wall?.ThermalCapacity is not null) == true
+             ? "-cell-wall-v1" : "") +
+         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
++        (Blair1990Scavenging is null ? "" : "-scavenging-blair-1990-thermodynamic-v1") +
+         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
+         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
+         (DryMotoring ? "-dry-motoring-v1" : "") +
+@@ -518,6 +524,10 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
+                 FreshExtractionRatio != 1)
+                 throw new ArgumentException("El barrido jet–masa requiere transfers 1D, ports-v4 y extracción homogénea en cada zona.");
+         }
++        if (Blair1990Scavenging is { } blair && (!Enum.IsDefined(blair) || Scavenging is not null ||
++            IndependentTransfers is not null || Numerics.Exterior != ExteriorBoundary.PressureReservoir ||
++            FreshExtractionRatio != 1))
++            throw new ArgumentException("El barrido Blair 1990 requiere un perfil publicado, transfer agregado, ports-v4 y extracción homogénea por zona.");
+         if (Numerics.TraceSampleStepDeg is { } traceStep &&
+             (!double.IsFinite(traceStep) || traceStep is < .05 or > 1))
+             throw new ArgumentOutOfRangeException(nameof(Numerics.TraceSampleStepDeg), "El paso de muestreo de traza debe estar entre 0,05° y 1°.");
+diff --git a/src/Dino2.Core/TwoStroke/TwoStrokeIntegration.cs b/src/Dino2.Core/TwoStroke/TwoStrokeIntegration.cs
+index 6c41a7a..38290d5 100644
+--- a/src/Dino2.Core/TwoStroke/TwoStrokeIntegration.cs
++++ b/src/Dino2.Core/TwoStroke/TwoStrokeIntegration.cs
+@@ -438,7 +438,9 @@ public sealed partial class TwoStrokeSimulator
+         }
+         Span<double> masses = stackalloc double[N];
+         CylinderComposition(angle, state, SliderCrank.At(c.Geometry, angle).VolumeM3, masses, out _);
+-        if (c.Scavenging is not null && !burning && angle <= soc)
++        if (blairParameters is not null && !(state[BlairProgressIndex] >= 0 && double.IsFinite(state[BlairProgressIndex])))
++            throw new NumericalStateException("Progreso de barrido Blair 1990 inválido.");
++        if (HasScavengingZones && !burning && angle <= soc)
+             _ = ReadScavengingState(state, SliderCrank.At(c.Geometry, angle).VolumeM3);
+         var crankcase = state.Slice(Case, N);
+         SpeciesThermodynamics.Temperature(crankcase, state[Uk], c.Intake.TemperatureK);
+@@ -518,6 +520,7 @@ public sealed partial class TwoStrokeSimulator
+             if (HasRadiatingExhaust && (i == RadiationEnergyIndex || i == RadiationFluxEnergyIndex || i == RadiationCorrectionIndex)) continue;
+             // Keep the stage 6 normalization to compare convergence under the same acceptance criterion.
+             double floor = HasRadiatingExhaust && i == RadiationStateIndex ? 1e-4
++                : blairParameters is not null && i == BlairProgressIndex ? 1
+                 : i >= JetOffset ? (i == JetEnergyIndex ? referenceMass * 1e6 : referenceMass)
+                 : i < Wc ? (i is Uc or Uk ? referenceMass * 1e6 : referenceMass)
+                 : i >= ReedLiftIndex ? ((i - IntakeOffset) % Width) switch { N => 350, N + 1 => 1e6, _ => 1 }
+@@ -560,9 +563,13 @@ public sealed partial class TwoStrokeSimulator
+         if (index < Uk) return $"cárter · {SpeciesThermodynamics.Name(index - Case)}";
+         if (index == Uk) return "energía del cárter";
+         if (index == CaseTag) return "marcador fresco del cárter";
++        if (blairParameters is not null && index == BlairProgressIndex) return "progreso SR Blair 1990";
+         if (index >= JetOffset)
+-            return index == JetEnergyIndex ? "energía de zona jet" :
+-                $"zona jet · {(index - JetOffset < N ? "fresco" : "residual")} · {SpeciesThermodynamics.Name((index - JetOffset) % N)}";
++        {
++            string zone = blairParameters is null ? "jet" : "desplazamiento Blair 1990";
++            return index == JetEnergyIndex ? $"energía de zona {zone}" :
++                $"zona {zone} · {(index - JetOffset < N ? "fresco" : "residual")} · {SpeciesThermodynamics.Name((index - JetOffset) % N)}";
++        }
+         if (index >= IntakeOffset && index < outletOffset)
+             return DuctLocation("admisión", index - IntakeOffset, inlet);
+         if (index >= outletOffset && index < transferOffset)
+diff --git a/src/Dino2.Core/TwoStroke/TwoStrokePeriodicExperiment.cs b/src/Dino2.Core/TwoStroke/TwoStrokePeriodicExperiment.cs
+index 879fcf5..aa95cb7 100644
+--- a/src/Dino2.Core/TwoStroke/TwoStrokePeriodicExperiment.cs
++++ b/src/Dino2.Core/TwoStroke/TwoStrokePeriodicExperiment.cs
+@@ -181,11 +181,12 @@ public sealed partial class TwoStrokeSimulator
+             scales[ReedLiftIndex] = leaf.LimitM;
+             scales[ReedVelocityIndex] = leaf.LimitM * 2 * Math.PI * leaf.NaturalFrequencyHz;
+         }
+-        if (c.Scavenging is not null)
++        if (HasScavengingZones)
+         {
+             scales.AsSpan(JetOffset, 2 * N).Fill(mass);
+             scales[JetEnergyIndex] = mass * specificEnergy;
+         }
++        if (blairParameters is not null) scales[BlairProgressIndex] = 1;
+         if (HasRadiatingExhaust) scales[RadiationStateIndex] = 1e-4;
+         for (int i = 0; i < dimension; i++)
+             if (scales[i] > 0) scales[i] = Math.Max(scales[i], Math.Abs(state[i]));
+diff --git a/src/Dino2.Core/TwoStroke/TwoStrokeResults.cs b/src/Dino2.Core/TwoStroke/TwoStrokeResults.cs
+index 057f817..1c78543 100644
+--- a/src/Dino2.Core/TwoStroke/TwoStrokeResults.cs
++++ b/src/Dino2.Core/TwoStroke/TwoStrokeResults.cs
+@@ -74,6 +74,12 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
+     public double? JetTemperatureK { get; init; }
+     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+     public double? JetFreshExhaustKgPerS { get; init; }
++    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
++    public double? BlairScavengeRatio { get; init; }
++    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
++    public double? BlairDisplacementMassKg { get; init; }
++    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
++    public double? BlairBypassKgPerS { get; init; }
+     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+     public double ReedSeatImpulseNs { get; init; }
+     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+diff --git a/src/Dino2.Core/TwoStroke/TwoStrokeScavenging.cs b/src/Dino2.Core/TwoStroke/TwoStrokeScavenging.cs
+index 500c306..b75878e 100644
+--- a/src/Dino2.Core/TwoStroke/TwoStrokeScavenging.cs
++++ b/src/Dino2.Core/TwoStroke/TwoStrokeScavenging.cs
+@@ -84,6 +84,35 @@ public sealed partial class TwoStrokeSimulator
+     internal static double ExhaustJetShare(double access, double jetMass, double bulkMass) =>
+         access == 0 || jetMass == 0 ? 0 : 1 / (1 + bulkMass / jetMass / access);
+ 
++    private double ApplyBlairScavengingRates(Span<double> rate, EngineScavengingState zones,
++        ReadOnlySpan<double> donor, double freshFraction, double donorTemperature, double displacementIn,
++        double volume, double volumeRate, double signedMixingOut)
++    {
++        // The displacement inventory is a subset of the cylinder. The mixing
++        // inventory receives the complementary species, enthalpy and wall heat.
++        var displacementSpecies = new double[N];
++        var mixingSpecies = new double[N];
++        double mixingMarker = 0;
++        for (int i = 0; i < N; i++)
++        {
++            double supplied = displacementIn * donor[i];
++            double marked = supplied * freshFraction;
++            rate[JetOffset + i] = marked;
++            rate[JetOffset + N + i] = supplied - marked;
++            displacementSpecies[i] = supplied;
++            mixingSpecies[i] = (rate[i] + rate[Old + i]) * dps - supplied;
++            mixingMarker += rate[i] * dps - marked;
++        }
++        double displacementPower = displacementIn * SpeciesThermodynamics.Enthalpy(donor, donorTemperature);
++        double mixingPower = rate[Uc] * dps + zones.Closure.PressurePa * volumeRate - displacementPower;
++        double birth = displacementIn * SpeciesThermodynamics.GasConstant(donor) * donorTemperature;
++        var closure = ScavengingZones.CloseRates(zones.Jet, zones.Bulk,
++            new(displacementSpecies, displacementPower, displacementIn * freshFraction),
++            new(mixingSpecies, mixingPower, mixingMarker), volume, volumeRate, birth);
++        rate[JetEnergyIndex] = closure.JetInternalEnergyJPerS;
++        return signedMixingOut < 0 ? -1 / signedMixingOut : double.PositiveInfinity;
++    }
++
+     private static double MixExhaustDonors(EngineScavengingState zones, double jetShare, Span<double> mixture)
+     {
+         double jetTemperature = zones.Closure.JetTemperatureK;
+@@ -91,9 +120,16 @@ public sealed partial class TwoStrokeSimulator
+         double jetMass = zones.Jet.MassKg;
+         for (int i = 0; i < mixture.Length; i++)
+             mixture[i] = (1 - jetShare) * mixture[i] + jetShare * zones.Jet.SpeciesKg[i] / jetMass;
+-        double enthalpy = (1 - jetShare) * SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, bulkTemperature) +
+-            jetShare * SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg, jetTemperature);
+-        double lo = Math.Min(jetTemperature, bulkTemperature), hi = Math.Max(jetTemperature, bulkTemperature);
++        return MixedDonorTemperature(mixture, bulkTemperature, jetTemperature,
++            SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, bulkTemperature),
++            SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg, jetTemperature), jetShare);
++    }
++
++    private static double MixedDonorTemperature(ReadOnlySpan<double> mixture, double firstTemperature,
++        double secondTemperature, double firstEnthalpy, double secondEnthalpy, double secondShare)
++    {
++        double enthalpy = (1 - secondShare) * firstEnthalpy + secondShare * secondEnthalpy;
++        double lo = Math.Min(firstTemperature, secondTemperature), hi = Math.Max(firstTemperature, secondTemperature);
+         // Positive cp makes the mixed enthalpy strictly increasing with temperature.
+         while (hi - lo > 1e-9)
+         {
+@@ -106,7 +142,8 @@ public sealed partial class TwoStrokeSimulator
+ 
+     private void MergeScavengingZones(Span<double> y)
+     {
+-        if (c.Scavenging is not null) ClearJetState(y, JetOffset, N);
++        if (HasScavengingZones) ClearJetState(y, JetOffset, N);
++        if (blairParameters is not null) y[BlairProgressIndex] = 0;
+     }
+ 
+     internal static void ClearJetState(Span<double> state, int offset, int speciesCount) =>
+diff --git a/src/Dino2.Core/TwoStroke/TwoStrokeSimulator.cs b/src/Dino2.Core/TwoStroke/TwoStrokeSimulator.cs
+index b1f3e8e..b852d9c 100644
+--- a/src/Dino2.Core/TwoStroke/TwoStrokeSimulator.cs
++++ b/src/Dino2.Core/TwoStroke/TwoStrokeSimulator.cs
+@@ -37,7 +37,11 @@ public sealed partial class TwoStrokeSimulator
+     private int ReedStopImpulseIndex => ReedSeatImpulseIndex + 1;
+     private int JetOffset => ReedLiftIndex + (c.Reed.DynamicLeaf is null ? 0 : 8);
+     private int JetEnergyIndex => JetOffset + 2 * N;
+-    private int RadiationStateIndex => JetOffset + (c.Scavenging is null ? 0 : 2 * N + 1);
++    private readonly Blair1990Scavenging.Parameters? blairParameters;
++    private bool HasScavengingZones => c.Scavenging is not null || blairParameters is not null;
++    private int BlairProgressIndex => JetEnergyIndex + 1;
++    private int RadiationStateIndex => JetOffset + (HasScavengingZones ? 2 * N + 1 : 0) +
++        (blairParameters is null ? 0 : 1);
+     private int RadiationEnergyIndex => RadiationStateIndex + 1;
+     private int RadiationFluxEnergyIndex => RadiationStateIndex + 2;
+     private int RadiationCorrectionIndex => RadiationStateIndex + 3;
+@@ -52,6 +56,12 @@ public sealed partial class TwoStrokeSimulator
+         DuctGeometry? exhaustPrimary = null, bool observeVisuals = false)
+     {
+         c = configuration;
++        blairParameters = c.Blair1990Scavenging switch
++        {
++            Blair1990ScavengingProfile.Scre => Blair1990Scavenging.Scre,
++            Blair1990ScavengingProfile.Yamaha6 => Blair1990Scavenging.Yamaha6,
++            _ => null
++        };
+         this.observeVisuals = observeVisuals;
+         this.profile = profile;
+         this.rpm = rpm;
+@@ -231,7 +241,8 @@ public sealed partial class TwoStrokeSimulator
+         double rc = SpeciesThermodynamics.GasConstant(masses), rk = SpeciesThermodynamics.GasConstant(crankcase);
+         double pc = mc * rc * tc / vc, pk = mk * rk * tk / vk;
+         double fresh = SpeciesThermodynamics.TotalMass(y[..N]), fc = Fraction(fresh, mc), fk = Fraction(y[CaseTag], mk);
+-        bool zoned = c.Scavenging is not null && !burning && angle <= soc;
++        bool zoned = HasScavengingZones && !burning && angle <= soc;
++        bool blair = zoned && blairParameters is not null;
+         EngineScavengingState zones = default;
+         if (zoned)
+         {
+@@ -241,7 +252,7 @@ public sealed partial class TwoStrokeSimulator
+         }
+         double extracted = ExhaustFreshFraction(fc, c.FreshExtractionRatio);
+         if (zoned) extracted = zones.Closure.BulkFreshFraction;
+-        double jetExhaustShare = zoned && zones.Closure.JetVolumeM3 > 0
++        double jetExhaustShare = c.Scavenging is not null && zoned && zones.Closure.JetVolumeM3 > 0
+             ? ExhaustJetShare(c.Scavenging!.ExhaustJetAccess, zones.Jet.MassKg, zones.Bulk.MassKg)
+             : 0;
+         for (int i = 0; i < N; i++)
+@@ -282,15 +293,6 @@ public sealed partial class TwoStrokeSimulator
+         if (mappedExhaust && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
+             throw new InvalidOperationException("El mapa Cd del escape 2T requiere la interfaz de presión ports-v4.");
+         double exhaustOpeningArea = mappedExhaust ? c.Exhaust.GeometricArea(travel) : c.Exhaust.Area(travel);
+-        double dtE = outlet.Rates(y[outletOffset..], rate[outletOffset..], e, cylinderDonor,
+-            exhaustOpeningArea, null, outerExhaust, exhaustFlux, out double pExhaust, out double exhaustHeat, out double exhaustSupportReaction,
+-            HasRadiatingExhaust ? y[RadiationStateIndex] : 0,
+-            out double radiationStateRate, out double radiatedPower,
+-            out double acousticPowerOut,
+-            out var exhaustMapTrace, out double? exhaustArea, exhaustBoundary,
+-            mappedPort: mappedExhaust ? c.Exhaust : null, pistonTravelM: travel);
+-        for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
+-        for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
+         Span<double> transferCaseSource = stackalloc double[Width], transferCylinderSource = stackalloc double[Width];
+         Span<double> deliveredFreshSpecies = stackalloc double[N];
+         Span<double> incomingCylinderSource = stackalloc double[zoned ? Width : 0];
+@@ -311,13 +313,16 @@ public sealed partial class TwoStrokeSimulator
+             aggregateTransferMapQueried = (c.Transfer.DischargeMap is not null || c.Transfer.ReverseDischargeMap is not null) &&
+                 pk != pc && c.Transfer.GeometricArea(travel) > 0;
+             if (aggregateTransferMapQueried) aggregateTransferMapCd = transferArea / c.Transfer.GeometricArea(travel);
+-            transfer = ReactiveCylinder.Nozzle(transferArea, pk, tk, rk, k.Gamma, pc, tc, rc,
+-                SpeciesThermodynamics.Gamma(masses, tc));
+-            transferTag = transfer * (transfer >= 0 ? fk : fc);
++            transfer = ReactiveCylinder.Nozzle(transferArea, pk, tk, rk, k.Gamma, pc, tc,
++                blair ? transferCylinder.GasConstant : rc,
++                blair ? transferCylinder.Gamma : SpeciesThermodynamics.Gamma(masses, tc));
++            transferTag = transfer * (transfer >= 0 ? fk : blair ? zones.Closure.BulkFreshFraction : fc);
+             deliveredFresh = Math.Max(0, transferTag);
+             returnedFresh = Math.Max(0, -transferTag);
+             transferH = transfer * (transfer >= 0
+-                ? SpeciesThermodynamics.Enthalpy(crankcase, tk) : SpeciesThermodynamics.Enthalpy(masses, tc));
++                ? SpeciesThermodynamics.Enthalpy(crankcase, tk)
++                : blair ? SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, tc)
++                : SpeciesThermodynamics.Enthalpy(masses, tc));
+             transferCaseSource.Clear();
+             transferCylinderSource.Clear();
+         }
+@@ -331,7 +336,50 @@ public sealed partial class TwoStrokeSimulator
+             transferTag = transferCylinderSource[gas.Tag];
+             transferH = transferCylinderSource[gas.Energy];
+         }
+-        double exhaustMass = SpeciesThermodynamics.TotalMass(exhaustFlux[..N]);
++        double progressRate = 0, displacementFraction = 0, requestedBypass = 0;
++        if (blair && transfer > 0)
++        {
++            progressRate = transfer * rk * tk / (pc * c.Geometry.DisplacementM3);
++            var mechanism = Blair1990Scavenging.PlanIncrement(blairParameters!.Value, y[BlairProgressIndex], 1);
++            displacementFraction = mechanism.DisplacementFraction;
++            requestedBypass = mechanism.ShortCircuitFraction * transfer;
++        }
++
++        // Find the bypass share against the outflow of the same thermodynamic
++        // face donor that supplies the duct. Reverse flow uses the actual duct donor.
++        double dtE, pExhaust, exhaustHeat, exhaustSupportReaction, radiationStateRate, radiatedPower, acousticPowerOut;
++        double? exhaustArea;
++        PortTrace? exhaustMapTrace;
++        double exhaustMass, bypassShare = 0, lo = 0, hi = 1;
++        for (int iteration = 0; ; iteration++)
++        {
++            dtE = outlet.Rates(y[outletOffset..], rate[outletOffset..], e, cylinderDonor,
++                exhaustOpeningArea, null, outerExhaust, exhaustFlux, out pExhaust, out exhaustHeat, out exhaustSupportReaction,
++                HasRadiatingExhaust ? y[RadiationStateIndex] : 0,
++                out radiationStateRate, out radiatedPower, out acousticPowerOut,
++                out exhaustMapTrace, out exhaustArea, exhaustBoundary,
++                mappedPort: mappedExhaust ? c.Exhaust : null, pistonTravelM: travel);
++            exhaustMass = SpeciesThermodynamics.TotalMass(exhaustFlux[..N]);
++            if (requestedBypass == 0 || (iteration == 0 && exhaustMass >= 0)) break;
++            double target = exhaustMass < 0 ? Math.Min(1, requestedBypass / -exhaustMass) : 1;
++            if (Math.Abs(bypassShare - target) <= 1e-8 && exhaustMass < 0) break;
++            if (iteration == 32)
++                throw new ModelDomainException("La cara de escape Blair 1990 no cerró el reparto de cortocircuito.");
++            if (bypassShare < target) lo = bypassShare;
++            else hi = bypassShare;
++            bypassShare = iteration < 6 && target > lo && target <= hi ? target : (lo + hi) * .5;
++            var bulk = zones.Bulk;
++            for (int i = 0; i < N; i++)
++                outFractions[i] = (1 - bypassShare) * bulk.SpeciesKg[i] / bulk.MassKg + bypassShare * fractions[i];
++            double temperature = MixedDonorTemperature(outFractions, tc, tk,
++                SpeciesThermodynamics.Enthalpy(bulk.SpeciesKg, tc),
++                SpeciesThermodynamics.Enthalpy(crankcase, tk), bypassShare);
++            e = gas.EncodeFace(cylinderDonor, outFractions, pc, temperature, 0,
++                (1 - bypassShare) * zones.Closure.BulkFreshFraction + bypassShare * fk);
++        }
++        for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
++        for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
++        double bypassMass = bypassShare * Math.Max(0, -exhaustMass);
+         double exhaustTag = exhaustFlux[gas.Tag];
+         double inletMass = SpeciesThermodynamics.TotalMass(reedFlux[..N]);
+         if (c.Reed.DynamicLeaf is { } leaf)
+@@ -350,7 +398,9 @@ public sealed partial class TwoStrokeSimulator
+             // are converted from per-second to per-degree once in the shared tail.
+         }
+         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
+-        double signedBulkOut = zoned
++        double signedBulkOut = blair
++            ? (Math.Min(0, transfer) + (1 - bypassShare) * Math.Min(0, exhaustMass)) / zones.Bulk.MassKg
++            : zoned
+             ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) +
+                 (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) /
+                 zones.Bulk.MassKg
+@@ -359,14 +409,17 @@ public sealed partial class TwoStrokeSimulator
+         for (int i = 0; i < N; i++)
+         {
+             double fromTransfer = transferDucts is null
+-                ? transfer * (transfer >= 0 ? fractions[i] : masses[i] / mc)
++                ? transfer * (transfer >= 0 ? fractions[i] :
++                    blair ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg : masses[i] / mc)
+                 : transferCylinderSource[i];
+             double taggedTransfer = transferDucts is null
+                 ? transfer >= 0 ? fromTransfer * fk : transfer * y[i] / mc
+                 : deliveredFreshSpecies[i] - (fresh > 0 ? returnedFresh * y[i] / fresh : 0);
+             double taggedExhaust = exhaustMass >= 0 ? exhaustFlux[i] * enteringTag
+                 : fresh > 0 ? exhaustTag * y[i] / fresh : 0;
+-            double tagged = zoned ? deliveredFreshSpecies[i] + exhaustFlux[i] * enteringTag +
++            double tagged = blair ? (Math.Max(0, transfer) - bypassMass) * fk * fractions[i] +
++                exhaustFlux[i] * enteringTag + signedBulkOut * (y[i] - y[JetOffset + i])
++                : zoned ? deliveredFreshSpecies[i] + exhaustFlux[i] * enteringTag +
+                 signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i] : taggedTransfer + taggedExhaust;
+             rate[i] = tagged / dps;
+             rate[Old + i] = (zoned ? fromTransfer + exhaustFlux[i] - tagged :
+@@ -384,11 +437,18 @@ public sealed partial class TwoStrokeSimulator
+                 piston.WettedAreaM2 * (tc - c.Thermal.WallTemperatureK) / dps;
+         rate[Uc] = ((transferDucts is null ? transferH : transferCylinderSource[gas.Energy]) + exhaustFlux[gas.Energy]) / dps - workC - heat;
+         double dtZone = double.PositiveInfinity;
+-        if (zoned)
++        if (blair)
++        {
++            double displacementIn = displacementFraction * (Math.Max(0, transfer) - bypassMass);
++            dtZone = ApplyBlairScavengingRates(rate, zones, fractions, fk, tk, displacementIn,
++                vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut);
++            rate[BlairProgressIndex] = progressRate;
++        }
++        else if (zoned)
+             dtZone = ApplyScavengingRates(y, rate, zones, incomingCylinderSource, deliveredFreshSpecies,
+                 vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut);
+-        else if (c.Scavenging is not null)
+-            ClearJetState(rate, JetOffset, N);
++        else if (HasScavengingZones)
++            rate.Slice(JetOffset, RadiationStateIndex - JetOffset).Clear();
+         rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - workK +
+             (c.Reed.DynamicLeaf is { } activeLeaf
+                 ? pk * activeLeaf.TotalPressureAreaM2 * y[ReedVelocityIndex] / dps : 0);
+@@ -441,7 +501,10 @@ public sealed partial class TwoStrokeSimulator
+         {
+             double freshFuelOut = 0;
+             if (exhaustMass < 0 && fresh > 0)
+-                freshFuelOut = zoned
++                freshFuelOut = blair
++                    ? bypassMass * fk * fractions[0] - exhaustMass * (1 - bypassShare) *
++                        (y[0] - y[JetOffset]) / zones.Bulk.MassKg
++                    : zoned
+                     ? -exhaustMass * (1 - jetExhaustShare) * (y[0] - y[JetOffset]) / zones.Bulk.MassKg
+                         - signedJetOut * y[JetOffset]
+                     : -exhaustTag * y[0] / fresh;
+@@ -479,10 +542,13 @@ public sealed partial class TwoStrokeSimulator
+             ReedSeatImpulseNs = c.Reed.DynamicLeaf is null ? 0 : y[ReedSeatImpulseIndex],
+             ReedStopImpulseNs = c.Reed.DynamicLeaf is null ? 0 : y[ReedStopImpulseIndex],
+             CdFacesJson = JsonSerializer.Serialize(cdDiagnostics),
+-            JetMassKg = zoned ? zones.Jet.MassKg : null,
+-            JetTemperatureK = zoned && zones.Closure.JetVolumeM3 > 0 ? zones.Closure.JetTemperatureK : null,
+-            JetFreshExhaustKgPerS = zoned && c.Scavenging!.ExhaustJetAccess > 0
+-                ? -signedJetOut * zones.Jet.FreshTracerKg : null
++            JetMassKg = zoned && !blair ? zones.Jet.MassKg : null,
++            JetTemperatureK = zoned && !blair && zones.Closure.JetVolumeM3 > 0 ? zones.Closure.JetTemperatureK : null,
++            JetFreshExhaustKgPerS = zoned && c.Scavenging?.ExhaustJetAccess > 0
++                ? -signedJetOut * zones.Jet.FreshTracerKg : null,
++            BlairScavengeRatio = blair ? y[BlairProgressIndex] : null,
++            BlairDisplacementMassKg = blair ? zones.Jet.MassKg : null,
++            BlairBypassKgPerS = blair ? bypassMass : null
+         };
+         return Math.Min(Math.Min(dtI, dtE), Math.Min(dtT, dtZone)) * c.Numerics.Courant * dps;
+     }
+diff --git a/src/Dino2.Storage/TwoStrokeFiles.cs b/src/Dino2.Storage/TwoStrokeFiles.cs
+index 2179571..0cd1941 100644
+--- a/src/Dino2.Storage/TwoStrokeFiles.cs
++++ b/src/Dino2.Storage/TwoStrokeFiles.cs
+@@ -205,12 +205,14 @@ public static partial class TwoStrokeFiles
+         bool zoned = point.Trace.Any(s => s.JetMassKg is not null);
+         csv.Write("rpm,angle_from_tdc_deg,p_cylinder_pa,t_cylinder_k,p_crankcase_pa,t_crankcase_k,reed_kg_s,transfer_kg_s,exhaust_out_kg_s,v_cylinder_m3,v_crankcase_m3,fresh_cylinder_kg,total_cylinder_kg,reed_face_pressure_pa,exhaust_face_pressure_pa,reed_lift_m,reed_map_cd,reed_map_mass_residual_kg_s,reed_map_capacity_limited,reed_map_out_of_domain_samples,exhaust_map_cd,exhaust_map_mass_residual_kg_s,exhaust_map_capacity_limited,exhaust_map_out_of_domain_samples,reed_seat_impulse_ns,reed_stop_impulse_ns,support_reaction_force_n,radiated_acoustic_power_w,acoustic_power_out_w,cd_face_diagnostics_json");
+         bool access = point.Trace.Any(s => s.JetFreshExhaustKgPerS is not null);
++        bool blair = point.Trace.Any(s => s.BlairScavengeRatio.HasValue);
+         if (zoned) csv.Write(",jet_mass_kg,jet_temperature_k");
+         bool ledger = point.Trace.Any(s => s.FreshIntakeKgPerS.HasValue);
+         if (access) csv.Write(",jet_fresh_exhaust_kg_s");
+         if (ledger) csv.Write(",fresh_intake_kg_s");
+         bool waves = point.Trace.Any(s => s.ExhaustCellTemperatureK.HasValue);
+         if (waves) csv.Write(",fresh_exhaust_out_kg_s,exhaust_first_cell_t_k,exhaust_first_cell_sound_speed_m_s");
++        if (blair) csv.Write(",blair_sr,blair_displacement_mass_kg,blair_bypass_kg_s");
+         csv.WriteLine();
+         foreach (var s in point.Trace)
+         {
+@@ -224,6 +226,8 @@ public static partial class TwoStrokeFiles
+             if (ledger) csv.Write(FormattableString.Invariant($",{s.FreshIntakeKgPerS:R}"));
+             if (waves) csv.Write(FormattableString.Invariant(
+                 $",{s.FreshExhaustOutKgPerS:R},{s.ExhaustCellTemperatureK:R},{s.ExhaustCellSoundSpeedMPerS:R}"));
++            if (blair) csv.Write(FormattableString.Invariant(
++                $",{s.BlairScavengeRatio:R},{s.BlairDisplacementMassKg:R},{s.BlairBypassKgPerS:R}"));
+             csv.WriteLine();
+         }
+         CsvProvenance(csv, provenance, "provenance");
