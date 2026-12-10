@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "dino_proporciona": {
+    "geometria": {
+      "bore_m": "...",
+      "stroke_m": "...",
+      "transfers": [
+        {
+          "id": "T1",
+          "anchura_m": "...",
+          "altura_m": "...",
+          "angulo_vertical_deg": "...",
+          "angulo_horizontal_deg": "...",
+          "area_theta": "..."
+        }
+      ],
+      "escape": {
+        "anchura_m": "...",
+        "altura_m": "..."
+      }
+    },
+    "condiciones_por_punto_operativo": {
+      "impuestas": [
+        {
+          "nombre": "perfil de velocidad en transfers (o caudal por transfer)",
+          "justificacion": "compatible: velocidad impuesta -> presion emergente en caverna"
+        },
+        {
+          "nombre": "temperatura y composicion de entrada (trazador=1)",
+          "justificacion": "frontera escalar bien puesta"
+        }
+      ],
+      "emergentes": [
+        "presion de cilindro (via proyeccion/salida)",
+        "caudal de escape",
+        "pureza de salida",
+        "distribucion espacial de trazador"
+      ],
+      "prohibido": [
+        "imponer caudal Y presion en la misma frontera simultaneamente"
+      ]
+    },
+    "ejes": [
+      "theta_deg",
+      "rpm",
+      "SR"
+    ]
+  },
+  "cfd_devuelve": {
+    "curvas_SEv_SR": "tabla SR -> SEv (con banda por malla)",
+    "pureza_salida_SR": "tabla",
+    "cortocircuito_integral": "fraccion del trazador inyectado que sale sin residir (definicion operativa en el banco)",
+    "info_mezcla_desplazamiento": "inventario de trazador por region / penetracion Lj(t)",
+    "incertidumbre_numerica": "GCI 2-3 mallas + sensibilidad temporal",
+    "dominio": "SR, angulos, Re rango ensayado",
+    "procedencia": "{solver, version, malla, BCs, git hash de configuracion}"
+  },
+  "reduccion_perfil": {
+    "opciones": [
+      "Blair90 incremental (SRM,SRPD,SCPD,SCAT1,YMAX)",
+      "tabla SEv(SR) interpolada",
+      "Blair96 K0K1K2"
+    ],
+    "restricciones": [
+      "inventarios >=0 por construccion",
+      "sin ajuste a potencia",
+      "etiqueta de evidencia obligatoria"
+    ]
+  }
+}

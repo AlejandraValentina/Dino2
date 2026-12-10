@@ -1,0 +1,22 @@
+{
+  "id": "cilindro_slice_cfd_alpha0",
+  "fuente": "CFD propio MAC/Smagorinsky 2D slice rig (sintetico, sin validar experimentalmente)",
+  "geometria": "rectangulo 5.6x5 (slice plano loop), 2 transfers inferiores ancho 1.0, escape superior 1.2",
+  "condiciones": "rig isobarico incompresible, U_transfer=1.2, nu=1e-3 + Smagorinsky, dx=0.04",
+  "curva_SEv_SR_origen": "resultados/cilindro_alpha0.csv",
+  "reduccion_B90": {
+    "SRM": 0.4496,
+    "SRPD": 0.0,
+    "SCPD": 0.0,
+    "SCAT1": 0.0,
+    "YMAX": 1.0
+  },
+  "RMSE_reduccion_SEv": 0.082,
+  "dominio_SR": [
+    0.0,
+    2.0
+  ],
+  "incertidumbre_declarada": "SEv ±0.06 (banda entre modelos A-D de la investigacion previa; CFD slice sin validar)",
+  "medido": false,
+  "nota": "Prototipo de exportacion. No usar como perfil de motor real sin rig/CFD 3D validado."
+}
