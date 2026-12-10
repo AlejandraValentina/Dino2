@@ -208,7 +208,10 @@ public sealed partial class TwoStrokeSimulator
             int size = 0;
             for (int i = 0; i < phases.Length; i++)
             {
-                var cylinder = new TwoStrokeSimulator(c, rpm, exhaustPrimary: configuration.SharedExhaust?.Primary);
+                var cylinderConfiguration = configuration.BlairProfilesByCylinder is { } profiles
+                    ? c with { CustomBlairProfile = profiles[i], Blair1990Scavenging = null }
+                    : c;
+                var cylinder = new TwoStrokeSimulator(cylinderConfiguration, rpm, exhaustPrimary: configuration.SharedExhaust?.Primary);
                 var member = new Member(cylinder, size, phases[i]);
                 members[i] = member;
                 size += cylinder.dimension + 2 * Width;

@@ -16,6 +16,9 @@ public sealed record TwoStrokeSharedExhaust(DuctGeometry Primary, double Junctio
 public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder, FiringPhases Phases,
     ManifoldSide? SharedIntake = null, TwoStrokeSharedExhaust? SharedExhaust = null)
 {
+    /// <summary>Optional per-cylinder Blair routes, indexed in firing-phase order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TwoStrokeBlairProfile>? BlairProfilesByCylinder { get; init; }
     public static string RestartFingerprint(MultiTwoStrokeConfiguration configuration)
     {
         var normalized = configuration with
@@ -65,8 +68,12 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
     {
         if (Cylinder is null || Phases is null) throw new ArgumentException("Falta la configuración 2T o sus fases.");
         Cylinder.Validate();
-        if (Cylinder.UsesBlairScavenging)
-            throw new ArgumentException("El barrido Blair 1990 se admite actualmente en el simulador monocilíndrico.");
+        if (BlairProfilesByCylinder is { } profiles)
+        {
+            if (!Cylinder.UsesBlairScavenging || profiles.Count != Phases.Count)
+                throw new ArgumentException("Se requiere un perfil Blair por cilindro y el barrido debe estar habilitado.");
+            foreach (var profile in profiles) profile.Validate();
+        }
         if (Cylinder.Numerics.IntakeRadialMouth is not null || Cylinder.Numerics.ExhaustRadialMouth is not null)
             throw new ArgumentException("El exterior radial se admite actualmente en el simulador monocilíndrico.");
         if (Cylinder.Combustion.PartialOxidation is not null)
