@@ -1,0 +1,411 @@
+{
+  "format": "dino2-two-stroke-project-v1",
+  "project": {
+    "current": {
+      "geometry": {
+        "boreM": 0.056,
+        "strokeM": 0.0506,
+        "rodLengthM": 0.11,
+        "compressionRatio": 17.714769879063656
+      },
+      "crankcaseMinimumM3": 0.00035608067772848156,
+      "intake": {
+        "pressurePa": 101325,
+        "temperatureK": 293
+      },
+      "tail": {
+        "pressurePa": 101325,
+        "temperatureK": 293
+      },
+      "reed": {
+        "throatM2": 0.0037632,
+        "perimeterM": 0.6192,
+        "limitM": 0.013,
+        "stiffnessNPerM": 2500,
+        "openingPressurePa": 0,
+        "cd": 0.7
+      },
+      "transfer": {
+        "roofM": 0.038408627844703794,
+        "heightM": 0.012191372155296205,
+        "widthM": 0.0804,
+        "throatM2": 0.0009801863212858149,
+        "cd": 0.73
+      },
+      "exhaust": {
+        "roofM": 0.02421810189005584,
+        "heightM": 0.02638189810994416,
+        "widthM": 0.053,
+        "throatM2": 0.0011202759243977662,
+        "cd": 0.75,
+        "widthProfile": [
+          {
+            "heightM": 0.0,
+            "widthM": 0.04
+          },
+          {
+            "heightM": 0.005,
+            "widthM": 0.053
+          },
+          {
+            "heightM": 0.01,
+            "widthM": 0.04
+          },
+          {
+            "heightM": 0.02638189810994416,
+            "widthM": 0.04
+          }
+        ],
+        "widthProfileSource": "cartwright-125-ficha.md (Blair 1996 s5.5.2 irregular exhaust profile)",
+        "widthProfileSha256": "d37e61d93d8cff78006bebf7ee70c3c5359ccd4afeb4ac211e41d6b270467920",
+        "blairCdaMap": {
+          "metadata": {
+            "direction": "forward",
+            "source": "Blair 1996 App. A2.3 Figs. A2.4-A2.7 (125 cm3 GP exhaust port, SAE 952138); digitized in blair-a23-cda-digitized.csv sigma_Cda~0.01",
+            "dataKind": "measured_Cda_digitized_manual",
+            "dataSha256": "656b7e4189ec98fe9898345160ae7db3331480fb116b427103ad70a41f645e9f",
+            "outsidePolicy": "Plateau"
+          },
+          "curves": [
+            {
+              "k": 0.127,
+              "points": [
+                {
+                  "pressureRatioP": 1.0,
+                  "cda": 0.7290000000000001
+                },
+                {
+                  "pressureRatioP": 1.1,
+                  "cda": 0.783
+                },
+                {
+                  "pressureRatioP": 1.3,
+                  "cda": 0.8145
+                },
+                {
+                  "pressureRatioP": 1.6,
+                  "cda": 0.8504999999999999
+                },
+                {
+                  "pressureRatioP": 1.9,
+                  "cda": 0.8684999999999999
+                },
+                {
+                  "pressureRatioP": 2.2,
+                  "cda": 0.8748
+                },
+                {
+                  "pressureRatioP": 2.6,
+                  "cda": 0.8712
+                },
+                {
+                  "pressureRatioP": 3.0,
+                  "cda": 0.8658
+                }
+              ]
+            },
+            {
+              "k": 0.437,
+              "points": [
+                {
+                  "pressureRatioP": 1.02,
+                  "cda": 0.6165
+                },
+                {
+                  "pressureRatioP": 1.1,
+                  "cda": 0.6345
+                },
+                {
+                  "pressureRatioP": 1.2,
+                  "cda": 0.6615
+                },
+                {
+                  "pressureRatioP": 1.3,
+                  "cda": 0.684
+                },
+                {
+                  "pressureRatioP": 1.4,
+                  "cda": 0.7110000000000001
+                },
+                {
+                  "pressureRatioP": 1.6,
+                  "cda": 0.7334999999999999
+                },
+                {
+                  "pressureRatioP": 1.8,
+                  "cda": 0.7452
+                },
+                {
+                  "pressureRatioP": 2.0,
+                  "cda": 0.7488
+                },
+                {
+                  "pressureRatioP": 2.2,
+                  "cda": 0.7515
+                }
+              ]
+            },
+            {
+              "k": 0.716,
+              "points": [
+                {
+                  "pressureRatioP": 1.02,
+                  "cda": 0.5445
+                },
+                {
+                  "pressureRatioP": 1.05,
+                  "cda": 0.5508
+                },
+                {
+                  "pressureRatioP": 1.1,
+                  "cda": 0.5670000000000001
+                },
+                {
+                  "pressureRatioP": 1.15,
+                  "cda": 0.5805
+                },
+                {
+                  "pressureRatioP": 1.2,
+                  "cda": 0.5913
+                },
+                {
+                  "pressureRatioP": 1.27,
+                  "cda": 0.6048
+                }
+              ]
+            },
+            {
+              "k": 0.824,
+              "points": [
+                {
+                  "pressureRatioP": 1.03,
+                  "cda": 0.5355
+                },
+                {
+                  "pressureRatioP": 1.08,
+                  "cda": 0.5445
+                },
+                {
+                  "pressureRatioP": 1.13,
+                  "cda": 0.5562
+                },
+                {
+                  "pressureRatioP": 1.18,
+                  "cda": 0.5643
+                },
+                {
+                  "pressureRatioP": 1.24,
+                  "cda": 0.5733
+                }
+              ]
+            }
+          ]
+        },
+        "blairCdaReverseMap": {
+          "metadata": {
+            "direction": "reverse",
+            "source": "Blair 1996 App. A2.3 Figs. A2.4-A2.7 (125 cm3 GP exhaust port, SAE 952138); digitized in blair-a23-cda-digitized.csv sigma_Cda~0.01",
+            "dataKind": "measured_Cda_digitized_manual",
+            "dataSha256": "656b7e4189ec98fe9898345160ae7db3331480fb116b427103ad70a41f645e9f",
+            "outsidePolicy": "Plateau"
+          },
+          "curves": [
+            {
+              "k": 0.127,
+              "points": [
+                {
+                  "pressureRatioP": 0.5,
+                  "cda": 0.7632
+                },
+                {
+                  "pressureRatioP": 0.6,
+                  "cda": 0.7362
+                },
+                {
+                  "pressureRatioP": 0.7,
+                  "cda": 0.7227
+                },
+                {
+                  "pressureRatioP": 0.8,
+                  "cda": 0.7173
+                },
+                {
+                  "pressureRatioP": 0.9,
+                  "cda": 0.7182000000000001
+                },
+                {
+                  "pressureRatioP": 0.95,
+                  "cda": 0.747
+                },
+                {
+                  "pressureRatioP": 0.98,
+                  "cda": 0.738
+                }
+              ]
+            },
+            {
+              "k": 0.437,
+              "points": [
+                {
+                  "pressureRatioP": 0.52,
+                  "cda": 0.7110000000000001
+                },
+                {
+                  "pressureRatioP": 0.6,
+                  "cda": 0.6948000000000001
+                },
+                {
+                  "pressureRatioP": 0.7,
+                  "cda": 0.675
+                },
+                {
+                  "pressureRatioP": 0.8,
+                  "cda": 0.6588
+                },
+                {
+                  "pressureRatioP": 0.9,
+                  "cda": 0.6462
+                },
+                {
+                  "pressureRatioP": 0.97,
+                  "cda": 0.6408
+                },
+                {
+                  "pressureRatioP": 1.0,
+                  "cda": 0.657
+                }
+              ]
+            },
+            {
+              "k": 0.716,
+              "points": [
+                {
+                  "pressureRatioP": 0.75,
+                  "cda": 0.6732
+                },
+                {
+                  "pressureRatioP": 0.82,
+                  "cda": 0.6615
+                },
+                {
+                  "pressureRatioP": 0.88,
+                  "cda": 0.6498
+                },
+                {
+                  "pressureRatioP": 0.94,
+                  "cda": 0.6462
+                },
+                {
+                  "pressureRatioP": 1.0,
+                  "cda": 0.657
+                }
+              ]
+            },
+            {
+              "k": 0.824,
+              "points": [
+                {
+                  "pressureRatioP": 0.82,
+                  "cda": 0.5895
+                },
+                {
+                  "pressureRatioP": 0.88,
+                  "cda": 0.5805
+                },
+                {
+                  "pressureRatioP": 0.94,
+                  "cda": 0.5760000000000001
+                },
+                {
+                  "pressureRatioP": 1.0,
+                  "cda": 0.5742
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "intakeDuct": {
+        "lengthM": 0.15,
+        "reservoirDiameterM": 0.038,
+        "valveDiameterM": 0.038,
+        "cells": 16,
+        "wall": {
+          "roughnessM": 1e-05,
+          "temperatureK": 303
+        }
+      },
+      "expansion": {
+        "inletDiameterM": 0.0375,
+        "headerM": 0.083,
+        "diffuserM": 0.463,
+        "bellyDiameterM": 0.116,
+        "bellyM": 0.078,
+        "coneM": 0.205,
+        "stingerDiameterM": 0.021,
+        "stingerM": 0.25,
+        "cells": 64,
+        "wall": {
+          "roughnessM": 1e-05,
+          "temperatureK": 623
+        },
+        "diffuserSegments": [
+          {
+            "lengthM": 0.189,
+            "endDiameterM": 0.0485
+          },
+          {
+            "lengthM": 0.209,
+            "endDiameterM": 0.1
+          },
+          {
+            "lengthM": 0.065,
+            "endDiameterM": 0.116
+          }
+        ]
+      },
+      "freshExtractionRatio": 1,
+      "combustion": {
+        "advanceDeg": 18.2,
+        "delayS": 0.00017035775127768313,
+        "durationS": 0.0005820556501987507,
+        "airFuelRatio": 11.5,
+        "burnFraction": 0.85,
+        "wiebeExponent": 1.25,
+        "productEquilibrium": true,
+        "durationDeg": 41,
+        "partialOxidation": {
+          "inletResidualMassFraction": 0
+        }
+      },
+      "thermal": {
+        "wallTemperatureK": 473,
+        "hohenbergMultiplier": 1
+      },
+      "friction": {
+        "constantPa": 42000,
+        "peakPressureFactor": 0.004,
+        "speedPaPerMPerS": 4500,
+        "speedSquaredPaPerM2PerS2": 45
+      },
+      "speeds": {
+        "start": 11740,
+        "end": 11740,
+        "step": 500
+      },
+      "numerics": {
+        "maximumStepDeg": 0.5,
+        "courant": 0.44,
+        "periodicTolerance": 0.0002,
+        "maximumCycles": 600,
+        "scheme": 1,
+        "exterior": 1,
+        "researchHighSpeed": true
+      },
+      "frictionModel": "Blair1996",
+      "blair1990Scavenging": "Scre"
+    },
+    "original": null
+  },
+  "model": "two-stroke-reed-expansion-isooctane-v1"
+}

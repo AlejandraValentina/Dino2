@@ -1,0 +1,18 @@
+quantity,value,note
+SEv_target_at_SR0,-0.02963461851412741,K0>0 gives negative SE at SR=0 (fit artifact); crosses 0 at SR~0.027
+SEprime_at_SR0,1.0819400571346451,>1 => S=0 mapping infeasible at SR->0 (se_mix<0)
+SEv_target_SR0.25,0.2249961252780016,TEv=0.900
+SEv_target_SR0.5,0.44108674681121185,TEv=0.882
+SEv_target_SR0.75,0.6138066970408744,TEv=0.818
+SEv_target_SR1.0,0.7443270013419058,TEv=0.744
+SEv_target_SR1.25,0.8378246708033874,TEv=0.670
+SEv_target_SR1.5,0.9014391347185526,TEv=0.601
+replica_SCRE_M,-1.5644437009751488,published theory fit M=-1.5644
+replica_SCRE_C,0.14566256399522004,published theory fit C=0.1457
+replica_YAM6_M,-1.3609685171821877,published theory fit M=-1.3610 (SRM=0.68 inferred in literature)
+replica_YAM6_C,0.14919385016269185,published theory fit C=0.1492
+fit1_S0_SRM,0.7100000000000003,RMS SE err=0.0184
+fit2_SRM,0.9448823121512089,RMS SE err=0.0065 max|err|=0.0205 over SR 0.05..1.8
+fit2_SCPD,0.11445586737812388,"SCAT1=0, SRPD=0, YMAX=1 (standard Blair1990 family)"
+fit2_displacement_volume_peak,0.4358837220954563,fraction of cylinder volume; must be <=1
+fit2_SE_at_SR1.25,0.8403563745863067,target=0.8378 TE=0.672
