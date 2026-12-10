@@ -752,7 +752,7 @@ internal static partial class PortBoundary
         }
         double eosPressure = s.Density * s.GasConstant * s.Temperature;
         if (Math.Abs(density - s.Density) > 1e-11 * s.Density || Math.Abs(eosPressure - s.Pressure) > 1e-11 * s.Pressure)
-            throw new NumericalStateException($"Densidad y presión incompatibles con el estado conservativo en {plane}.");
+            throw new NumericalStateException($"Densidad y presión incompatibles con el estado conservativo en {plane}: rho_state={s.Density:G17}, rho_species={density:G17}, p={s.Pressure:G17}, p_eos={eosPressure:G17}, R={s.GasConstant:G17}, T={s.Temperature:G17}.");
         PortThermodynamics.RequireTemperature(s.Temperature, plane);
     }
 

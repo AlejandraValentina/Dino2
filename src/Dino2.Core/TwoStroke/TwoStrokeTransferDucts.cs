@@ -4,6 +4,12 @@ using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Core.TwoStroke;
 
+/// <summary>Signed accepted cylinder-face stream. Species, tracer and total-enthalpy rates stay tied to one runner.</summary>
+internal readonly record struct TransferCylinderFacePacket(string Id, ReadOnlyMemory<double> Flux,
+    double MassFlowKgPerS, double FreshTracerKgPerS, double TotalEnthalpyW,
+    double CylinderPressurePa, double? ThroatTemperatureK, double GeometricAreaM2,
+    TransferJetSample? Jet);
+
 /// <summary>Independent parallel transfer runners, each with a distributed Euler state and two moving ports.</summary>
 internal sealed class TransferDuctMeshSet
 {
@@ -18,12 +24,14 @@ internal sealed class TransferDuctMeshSet
     }
     private readonly GasEquation gas;
     private readonly Path[] paths;
+    private readonly TransferCylinderFacePacket[] cylinderFacePackets;
     private readonly CylinderGeometry engineGeometry;
     private readonly PistonPort legacyWindow;
     private readonly bool requireMapCertificate;
     internal int Size { get; }
     internal IReadOnlyList<TwoStrokePortMapDiagnostic> LastMapDiagnostics { get; private set; } = [];
     internal int Cells => paths.Sum(p => p.Mesh.Cells);
+    internal IReadOnlyList<TransferCylinderFacePacket> LastCylinderFacePackets => cylinderFacePackets;
     internal bool IsWallState(int index)
     {
         foreach (var path in paths)
@@ -60,11 +68,15 @@ internal sealed class TransferDuctMeshSet
         engineGeometry = cylinder;
         this.legacyWindow = legacyWindow;
         this.requireMapCertificate = requireMapCertificate;
-        paths = new Path[definition.Paths.Count];
+        TransferDuctPath[] ordered = definition.Paths.Count > 1 && definition.Paths.All(path => path.Jet is not null)
+            ? definition.Paths.OrderBy(path => path.Jet!.Id, StringComparer.Ordinal).ToArray()
+            : definition.Paths.ToArray();
+        paths = new Path[ordered.Length];
+        cylinderFacePackets = new TransferCylinderFacePacket[ordered.Length];
         int at = offset;
         for (int i = 0; i < paths.Length; i++)
         {
-            var spec = definition.Paths[i];
+            var spec = ordered[i];
             var mesh = new DuctMesh(spec.Geometry, gas, scheme, boundedPassiveTag: true, dynamicWall: true);
             paths[i] = new(spec, mesh, at, new double[gas.Size], new double[gas.Size]);
             at += mesh.Size;
@@ -76,8 +88,9 @@ internal sealed class TransferDuctMeshSet
     {
         Span<double> q = stackalloc double[gas.Size];
         gas.Encode(q, fractions, pressurePa, temperatureK, 0, 1);
-        foreach (var path in paths)
+        for (int pathIndex = 0; pathIndex < paths.Length; pathIndex++)
         {
+            var path = paths[pathIndex];
             var tube = state.Slice(path.Offset - paths[0].Offset, path.Mesh.Size);
             for (int cell = 0; cell < path.Mesh.Cells; cell++)
                 q.CopyTo(tube.Slice(cell * gas.Size, gas.Size));
@@ -120,8 +133,9 @@ internal sealed class TransferDuctMeshSet
         Span<double> leftEdge = stackalloc double[gas.Size];
         Span<double> rightEdge = stackalloc double[gas.Size];
         Span<double> jetComposition = stackalloc double[gas.SpeciesCount];
-        foreach (var path in paths)
+        for (int pathIndex = 0; pathIndex < paths.Length; pathIndex++)
         {
+            var path = paths[pathIndex];
             var tube = state.Slice(path.Offset - paths[0].Offset, path.Mesh.Size);
             var rate = rates.Slice(path.Offset - paths[0].Offset, path.Mesh.Size);
             path.Mesh.Prepare(tube);
@@ -195,8 +209,12 @@ internal sealed class TransferDuctMeshSet
                 path.JetSample = new(jet, rightGeometric, path.RightEffectiveAreaM2, mass, marker,
                     path.RightFlux[gas.Energy], rightTrace?.ThroatPressurePa, rightTrace?.ThroatTemperatureK,
                     density, speed, speed is double u ? jet.Direction.Scale(Math.Abs(mass) * u) : null,
-                    cylinder.Pressure, rightPipe.Pressure);
+                    cylinder.Pressure, rightPipe.Pressure)
+                { SpeciesKgPerS = path.RightFlux.AsSpan(0, gas.SpeciesCount).ToArray() };
             }
+            cylinderFacePackets[pathIndex] = new(path.Definition.Jet?.Id ?? $"transfer-{pathIndex + 1}",
+                path.RightFlux, mass, marker, path.RightFlux[gas.Energy], cylinder.Pressure,
+                rightTrace?.ThroatTemperatureK, rightGeometric, path.JetSample);
             if (mass > 0)
             {
                 deliveredFresh += marker;

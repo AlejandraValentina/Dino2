@@ -34,4 +34,8 @@ public sealed record TransferJetGeometry(string Id, double AzimuthDeg, double El
 public sealed record TransferJetSample(TransferJetGeometry Geometry, double GeometricAreaM2,
     double? EffectiveAreaM2, double MassKgPerS, double FreshKgPerS, double EnthalpyW,
     double? ThroatPressurePa, double? TemperatureK, double? DensityKgPerM3, double? VelocityMps,
-    TransferJetVector? MomentumFluxN, double CylinderPressurePa, double RunnerEdgePressurePa);
+    TransferJetVector? MomentumFluxN, double CylinderPressurePa, double RunnerEdgePressurePa)
+{
+    /// <summary>Signed species mass fluxes at this runner's cylinder face.</summary>
+    public IReadOnlyList<double>? SpeciesKgPerS { get; init; }
+}
