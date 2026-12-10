@@ -4,11 +4,16 @@ namespace Dino2.Core.Thermochemistry;
 /// The residual fraction supplied with the inlet is a mass fraction of cooled stoichiometric products.</summary>
 public sealed record RestrictedOxidationOptions(double InletResidualMassFraction = 0)
 {
+    // Rich allocation removes oxygen from CO2 to CO first: deficit = 25 - 2·O2/fuel stays ≤ 8 mol O
+    // (no H2 allocation, CO2 moles ≥ 0) exactly for φ ≤ 25/17. Beyond it the CO/H2 split is not
+    // determined by the seed allocation and the species set cannot close the balance.
+    internal const double MaximumPhi = 25.0 / 17.0;
+
     internal void Validate(double afr)
     {
         double phi = SpeciesThermodynamics.StoichiometricAfr / afr;
-        if (!(phi is >= .8 and <= 1.3) || !(InletResidualMassFraction is >= 0 and <= .30))
-            throw new ArgumentException("La oxidación UV parcial de investigación admite φ fresca 0,8–1,3 y residuo en admisión 0–0,30.");
+        if (!(phi is >= .8 and <= MaximumPhi) || !(InletResidualMassFraction is >= 0 and <= .30))
+            throw new ArgumentException("La oxidación UV parcial de investigación admite φ fresca 0,8–1,47 y residuo en admisión 0–0,30.");
     }
 }
 
@@ -21,8 +26,8 @@ internal static class RestrictedOxidation
         double fuelMoles = fuel / SpeciesThermodynamics.MolecularWeight(0);
         double oxygenPerFuel = Math.Min(12.5, oxygen / SpeciesThermodynamics.MolecularWeight(1) / fuelMoles);
         double phi = 12.5 * fuelMoles * SpeciesThermodynamics.MolecularWeight(1) / oxygen;
-        if (!(phi is >= .75 and <= 1.3 + 1e-10))
-            throw new FourStroke.ModelDomainException($"φ global al inicio de combustión {phi:G5} fuera de 0,75–1,30 para UV parcial.");
+        if (!(phi is >= .75 and <= RestrictedOxidationOptions.MaximumPhi + 1e-10))
+            throw new FourStroke.ModelDomainException($"φ global al inicio de combustión {phi:G5} fuera de 0,75–1,47 para UV parcial.");
         // Allocate the missing oxygen atoms to CO first and then H2. This
         // seed gives the correct C/H/O inventory at every burned-mass fraction.
         double deficit = 25 - 2 * oxygenPerFuel;

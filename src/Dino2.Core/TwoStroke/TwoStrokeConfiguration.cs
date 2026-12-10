@@ -391,7 +391,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Geometry.BoreM, .02, .12, "Diámetro");
         Check(Geometry.StrokeM, .02, .12, "Carrera");
         Check(Geometry.RodLengthM, Geometry.StrokeM * .75, .3, "Biela");
-        Check(Geometry.CompressionRatio, 4, 16, "Compresión geométrica");
+        // 2T geometric CR can far exceed trapped CR with early EVO (Cartwright: 17.71 vs 9.0 trapped).
+        // Clearance volume stays positive for any CR > 1; 25 keeps motoring states inside the thermo domain.
+        Check(Geometry.CompressionRatio, 4, 25, "Compresión geométrica");
         Check(CrankcaseMinimumM3 / Geometry.DisplacementM3, .7, 5, "Volumen mínimo del cárter / cilindrada");
         foreach (var reservoir in new[] { Intake, Tail })
         {
@@ -409,9 +411,11 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         }
         if (Exhaust.RoofM >= Transfer.RoofM)
             throw new ArgumentException("El escape debe abrir antes y cerrar después que los transfers.");
-        Check(Reed.ThroatM2, 1e-5, .002, "Garganta de láminas");
-        Check(Reed.PerimeterM, .01, .4, "Perímetro de láminas");
-        Check(Reed.LimitM, .0002, .012, "Tope de láminas");
+        // Multi-petal blocks (e.g. six petals on the Cartwright 125: 0.00376 m², 0.619 m, 13 mm stop)
+        // exceed single-petal historical ranges; flow remains capped by throat, curtain and duct area.
+        Check(Reed.ThroatM2, 1e-5, .01, "Garganta de láminas");
+        Check(Reed.PerimeterM, .01, 1.5, "Perímetro de láminas");
+        Check(Reed.LimitM, .0002, .03, "Tope de láminas");
         Check(Reed.StiffnessNPerM, 50, 10000, "Rigidez de láminas");
         Check(Reed.OpeningPressurePa, 0, 3000, "Umbral de láminas");
         Check(Reed.Cd, .1, 1, "Cd de láminas");

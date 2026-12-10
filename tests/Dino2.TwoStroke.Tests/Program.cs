@@ -273,6 +273,60 @@ if (args is ["--transfer-pressure"])
     TransferPressureChecks();
     return;
 }
+if (args is ["--2t-physical-domain"])
+{
+    var domainConfig = TwoStrokeConfiguration.Example;
+    bool Rejected(Action action)
+    {
+        try { action(); return false; }
+        catch (ArgumentException) { return true; }
+    }
+    // Cartwright 125 specification values that the historical guards rejected:
+    // geometric CR 17.71 (trapped 9.0), reed throat/perimeter/stop and AFR 11.5 (phi 1.31).
+    var cartwrightLike = domainConfig with
+    {
+        Geometry = domainConfig.Geometry with { CompressionRatio = 17.71 },
+        Reed = domainConfig.Reed with { ThroatM2 = .00376, PerimeterM = .619, LimitM = .013 },
+        Combustion = domainConfig.Combustion with
+        {
+            AirFuelRatio = 11.5,
+            PartialOxidation = new()
+        }
+    };
+    cartwrightLike.Validate();
+    Check(cartwrightLike.TrappedCompressionRatio > 1 && double.IsFinite(cartwrightLike.TrappedCompressionRatio),
+        "2T geometric CR 17.71 yields a positive trapped CR");
+    Check(Rejected(() => (domainConfig with { Geometry = domainConfig.Geometry with { CompressionRatio = 25.01 } }).Validate()),
+        "2T geometric CR above the widened physical bound is rejected");
+    (domainConfig with { Geometry = domainConfig.Geometry with { CompressionRatio = 25 } }).Validate();
+    Check(Rejected(() => FourStrokeConfiguration.ValidateGeometry(new(.08, .08, .135, 17.71))),
+        "4T geometric CR guard is unchanged by the 2T widening");
+    Check(Rejected(() => (domainConfig with { Reed = domainConfig.Reed with { ThroatM2 = .010001 } }).Validate()),
+        "reed throat above the widened bound is rejected");
+    Check(Rejected(() => (domainConfig with { Combustion = domainConfig.Combustion with { AirFuelRatio = 9.5, PartialOxidation = new() } }).Validate()),
+        "AFR beyond the rich partial-oxidation domain is rejected");
+
+    // Rich partial oxidation at AFR 11.5: atom conservation and species positivity.
+    double[] fresh = SpeciesThermodynamics.FreshMixture(11.5);
+    double[] products = RestrictedOxidation.ReservoirProducts(11.5);
+    Check(products.All(v => v >= -1e-15 && double.IsFinite(v)), "rich products are non-negative and finite");
+    Check(products[0] == 0 && products[5] > 0 && products[6] == 0 && products[1] <= 1e-15,
+        "rich seed allocation at phi 1.31 yields CO without H2 and consumes fuel/oxygen");
+    for (int element = 0; element < 4; element++)
+    {
+        double freshElement = fresh.Select((v, i) => v * SpeciesThermodynamics.ElementMassFraction(i, element)).Sum();
+        double productElement = products.Select((v, i) => v * SpeciesThermodynamics.ElementMassFraction(i, element)).Sum();
+        Near(productElement, freshElement, 1e-12, $"rich oxidation conserves element {element}");
+    }
+    double boundaryAfr = SpeciesThermodynamics.StoichiometricAfr * 17 / 25;
+    double[] boundary = RestrictedOxidation.ReservoirProducts(boundaryAfr);
+    Check(boundary.All(v => v >= -1e-12), "phi=25/17 boundary still yields non-negative products");
+    double temperature = SpeciesThermodynamics.Temperature(boundary,
+        SpeciesThermodynamics.Energy(boundary, 900));
+    Near(temperature, 900, 1e-6, "temperature inversion closes on rich boundary products");
+    Console.WriteLine("PASS 2T physical domain: widened CR/reed/rich guards, 4T guard unchanged, rich atom conservation");
+    return;
+}
 var example = TwoStrokeConfiguration.Example;
 {
     var legacy = example with { FrictionModel = TwoStrokeFrictionModel.LegacyCoefficients };
