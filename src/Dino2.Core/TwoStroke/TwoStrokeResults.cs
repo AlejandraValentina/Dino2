@@ -122,6 +122,22 @@ public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, do
 public sealed record TwoStrokeOxidationDiagnostics(double SocResidualMassFraction,
     double SeedChemicalReleaseJ, double FrozenChemicalReleaseJ);
 
+public sealed record TwoStrokeChargeIndicators(double SweptReferenceKg, double BlairReferenceKg,
+    double FreshMeteredNetKg, double FreshReedNetKg, double? TransferSrInstantaneous,
+    double? MeanExhaustDonorTemperatureK, double TrappedFreshKg, double TransferInKg,
+    double TransferBackKg, double ExhaustOutKg, double ExhaustBackKg)
+{
+    private double? TrapPer(double denominator) => denominator > 0 ? TrappedFreshKg / denominator : null;
+    public double? TeGrossTransfer => TrapPer(TransferInKg);
+    public double? TeNetSupply => TrapPer(TransferInKg - TransferBackKg + ExhaustBackKg);
+    public double? TeIncludingExhaustReturn => TrapPer(TransferInKg + ExhaustBackKg);
+    public double? TeMetered => TrapPer(FreshMeteredNetKg);
+    public double DrMeteredSwept => FreshMeteredNetKg / SweptReferenceKg;
+    public double DrMeteredBlair => FreshMeteredNetKg / BlairReferenceKg;
+    public double SrFreshTransferAtInlet => TransferInKg / SweptReferenceKg;
+    public double CeBlair => TrappedFreshKg / BlairReferenceKg;
+}
+
 public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double ShaftPowerW, double ShaftTorqueNm,
     double ImepPa, double BmepPa, double CylinderWorkJ, double CrankcaseWorkJ, double WallHeatJ,
     double FuelMassKg, double FuelBurnedKg, double? BsfcGPerKwh, double FreshDeliveredKg, double FreshTransferReturnKg,
@@ -135,6 +151,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public TwoStrokeOxidationDiagnostics? Oxidation { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeCycleEnergy? CycleEnergy { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeChargeIndicators? ChargeIndicators { get; init; }
     [JsonIgnore]
     public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

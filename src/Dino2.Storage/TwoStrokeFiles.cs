@@ -156,6 +156,7 @@ public static partial class TwoStrokeFiles
         const string energyColumns = "fuel_admitted_kg,fuel_intake_returned_kg,fresh_fuel_exhausted_kg,fresh_fuel_exhaust_returned_kg,fuel_at_ignition_kg,oxygen_at_ignition_kg,chemical_at_ignition_j,admitted_fuel_energy_j,fresh_fuel_net_exhaust_energy_j,cycle_seed_release_j,cycle_frozen_release_j,chemical_inventory_change_j,intake_chemical_net_j,tail_chemical_net_j,exhaust_port_sensible_net_j,intake_sensible_net_j,tail_sensible_net_j,sensible_inventory_change_j,sensible_closure_j,mechanical_constant_j,mechanical_pressure_j,mechanical_linear_j,mechanical_quadratic_j,duct_wall_heat_into_system_j,trapped_fuel_kg,trapped_fresh_fuel_kg,trapped_o2_kg";
         bool exportEnergy = sweep.Runs.Any(run => run.Point?.CycleEnergy is not null);
         if (exportEnergy) header += "," + energyColumns;
+        header += ",te_gross_transfer,te_net_supply,te_including_exhaust_return,te_metered,fresh_metered_net_kg,fresh_reed_net_kg,dr_metered_swept,dr_metered_blair,sr_fresh_transfer_at_inlet,sr_transfer_at_cylinder,ce_blair,swept_reference_kg,blair_reference_kg,exhaust_donor_temperature_mass_weighted_k";
         csv.WriteLine(header);
         foreach (var run in sweep.Runs)
         {
@@ -194,6 +195,8 @@ public static partial class TwoStrokeFiles
                     $",{e.FuelAdmittedKg:R},{e.FuelIntakeReturnedKg:R},{e.FreshFuelExhaustedKg:R},{e.FreshFuelExhaustReturnedKg:R},{e.FuelAtIgnitionKg:R},{e.OxygenAtIgnitionKg:R},{e.ChemicalAtIgnitionJ:R},{e.AdmittedFuelEnergyJ:R},{e.FreshFuelNetExhaustEnergyJ:R},{e.SeedChemicalReleaseJ:R},{e.FrozenChemicalReleaseJ:R},{e.ChemicalPotentialChangeJ:R},{e.IntakeChemicalNetJ:R},{e.TailChemicalNetJ:R},{e.ExhaustPortSensibleNetJ:R},{e.IntakeSensibleNetJ:R},{e.TailSensibleNetJ:R},{e.SensibleInventoryChangeJ:R},{e.SensibleClosureJ:R},{e.MechanicalConstantJ:R},{e.MechanicalPressureJ:R},{e.MechanicalLinearJ:R},{e.MechanicalQuadraticJ:R},{p.Balance.DuctWallHeatJ:R},{trapped.FuelKg:R},{trapped.FuelKg - residual.FuelKg:R},{trapped.OxygenKg:R}"));
             }
             else if (exportEnergy) csv.Write(new string(',', 1 + energyColumns.Count(ch => ch == ',')));
+            var charge = p.ChargeIndicators;
+            csv.Write(FormattableString.Invariant($",{charge?.TeGrossTransfer:R},{charge?.TeNetSupply:R},{charge?.TeIncludingExhaustReturn:R},{charge?.TeMetered:R},{charge?.FreshMeteredNetKg:R},{charge?.FreshReedNetKg:R},{charge?.DrMeteredSwept:R},{charge?.DrMeteredBlair:R},{charge?.SrFreshTransferAtInlet:R},{charge?.TransferSrInstantaneous:R},{charge?.CeBlair:R},{charge?.SweptReferenceKg:R},{charge?.BlairReferenceKg:R},{charge?.MeanExhaustDonorTemperatureK:R}"));
             csv.WriteLine();
         }
         CsvProvenance(csv, sweep.Provenance, "provenance");

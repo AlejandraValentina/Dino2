@@ -513,7 +513,10 @@ public sealed partial class TwoStrokeSimulator
                 ProjectSpecies(exhaustFlux, FormationDatum) - exhaustFlux[gas.Energy],
                 outerIntake[gas.Energy] - ProjectSpecies(outerIntake, FormationDatum),
                 ProjectSpecies(outerExhaust, FormationDatum) - outerExhaust[gas.Energy],
-                ProjectSpecies(outerIntake, OxidationPotential), -ProjectSpecies(outerExhaust, OxidationPotential));
+                ProjectSpecies(outerIntake, OxidationPotential), -ProjectSpecies(outerExhaust, OxidationPotential),
+                outerIntake[gas.Tag], reedFlux[gas.Tag],
+                transferDucts is null ? Math.Max(0, transfer) * rk * tk / pc : 0,
+                Math.Max(0, -exhaustMass), Math.Max(0, -exhaustMass) * e.Temperature);
         }
         sample = new(angle, pc, tc, pk, tk, inletMass, transfer, -exhaustMass, vc, vk, fresh, mc,
             pReed, pExhaust)

@@ -16,17 +16,24 @@ public sealed record TwoStrokeCycleEnergy(double FuelAdmittedKg, double FuelInta
     double MechanicalConstantJ, double MechanicalPressureJ, double MechanicalLinearJ, double MechanicalQuadraticJ);
 
 internal readonly record struct CycleFlux(double FuelIn, double FuelBack, double FreshFuelOut, double FreshFuelBack,
-    double PortSensibleOut, double IntakeSensibleIn, double TailSensibleOut, double IntakeChemicalIn, double TailChemicalOut)
+    double PortSensibleOut, double IntakeSensibleIn, double TailSensibleOut, double IntakeChemicalIn, double TailChemicalOut,
+    double FreshMetered, double FreshThroughReed, double TransferVolumeAtCylinder, double ExhaustOutMass,
+    double ExhaustOutMassTemperature)
 {
     public static CycleFlux operator +(CycleFlux a, CycleFlux b) => new(
         a.FuelIn + b.FuelIn, a.FuelBack + b.FuelBack, a.FreshFuelOut + b.FreshFuelOut, a.FreshFuelBack + b.FreshFuelBack,
         a.PortSensibleOut + b.PortSensibleOut, a.IntakeSensibleIn + b.IntakeSensibleIn,
-        a.TailSensibleOut + b.TailSensibleOut, a.IntakeChemicalIn + b.IntakeChemicalIn, a.TailChemicalOut + b.TailChemicalOut);
+        a.TailSensibleOut + b.TailSensibleOut, a.IntakeChemicalIn + b.IntakeChemicalIn, a.TailChemicalOut + b.TailChemicalOut,
+        a.FreshMetered + b.FreshMetered, a.FreshThroughReed + b.FreshThroughReed,
+        a.TransferVolumeAtCylinder + b.TransferVolumeAtCylinder, a.ExhaustOutMass + b.ExhaustOutMass,
+        a.ExhaustOutMassTemperature + b.ExhaustOutMassTemperature);
 
     public static CycleFlux operator *(double scale, CycleFlux a) => new(
         scale * a.FuelIn, scale * a.FuelBack, scale * a.FreshFuelOut, scale * a.FreshFuelBack,
         scale * a.PortSensibleOut, scale * a.IntakeSensibleIn, scale * a.TailSensibleOut,
-        scale * a.IntakeChemicalIn, scale * a.TailChemicalOut);
+        scale * a.IntakeChemicalIn, scale * a.TailChemicalOut,
+        scale * a.FreshMetered, scale * a.FreshThroughReed, scale * a.TransferVolumeAtCylinder,
+        scale * a.ExhaustOutMass, scale * a.ExhaustOutMassTemperature);
 }
 
 public sealed partial class TwoStrokeSimulator

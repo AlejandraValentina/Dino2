@@ -407,6 +407,11 @@ public sealed partial class TwoStrokeSimulator
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
                 {
                     CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly(),
+                    ChargeIndicators = new(reference, reference * (volume + clearance) / volume,
+                        cycleFlux.FreshMetered, cycleFlux.FreshThroughReed,
+                        transferDucts is null ? cycleFlux.TransferVolumeAtCylinder / volume : null,
+                        cycleFlux.ExhaustOutMass > 0 ? cycleFlux.ExhaustOutMassTemperature / cycleFlux.ExhaustOutMass : null,
+                        trap, state[Delivered], state[TransferReturn], state[Short], state[ExhaustReturn]),
                     CycleEnergy = BuildCycleEnergy(cycleFlux, state, inventory, finalInventory, chemistry,
                         final - initial, fuelAtIgnition, oxygenAtIgnition, chemicalAtIgnition,
                         balance.ReedDissipatedEnergyJ, radiationClosure, peakP),
