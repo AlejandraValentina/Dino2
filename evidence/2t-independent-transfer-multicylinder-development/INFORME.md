@@ -19,12 +19,13 @@ Fecha: 2026-12-10. Rama: `research/2t-scavenging-physical-model`. Base de esta e
 - `--2t-predictive-contracts`: PASS, incluidos los contratos históricos de perfil agregado.
 - `--blair-multicylinder-bank`: PASS para dos, tres y cuatro cilindros genéricos, con periodicidad global y balance por cilindro.
 - `--blair-multicylinder-special`: PASS para perfiles incrementales propios por miembro y comparación contra monocilíndricos sin colectores compartidos. Desviación máxima observada: `0.72 W` y `1.11e-8 kg` de masa fresca atrapada.
+- Se ejecutó `bancos/verificar-geometria-x30.ps1` contra los proyectos congelados Senior y Junior. Ambos solo declaran el área de garganta del puerto (0,0014 m²); no tienen `independentTransfers` ni geometría de runner 1D. El CSV con el resultado queda junto al script.
 
 ## Pendiente antes de declarar completa la etapa
 
 - Completar verificación de reinicio y de elementos compartidos; los bancos de 2/3/4 cilindros, perfiles propios y equivalencia sin elementos compartidos ya pasan.
-- Probar interfaces compartidas, entrada y salida simultáneas, retorno de escape, cortocircuito con múltiples donantes, inversión anterior a suministro fresco, agotamiento de zonas y convergencia temporal/espacial con paquetes independientes.
-- Ejecutar X30 Senior y Junior a 8.500, 11.500 y 13.500 RPM, contrastar con resultados agregados sin ajustar parámetros a potencia experimental y documentar resultados. Los proyectos congelados de esos motores no declaran `IndependentTransfers` ni geometría 1D de esos runners; asignar tubos arbitrarios no sería un contraste experimental físico. Hace falta recuperar las longitudes/secciones de los transfers antes de esa campaña.
+- Ampliar los bancos de motor con paquetes 1D de temperatura/composición deliberadamente distintos y medir convergencia espacial del acoplamiento independiente. Los bancos presentes cubren la refinación temporal del modelo zonal, conservación a precisión de redondeo, el agotamiento y los contratos de cara/permutación.
+- Ejecutar X30 Senior y Junior a 8.500, 11.500 y 13.500 RPM, contrastar con resultados agregados sin ajustar parámetros a potencia experimental y documentar resultados. Este contraste queda pendiente por ausencia de geometría 1D de los runners; el chequeo mínimo reproducible está en `bancos/verificar-geometria-x30.ps1` y `bancos/geometria-x30-disponible.csv`. No asigné tubos arbitrarios para simular un motor físico.
 - No se debe usar `BlairJetReach` con múltiples caras hasta que exista una partición de acceso por geometría caracterizada. Los perfiles por volumen o la extracción bulk predeterminada continúan disponibles.
 - No se modificaron ni se deben incluir archivos de Muse del trabajo CFD concurrente.
 
