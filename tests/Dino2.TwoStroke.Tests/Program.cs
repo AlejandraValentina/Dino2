@@ -10,6 +10,99 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--blair-multicylinder-bank"] or ["--blair-multicylinder-special"])
+{
+    bool runSizeBank = args[0] == "--blair-multicylinder-bank";
+    var basis = TwoStrokeConfiguration.RecoveryExample with
+    { Blair1990Scavenging = Blair1990ScavengingProfile.Scre, Speeds = new(4000, 4000, 1000) };
+    for (int count = 2; runSizeBank && count <= 4; count++)
+    {
+        var multiConfiguration = new MultiTwoStrokeConfiguration(basis, FiringPhases.Even(count, 360));
+        var network = TwoStrokeSimulator.Sweep(multiConfiguration, trace: true).Runs.Single();
+        Check(network.Status == TwoStrokeRunStatus.Periodic && network.Point is not null,
+            $"Blair {count}-cylinder network periodicity: {network.Failure}");
+        Near(network.Point!.Balance.EnergyJ, 0, 1e-7, $"Blair {count}-cylinder system energy closure");
+        foreach (var cylinder in network.Point.Cylinders)
+        {
+            Near(cylinder.Point.Balance.EnergyJ, 0, 1e-7, $"Blair cylinder {cylinder.Number} energy closure");
+            Near(cylinder.Point.FreshAccountingResidualKg, 0, 1e-9, $"Blair cylinder {cylinder.Number} tracer closure");
+            Check(cylinder.Point.Trace.Any(s => s.BlairScavengeRatio > 0), $"Blair cylinder {cylinder.Number} retains individual SR state");
+        }
+        Console.WriteLine($"BLAIR_MULTICYLINDER_{count}=PASS");
+    }
+    var standalone = TwoStrokeSimulator.Simulate(basis, 4000, trace: true);
+    var isolatedNetwork = TwoStrokeSimulator.Sweep(
+        new MultiTwoStrokeConfiguration(basis, FiringPhases.Even(2, 360)), trace: true).Runs.Single().Point!;
+    foreach (var cylinder in isolatedNetwork.Cylinders)
+    {
+        Near(cylinder.Point.ShaftPowerW, standalone.ShaftPowerW, 1, $"isolated member {cylinder.Number} equals standalone shaft power");
+        Near(cylinder.Point.FreshTrappedKg, standalone.FreshTrappedKg, 2e-8, $"isolated member {cylinder.Number} equals standalone trapped fresh");
+    }
+    var profiles = new[]
+    {
+        new TwoStrokeBlairProfile("cyl-1", new("multicylinder bank", ScavengingEvidence.Estimated, .05), 2,
+            Incremental: Blair1990Scavenging.Scre),
+        new TwoStrokeBlairProfile("cyl-2", new("multicylinder bank", ScavengingEvidence.Estimated, .05), 2,
+            Incremental: Blair1990Scavenging.Scre with { ScavengeRatioAtZeroDisplacement = .75 })
+    };
+    var personalized = new MultiTwoStrokeConfiguration(basis, FiringPhases.Even(2, 360))
+        { BlairProfilesByCylinder = profiles };
+    var personalizedRun = TwoStrokeSimulator.Sweep(personalized, trace: true).Runs.Single();
+    Check(personalizedRun.Status == TwoStrokeRunStatus.Periodic && personalizedRun.Point is not null,
+        $"personalized Blair profiles periodicity: {personalizedRun.Failure}");
+    var profileOutputs = personalizedRun.Point!.Cylinders.Select(cylinder => cylinder.Point.FreshTrappedKg).ToArray();
+    Check(Math.Abs(profileOutputs[0] - profileOutputs[1]) > 1e-12,
+        "each multicylinder member retains its own custom scavenging profile");
+    Console.WriteLine("BLAIR_MULTICYLINDER_ISOLATION=PASS");
+    Console.WriteLine("BLAIR_MULTICYLINDER_PERSONALIZED_PROFILES=PASS");
+    return;
+}
+if (args is ["--blair-independent-single"])
+{
+    var configuration = TwoStrokeConfiguration.RecoveryExample with
+    {
+        Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+        IndependentTransfers = new TransferDuctSet([new(new DuctGeometry(.15, .08, .08, 10), 1)
+            { Jet = new TransferJetGeometry("T1", 0, 0, 0) }])
+    };
+    var point = TwoStrokeSimulator.Simulate(configuration, 4000, trace: true);
+    Near(point.Balance.EnergyJ, 0, 1e-7, "single independent transfer Blair energy closure");
+    Near(point.FreshAccountingResidualKg, 0, 1e-13, "single independent transfer Blair tracer closure");
+    Check(point.Trace.Any(s => s.BlairDisplacementMassKg > 0) && point.Trace.Any(s => s.TransferJets is not null),
+        "single independent transfer carries its accepted face packet through zonal scavenging");
+    Console.WriteLine("BLAIR_INDEPENDENT_SINGLE=PASS");
+    return;
+}
+if (args is ["--blair-independent-multi-order"])
+{
+    var basis = TwoStrokeConfiguration.RecoveryExample;
+    TransferDuctPath Path(string id, double azimuth) => new(new DuctGeometry(.15, .08, .08, 10), .5)
+    { Jet = new TransferJetGeometry(id, azimuth, 0, 0) };
+    var paths = new[] { Path("A", 0), Path("B", 180) };
+    TwoStrokeConfiguration Configuration(IEnumerable<TransferDuctPath> order) => basis with
+    {
+        Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+        IndependentTransfers = new TransferDuctSet(order.ToArray())
+    };
+    var forward = TwoStrokeSimulator.Simulate(Configuration(paths), 4000, trace: true);
+    var reversed = TwoStrokeSimulator.Simulate(Configuration(paths.Reverse()), 4000, trace: true);
+    foreach (var point in new[] { forward, reversed })
+    {
+        Near(point.Balance.EnergyJ, 0, 1e-7, "multiple independent transfers energy closure");
+        Near(point.FreshAccountingResidualKg, 0, 1e-13, "multiple independent transfers tracer closure");
+    }
+    Near(forward.ShaftPowerW, reversed.ShaftPowerW, 1e-12, "permuted runner shaft power");
+    Near(forward.FreshTrappedKg, reversed.FreshTrappedKg, 1e-14, "permuted runner trapped fresh mass");
+    var jetRows = forward.Trace.Select(s => s.TransferJets).Where(jets => jets is { Count: 2 }).ToArray();
+    Check(jetRows.Length > 0 && jetRows.All(jets => jets!.Select(j => j.Geometry.Id).SequenceEqual(["A", "B"]) &&
+        jets!.All(j => double.IsFinite(j.MassKgPerS + j.FreshKgPerS + j.EnthalpyW) && j.CylinderPressurePa > 0 &&
+            j.SpeciesKgPerS is { Count: > 0 } species && Math.Abs(species.Sum() - j.MassKgPerS) < 1e-14)),
+        "each signed species/tracer/enthalpy package retains its stable TransferJet identity at the cylinder face");
+    Check(forward.Trace.Select(s => s.CylinderPressurePa).SequenceEqual(reversed.Trace.Select(s => s.CylinderPressurePa)),
+        "stable TransferJet identifiers make crank-angle pressure exactly independent of runner enumeration");
+    Console.WriteLine("BLAIR_INDEPENDENT_MULTI_ORDER=PASS");
+    return;
+}
 if (args is ["--2t-predictive-contracts"])
 {
     var law = new TwoStrokeWiebe(5.25);
@@ -87,6 +180,18 @@ if (args is ["--2t-predictive-contracts"])
         Near(point.FreshAccountingResidualKg, 0, 1e-13, "experimental scavenging cycle tracer");
         Check(point.Trace.Any(s => s.BlairDisplacementMassKg > 0), "experimental scavenging activates displacement");
     }
+    var independentBlair = scavengingFixture with
+    {
+        Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+        IndependentTransfers = new TransferDuctSet([new(new DuctGeometry(.15, .08, .08, 10), 1)
+            { Jet = new TransferJetGeometry("T1", 0, 0, 0) }])
+    };
+    var independentBlairPoint = TwoStrokeSimulator.Simulate(independentBlair, 4000);
+    Near(independentBlairPoint.Balance.EnergyJ, 0, 1e-7, "single independent transfer Blair energy closure");
+    Near(independentBlairPoint.FreshAccountingResidualKg, 0, 1e-13, "single independent transfer Blair tracer closure");
+    Check(independentBlairPoint.Trace.Any(s => s.BlairDisplacementMassKg > 0) &&
+        independentBlairPoint.Trace.Any(s => s.TransferJets is not null),
+        "single independent transfer carries its accepted face packet through zonal scavenging");
     TransferFaceContractChecks();
     Console.WriteLine("2T_PREDICTIVE_CONTRACTS=PASS");
     return;
