@@ -1,34 +1,52 @@
-# Dino2: transfers independientes y estado multicilíndrico Blair
+# Verificación de transfers independientes y Blair multicilíndrico
 
-Fecha: 2026-12-10. Rama: `research/2t-scavenging-physical-model`. Base de esta etapa: `1302f50`.
+Fecha: 2026-12-10. Rama: `research/2t-scavenging-physical-model`. Continuación desde `ae5ffd7`. SDK usado: .NET 10.0.100 ya instalado.
 
-## Implementado en esta continuación
+## Estado arquitectónico
 
-- Se conservan paquetes de cara por `TransferJet`: identidad estable, flujo firmado de especies, masa, trazador, entalpía, presión y estado termodinámico. Los paquetes se ordenan por ID antes del cierre; permutar la enumeración de runners no cambia la presión ni los resultados del ciclo.
-- La ruta Blair zonal admite transfers independientes. Cada paquete entrante contribuye su propia temperatura, composición, entalpía y trazador al suministro; el cortocircuito usa las caras individuales; los flujos inversos salen del donante zonal correcto. El progreso SR responde al suministro aceptado y al estado/presión instantáneos del cilindro.
-- Se quitó la guarda que impedía Blair con transfers independientes. Se conserva la restricción explícita de `BlairJetReach` para múltiples caras, cuya partición geométrica aún no tiene una regla caracterizada.
-- Se quitó la guarda multicilíndrica para Blair. El ciclo conjunto ya mantiene inventarios y progreso de cada cilindro mediante su estado local; se agregó selección opcional de perfil personalizado en orden de fase con `BlairProfilesByCylinder`.
-- La muestra pública `TransferJetSample` ahora conserva el vector de flujos de especie firmado por cara, además de masa, trazador, entalpía y condición de garganta.
+- El cierre Blair por cara conserva cada paquete firmado TransferJet con identidad, vector de especies, masa, trazador, entalpía, temperatura y presión. Los paquetes se ordenan por ID antes de agregarse, por lo que permutar runners deja la presión de cilindro y el resultado del ciclo invariantes.
+- La ruta de cara distribuye cada paquete entrante entre bypass/cortocircuito, desplazamiento y mezcla. El flujo inverso queda separado y retiene su paquete y donante; el progreso SR suma el suministro por cara normalizado por su temperatura/composición y presión común del cilindro.
+- Los inventarios conservativos del cilindro siguen teniendo una sola fuente de verdad. Las zonas Blair son subconjuntos; al aceptar un paso, solo se proyecta a cero una masa zonal negativa de hasta `1e-12 kg`, dejando el total del cilindro intacto. Predictores RK intermedios toleran hasta `1e-8 kg` de exceso negativo por el caso límite de agotamiento, y se recortan al evaluar.
+- El estado multicilíndrico mantiene inventario y progreso Blair local por cilindro; admite `BlairProfilesByCylinder`, reinicio y acoplamiento mediante admisión/escape compartidos.
+- La guarda de Blair con transfers independientes y la guarda de Blair multicilíndrico se retiraron con sus bancos respectivos. Se mantiene la guarda `BlairJetReach` multicaras porque falta una ley geométrica de acceso a múltiples chorros.
 
-## Verificaciones ejecutadas
+## Evidencia y regresión
 
-- SDK .NET 10.0.100 existente, sin reinstalación.
-- `--blair-independent-single`: PASS; cara identificada, progreso zonal, balance energético y trazador.
-- `--blair-independent-multi-order`: PASS; dos caras identificadas, cierre energético/trazador y resultados invariantes al invertir el orden de runners.
-- `--blair-thermodynamic-bank`: PASS; compresión, expansión, suministro simultáneo, intercambio, bypass, retorno inverso, nacimiento y agotamiento zonal. Residuos de masa/especies/trazador están en precisión de redondeo; energía de agotamiento `1.23e-6 J` (`2.02e-8` relativo).
-- `--2t-predictive-contracts`: PASS, incluidos los contratos históricos de perfil agregado.
-- `--blair-multicylinder-bank`: PASS para dos, tres y cuatro cilindros genéricos, con periodicidad global y balance por cilindro.
-- `--blair-multicylinder-special`: PASS para perfiles incrementales propios por miembro y comparación contra monocilíndricos sin colectores compartidos. Desviación máxima observada: `0.72 W` y `1.11e-8 kg` de masa fresca atrapada.
-- Se ejecutó `bancos/verificar-geometria-x30.ps1` contra los proyectos congelados Senior y Junior. Ambos solo declaran el área de garganta del puerto (0,0014 m²); no tienen `independentTransfers` ni geometría de runner 1D. El CSV con el resultado queda junto al script.
+| Grupo | Resultado | Evidencia |
+|---|---|---|
+| Cara única, runners múltiples, orden y paquetes heterogéneos | PASS | `--blair-independent-single`, `--blair-independent-multi-order`, `--blair-heterogeneous-packet-bank` |
+| Historia Blair y contratos agregados | PASS | `--blair-scavenging-bank`, `--2t-predictive-contracts` |
+| Termodinámica/conservación zonal | PASS | `--blair-thermodynamic-bank`; residuos de masa/especies/trazador en redondeo; energía de agotamiento `1.230076e-6 J` (`2.015196e-8` relativo) |
+| Multicilíndricos genéricos de 2, 3 y 4 cilindros | PASS | `--blair-multicylinder-bank`; periodicidad global, balances locales/globales y SR individual |
+| Perfiles personalizados y aislamiento vs. monocilíndrico | PASS | `--blair-multicylinder-special`; discrepancia previa observada ≤0,72 W y ≤`1.11e-8 kg` de masa fresca |
+| Admisión/escape compartidos, fases distintas e interacción | PASS | `--blair-multicylinder-shared`; 2 cilindros a 120°, presión de unión variable, balance energético/trazador y SR individual |
+| Proyecto/checkpoint multicilíndrico y reinicio continuo | PASS | `--blair-multicylinder-restart`; perfiles sobreviven round-trip; potencia, energía y masa atrapada reiniciadas coinciden con ejecución continua |
+| Importador CFD y contratos predictivos | PASS | `--2t-predictive-contracts`; fixture/importación y contratos existentes |
+| Sensibilidad temporal/espacial de dos runners | PASS, con dictamen espacial no convergido | `bancos/convergencia-2t-independiente.csv` y `bancos/analisis-convergencia.md` |
+| Sensibilidad X30 hipotética | PASS, no es validación experimental | `bancos/x30-sensibilidad-sintetica.csv` y `bancos/ejecutar-sensibilidad-x30.ps1` |
+| Compilación completa | PASS | `dotnet build Dino2.slnx --no-restore`; 0 advertencias, 0 errores |
+| Suite general `Dino2.Tests` | PASS | 43/43 grupos; incluye configuración/proyecto JSON, CSV, checkpoints, campañas 0D/ports-v4, CD y solver físico |
+| Termoquímica reactiva | PASS | 17/17 grupos; NASA/mezclas, combustión, equilibrio, conservación, refinamiento temporal/espacial, ductos 1D, MUSCL y no convergencia explícita |
+| Modelo 4T | PASS | `Dino2.FourStroke.Tests`: 25/25 grupos, incluye persistencia/exportación, ciclos y refinamiento |
 
-## Pendiente antes de declarar completa la etapa
+La prueba heterogénea da a cada runner temperatura, mezcla de especies y fracción de trazador diferente, impone caudales asimétricos y entrada/salida simultánea, y comprueba el donante del flujo inverso. El chequeo de ruta cierra cada especie, masa, entalpía y trazador; el bypass recibe aportes de más de un donante. La permutación de paquetes es bit a bit invariante en los vectores enrutados.
 
-- Completar verificación de reinicio y de elementos compartidos; los bancos de 2/3/4 cilindros, perfiles propios y equivalencia sin elementos compartidos ya pasan.
-- Ampliar los bancos de motor con paquetes 1D de temperatura/composición deliberadamente distintos y medir convergencia espacial del acoplamiento independiente. Los bancos presentes cubren la refinación temporal del modelo zonal, conservación a precisión de redondeo, el agotamiento y los contratos de cara/permutación.
-- Ejecutar X30 Senior y Junior a 8.500, 11.500 y 13.500 RPM, contrastar con resultados agregados sin ajustar parámetros a potencia experimental y documentar resultados. Este contraste queda pendiente por ausencia de geometría 1D de los runners; el chequeo mínimo reproducible está en `bancos/verificar-geometria-x30.ps1` y `bancos/geometria-x30-disponible.csv`. No asigné tubos arbitrarios para simular un motor físico.
-- No se debe usar `BlairJetReach` con múltiples caras hasta que exista una partición de acceso por geometría caracterizada. Los perfiles por volumen o la extracción bulk predeterminada continúan disponibles.
-- No se modificaron ni se deben incluir archivos de Muse del trabajo CFD concurrente.
+## Convergencia numérica
 
-## Restricciones del alcance
+La matriz ejecuta tres ramas de tres niveles: espacio-tiempo conjunto, malla con paso fijo y paso temporal con malla fija. El cambio temporal entre niveles extremos es pequeño (potencia −0,026 %, masa atrapada −0,026 %, presión pico −0,015 %). El barrido espacial puro a paso 0,65° muestra potencia +8,52 %, masa atrapada +5,63 %, presión +4,33 % y eficiencia de atrapamiento +6,05 % de 12 a 48 celdas por runner. Los caudales A/B cambian +11,74/+11,40 %. Persiste una variación de ~4 % por duplicación de malla; se identifica sensibilidad espacial dominante, pero no convergencia espacial asintótica.
 
-Sin cambios 4T, V4, portables, push o integración en `main`. No se ajustaron parámetros a potencia experimental.
+La traza pública presenta masa de desplazamiento zonal y SR, pero no el vector temporal completo de inventarios de todas las zonas. El informe identifica esa limitación de observabilidad, además de reportar eficiencias y caudales de cada cara.
+
+## Geometría y contraste X30
+
+Se revisaron nuevamente fichas de homologación y archivos Senior/Junior congelados. Las fuentes publican tres conductos de transferencia, ángulos de apertura, desarrollo/anchos máximos de lumbrera y elementos de identificación. No dan longitud interna, secciones hidráulicas, distribución de área, curvatura ni condiciones iniciales de cada runner. El área total `0,0014 m²` de la configuración Dino2 es dato del proyecto con procedencia de medida desconocida; no equivale a medición individual.
+
+La prueba sintética ensaya tres ramas iguales con longitudes hipotéticas 0,08/0,12/0,20 m, diámetro hipotético 30 mm y área igual por rama. Se reportan ambos motores a 8.500, 11.500 y 13.500 RPM. La potencia hipotética cae entre 7,7 % y 43,6 % respecto al agregado, según longitud y condición; la gran amplitud confirma sensibilidad a la geometría asumida. No se calibraron dimensiones a la potencia y estos casos no reconstruyen ni validan un X30 físico. Se mantiene pendiente el contraste físico hasta obtener geometría medida/publicada suficiente.
+
+Clasificación y fuentes reproducibles: `bancos/geometria-x30-fuentes.md`, `bancos/geometria-x30-disponible.csv` y `bancos/verificar-geometria-x30.ps1`.
+
+## Dictamen final de verificación arquitectónica
+
+La arquitectura de transfers independientes con paquetes conservativos por cara y estado Blair local multicilíndrico queda verificada por los bancos descritos. Pasaron paquetes heterogéneos, reversa, cortocircuito múltiple, permutación, perfiles por cilindro, reinicio, balances y periodicidad; también las regresiones general, termoquímica y 4T y la compilación completa. El paso temporal es estable en el caso estudiado. La malla espacial todavía no converge asintóticamente; por tanto, no se declara precisión espacial suficiente para usar la potencia calculada como valor de diseño. La falta de geometría X30 medida/publicada impide validación experimental del modelo de runners; no impide esta verificación numérica de la arquitectura.
+
+No se modificó 4T ni archivos CFD de Muse; no se implementó geometría mecánica del V4, no se generaron portables y no se hizo push.

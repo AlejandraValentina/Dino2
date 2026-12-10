@@ -10,6 +10,250 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--blair-multicylinder-shared"])
+{
+    var cylinder = TwoStrokeConfiguration.RecoveryExample with
+    {
+        Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+        Speeds = new(4000, 4000, 1000),
+        Numerics = TwoStrokeConfiguration.RecoveryExample.Numerics with
+        { MaximumStepDeg = .3, Courant = .25 },
+        IndependentTransfers = new TransferDuctSet([
+            new(new DuctGeometry(.15, .08, .08, 10), .5) { Jet = new TransferJetGeometry("shared-A", 0, 0, 0) },
+            new(new DuctGeometry(.19, .07, .07, 12), .5) { Jet = new TransferJetGeometry("shared-B", 180, 0, 0) }])
+    };
+    var sharedExample = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+    var shared = sharedExample with { Cylinder = cylinder, Phases = new FiringPhases(120) };
+    var sharedRun = TwoStrokeSimulator.Sweep(shared, trace: true).Runs.Single();
+    Check(sharedRun.Status == TwoStrokeRunStatus.Periodic && sharedRun.Point is not null,
+        $"shared Blair multicylinder periodicity: {sharedRun.Failure}");
+    Near(sharedRun.Point!.Balance.EnergyJ, 0, 1e-7, "shared Blair system energy closure");
+    foreach (var member in sharedRun.Point.Cylinders)
+    {
+        Near(member.Point.Balance.EnergyJ, 0, 1e-7, $"shared Blair cylinder {member.Number} energy closure");
+        Near(member.Point.FreshAccountingResidualKg, 0, 1e-9, $"shared Blair cylinder {member.Number} tracer closure");
+        Check(member.Point.Trace.Any(sample => sample.BlairScavengeRatio > 0),
+            $"shared Blair cylinder {member.Number} independent SR progression");
+    }
+    var sharedCycle = sharedRun.Point.Cycle;
+    Check(sharedCycle.Any(sample => sample.IntakeJunctionPa is not null && sample.ExhaustJunctionPa is not null) &&
+        sharedCycle.Select(sample => sample.IntakeJunctionPa).Distinct().Count() > 1 &&
+        sharedCycle.Select(sample => sample.ExhaustJunctionPa).Distinct().Count() > 1,
+        "different firing phases interact through common intake and exhaust states");
+    Console.WriteLine("BLAIR_MULTICYLINDER_SHARED=PASS");
+    return;
+}
+if (args.Length is 1 or 2 && args[0] == "--blair-2t-grid-convergence")
+{
+    var baseCylinder = TwoStrokeConfiguration.RecoveryExample with
+    {
+        Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+        Speeds = new(4000, 4000, 1000),
+        IndependentTransfers = new TransferDuctSet([
+            new(new DuctGeometry(.15, .08, .08, 12), .6) { Jet = new TransferJetGeometry("A", 0, 0, 0) },
+            new(new DuctGeometry(.19, .07, .07, 12), .4) { Jet = new TransferJetGeometry("B", 180, 0, 0) }])
+    };
+    Console.WriteLine("kind,level,cells_per_runner,max_step_deg,courant,shaft_w,trapped_fresh_kg,peak_pressure_pa,max_sr,max_zone_kg,scavenging_efficiency,trapping_efficiency,flow_A_max,flow_B_max");
+    var cases = new[]
+    {
+        ("space_time", 1), ("space_time", 2), ("space_time", 4),
+        ("space", 1), ("space", 2), ("space", 4),
+        ("temporal", 1), ("temporal", 2), ("temporal", 4)
+    };
+    if (args.Length == 2 && args[1] == "--spatial-only")
+        cases = cases.Where(item => item.Item1 == "space").ToArray();
+    foreach (var (kind, scale) in cases)
+    {
+        var refined = TwoStrokeStudy.Refine(baseCylinder, scale);
+        var numerics = kind switch
+        {
+            "space_time" => refined.Numerics,
+            "space" => refined.Numerics with
+            {
+                MaximumStepDeg = baseCylinder.Numerics.MaximumStepDeg,
+                Courant = baseCylinder.Numerics.Courant
+            },
+            _ => baseCylinder.Numerics with
+            {
+                MaximumStepDeg = baseCylinder.Numerics.MaximumStepDeg / scale,
+                Courant = baseCylinder.Numerics.Courant / scale,
+                PeriodicTolerance = baseCylinder.Numerics.PeriodicTolerance
+            }
+        };
+        numerics = numerics with { PeriodicTolerance = baseCylinder.Numerics.PeriodicTolerance };
+        var configuration = kind == "temporal"
+            ? baseCylinder with { Numerics = numerics }
+            : refined with { Numerics = numerics };
+        var run = TwoStrokeSimulator.Sweep(configuration, trace: true).Runs.Single();
+        if (run.Status != TwoStrokeRunStatus.Periodic || run.Point is null)
+        {
+            Console.WriteLine($"{kind},{scale},FAIL,{run.Failure}");
+            continue;
+        }
+        var point = run.Point;
+        double maxSr = point.Trace.Max(sample => sample.BlairScavengeRatio ?? 0);
+        double maxZone = point.Trace.Max(sample => sample.BlairDisplacementMassKg ?? 0);
+        var jets = point.Trace.SelectMany(sample => sample.TransferJets ?? []).ToArray();
+        double flowA = jets.Where(sample => sample.Geometry.Id == "A").Select(sample => Math.Abs(sample.MassKgPerS)).DefaultIfEmpty(0).Max();
+        double flowB = jets.Where(sample => sample.Geometry.Id == "B").Select(sample => Math.Abs(sample.MassKgPerS)).DefaultIfEmpty(0).Max();
+        int cells = configuration.IndependentTransfers!.Paths[0].Geometry.Cells;
+        Console.WriteLine(FormattableString.Invariant($"{kind},{scale},{cells},{configuration.Numerics.MaximumStepDeg:R},{configuration.Numerics.Courant:R},{point.ShaftPowerW:R},{point.FreshTrappedKg:R},{point.PeakPressurePa:R},{maxSr:R},{maxZone:R},{point.ScavengingEfficiency:R},{point.TrappingEfficiency:R},{flowA:R},{flowB:R}"));
+    }
+    return;
+}
+if (args is ["--blair-multicylinder-restart"])
+{
+    var baseCylinder = TwoStrokeConfiguration.RecoveryExample with
+    {
+        Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+        Speeds = new(4000, 4000, 1000),
+        IndependentTransfers = new TransferDuctSet([new(new DuctGeometry(.15, .08, .08, 10), 1)
+            { Jet = new TransferJetGeometry("restart-runner", 0, 0, 0) }])
+    };
+    var restartProfiles = new[]
+    {
+        new TwoStrokeBlairProfile("restart-cyl-1", new("restart persistence bank", ScavengingEvidence.Estimated, .05), 2,
+            Incremental: Blair1990Scavenging.Scre),
+        new TwoStrokeBlairProfile("restart-cyl-2", new("restart persistence bank", ScavengingEvidence.Estimated, .05), 2,
+            Incremental: Blair1990Scavenging.Scre with { ScavengeRatioAtZeroDisplacement = .75 })
+    };
+    var configuration = new MultiTwoStrokeConfiguration(baseCylinder, FiringPhases.Even(2, 360))
+        { BlairProfilesByCylinder = restartProfiles };
+    var budgetLimited = configuration with
+    { Cylinder = baseCylinder with { Numerics = baseCylinder.Numerics with { MaximumStepAttempts = 1 } } };
+    var interrupted = TwoStrokeSimulator.Sweep(budgetLimited, trace: false).Runs.Single();
+    Check(interrupted.Status == TwoStrokeRunStatus.WorkBudgetExceeded && interrupted.RestartState is not null,
+        "multi-cylinder Blair work budget produces a persisted section checkpoint");
+    string checkpointPath = Path.Combine(Path.GetTempPath(), $"dino2-multi-blair-restart-{Guid.NewGuid():N}.json");
+    string restartProjectPath = checkpointPath + ".project.json";
+    try
+    {
+        TwoStrokeFiles.SaveMulti(restartProjectPath, new MultiTwoStrokeProject(configuration));
+        var restoredProject = TwoStrokeFiles.LoadMulti(restartProjectPath).Current;
+        Check(restoredProject.BlairProfilesByCylinder?.Select(profile => profile.Id)
+                .SequenceEqual(restartProfiles.Select(profile => profile.Id)) == true,
+            "per-cylinder Blair profiles survive multicylinder project round trip");
+        TwoStrokeFiles.SaveMultiRestart(checkpointPath, interrupted.RestartState!);
+        var persisted = TwoStrokeFiles.LoadMultiRestart(checkpointPath);
+        Check(persisted.IsCompatible(configuration, 4000), "multi-cylinder Blair checkpoint round trip and fingerprint");
+        var multiResumed = TwoStrokeSimulator.Resume(configuration, persisted, trace: true);
+        var continuous = TwoStrokeSimulator.Sweep(configuration, trace: true).Runs.Single();
+        Check(multiResumed.Status == TwoStrokeRunStatus.Periodic && continuous.Status == TwoStrokeRunStatus.Periodic,
+            $"multi-cylinder Blair resumed/continuous periodicity: {multiResumed.Failure} / {continuous.Failure}");
+        Near(multiResumed.Point!.ShaftPowerW, continuous.Point!.ShaftPowerW, 1e-10,
+            "continuous and persisted-restart multicylinder Blair power");
+        Near(multiResumed.Point.Balance.EnergyJ, continuous.Point.Balance.EnergyJ, 1e-10,
+            "continuous and persisted-restart multicylinder Blair energy");
+        for (int i = 0; i < multiResumed.Point.Cylinders.Count; i++)
+        {
+            Near(multiResumed.Point.Cylinders[i].Point.FreshTrappedKg,
+                continuous.Point.Cylinders[i].Point.FreshTrappedKg, 1e-13,
+                $"continuous and persisted-restart cylinder {i + 1} trapped fresh");
+            Near(multiResumed.Point.Cylinders[i].Point.Balance.EnergyJ,
+                continuous.Point.Cylinders[i].Point.Balance.EnergyJ, 1e-10,
+                $"continuous and persisted-restart cylinder {i + 1} energy");
+        }
+        Console.WriteLine("BLAIR_MULTICYLINDER_RESTART=PASS");
+    }
+    finally
+    {
+        if (File.Exists(checkpointPath)) File.Delete(checkpointPath);
+        if (File.Exists(restartProjectPath)) File.Delete(restartProjectPath);
+    }
+    return;
+}
+if (args is ["--blair-heterogeneous-packet-bank"])
+{
+    int speciesCount = SpeciesThermodynamics.ExtendedCount;
+    int energyIndex = speciesCount, tagIndex = speciesCount + 1;
+    TransferCylinderFacePacket Packet(string id, double mass, double freshFraction, double[] composition, double temperature)
+    {
+        var flux = new double[speciesCount + 2];
+        for (int i = 0; i < Math.Min(speciesCount, composition.Length); i++) flux[i] = mass * composition[i];
+        flux[energyIndex] = SpeciesThermodynamics.Enthalpy(flux.AsSpan(0, speciesCount), temperature);
+        flux[tagIndex] = mass * freshFraction;
+        return new(id, flux, mass, flux[tagIndex], flux[energyIndex], 115000, temperature, .001, null);
+    }
+    var packets = new[]
+    {
+        Packet("runner-fresh", .012, .8, SpeciesThermodynamics.FreshMixture(12.9), 330),
+        Packet("runner-hot", .006, .1, SpeciesThermodynamics.ExhaustMixture(15), 720),
+        Packet("runner-reverse", -.002, .2, SpeciesThermodynamics.ExhaustMixture(18), 510)
+    };
+    var route = BlairTransferFaceRouting.Route(packets, speciesCount, energyIndex, tagIndex, .7, .3);
+    var permuted = BlairTransferFaceRouting.Route(packets.Reverse().ToArray(), speciesCount, energyIndex, tagIndex, .7, .3);
+    double incomingMass = packets.Where(packet => packet.MassFlowKgPerS > 0).Sum(packet => packet.MassFlowKgPerS);
+    double incomingTag = packets.Where(packet => packet.MassFlowKgPerS > 0).Sum(packet => packet.FreshTracerKgPerS);
+    double incomingEnergy = packets.Where(packet => packet.MassFlowKgPerS > 0).Sum(packet => packet.TotalEnthalpyW);
+    Near(route.BypassMassKgPerS + route.DisplacementMassKgPerS + route.MixingMassKgPerS,
+        incomingMass, 1e-15, "heterogeneous runner mass partition");
+    Near(route.BypassFreshKgPerS + route.DisplacementFreshKgPerS + route.MixingFreshKgPerS,
+        incomingTag, 1e-15, "heterogeneous runner tracer partition");
+    Near(route.BypassEnthalpyW + route.DisplacementEnthalpyW + route.MixingEnthalpyW,
+        incomingEnergy, 1e-9, "heterogeneous runner enthalpy partition");
+    for (int i = 0; i < speciesCount; i++)
+    {
+        double incomingSpecies = packets.Where(packet => packet.MassFlowKgPerS > 0)
+            .Sum(packet => packet.Flux.Span[i]);
+        Near(route.BypassSpeciesKgPerS[i] + route.DisplacementSpeciesKgPerS[i] +
+            route.MixingSpeciesKgPerS[i], incomingSpecies, 1e-15, $"heterogeneous runner species {i}");
+        Near(route.ReverseSpeciesKgPerS[i], packets[^1].Flux.Span[i], 1e-15,
+            $"reverse runner retains its own zonal donor species {i}");
+        Near(route.BypassSpeciesKgPerS[i], permuted.BypassSpeciesKgPerS[i], 0,
+            $"heterogeneous packet order invariance species {i}");
+    }
+    Near(route.ReverseMassKgPerS, -.002, 1e-15, "simultaneous reverse runner mass");
+    Near(route.ReverseFreshKgPerS, packets[^1].FreshTracerKgPerS, 1e-15, "reverse runner fresh marker donor");
+    Near(route.DisplacementEnthalpyW, permuted.DisplacementEnthalpyW, 0, "permuted displacement enthalpy");
+    Near(route.MixingFreshKgPerS, permuted.MixingFreshKgPerS, 0, "permuted mixing tracer");
+    Near(route.ReverseEnthalpyW, permuted.ReverseEnthalpyW, 0, "permuted reverse donor enthalpy");
+    Check(route.BypassSpeciesKgPerS.Any(value => value > 0) && route.BypassSpeciesKgPerS.Sum() > 0 &&
+        route.BypassFreshSpeciesKgPerS.Sum() > 0 &&
+        route.BypassSpeciesKgPerS.SequenceEqual(permuted.BypassSpeciesKgPerS) &&
+        route.BypassFreshSpeciesKgPerS.SequenceEqual(permuted.BypassFreshSpeciesKgPerS) &&
+        route.DisplacementSpeciesKgPerS.SequenceEqual(permuted.DisplacementSpeciesKgPerS) &&
+        route.MixingSpeciesKgPerS.SequenceEqual(permuted.MixingSpeciesKgPerS) &&
+        route.ReverseSpeciesKgPerS.SequenceEqual(permuted.ReverseSpeciesKgPerS),
+        "short circuit mixes hot and fresh donors while preserving their tracer packages");
+    Console.WriteLine("BLAIR_HETEROGENEOUS_PACKET_BANK=PASS");
+    return;
+}
+if (args is ["--blair-x30-synthetic-sensitivity"])
+{
+    Console.WriteLine("engine,rpm,case,length_m,status,shaft_power_w,fresh_trapped_kg,peak_pressure_pa,tracer_residual_kg,max_sr,max_abs_face_flow_kg_s");
+    var configurationDirectory = Path.GetFullPath("evidence/real-engines/configurations");
+    foreach (string engine in new[] { "Senior", "Junior" })
+    {
+        var source = TwoStrokeFiles.Load(Path.Combine(configurationDirectory,
+            $"X30-{engine}-trazado-fig9-sweep.json")).Current;
+        foreach (int rpm in new[] { 8500, 11500, 13500 })
+        {
+            var aggregate = source with
+            {
+                Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+                Speeds = new(rpm, rpm, 1000)
+            };
+            var reference = TwoStrokeSimulator.Sweep(aggregate, trace: true).Runs.Single();
+            Console.WriteLine($"{engine},{rpm},aggregate,,{reference.Status},{reference.Point?.ShaftPowerW:R},{reference.Point?.FreshTrappedKg:R},{reference.Point?.PeakPressurePa:R},{reference.Point?.FreshAccountingResidualKg:R},,");
+            foreach (double lengthM in new[] { .08, .12, .20 })
+            {
+                var geometry = new DuctGeometry(lengthM, .03, .03, 12);
+                var paths = Enumerable.Range(0, 3).Select(index => new TransferDuctPath(geometry, 1d / 3)
+                {
+                    Jet = new TransferJetGeometry($"X30-{index + 1}", index * 120, 0, 0)
+                }).ToArray();
+                var independent = aggregate with { IndependentTransfers = new TransferDuctSet(paths) };
+                var run = TwoStrokeSimulator.Sweep(independent, trace: true).Runs.Single();
+                var point = run.Point;
+                double maxSr = point?.Trace.Max(sample => sample.BlairScavengeRatio ?? 0) ?? double.NaN;
+                double maxJetFlow = point?.Trace.SelectMany(sample => sample.TransferJets ?? [])
+                    .Select(sample => Math.Abs(sample.MassKgPerS)).DefaultIfEmpty(double.NaN).Max() ?? double.NaN;
+                Console.WriteLine($"{engine},{rpm},synthetic,{lengthM:R},{run.Status},{point?.ShaftPowerW:R},{point?.FreshTrappedKg:R},{point?.PeakPressurePa:R},{point?.FreshAccountingResidualKg:R},{maxSr:R},{maxJetFlow:R}");
+            }
+        }
+    }
+    return;
+}
 if (args is ["--blair-multicylinder-bank"] or ["--blair-multicylinder-special"])
 {
     bool runSizeBank = args[0] == "--blair-multicylinder-bank";
