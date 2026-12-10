@@ -15,6 +15,7 @@ public sealed partial class TwoStrokeSimulator
             ExpansionWallMeanTemperatureK = outlet.MeanWallTemperature(state.Slice(outletOffset, outlet.Size)),
             TransferBranches = c.Numerics.TraceCalibrationChannels ? transferDucts?.ObserveBranches(state[transferOffset..]) : null,
             EnergyRates = default,
+            TransferJets = transferDucts?.ObserveJets(),
             TransferFaceAreas = observeVisuals ? transferDucts?.ObserveAreas() : null,
             ExhaustCellTemperatureK = exhaustCell?.Temperature,
             ExhaustCellSoundSpeedMPerS = exhaustCell is { } cell ? cell.SoundSpeed : null

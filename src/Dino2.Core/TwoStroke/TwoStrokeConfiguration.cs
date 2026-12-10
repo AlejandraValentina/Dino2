@@ -606,10 +606,16 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 Transfer.PortsV4DischargeMap is not null || Transfer.PortsV4ReverseDischargeMap is not null)
                 throw new ArgumentException("La topología transfer 1D requiere mapas por cara; los mapas del transfer agregado no se aplican.");
             double fractionSum = 0;
+            var jetIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var path in independentTransfers.Paths)
             {
                 if (path?.Geometry is null) throw new ArgumentException("Cada transfer 1D requiere una geometría.");
                 path.Geometry.Validate();
+                if (path.Jet is { } jet)
+                {
+                    jet.Validate();
+                    if (!jetIds.Add(jet.Id)) throw new ArgumentException("Cada TransferJet debe tener un identificador único.");
+                }
                 if (!double.IsFinite(path.AreaFraction) || path.AreaFraction <= 0 || path.AreaFraction > 1)
                     throw new ArgumentException("La fracción de área de cada transfer debe estar en (0,1].");
                 foreach (var (window, phase) in new[]
@@ -825,6 +831,8 @@ public readonly record struct PortWidthPoint(double HeightM, double WidthM);
 
 public sealed record TransferDuctPath(DuctGeometry Geometry, double AreaFraction)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TransferJetGeometry? Jet { get; init; }
     /// <summary>Optional independent crankcase-face window; null preserves the legacy shared-window geometry.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PistonPort? CrankcaseFace { get; init; }

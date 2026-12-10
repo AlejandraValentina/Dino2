@@ -14,6 +14,7 @@ internal sealed class TransferDuctMeshSet
         public double RightPressurePa { get; set; }
         public double? LeftEffectiveAreaM2 { get; set; }
         public double? RightEffectiveAreaM2 { get; set; }
+        public TransferJetSample? JetSample { get; set; }
     }
     private readonly GasEquation gas;
     private readonly Path[] paths;
@@ -118,6 +119,7 @@ internal sealed class TransferDuctMeshSet
         double stableTime = double.PositiveInfinity;
         Span<double> leftEdge = stackalloc double[gas.Size];
         Span<double> rightEdge = stackalloc double[gas.Size];
+        Span<double> jetComposition = stackalloc double[gas.SpeciesCount];
         foreach (var path in paths)
         {
             var tube = state.Slice(path.Offset - paths[0].Offset, path.Mesh.Size);
@@ -155,20 +157,21 @@ internal sealed class TransferDuctMeshSet
             }
             else PortBoundary.FluxAtLeft(gas, path.Mesh.ReservoirArea, leftOpen, caseDonor, crankcase,
                 leftEdge, leftPipe, path.LeftFlux, out _);
+            PortTrace? rightTrace;
             if (rightFace?.PortsV4DischargeMap is not null || rightFace?.PortsV4ReverseDischargeMap is not null)
             {
                 double referenceArea = Math.Max(1e-16, rightGeometric);
                 PortBoundary.MappedFlux(gas, path.Mesh.ValveArea, Math.Min(path.Mesh.ValveArea, rightGeometric),
                     referenceArea, rightFace!.OpeningFraction(rightTravel), "port_open_area", "ports-v4-equivalent-capacity-v1",
                     rightFace.PortsV4DischargeMap, rightFace.PortsV4ReverseDischargeMap, false,
-                    cylinderDonor, cylinder, rightEdge, rightPipe, path.RightFlux, out var rightTrace, requireMapCertificate);
+                    cylinderDonor, cylinder, rightEdge, rightPipe, path.RightFlux, out rightTrace, requireMapCertificate);
                 path.RightEffectiveAreaM2 = rightGeometric == 0 ? 0 : rightTrace?.MapEffectiveAreaM2;
                 mapDiagnostics.Add(TwoStrokeSimulator.MapDiagnostic($"transfer[{Array.IndexOf(paths, path) + 1}].cylinder",
                     rightTrace, rightFace.OpeningFraction(rightTravel),
                     Math.Min(cylinder.Pressure, rightPipe.Pressure) / Math.Max(cylinder.Pressure, rightPipe.Pressure)));
             }
             else PortBoundary.Flux(gas, path.Mesh.ValveArea, rightOpen, cylinderDonor, cylinder,
-                rightEdge, rightPipe, path.RightFlux);
+                rightEdge, rightPipe, path.RightFlux, out rightTrace);
             stableTime = Math.Min(stableTime,
                 path.Mesh.Rates(tube, rate, path.LeftFlux, path.RightFlux, out double pathWallForce, out double pathWallHeat));
             supportReactionForce -= pathWallForce;
@@ -176,6 +179,24 @@ internal sealed class TransferDuctMeshSet
             double mass = 0;
             for (int i = 0; i < gas.SpeciesCount; i++) mass += path.RightFlux[i];
             double marker = path.RightFlux[gas.Tag];
+            if (path.Definition.Jet is { } jet)
+            {
+                double? density = null, speed = null;
+                if (rightTrace is { } throat && mass != 0)
+                {
+                    var species = path.RightFlux.AsSpan(0, gas.SpeciesCount);
+                    for (int i = 0; i < gas.SpeciesCount; i++) jetComposition[i] = species[i] / mass;
+                    double gasConstant = SpeciesThermodynamics.GasConstant(jetComposition);
+                    density = throat.ThroatPressurePa / (gasConstant * throat.ThroatTemperatureK);
+                    double gamma = SpeciesThermodynamics.Gamma(jetComposition, throat.ThroatTemperatureK);
+                    speed = Math.CopySign(Math.Abs(throat.ThroatMach) *
+                        Math.Sqrt(gamma * gasConstant * throat.ThroatTemperatureK), mass);
+                }
+                path.JetSample = new(jet, rightGeometric, path.RightEffectiveAreaM2, mass, marker,
+                    path.RightFlux[gas.Energy], rightTrace?.ThroatPressurePa, rightTrace?.ThroatTemperatureK,
+                    density, speed, speed is double u ? jet.Direction.Scale(Math.Abs(mass) * u) : null,
+                    cylinder.Pressure, rightPipe.Pressure);
+            }
             if (mass > 0)
             {
                 deliveredFresh += marker;
@@ -196,6 +217,11 @@ internal sealed class TransferDuctMeshSet
         LastMapDiagnostics = mapDiagnostics;
         return stableTime;
     }
+
+    internal IReadOnlyList<TransferJetSample>? ObserveJets() =>
+        paths.Any(path => path.JetSample is not null)
+            ? paths.Select(path => path.JetSample).OfType<TransferJetSample>().ToArray()
+            : null;
 
     internal IReadOnlyList<TransferFaceArea> ObserveAreas() =>
         paths.Select((path,i) => new TransferFaceArea(i + 1, path.LeftEffectiveAreaM2, path.RightEffectiveAreaM2)).ToArray();

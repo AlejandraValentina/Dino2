@@ -51,6 +51,8 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<TransferBranchSample>? TransferBranches { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TransferJetSample>? TransferJets { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? IntakeWallMeanTemperatureK { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ExpansionWallMeanTemperatureK { get; init; }

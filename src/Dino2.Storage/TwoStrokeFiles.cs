@@ -30,7 +30,7 @@ public static partial class TwoStrokeFiles
     private static void RequireCurrent(TwoStrokeSweep sweep, string use)
     {
         if (!IsScientificallyCurrent(sweep))
-            throw new InvalidDataException($"No se puede usar un resultado histórico/incompatible para {use}; conservá su procedencia y recalculá con el operador vigente.");
+            throw new InvalidDataException($"No se puede usar un resultado histÃ³rico/incompatible para {use}; conservÃ¡ su procedencia y recalculÃ¡ con el operador vigente.");
     }
     private sealed record Document(string Format, string Model, TwoStrokeProject Project, string? Integrity = null);
 
@@ -38,7 +38,7 @@ public static partial class TwoStrokeFiles
     {
         using var stream = File.OpenRead(path);
         return JsonSerializer.Deserialize<TwoStrokeRestartState>(stream, Json)
-            ?? throw new InvalidDataException("Instantánea de reinicio 2T vacía.");
+            ?? throw new InvalidDataException("InstantÃ¡nea de reinicio 2T vacÃ­a.");
     }
 
     public static void SaveRestart(string path, TwoStrokeRestartState restart) => WriteJson(path, restart);
@@ -47,7 +47,7 @@ public static partial class TwoStrokeFiles
     {
         using var stream = File.OpenRead(path);
         return JsonSerializer.Deserialize<MultiTwoStrokeRestartState>(stream, Json)
-            ?? throw new InvalidDataException("Instantánea de reinicio de red vacía.");
+            ?? throw new InvalidDataException("InstantÃ¡nea de reinicio de red vacÃ­a.");
     }
 
     public static void SaveMultiRestart(string path, MultiTwoStrokeRestartState restart) => WriteJson(path, restart);
@@ -71,20 +71,20 @@ public static partial class TwoStrokeFiles
 
     internal static void Validate(TwoStrokeProject project)
     {
-        if (project.Current is null) throw new InvalidDataException("Falta la configuración 2T.");
+        if (project.Current is null) throw new InvalidDataException("Falta la configuraciÃ³n 2T.");
         project.Current.Validate();
         project.Original?.Validate();
         CheckResult(project.Current, project.CurrentResult);
         CheckResult(project.Original, project.OriginalResult);
         if (project.HistoricalResults?.Any(result => result is null) == true)
-            throw new InvalidDataException("El archivo contiene una curva histórica vacía.");
+            throw new InvalidDataException("El archivo contiene una curva histÃ³rica vacÃ­a.");
         if (project.HistoricalResults is { } historical)
             foreach (var result in historical) CheckResult(result.Configuration, result);
         if (project.Resolution is { } evidence &&
             (evidence.Check is null || evidence.Check.Levels is null || evidence.Check.Levels.Any(level => level is null) || evidence.Check.CandidateId != 1 || evidence.Check.ReferenceId != 0 ||
             project.OriginalResult?.Runs.Any(r => r.Rpm == evidence.Rpm && r.Point is not null) != true ||
             project.CurrentResult?.Runs.Any(r => r.Rpm == evidence.Rpm && r.Point is not null) != true))
-            throw new InvalidDataException("El contraste necesita un régimen periódico común a A y B.");
+            throw new InvalidDataException("El contraste necesita un rÃ©gimen periÃ³dico comÃºn a A y B.");
     }
 
     private static void CheckResult(TwoStrokeConfiguration? configuration, TwoStrokeSweep? sweep)
@@ -97,13 +97,13 @@ public static partial class TwoStrokeFiles
                 ? point.Rpm != run.Rpm || point.Trace is null || point.Balance is null || run.Status != TwoStrokeRunStatus.Periodic ||
                   run.Failure is not null || !Consistent(point, configuration)
                 : run.Status == TwoStrokeRunStatus.Periodic || string.IsNullOrWhiteSpace(run.Failure))))
-            throw new InvalidDataException("La curva 2T y su configuración deben corresponder.");
+            throw new InvalidDataException("La curva 2T y su configuraciÃ³n deben corresponder.");
         // A well-formed result from an older operator remains inspectable. Its scientific
         // eligibility is decided centrally at use time, never by rewriting its provenance.
         if (sweep.Provenance is { } provenance &&
             (provenance.PhysicsModel != TwoStrokeConfiguration.ModelId || provenance.ResultSchema != 1 ||
              string.IsNullOrWhiteSpace(provenance.NumericalRevision) || string.IsNullOrWhiteSpace(provenance.Build)))
-            throw new InvalidDataException("La procedencia declarada de la curva 2T está mal formada.");
+            throw new InvalidDataException("La procedencia declarada de la curva 2T estÃ¡ mal formada.");
     }
 
     private static bool Agree(double expected, double actual) => double.IsFinite(actual) && double.IsFinite(expected) &&
@@ -218,6 +218,8 @@ public static partial class TwoStrokeFiles
         bool waves = point.Trace.Any(s => s.ExhaustCellTemperatureK.HasValue);
         if (waves) csv.Write(",fresh_exhaust_out_kg_s,exhaust_first_cell_t_k,exhaust_first_cell_sound_speed_m_s");
         if (blair) csv.Write(",blair_sr,blair_displacement_mass_kg,blair_bypass_kg_s");
+        bool jets = point.Trace.Any(s => s.TransferJets is not null);
+        if (jets) csv.Write(",transfer_jets_json");
         csv.WriteLine();
         foreach (var s in point.Trace)
         {
@@ -233,6 +235,7 @@ public static partial class TwoStrokeFiles
                 $",{s.FreshExhaustOutKgPerS:R},{s.ExhaustCellTemperatureK:R},{s.ExhaustCellSoundSpeedMPerS:R}"));
             if (blair) csv.Write(FormattableString.Invariant(
                 $",{s.BlairScavengeRatio:R},{s.BlairDisplacementMassKg:R},{s.BlairBypassKgPerS:R}"));
+            if (jets) csv.Write("," + Quote(JsonSerializer.Serialize(s.TransferJets, new JsonSerializerOptions(Json) { WriteIndented = false })));
             csv.WriteLine();
         }
         CsvProvenance(csv, provenance, "provenance");
@@ -260,8 +263,8 @@ public static partial class TwoStrokeFiles
 
     public static void ExportComparison(string path, TwoStrokeSweep a, TwoStrokeSweep b)
     {
-        RequireCurrent(a, "comparación A/B");
-        RequireCurrent(b, "comparación A/B");
+        RequireCurrent(a, "comparaciÃ³n A/B");
+        RequireCurrent(b, "comparaciÃ³n A/B");
         if (!CanCompare(a, b)) throw new InvalidDataException("A y B usan revisiones de operador diferentes.");
         using var csv = File.CreateText(path);
         csv.WriteLine("rpm,a_shaft_w,b_shaft_w,delta_w,a_shaft_nm,b_shaft_nm,delta_nm,a_fresh_trapped_kg,b_fresh_trapped_kg,a_numerical_revision,b_numerical_revision");
