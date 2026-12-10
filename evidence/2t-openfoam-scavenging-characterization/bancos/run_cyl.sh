@@ -15,10 +15,7 @@ python3 $GEN $LC $AH mesh.msh $ESC $BETA > log.gmsh 2>&1
 gmshToFoam mesh.msh > log.gmshToFoam 2>&1
 checkMesh > log.checkMesh 2>&1 || true
 if [ -n "$PAR" ]; then
-  cat > system/decomposeParDict <<EOF
-numberOfSubdomains $PAR;
-method scotch;
-EOF
+  printf 'FoamFile\n{\n version 2.0;\n format ascii;\n class dictionary;\n object decomposeParDict;\n}\nnumberOfSubdomains %s;\nmethod hierarchical;\ncoeffs\n{\n method manual;\n n (%s 1 1);\n order xyz;\n}\n' "$PAR" "$PAR" > system/decomposeParDict
   decomposePar > log.decompose 2>&1 || true
   mpirun -np $PAR buoyantBoussinesqPimpleFoam -parallel > log.pf 2>&1 || true
   reconstructPar > log.reconstruct 2>&1 || true
