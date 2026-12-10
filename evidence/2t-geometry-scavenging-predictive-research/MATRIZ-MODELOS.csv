@@ -1,0 +1,5 @@
+modelo,nivel,ecuaciones,parametros,respaldado_por_datos,hipotesis,condicion_invalidacion,RMSE_rig_SEv,uso_recomendado
+A empirico B90,empirico,"Y(SR),S(SR) PlanIncrement; donante paso anterior","SRM SRPD SCPD SCAT1 YMAX por familia",SCRE/YAM6 medidos; resto reconstruido (etiquetado),"perfil independiente del regimen instantaneo",entrega a presion ≠1atm; reversion fuerte,0.0116 (reconstr.),perfiles medidos conocidos
+B geometrico-categorico,geometrico,"leyes A con media por arquitectura (LOCO)","media categoria sin la familia objetivo",10 familias B96,"arquitectura captura el diseno",orientacion/foco novedosos,0.0319,prior por defecto motor nuevo
+C dinamico Lj,dinamico,"Lj HO C=3; S(r),Y(r) r=Lj/Lpath",Cj=3 literatura; Aj,Uj de Dino,correlacion chorros validada,"forma Y/S propuesta; confinamiento tras impacto",Lj>>Lpath sostenido; multi-jet ignorado,0.0703,correccion dinamica sobre B
+D entrainment multizona,multizona,"nucleo fc + intercambio Ricou-Spalding 0.32 + salida volumen",0.32 literatura,"constante de chorro libre","salida por volumen (penalizada)",tal cual: sin frente de desplazamiento,0.1163,reformular como C+D

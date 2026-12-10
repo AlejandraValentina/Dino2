@@ -1,0 +1,12 @@
+estudio,tipo,geometria_modificada,condiciones,observable,resultado_cuanti,dato_crudo_disponible,acceso
+Xu et al. CJA 2020,PIV+CFD+motor,angulos a_geom/b_geom (SLS diesels aereo),PIV estatico + ciclo encendido,velocidades tang/axial + gs/gc/k,"optimo a=27deg b=60deg; Sgeom=tan a tan b; gs 73.7% gc 76.8%",tablas en articulo,L (doi 10.1016/j.cja.2020.07.015)
+Mattarelli et al. SAE 2016-01-0610,CFD 3D KIVA,2 angulos inclinacion + distancia focal,2000-4000 rpm diesel loop,mapas coeficientes barrido,"eficiencia cercana a desplazamiento perfecto hasta DR 1.5",mapas en paper,A (doi 10.4271/2016-01-0610)
+Epstein/Reitz SAE 910672,CFD 3D,angulo boost port (3 disenos),motor investigacion,estructura flujo + trapping,"boost alto rompe toroides; trapping aumenta con angulo",campos en paper,A
+Krishna et al. AE 2016,PIV+CFD,orientacion puerto (vs area),70cc loop GDI motored 500-1500rpm,velocidad/tke/tumble,"orientacion > area; tke +25% 1000->1500rpm",campos vectoriales resumen,A
+Fleck et al. QUB 2006,CFD validado RS125,ninguna (validacion),125cc racing,QUB CFD + presion motor,barrido de concentrado validado vs presion,registro QUB,A
+Senčić et al. Processes 2021,CFD marino,angulo puerto barrido 0/10/20/30deg,MAN 50cm bore,CE/DR/TE,"mayor angulo: CE 0.92->0.78 DR 1.45->1.22 TE sube leve",tabla,L
+BUSDIG SAGE 2017,CFD 3D,B/S 0.66-1.3 + angulos AIA/SOA,uniflow boosted gasolina,gs/CE/swirl,"mayor B/S: mejor DR/gs, peor swirl; AIA grande compensa",resumen,A (doi 10.1177/0954407017735383)
+Blair rigs 1990/96,experimental trazador/O2,10 cilindros (familias),banco barrido QUB,SEv(SR) ajustes,"ver BASE-DATOS-CILINDROS.csv",ajustes publicados (no crudo),L (repo datos-qub)
+Sher 1985/1991,modelo+visualizacion,3 motores Schnurle distintos,small engines,beta(t) sigmoide+cresta,"b=0.57 c=0.81 independientes de regimen/carga",parametros,A
+Hill & Ouellette 1999,experimental chorros,ninguna (chorro libre/confinado),inyectores gas diesel,penetracion L(t),"L=C sqrt(t)(Mdot/rhoa)^1/4 C=3±0.1",correlacion,L
+Abraham 1996,CFD k-eps chorro transitorio,rho ratio 0.5/1/2,chorro gas libre,entrainment/penetracion,"entrainment lineal con L; masa ~L^3",constante variable x2,A
