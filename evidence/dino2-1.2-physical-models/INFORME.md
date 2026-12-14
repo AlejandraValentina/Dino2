@@ -38,6 +38,7 @@ integración de las cuatro funcionalidades; el proyecto V4 y las versiones
 
 ## Portable
 
-Se publica con el procedimiento de la 1.0/1.1 (verificación de integridad
-en `VERIFICACION-PORTABLE.md` tras la publicación) y se registra su
-SHA-256 en el cierre de la entrega.
+`artifacts/dino2-1.2/distribucion/Dino2-1.2-win-x64.zip` (68 468 702 bytes,
+427 hashes internos verificados, SHA-256 externo
+`1343A6507D9A6983E9A3E0D648217D21B176A388B00AB7DD7615D0EB1F0A30F3`;
+detalle en `VERIFICACION-PORTABLE.md`).
