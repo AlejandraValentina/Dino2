@@ -69,6 +69,11 @@ public class EngineDocument : MetroWindow
             File.Delete(recoveryPath);
             checkpointProtected = false;
         }
+        catch (DirectoryNotFoundException)
+        {
+            // On first launch there may be no recovery directory or draft to clear.
+            checkpointProtected = false;
+        }
         catch (Exception error) when (RecoveryFailure(error))
         { reportRecovery?.Invoke("El autoguardado anterior sigue disponible. " + error.Message); }
     }

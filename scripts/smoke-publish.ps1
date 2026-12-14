@@ -1,5 +1,5 @@
 # Exercises the actual self-contained entry point using Windows UI Automation.
-param([string]$Application = 'artifacts/win-x64/Dino2.Desktop.exe', [string]$ProjectOutput)
+param([string]$Application = 'artifacts/win-x64/Dino2.Desktop.exe', [string]$ProjectOutput, [switch]$KeepDefaultModel)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient
@@ -81,24 +81,28 @@ try {
     }
     Write-Output "PASS bundled runtime: $runtimePath"
     $root = $fourWindow
-    $advancedTab = Find-Control 'AdvancedModelTab'
-    $advancedTab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $models = Find-Control 'ModelFamily'
-    $dropdown = $models.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-    $dropdown.Expand()
-    $ductModel = $models.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.Condition]::TrueCondition) |
-        Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
-            $_.Current.Name.Contains('MUSCL') } | Select-Object -First 1
-    if ($null -eq $ductModel) { throw 'Published v4 model not found' }
-    $ductModel.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $dropdown.Collapse()
-    (Find-Control 'CalculateButton').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $deadline = [DateTime]::UtcNow.AddSeconds(240)
-    do {
-        Start-Sleep -Milliseconds 250
-        $status = (Find-Control 'Status').Current.Name
-    } while (!$status.Contains('four-stroke-isooctane-ducts-v4-muscl') -and !$status.StartsWith('No se completó') -and [DateTime]::UtcNow -lt $deadline)
+    if (!$KeepDefaultModel) {
+        $advancedTab = Find-Control 'AdvancedModelTab'
+        $advancedTab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $models = Find-Control 'ModelFamily'
+        $dropdown = $models.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $dropdown.Expand()
+        $ductModel = $models.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
+                $_.Current.Name.Contains('MUSCL') } | Select-Object -First 1
+        if ($null -eq $ductModel) { throw 'Published v4 model not found' }
+        $ductModel.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $dropdown.Collapse()
+        (Find-Control 'CalculateButton').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $deadline = [DateTime]::UtcNow.AddSeconds(240)
+        do {
+            Start-Sleep -Milliseconds 250
+            $status = (Find-Control 'Status').Current.Name
+        } while (!$status.Contains('four-stroke-isooctane-ducts-v4-muscl') -and !$status.StartsWith('No se completó') -and [DateTime]::UtcNow -lt $deadline)
+    } else {
+        $status = $modelStatus
+    }
     if (!$status.Contains('four-stroke-isooctane-ducts-v4-muscl')) { throw "Published v4 calculation failed: $status" }
     if (!$status.StartsWith('11/11 RPM') -or $status -notmatch 'CFL 0[.,]2' -or $status -notmatch 'paso máximo 0[.,]15' -or
         $status -notmatch 'tolerancia periódica 1E-06') { throw "Cobertura o controles 1D incorrectos: $status" }

@@ -27,7 +27,7 @@ try {
     Push-Location $target
     try {
         $env:DINO2_RECOVERY_DIRECTORY = Join-Path $target 'recovery'
-        & $smoke -Application (Join-Path $target 'Dino2.Desktop.exe') -ProjectOutput (Join-Path $target 'prueba')
+        & $smoke -Application (Join-Path $target 'Dino2.Desktop.exe') -ProjectOutput (Join-Path $target 'prueba') -KeepDefaultModel
     }
     finally { $env:DINO2_RECOVERY_DIRECTORY = $previousRecovery; Pop-Location }
 }

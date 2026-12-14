@@ -69,9 +69,13 @@ internal static class CycleVisualizationSmoke
         EqualScientific(point, baseline, "4T");
         Check(point.DuctPressure is { Count: > 100 } && point.DuctPressure[^1].AngleDeg == 720 &&
             point.DuctPressure[0].ExhaustPa.All(p => p > 0), "4T registra centros de celdas y cierre angular");
+        tabs.SelectedItem = four.FindName("CycleMotionTab");
+        await Idle();
         motion.Seek(365);
         motion.SelectMetric("Area");
         var areaPlot = (ScientificPlot)motion.FindName("Plot");
+        areaPlot.BringIntoView();
+        await Idle();
         string plotFile = Path.Combine(output, "4t-area.csv");
         areaPlot.ExportCsv(plotFile);
         string png = Path.Combine(output, "4t-area.png");
@@ -197,6 +201,7 @@ internal static class CycleVisualizationSmoke
         Capture(shell,output,"2t-transfer-areas-96dpi.png",96);
         transferMap.Show(null, 360, "No trace");
         Check(selector.Items.Count == 2 && transferMap.FrameCount == 0, "Clearing trace removes transfer choices");
+        await two.LoadProjectAsync(Path.Combine("examples", "2t-physical-stage12.json"));
         Console.WriteLine("CICLOS_Y_ONDAS=PASS");
 
         void CheckArchive(DuctPressureView map, string name, int rpm, int period, int frames, int branches)
