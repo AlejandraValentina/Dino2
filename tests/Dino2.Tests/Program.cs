@@ -979,6 +979,8 @@ Check("Reed modal bank reports structural frequency, damping and contact guard",
     throw new Exception("Linear modal operator continued through seat contact.");
 });
 
+DesignToolsChecks.Register(Check);
+
 int failures = 0;
 try
 {

@@ -1,0 +1,69 @@
+param([string]$Output = 'artifacts/dino2-1.1/distribucion')
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$repository = Split-Path -Parent $PSScriptRoot
+Push-Location $repository
+try {
+    $dotnet = if (Test-Path '.tools/dotnet/dotnet.exe') {
+        Join-Path $repository '.tools/dotnet/dotnet.exe'
+    } else { 'dotnet' }
+    $destination = (New-Item -ItemType Directory -Force -Path $Output).FullName
+    $staging = (New-Item -ItemType Directory -Path (Join-Path $destination ("staging-" + [guid]::NewGuid().ToString('N')))).FullName
+    $archiveName = 'Dino2-1.1-win-x64.zip'
+    $archive = Join-Path $destination $archiveName
+    $temporaryArchive = $archive + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        $publishOptions = @('publish','src/Dino2.Desktop','-c','Release','-r','win-x64','--self-contained','true',
+            '--ignore-failed-sources','-o',$staging,'-p:RuntimeFrameworkVersion=10.0.15',
+            '-p:Version=1.1.0','-p:DebugType=None','-p:DebugSymbols=false')
+        & $dotnet @publishOptions
+        if ($LASTEXITCODE) { throw 'Falló la publicación Release de Desktop.' }
+        foreach ($name in 'Dino2.Desktop.exe', 'coreclr.dll', 'PresentationFramework.dll') {
+            if (!(Test-Path -LiteralPath (Join-Path $staging $name) -PathType Leaf)) { throw "Falta $name." }
+        }
+        $docs = (New-Item -ItemType Directory (Join-Path $staging 'docs')).FullName
+        $examples = (New-Item -ItemType Directory (Join-Path $staging 'examples')).FullName
+        foreach ($name in 'dino2-1.0-inicio.md', 'dino2-1.0-manual.md') {
+            Copy-Item -LiteralPath (Join-Path 'docs' $name) -Destination $docs
+        }
+        foreach ($name in 'LIMITACIONES-CIENTIFICAS.md', 'NOTAS-VERSION.md') {
+            Copy-Item -LiteralPath (Join-Path 'evidence/final-stage-04-product-release' $name) -Destination $docs
+        }
+        Copy-Item -LiteralPath (Join-Path 'evidence/dino2-1.1-design-tools' 'MANUAL-HERRAMIENTAS.md') -Destination $docs
+        foreach ($name in '2t-125cc-dino2-1.0.json', '2t-125cc-escape-ab.json', '2t-transfer-faces.json', '2t-perfil-sintetico.json',
+                'multi-2t-physical-stage12.json', '4t-physical-stage12.json', 'multi-4t-physical-stage12.json', 'study-ducts-muscl.dino-study.json') {
+            Copy-Item -LiteralPath (Join-Path 'examples' $name) -Destination $examples
+        }
+        Set-Content -LiteralPath (Join-Path $staging 'LEEME.md') -Encoding utf8 -Value @(
+            '# Dino2 1.1', '', 'Extraé el ZIP completo y ejecutá Dino2.Desktop.exe.',
+            '', '[Inicio rápido](docs/dino2-1.0-inicio.md) · [Manual](docs/dino2-1.0-manual.md)'
+        )
+        $commit = (git rev-parse HEAD)
+        if ($LASTEXITCODE) { throw 'No se pudo identificar el commit del producto.' }
+        $tree = git status --porcelain
+        @{ product = 'Dino2'; version = '1.1.0'; commit = $commit; configuration = 'Release';
+            rid = 'win-x64'; runtime = '10.0.15'; selfContained = $true; cleanTree = !$tree } |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $staging 'RELEASE.json') -Encoding utf8
+        $files = Get-ChildItem -LiteralPath $staging -Recurse -File | Sort-Object FullName
+        $files | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($staging, $_.FullName).Replace('\', '/')
+            $digest = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            "$digest  $relative"
+        } | Set-Content -LiteralPath (Join-Path $staging 'SHA256SUMS.txt') -Encoding utf8
+        [IO.Compression.ZipFile]::CreateFromDirectory($staging, $temporaryArchive, [IO.Compression.CompressionLevel]::Optimal, $false)
+        Move-Item -LiteralPath $temporaryArchive -Destination $archive -Force
+        $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+        Set-Content -LiteralPath "$archive.sha256" -Encoding ascii -Value "$hash  $archiveName"
+        Write-Output ("{0} · {1} bytes · {2} archivos incluidos · SHA-256 {3}" -f $archive,
+            (Get-Item -LiteralPath $archive).Length, ($files.Count + 1), $hash)
+    }
+    finally {
+        if (Test-Path -LiteralPath $temporaryArchive) { Remove-Item -LiteralPath $temporaryArchive }
+        $resolvedStaging = (Resolve-Path -LiteralPath $staging).Path
+        if ([IO.Path]::GetDirectoryName($resolvedStaging) -eq $destination -and
+            [IO.Path]::GetFileName($resolvedStaging) -like 'staging-*') {
+            Remove-Item -LiteralPath $resolvedStaging -Recurse -Force
+        }
+    }
+}
+finally { Pop-Location }

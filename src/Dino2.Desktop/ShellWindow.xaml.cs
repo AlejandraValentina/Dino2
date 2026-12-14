@@ -182,6 +182,19 @@ public partial class ShellWindow : MetroWindow
         new SettingsWindow { Owner = this }.ShowDialog();
     }
 
+    private void DesignTools_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new DesignToolsWindow(
+            () => Active is TwoStrokeWindow two ? two.CurrentConfiguration() : null,
+            cfg =>
+            {
+                if (Active is TwoStrokeWindow two)
+                    two.RestoreProject(two.WorkspaceSnapshot() with { Current = cfg });
+            })
+        { Owner = this };
+        window.ShowDialog();
+    }
+
     private void EngineNav_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (EngineNav.SelectedItem is not EngineEntry entry) return;
