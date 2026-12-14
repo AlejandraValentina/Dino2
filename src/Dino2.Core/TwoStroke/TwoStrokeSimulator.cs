@@ -54,6 +54,7 @@ public sealed partial class TwoStrokeSimulator
     private readonly bool observeVisuals;
     private readonly bool observeNumericalAudit;
     private bool captureNumericalAudit;
+    private int numericalEvaluateCalls;
     private int zoneNegativeReadCount, acceptedZoneProjectionCount;
     private double zoneNegativeMassReadSumKg, zoneMaximumNegativeReadKg;
     private double acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg, projectedFreshMarkerKg;
@@ -255,6 +256,7 @@ public sealed partial class TwoStrokeSimulator
     private double Evaluate(double angle, ReadOnlySpan<double> y, Span<double> rate, out TwoStrokeSample sample,
         DuctBoundary? intakeBoundary, DuctBoundary? exhaustBoundary, Span<double> intakeRate, Span<double> exhaustRate)
     {
+        if (captureNumericalAudit) numericalEvaluateCalls++;
         rate[..IntakeOffset].Clear();
         var piston = SliderCrank.At(c.Geometry, angle);
         double vc = piston.VolumeM3, vk = CrankcaseVolume(vc);

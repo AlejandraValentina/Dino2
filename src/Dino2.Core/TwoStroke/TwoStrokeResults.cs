@@ -124,7 +124,7 @@ public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, do
 public sealed record TwoStrokeDuctCourantAudit(string Duct, double MaximumAdvectiveCourant,
     double MaximumAcousticCourant);
 
-public sealed record TwoStrokeNumericalAudit(int AcceptedSteps, int RejectedSteps,
+public sealed record TwoStrokeNumericalAudit(int AcceptedSteps, int RejectedSteps, int SolverEvaluations,
     double MinimumStepDeg, double MeanStepDeg, double MaximumStepDeg,
     double MinimumStepS, double MeanStepS, double MaximumStepS,
     double MaximumAdvectiveCourant, double MaximumAcousticCourant,
@@ -163,12 +163,12 @@ internal sealed class TwoStrokeNumericalAuditBuilder
         }
     }
 
-    internal TwoStrokeNumericalAudit Build(int rejected, int zoneNegativeReadCount,
+    internal TwoStrokeNumericalAudit Build(int rejected, int solverEvaluations, int zoneNegativeReadCount,
         double zoneNegativeMassReadSumKg, double zoneMaximumNegativeReadKg,
         int acceptedZoneProjectionCount, double acceptedZoneProjectedMassKg,
         double maximumAcceptedZoneProjectionKg, double projectedFreshMarkerKg,
         IReadOnlyList<double> projectedZoneSpeciesKg) =>
-        new(accepted, rejected,
+        new(accepted, rejected, solverEvaluations,
             accepted == 0 ? 0 : minStepDeg, accepted == 0 ? 0 : sumStepDeg / accepted, maxStepDeg,
             accepted == 0 ? 0 : minStepS, accepted == 0 ? 0 : sumStepS / accepted, maxStepS,
             maxAdvective, maxAcoustic,

@@ -90,6 +90,7 @@ public sealed partial class TwoStrokeSimulator
             bool record = trace && observeCycleEnergy;
             captureNumericalAudit = record && observeNumericalAudit;
             if (captureNumericalAudit) ResetZoneNumericalAudit();
+            numericalEvaluateCalls = 0;
             int rejectedAtCycleStart = rejected;
             var numericalAudit = captureNumericalAudit ? new TwoStrokeNumericalAuditBuilder() : null;
             var ductCourantScratch = numericalAudit is null
@@ -420,7 +421,7 @@ public sealed partial class TwoStrokeSimulator
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
                 {
                     CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly(),
-                    NumericalAudit = numericalAudit?.Build(rejected - rejectedAtCycleStart,
+                    NumericalAudit = numericalAudit?.Build(rejected - rejectedAtCycleStart, numericalEvaluateCalls,
                         zoneNegativeReadCount, zoneNegativeMassReadSumKg, zoneMaximumNegativeReadKg,
                         acceptedZoneProjectionCount, acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg,
                         projectedFreshMarkerKg, projectedZoneSpeciesKg),
