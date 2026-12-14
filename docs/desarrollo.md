@@ -43,6 +43,23 @@ Expand-Archive artifacts/Dino2-consolidated-win-x64.zip artifacts/consolidated-e
 .\scripts\smoke-studies.ps1 -Application artifacts/consolidated-extracted/Dino2.Desktop.exe
 ~~~
 
+## Plantilla 2T y resolución en CLI
+
+`Dino2.Cli --example-2t proyecto.json` genera una plantilla de motocicleta con barrido Blair 1990 y extracción protegida, Hohenberg zonal firmado y fricción Blair 1996. SCRE es un prior genérico ajeno al cilindro introducido. La banda orientativa de fricción es ±50 % sobre el prior. La plantilla conserva la Wiebe histórica normalizada hasta que se dispone de parámetros fundamentados del motor. El [ejemplo de perfil sintético](../examples/2t-perfil-sintetico.json) muestra cómo declarar procedencia, dominio e incertidumbre del perfil y una Wiebe explícita con `normalize: false`. Sus parámetros ilustran el formato.
+
+En el proyecto usado con `Dino2.Cli --2t proyecto.json curva.csv [traza.csv]`, seleccioná las celdas mediante `independentTransfers.paths[].geometry.cells`, `intakeDuct.cells` y `expansion.cells`. Si el motor tiene transfer agregado, aplican solo las columnas de admisión y escape.
+
+| Preset | Por runner | Admisión | Expansión |
+| --- | ---: | ---: | ---: |
+| Exploración | 12 | 12 | 32 |
+| Habitual | 24 | 24 | 64 |
+| Precisión | 48 | 48 | 128 |
+| Contraste puntual | 96 | 96 | 256 |
+
+Usá `numerics.maximumStepDeg = 0.65`, `courant = 0.44`, Heun y `periodicTolerance = 5e-5`. La plantilla nueva aplica la malla habitual de los conductos que representa. En simulación habitual verificá un subconjunto de al menos tres regímenes a 48 y reportá el cambio de potencia. Si supera 5 %, el punto queda sin resolución espacial suficiente. Reservá 96 para contrastes puntuales. La configuración existente se edita explícitamente y la convergencia depende del caso. [Configuración numérica y límites](../evidence/final-stage-02-physical-consolidation/CONFIGURACION-NUMERICA.md)
+
+El CSV de la curva monocilíndrica incluye el denominador en kg de cada TE y `ce_blair`. En `cd_domain_json`, cada cara con mapa declara el número de muestras angulares consultadas y fuera de dominio en el ciclo periódico, su fracción y si se usó plateau. La fracción queda vacía si la cara tuvo cero consultas. `cd_exposure_json` conserva la exposición integrada en tiempo y sus certificados.
+
 El ZIP contiene Desktop y CLI para Windows x64 con runtime, ejemplos y documentación. `SHA256SUMS.txt` permite comprobar los archivos internos. Calculá asimismo el SHA-256 del ZIP para identificar la distribución. Las capturas nativas usan UI Automation sobre el ejecutable. Las pruebas WPF verifican los gráficos y generan capturas de 96 y 144 DPI mediante renderizado fuera de pantalla.
 
 ## Reproducir resultados científicos

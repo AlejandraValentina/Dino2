@@ -11,6 +11,11 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--final-stage-02-contracts", var root, var templatePath])
+{
+    FinalStage02Checks.Run(root, templatePath);
+    return;
+}
 if (args is ["--blair-multicylinder-shared"])
 {
     var cylinder = TwoStrokeConfiguration.RecoveryExample with
