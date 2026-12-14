@@ -422,6 +422,10 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RotaryIntake? RotaryIntake { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PistonIntake? PistonIntake { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeTurbulentCombustion? TurbulentCombustion { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeChamberWalls? ChamberWalls { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeHeatTransfer? CylinderHeatTransfer { get; init; }
@@ -465,6 +469,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (ChamberWalls is null ? "" : "-measured-chamber-walls-v1") +
         (CylinderHeatTransfer is null ? "" : "-cylinder-heat-transfer-v1") +
         (RotaryIntake is null ? "" : "-rotary-intake-v1") +
+        (PistonIntake is null ? "" : "-piston-intake-v1") +
+        (TurbulentCombustion is null ? "" : "-turbulent-burn-v1-experimental") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
         (Expansion.DiffuserSegments is null && Expansion.ConeSegments is null ? "" : "-expansion-segments-v1") +
         (IntakeDuct.InteriorSections is not null ||
@@ -616,6 +622,14 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 Reed.DischargeMap is not null || Reed.ReverseDischargeMap is not null)
                 throw new ArgumentException("El disco rotativo requiere ports-v4 y excluye la lámina dinámica y sus mapas.");
         }
+        if (PistonIntake is { } pistonIntake)
+        {
+            pistonIntake.Validate();
+            if (RotaryIntake is not null || Numerics.Exterior != ExteriorBoundary.PressureReservoir ||
+                Reed.DynamicLeaf is not null || Reed.DischargeMap is not null || Reed.ReverseDischargeMap is not null)
+                throw new ArgumentException("La admisión por pistón requiere ports-v4 y excluye disco, lámina dinámica y mapas de láminas (sin híbridos no soportados).");
+        }
+        TurbulentCombustion?.Validate();
         if (!(ReedWorkLengthM >= 0 && ReedWorkLengthM <= IntakeDuct.LengthM) ||
             (ReedWorkLengthM > 0 && Reed.DynamicLeaf is null))
             throw new ArgumentException("La longitud de trabajo de lámina debe caber en la admisión y requiere una lámina dinámica.");

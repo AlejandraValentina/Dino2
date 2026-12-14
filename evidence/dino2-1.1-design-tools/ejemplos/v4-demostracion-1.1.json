@@ -1,5 +1,5 @@
 {
- "format": "dino2-two-stroke-project-v2",
+ "format": "dino2-two-stroke-project-v1",
  "model": "two-stroke-reed-expansion-isooctane-v1",
  "project": {
   "current": {
@@ -123,6 +123,5 @@
   "currentResult": null,
   "originalResult": null,
   "resolution": null
- },
- "integrity": "68B930592E704B3EA10B18567D3647A26EE6C084EF54F93565256CE5531616D3"
+ }
 }

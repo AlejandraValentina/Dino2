@@ -17,6 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 src = ROOT / "examples/2t-125cc-dino2-1.0.json"
 doc = json.loads(src.read_text(encoding="utf-8"))
+doc.pop("integrity", None)  # el sello corresponde al ejemplo 1.0 sin modificar
+doc["format"] = "dino2-two-stroke-project-v1"
+doc["project"]["currentResult"] = None; doc["project"]["originalResult"] = None
 cur = doc["project"]["current"]
 cur["geometry"].update(boreM=0.054, strokeM=0.0545, rodLengthM=0.110, compressionRatio=14)
 cur["exhaust"].update(roofM=0.027, heightM=0.0274, widthM=0.046, throatM2=0.0012, cd=0.74)

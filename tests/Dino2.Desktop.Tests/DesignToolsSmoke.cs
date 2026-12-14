@@ -30,12 +30,14 @@ internal static class DesignToolsSmoke
         void Assert(bool c, string m) { if (!c) throw new Exception(m); Console.WriteLine("PASS " + m); }
         Assert(window.Title.Contains("Herramientas"), "La ventana de herramientas no se abre");
         var tabs = Find<TabControl>(window);
-        Assert(tabs is not null && tabs.Items.Count == 3, "La ventana no expone tres pestañas");
+        Assert(tabs is not null && tabs.Items.Count == 4, "La ventana no expone cuatro pestañas");
         await Capture(window, output, "herramientas-lumbreras.png");
         tabs!.SelectedIndex = 1; await Idle(window);
         await Capture(window, output, "herramientas-areas-tiempo.png");
         tabs.SelectedIndex = 2; await Idle(window);
         await Capture(window, output, "herramientas-escape.png");
+        tabs.SelectedIndex = 3; await Idle(window);
+        await Capture(window, output, "herramientas-admision.png");
         // Integración con el proyecto abierto: aplicar escape principal y cámara
         tabs.SelectedIndex = 0; await Idle(window);
         var applyButtons = FindAll<Button>(window).Where(b => b.Content?.ToString() == "Aplicar escape principal").ToList();

@@ -5,7 +5,8 @@ public sealed record RotaryIntake(double OpensDeg, double ClosesDeg, double Inne
     double WindowWidthDeg, double ForwardCd, double ReverseCd)
 {
     internal static double Wrap(double angle) => (angle % 360 + 360) % 360;
-    internal double DurationDeg => Wrap(ClosesDeg - OpensDeg);
+    /// <summary>Duración angular de apertura (con cruce por 0° incluido).</summary>
+    public double DurationDeg => Wrap(ClosesDeg - OpensDeg);
 
     public double GeometricAreaM2(double angle)
     {
@@ -14,7 +15,7 @@ public sealed record RotaryIntake(double OpensDeg, double ClosesDeg, double Inne
         return .5 * (OuterRadiusM * OuterRadiusM - InnerRadiusM * InnerRadiusM) * Math.PI / 180 * width;
     }
 
-    internal void Validate()
+    public void Validate()
     {
         if (!double.IsFinite(OpensDeg + ClosesDeg + InnerRadiusM + OuterRadiusM + WindowWidthDeg + ForwardCd + ReverseCd) ||
             OpensDeg is < -360 or > 360 || ClosesDeg is < -360 or > 360 ||

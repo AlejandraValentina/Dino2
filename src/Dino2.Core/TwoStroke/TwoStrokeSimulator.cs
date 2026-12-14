@@ -46,7 +46,8 @@ public sealed partial class TwoStrokeSimulator
     private int RadiationEnergyIndex => RadiationStateIndex + 1;
     private int RadiationFluxEnergyIndex => RadiationStateIndex + 2;
     private int RadiationCorrectionIndex => RadiationStateIndex + 3;
-    private readonly double dps, clearance, pistonArea, meanSpeed, open, close, soc, duration;
+    private readonly double dps, clearance, pistonArea, meanSpeed, open, close, soc, nominalDuration;
+    private double duration;
     private readonly double[] events;
     private double burnFuel;
     private double burnSeedHeatPerKg = SpeciesThermodynamics.LowerHeatingValue;
@@ -85,7 +86,8 @@ public sealed partial class TwoStrokeSimulator
         open = c.Exhaust.Opening(c.Geometry);
         close = 360 - open;
         soc = 360 - c.Combustion.AdvanceDeg + dps * c.Combustion.DelayS;
-        duration = c.Combustion.CrankDuration(rpm);
+        nominalDuration = c.Combustion.CrankDuration(rpm);
+        duration = nominalDuration;
         freshMixture = c.DryMotoring ? TwoStrokeDuct.TailMixture(c)
             : Extended(SpeciesThermodynamics.FreshMixture(c.Combustion.AirFuelRatio));
         if (c.Combustion.PartialOxidation is { } partial)
@@ -125,6 +127,18 @@ public sealed partial class TwoStrokeSimulator
             foreach (double edge in new[] { disk.OpensDeg, disk.OpensDeg + disk.WindowWidthDeg,
                 disk.ClosesDeg - disk.WindowWidthDeg, disk.ClosesDeg, disk.OpensDeg + disk.DurationDeg / 2 })
                 breaks.Add(open + RotaryIntake.Wrap(edge - open));
+        }
+        if (c.PistonIntake is { } piston)
+        {
+            // eventos de la falda: recorrido de corona = techo − falda (y techo+altura − falda)
+            foreach (double roof in new[] { piston.Port.RoofM - piston.SkirtLengthM,
+                         piston.Port.RoofM + piston.Port.HeightM - piston.SkirtLengthM })
+            {
+                if (roof < 0) { breaks.Add(open); continue; }
+                if (roof >= c.Geometry.StrokeM) continue;
+                double angle = (piston.Port with { RoofM = roof }).Opening(c.Geometry);
+                breaks.Add(angle); breaks.Add(360 - angle);
+            }
         }
         events = breaks.Distinct().Order().ToArray();
 
@@ -313,13 +327,17 @@ public sealed partial class TwoStrokeSimulator
         if (mappedReed && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)
             throw new InvalidOperationException("El mapa Cd de láminas requiere la interfaz de presión ports-v4.");
         var disk = c.RotaryIntake;
-        double diskArea = disk?.GeometricAreaM2(angle) ?? 0;
+        var pistonIntake = c.PistonIntake;
+        double intakeArea = pistonIntake is not null
+            ? pistonIntake.GeometricAreaM2(travel)
+            : disk?.GeometricAreaM2(angle) ?? 0;
         double dtI = inlet.Rates(y.Slice(IntakeOffset, inlet.Size), rate.Slice(IntakeOffset, inlet.Size), k,
-            caseDonor, diskArea, disk is null ? c.Reed : null, outerIntake, reedFlux, out double pReed, out double intakeHeat, out double intakeSupportReaction,
+            caseDonor, intakeArea, disk is null && pistonIntake is null ? c.Reed : null, outerIntake, reedFlux, out double pReed, out double intakeHeat, out double intakeSupportReaction,
             0, out _, out _, out _, out var reedMapTrace, out double? reedArea, intakeBoundary,
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedLiftIndex],
             c.Reed.DynamicLeaf is null ? double.NaN : y[ReedVelocityIndex], mappedReed: mappedReed ? c.Reed : null,
-            forwardCd: disk?.ForwardCd ?? 1, reverseCd: disk?.ReverseCd ?? 1);
+            forwardCd: disk?.ForwardCd ?? pistonIntake?.Port.Cd ?? 1,
+            reverseCd: disk?.ReverseCd ?? pistonIntake?.ReverseCd ?? 1);
         bool mappedExhaust = c.Exhaust.DischargeMap is not null || c.Exhaust.ReverseDischargeMap is not null ||
             c.Exhaust.BlairCdaMap is not null || c.Exhaust.BlairCdaReverseMap is not null;
         if (mappedExhaust && c.Numerics.Exterior != ExteriorBoundary.PressureReservoir)

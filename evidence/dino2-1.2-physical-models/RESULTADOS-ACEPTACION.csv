@@ -1,0 +1,7 @@
+caso,rpm,status,p_eje_kW,par_Nm,peak_p_bar,ca50,periodic_error,cycles
+admision-piston,5000.0,periodic,4.7607,9.092237,39.69,1.127199,2.5e-05,39.0
+combustion-turbulenta,5000.0,periodic,6.2292,11.896875,38.35,11.13217,4e-05,26.0
+combustion-wiebe,5000.0,periodic,6.5198,12.451898,54.27,1.127199,4.6e-05,25.0
+disco-rotativo,5000.0,periodic,1.7684,3.377353,26.1,1.127199,3.6e-05,63.0
+laminas-dinamicas,5000.0,periodic,6.396,12.215524,53.56,1.127199,4e-05,26.0
+laminas-estaticas,5000.0,periodic,6.5198,12.451898,54.27,1.127199,4.6e-05,25.0

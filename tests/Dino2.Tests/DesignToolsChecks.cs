@@ -94,6 +94,60 @@ public static class DesignToolsChecks
             Assert(ExpansionDesigner.DevelopmentDxf(0.075, 0.042, 0.13).Contains("EOF"), "DXF de desarrollo");
         });
 
+        check("DesignTools rotary disk: trapezoidal law, wrap through 0 deg, validation", () =>
+        {
+            var disk = new RotaryIntake(350, 170, 0.01, 0.03, 60, 0.7, 0.65);
+            disk.Validate();
+            double sector = 0.5 * (0.03 * 0.03 - 0.01 * 0.01) * Math.PI / 180;
+            Near(disk.GeometricAreaM2(350), 0, 1e-15, "closed at opening");
+            Near(disk.GeometricAreaM2(20), sector * 30, 1e-15, "ramp across 0 deg (elapsed 30)");
+            Near(disk.GeometricAreaM2(80), sector * 60, 1e-15, "plateau at window width");
+            Near(disk.GeometricAreaM2(170), 0, 1e-15, "closed at closing");
+            Assert(disk.DurationDeg == 180, "duration wrapping through 0 deg");
+            bool rejected = false;
+            try { new RotaryIntake(0, 100, 0.01, 0.03, 200, 0.7, 0.7).Validate(); }
+            catch (ArgumentException) { rejected = true; }
+            Assert(rejected, "window wider than duration must be rejected");
+        });
+
+        check("DesignTools reed dynamics: cantilever frequency and damped free decay", () =>
+        {
+            var leaf = new ReedLeaf(0.038, 0.0227, 0.00042, 1850, 21.5e9, 0.05, 0.013, 0.00025);
+            leaf.Validate();
+            // viga exacta: f1 = (1.875104^2/2pi)*sqrt(EI/(rho*A*L^4)); el modelo modal
+            // (k=3EI/L^3, masa modal 0.236*M) debe quedar dentro del 2 %
+            double exact = Math.Pow(1.875104068711961, 2) / (2 * Math.PI)
+                * Math.Sqrt(leaf.YoungModulusPa * leaf.SecondMomentM4 / (leaf.DensityKgM3 * leaf.WidthM * leaf.ThicknessM * Math.Pow(leaf.LengthM, 4)));
+            Assert(Math.Abs(leaf.NaturalFrequencyHz / exact - 1) < 0.02,
+                $"Frecuencia modal {leaf.NaturalFrequencyHz} vs exacta {exact}");
+            // decaimiento libre amortiguado: envolvente exp(-zeta*wn*t)
+            var st = new ReedState(0.004, 0);
+            double dt = 1.0 / (leaf.NaturalFrequencyHz * 200);
+            double t = 0;
+            for (int i = 0; i < 2000; i++) { st = ReedDynamics.Advance(leaf, st, 0, dt); t += dt; }
+            double envelope = 0.004 * Math.Exp(-leaf.DampingRatio * 2 * Math.PI * leaf.NaturalFrequencyHz * t);
+            Assert(Math.Abs(st.LiftM) <= envelope * 1.15 + 1e-9, "La envolvente de decaimiento no acota la oscilación");
+            Assert(st.LiftM >= 0 && st.LiftM <= leaf.LimitM, "Lift fuera de [0,tope] en decaimiento");
+            // estático: dP uniforme -> lift de equilibrio ~ dP*Aeff_modal/k (Aeff modal de franja completa)
+            double aFull = leaf.ModalEffectivePressureAreaM2(0, leaf.LengthM, leaf.WidthM);
+            var leafFull = leaf with { EffectivePressureAreaM2 = aFull };
+            var eq = ReedDynamics.Acceleration(leafFull, new ReedState(0.002, 0), 5000);
+            Assert(eq > 0, "Bajo dP la lámina debe abrir");
+        });
+
+        check("DesignTools turbulent burn: MK laminar speed, domain flags, Ct scaling", () =>
+        {
+            var opt = new TwoStrokeTurbulentCombustion(1.5);
+            var dentro = TurbulentBurn2T.Estimate(G, 12000, 600, 20e5, 1.1, 0.0, opt);
+            Assert(dentro.WithinPracticalRange, "600 K / 1.1 phi debería estar en dominio práctico");
+            var fuera = TurbulentBurn2T.Estimate(G, 12000, 900, 40e5, 1.3, 0.1, opt);
+            Assert(!fuera.WithinPracticalRange && fuera.Avisos.Count > 0, "900 K debe marcarse fuera de dominio");
+            var altoCt = TurbulentBurn2T.Estimate(G, 12000, 600, 20e5, 1.1, 0.0, new TwoStrokeTurbulentCombustion(3.0));
+            Assert(altoCt.DurationDeg < dentro.DurationDeg, "Más turbulencia declarada -> duración menor");
+            Assert(dentro.TurbulentSpeedMps > dentro.LaminarSpeedMps, "S_T debe superar S_L con Ct>0");
+            Assert(dentro.DurationDeg is > 5 and < 120, "Duración orientativa fuera de banda sin aviso");
+        });
+
         check("DesignTools persistence and exports: JSON round-trip, SVG/CSV ports", () =>
         {
             string json = JsonSerializer.Serialize(Escape);

@@ -63,6 +63,7 @@ internal sealed class DesignToolsWindow : Window
         tabs.Items.Add(new TabItem { Header = "Lumbreras", Content = BuildPortsTab() });
         tabs.Items.Add(new TabItem { Header = "Áreas-tiempo", Content = BuildAreaTab() });
         tabs.Items.Add(new TabItem { Header = "Cámaras de expansión", Content = BuildEscapeTab() });
+        tabs.Items.Add(new TabItem { Header = "Admisión y combustión", Content = BuildAdmissionTab() });
         Content = tabs;
         portList.SelectedIndex = 0;
         portCanvas.SizeChanged += (_, _) => RefreshAll();
@@ -208,9 +209,114 @@ internal sealed class DesignToolsWindow : Window
         Set("pthroat", p.ThroatM2 * 1e6); Set("pcd", p.Cd); Set("paz", p.AzimuthDeg ?? 0); Set("pel", p.ElevationDeg ?? 0); Set("pyaw", p.YawDeg ?? 0);
     }
 
+    private readonly TextBlock admInfo = new() { TextWrapping = TextWrapping.Wrap };
+
+    private UIElement BuildAdmissionTab()
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = "Sistema de admisión (aplicar al proyecto 2T abierto; sin híbridos):", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 4) });
+        var btns = new WrapPanel();
+        btns.Children.Add(Btn("Láminas estáticas", () => ApplyAdmission(c => c with { RotaryIntake = null, PistonIntake = null, Reed = c.Reed with { DynamicLeaf = null } })));
+        btns.Children.Add(Btn("Láminas dinámicas (editor abajo)", ApplyDynamicReed));
+        btns.Children.Add(Btn("Disco rotativo", ApplyRotary));
+        btns.Children.Add(Btn("Admisión por pistón", ApplyPiston));
+        panel.Children.Add(btns);
+        panel.Children.Add(new TextBlock { Text = "Admisión por pistón (ventana sobre la falda; centrada en PMS):", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
+        foreach (var (k, label, init) in new[] {
+            ("a_roof", "Techo desde PMS mm", "48"), ("a_h", "Altura mm", "10"), ("a_w", "Anchura mm", "28"),
+            ("a_skirt", "Falda mm", "30"), ("a_throat", "Garganta mm²", "280"), ("a_cd", "Cd directo", "0.72"), ("a_cdr", "Cd inverso", "0.65") })
+            panel.Children.Add(Field(k, label, init, 84));
+        panel.Children.Add(new TextBlock { Text = "Disco rotativo:", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
+        foreach (var (k, label, init) in new[] {
+            ("d_open", "Apertura °", "300"), ("d_close", "Cierre °", "120"), ("d_ri", "Radio int. mm", "12"),
+            ("d_ro", "Radio ext. mm", "34"), ("d_win", "Ventana °", "70"), ("d_cdf", "Cd directo", "0.70"), ("d_cdr", "Cd inverso", "0.65") })
+            panel.Children.Add(Field(k, label, init, 84));
+        panel.Children.Add(new TextBlock { Text = "Lámina dinámica (viga en voladizo, 1er modo):", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
+        foreach (var (k, label, init) in new[] {
+            ("r_len", "Longitud mm", "38"), ("r_wid", "Anchura mm", "22.7"), ("r_thk", "Espesor mm", "0.42"),
+            ("r_mod", "Módulo GPa", "21.5"), ("r_rho", "Densidad kg/m³", "1850"), ("r_zeta", "Amortiguamiento ζ", "0.05"),
+            ("r_stop", "Tope mm", "6"), ("r_petals", "Pétalos", "6"), ("r_dp", "Δp de referencia Pa", "5000") })
+            panel.Children.Add(Field(k, label, init, 84));
+        panel.Children.Add(new TextBlock { Text = "Combustión:", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
+        panel.Children.Add(Field("c_turb", "C_turb (u′/c_m, experimental)", "1.5", 84));
+        var cbtns = new WrapPanel();
+        cbtns.Children.Add(Btn("Usar Wiebe (predeterminada)", () => ApplyAdmission(c => c with { TurbulentCombustion = null })));
+        cbtns.Children.Add(Btn("Usar turbulenta experimental", () => ApplyAdmission(c => c with { TurbulentCombustion = new TwoStrokeTurbulentCombustion(Parse("c_turb", 1.5)) })));
+        panel.Children.Add(cbtns);
+        panel.Children.Add(admInfo);
+        return new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    private void ApplyAdmission(Func<TwoStrokeConfiguration, TwoStrokeConfiguration> cambio)
+    {
+        var cfg = getConfig?.Invoke();
+        if (cfg is null || applyConfig is null) { admInfo.Text = "Sin proyecto 2T abierto: abra un documento 2T para aplicar la selección."; return; }
+        try
+        {
+            var nuevo = cambio(cfg); nuevo.Validate(); applyConfig(nuevo);
+            admInfo.Text = "Aplicado al proyecto 2T abierto.";
+        }
+        catch (Exception ex) { admInfo.Text = "Rechazado: " + ex.Message; }
+        RefreshAdmission();
+    }
+
+    private void ApplyPiston() => ApplyAdmission(c => c with
+    {
+        RotaryIntake = null,
+        Reed = c.Reed with { DynamicLeaf = null, DischargeMap = null, ReverseDischargeMap = null },
+        PistonIntake = new PistonIntake(
+            new PistonPort(Parse("a_roof", 48) / 1000, Parse("a_h", 10) / 1000, Parse("a_w", 28) / 1000,
+                Parse("a_throat", 280) / 1e6, Parse("a_cd", 0.72)),
+            Parse("a_skirt", 30) / 1000, Parse("a_cdr", 0.65))
+    });
+
+    private void ApplyRotary() => ApplyAdmission(c => c with
+    {
+        PistonIntake = null,
+        RotaryIntake = new RotaryIntake(Parse("d_open", 300), Parse("d_close", 120),
+            Parse("d_ri", 12) / 1000, Parse("d_ro", 34) / 1000, Parse("d_win", 70),
+            Parse("d_cdf", 0.7), Parse("d_cdr", 0.65))
+    });
+
+    private ReedLeaf LeafFromFields(double aModal)
+    {
+        double len = Parse("r_len", 38) / 1000, wid = Parse("r_wid", 22.7) / 1000, thk = Parse("r_thk", 0.42) / 1000;
+        var probe = new ReedLeaf(len, wid, thk, Parse("r_rho", 1850), Parse("r_mod", 21.5) * 1e9,
+            Parse("r_zeta", 0.05), Parse("r_stop", 6) / 1000, aModal > 0 ? aModal : 0.00025)
+        { PetalCount = Math.Max(1, (int)Parse("r_petals", 6)) };
+        return probe;
+    }
+
+    private void ApplyDynamicReed()
+    {
+        var probe = LeafFromFields(0);
+        double aModal = probe.ModalEffectivePressureAreaM2(0.004, Math.Max(0.001, probe.LengthM - 0.004), probe.WidthM);
+        var leaf = LeafFromFields(aModal);
+        ApplyAdmission(c => c with { RotaryIntake = null, PistonIntake = null, Reed = c.Reed with { DynamicLeaf = leaf } });
+    }
+
+    private void RefreshAdmission()
+    {
+        var cfg = getConfig?.Invoke();
+        string sistema = cfg?.PistonIntake is not null ? "pistón" : cfg?.RotaryIntake is not null ? "disco rotativo"
+            : cfg?.Reed.DynamicLeaf is not null ? "láminas dinámicas" : "láminas estáticas";
+        var leaf = LeafFromFields(0);
+        double aModal = 0;
+        try { aModal = leaf.ModalEffectivePressureAreaM2(0.004, Math.Max(0.001, leaf.LengthM - 0.004), leaf.WidthM); } catch (Exception ex) { admInfo.Text = "Error lámina: " + ex.Message; return; }
+        double dp = Parse("r_dp", 5000);
+        double liftEst = Math.Min(leaf.LimitM, dp * aModal / leaf.TipStiffnessNPerM);
+        var disk = new RotaryIntake(Parse("d_open", 300), Parse("d_close", 120), Parse("d_ri", 12) / 1000,
+            Parse("d_ro", 34) / 1000, Parse("d_win", 70), 0.7, 0.65);
+        admInfo.Text =
+            $"Sistema en el proyecto abierto: {sistema}. Combustión: {(cfg?.TurbulentCombustion is null ? "Wiebe (predeterminada)" : "turbulenta EXPERIMENTAL")}.\n"
+            +             $"Lámina: masa {leaf.TotalMassKg*1000:0.0} g, modal {leaf.ModalMassKg*1000:0.00} g, rigidez punta {leaf.TipStiffnessNPerM:0} N/m, "
+            + $"frecuencia natural {leaf.NaturalFrequencyHz:0} Hz, área modal {aModal*1e4:0.0} cm², alzada estática a {dp:0} Pa ≈ {liftEst*1000:0.0} mm (primer modo; sin segundo modo).\n"
+            + $"Disco: duración {disk.DurationDeg:0}°, área a {pistonSlider.Value:0}° = {disk.GeometricAreaM2(pistonSlider.Value)*1e4:0.00} cm² (deslizador de Lumbreras).";
+    }
+
     private void RefreshAll()
     {
-        try { RefreshPorts(); RefreshAreas(); RefreshEscape(); }
+        try { RefreshPorts(); RefreshAreas(); RefreshEscape(); RefreshAdmission(); }
         catch (Exception ex) { portInfo.Text = "Error: " + ex.Message; }
     }
 

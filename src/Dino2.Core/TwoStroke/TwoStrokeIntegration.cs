@@ -135,6 +135,7 @@ public sealed partial class TwoStrokeSimulator
             int steps = 0;
             burning = false;
             burnFuel = 0;
+            duration = nominalDuration;
             foreach (double end in events)
             {
                 while (angle < end - 1e-10)
@@ -301,6 +302,23 @@ public sealed partial class TwoStrokeSimulator
                         burnFuel = c.Combustion.EffectiveBurnFraction * state[Old];
                         burnSeedHeatPerKg = RestrictedOxidation.FormationRelease(partialReaction);
                         socResidual = Math.Max(0, carryover);
+                    }
+                    if (c.TurbulentCombustion is { } turb)
+                    {
+                        // Duración reducida experimental desde el estado al encendido
+                        // (Old ya contiene la carga atrapada fusionada en este punto).
+                        var trapped = state.AsSpan(Old, N);
+                        double trappedMass = SpeciesThermodynamics.TotalMass(trapped);
+                        double tempSoc = SpeciesThermodynamics.Temperature(trapped, state[Uc]);
+                        double volSoc = SliderCrank.At(c.Geometry, soc).VolumeM3;
+                        double pressSoc = trappedMass * SpeciesThermodynamics.GasConstant(trapped) * tempSoc / volSoc;
+                        double phiTrap = state[Old] > 0
+                            ? SpeciesThermodynamics.StoichiometricAfr / Math.Max(1e-12, (state[Old + 1] / 0.2314) / state[Old])
+                            : 1.0;
+                        double residualEst = trappedMass > 0
+                            ? Math.Clamp(1 - removedMarker / trappedMass, 0, 1) : 0;
+                        duration = TurbulentBurn2T.Estimate(c.Geometry, rpm, tempSoc, pressSoc,
+                            phiTrap, residualEst, turb).DurationDeg;
                     }
                     burning = burnFuel > 0;
                 }

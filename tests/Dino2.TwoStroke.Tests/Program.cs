@@ -1487,6 +1487,39 @@ try
     var studyCsv = Path.Combine(temporary, "study.csv");
     TwoStrokeFiles.ExportStudy(studyCsv, restored);
     Check(File.ReadLines(studyCsv).Count() == 4, "study CSV with rejected and unsteady cases");
+
+    // --- Dino2 1.2: admisión por pistón ---
+    var pistonPort = new PistonPort(0.048, 0.010, 0.028, 0.00028, 0.72);
+    var pistonIntake = new PistonIntake(pistonPort, SkirtLengthM: 0.030, ReverseCd: 0.65);
+    // ventana centrada en el PMS: abierta en PMS, cerrada en PMI (falda cubre)
+    Check(pistonIntake.GeometricAreaM2(0) > 0, "piston intake open at TDC");
+    Check(pistonIntake.GeometricAreaM2(TwoStrokeConfiguration.RecoveryExample.Geometry.StrokeM) == 0, "piston intake closed at BDC");
+    var pistonConfig = TwoStrokeConfiguration.RecoveryExample with
+    { Speeds = new(5000, 5000, 1), PistonIntake = pistonIntake };
+    pistonConfig.Validate();
+    var pistonPoint = TwoStrokeSimulator.Simulate(pistonConfig, 5000, trace: true);
+    Check(double.IsFinite(pistonPoint.ShaftPowerW) && pistonPoint.PeriodicError < 5e-5, "piston intake periodic at 5000 rpm");
+    Check(pistonPoint.Trace.Any(s => s.ReedKgPerS > 0), "piston intake admits charge");
+    bool hybridRejected = false;
+    try { (pistonConfig with { RotaryIntake = new RotaryIntake(0, 180, 0.01, 0.03, 40, 0.7, 0.7) }).Validate(); }
+    catch (ArgumentException) { hybridRejected = true; }
+    Check(hybridRejected, "piston+rotary hybrid must be rejected");
+    bool dynamicHybridRejected = false;
+    try { (pistonConfig with { Reed = pistonConfig.Reed with { DynamicLeaf = new ReedLeaf(0.04, 0.02, 0.0004, 1850, 21.5e9, 0.05, 0.006, 0.0002) } }).Validate(); }
+    catch (ArgumentException) { dynamicHybridRejected = true; }
+    Check(dynamicHybridRejected, "piston+dynamic reed hybrid must be rejected");
+
+    // --- Dino2 1.2: combustión turbulenta reducida (experimental) ---
+    var turbConfig = TwoStrokeConfiguration.RecoveryExample with
+    { Speeds = new(5000, 5000, 1), TurbulentCombustion = new TwoStrokeTurbulentCombustion(1.5) };
+    var turbPoint = TwoStrokeSimulator.Simulate(turbConfig, 5000, trace: true);
+    Check(double.IsFinite(turbPoint.ShaftPowerW) && turbPoint.PeriodicError < 5e-5, "turbulent burn periodic at 5000 rpm");
+    Check(turbPoint.CombustionPhases is { } phases && double.IsFinite(phases.Ca50DegAtdc)
+        && phases.Ca10DegAtdc < phases.Ca50DegAtdc && phases.Ca50DegAtdc < phases.Ca90DegAtdc,
+        "turbulent burn CA10<CA50<CA90 finite");
+    Check(turbPoint.PeakPressurePa > 0 && turbPoint.PeakPressurePa < 3e7, "turbulent burn peak pressure physical");
+    var wiebePoint = TwoStrokeSimulator.Simulate(TwoStrokeConfiguration.RecoveryExample with { Speeds = new(5000, 5000, 1) }, 5000, trace: true);
+    Check(Math.Abs(turbPoint.ShaftPowerW - wiebePoint.ShaftPowerW) > 1, "turbulent duration actually changes the cycle vs nominal Wiebe duration");
 }
 finally { Directory.Delete(temporary, true); }
 Console.WriteLine("2T: geometry, mesh, reed, conservation, scavenging, periodicity, determinism, variants, limits, storage and CSV passed.");
