@@ -1,0 +1,16 @@
+{
+  "baseline_manifest_sha256": "3662c9aad667c9d57398626f1a6fbb4f8bba55de2eb177e5b13c9bdddcef9dba",
+  "solver_commit": "60e8c4e3dd9f5617f98238f611fd0bbf0127c61c",
+  "archivos": {
+    "originales-b.zip": "113d62ce1aad76186921e5abde0c2e7aef93f9c192c4a1d862a2b28ec4adefe7",
+    "RESULTADOS-DIAGNOSTICO.csv": "777f7d10ee00c2427b49dac7897785d29124ccc3e0769b3e02635671dd84f524",
+    "SENSIBILIDADES.csv": "dae30ac71dc168dce8f4ecab7d49efeb82128f001a0c76f7f2f35f74a7d0a5fa",
+    "RENDIMIENTO.csv": "b18f16294dc287d3ae3a56100a46a691272c3ee6f35f05ac8f04c117bcf8ab41",
+    "cartwright-contrastes-presion.csv": "692b4abaca2561e9df44de12d9c2c8d1d9fc30461288e723c4a588ecd6cf2352",
+    "tcc-iii-contrastes-presion.csv": "b83e17183db29aff8e71cc8b0a16594d35e56c21c8a6cbffc5500fbfc351595e",
+    "RESULTADOS-FINALES.csv": "86f01c9e6b5a743c105591528ed7b3ba68cf2c51b6ed455c326574c7e2bc7b71",
+    "ERRORES-POR-MOTOR.csv": "28c559058023623533d308a4458fc1a10eddfa83c3f9e3c99a5d05bf68c5c19a",
+    "RESULTADOS-BASELINE-LECTURA.csv": "e822fd2bbd6b67ee2bd6b3aff78b1c69bee6fb79a0cba29ce9d8ea10dbf678e4",
+    "comparaciones.png": "ce71159d984562778aa5a3c01ccdfba64f1a0a86cd9acedb16d3a68d2ced1215"
+  }
+}

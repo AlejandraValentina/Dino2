@@ -76,14 +76,11 @@ class Runner:
             raise ValueError(f"La corrida existente difiere de la entrada o binario solicitado: {run}")
         curve = run / "curva.csv"
         trace = run / "traza.csv"
-        if mode == "experimental":
-            commands = ["--experimental", "tcc-iii", str(ROOT), str(run / "comparacion.json")]
-        else:
-            commands = [f"--{'4t' if mode == '4t' else '2t'}", str(config), str(curve)]
-            if mode in ("cart", "cart-trace", "4t"):
-                commands.append(str(trace))
-            if mode == "cart":
-                commands.append(str(run / "presion.csv"))
+        commands = [f"--{'4t' if mode == '4t' else '2t'}", str(config), str(curve)]
+        if mode in ("cart", "cart-trace", "4t"):
+            commands.append(str(trace))
+        if mode == "cart":
+            commands.append(str(run / "presion.csv"))
         before = perf_counter()
         result = subprocess.run([str(DOTNET), str(self.cli), *commands], capture_output=True, cwd=ROOT)
         wall = perf_counter() - before
@@ -93,8 +90,6 @@ class Runner:
         if curve.exists():
             row = read_csv(curve)[0]
             status = row.get("status") or ("periodic" if result.returncode == 0 else "failed")
-        elif (run / "comparacion.json").exists():
-            status = "completo"
         if status is None:
             raise RuntimeError(f"{case}: CLI rc={result.returncode}, ver {run / 'stderr.txt'}")
         write_json(metadata, dict(inputs=inputs, outputs={p.name: sha(p) for p in run.iterdir()
@@ -164,6 +159,11 @@ def tcc_refine(config):
     config["solver"].update(maximumStepDeg=.25, relativeTolerance=5e-8, periodicTolerance=2.5e-7)
 
 
+def ducts_48(config):
+    config["intakeDuct"]["cells"] = 48
+    config["expansion"]["cells"] = 128
+
+
 def tasks_b(runner, pool):
     # Completes and verifies the baseline before creating any diagnostic variant.
     tasks_a(runner, pool)
@@ -172,6 +172,12 @@ def tasks_b(runner, pool):
     for label in X30:
         for rpm in (8500, 11500, 14500):
             jobs.append(pool.submit(runner.run, "B", f"x30-{label}-{rpm}-48", source(f"x30-{label}-48"), rpm))
+        curve = [read_csv(p / "curva.csv")[0] for p in (runner.out / "A").glob(f"x30-{label}-*")]
+        peak = max((r for r in curve if r["status"] == "periodic"), key=lambda row: float(row["p_shaft_w"]))
+        rpm = int(peak["rpm"])
+        if rpm not in (8500, 11500, 14500):
+            jobs.append(pool.submit(runner.run, "B", f"x30-{label}-{rpm}-48",
+                                    source(f"x30-{label}-24"), rpm, ducts_48))
     cart_d = source("cartwright-d-24-plateau")
     for variant, change in (
         ("perfil-yamaha6", yamaha6),
