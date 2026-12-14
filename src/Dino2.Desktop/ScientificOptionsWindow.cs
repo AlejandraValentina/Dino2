@@ -14,19 +14,49 @@ internal sealed record TwoStrokeScientificOptions(RotaryIntake? RotaryIntake, Du
     RadialMouthOptions? IntakeRadialMouth, RadialMouthOptions? ExhaustRadialMouth, TwoStrokeChamberWalls? ChamberWalls,
     RestrictedOxidationOptions? PartialOxidation, IReadOnlyList<DuctSection>? IntakeSections, bool ResearchHighSpeed)
 {
+    public Blair1990ScavengingProfile? Blair1990Scavenging { get; init; }
+    public TwoStrokeBlairProfile? CustomBlairProfile { get; init; }
+    public IReadOnlyList<TwoStrokeBlairProfile>? BlairProfilesByCylinder { get; init; }
+    public BlairZoneExtraction? BlairExtraction { get; init; }
+    public TwoStrokeFrictionModel FrictionModel { get; init; }
+    public TwoStrokeHeatTransfer? CylinderHeatTransfer { get; init; }
+    public TwoStrokeWiebe? Wiebe { get; init; }
+    public BlairCdaMap? ExhaustCdaForward { get; init; }
+    public BlairCdaMap? ExhaustCdaReverse { get; init; }
+    public CdMapPolicy CdPolicy { get; init; }
+    public TwoStrokeIntegrator Integrator { get; init; }
+    public bool RadiatingExhaust { get; init; }
+    public bool RadiationFlanged { get; init; }
+    public double? PressureSampleStepDeg { get; init; }
+
     public static TwoStrokeScientificOptions From(TwoStrokeConfiguration c) => new(c.RotaryIntake,
         c.Expansion.Restriction, c.Numerics.IntakeRadialMouth, c.Numerics.ExhaustRadialMouth,
-        c.ChamberWalls, c.Combustion.PartialOxidation, c.IntakeDuct.InteriorSections, c.Numerics.ResearchHighSpeed);
+        c.ChamberWalls, c.Combustion.PartialOxidation, c.IntakeDuct.InteriorSections, c.Numerics.ResearchHighSpeed)
+    {
+        Blair1990Scavenging = c.Blair1990Scavenging, CustomBlairProfile = c.CustomBlairProfile,
+        BlairExtraction = c.BlairExtraction, FrictionModel = c.FrictionModel, CylinderHeatTransfer = c.CylinderHeatTransfer,
+        Wiebe = c.Combustion.Wiebe, ExhaustCdaForward = c.Exhaust.BlairCdaMap, ExhaustCdaReverse = c.Exhaust.BlairCdaReverseMap,
+        CdPolicy = c.Numerics.CdPolicy, Integrator = c.Numerics.Integrator, RadiatingExhaust = c.Numerics.RadiatingExhaust,
+        RadiationFlanged = c.Numerics.RadiationFlanged, PressureSampleStepDeg = c.Numerics.PressureSampleStepDeg
+    };
 
     public TwoStrokeConfiguration Apply(TwoStrokeConfiguration c) => c with
     {
         RotaryIntake = RotaryIntake,
         ChamberWalls = ChamberWalls,
+        Blair1990Scavenging = Blair1990Scavenging,
+        CustomBlairProfile = CustomBlairProfile,
+        BlairExtraction = BlairExtraction,
+        FrictionModel = FrictionModel,
+        CylinderHeatTransfer = CylinderHeatTransfer,
         Expansion = c.Expansion with { Restriction = ExhaustRestriction },
+        Exhaust = c.Exhaust with { BlairCdaMap = ExhaustCdaForward, BlairCdaReverseMap = ExhaustCdaReverse },
         IntakeDuct = c.IntakeDuct with { InteriorSections = IntakeSections },
-        Combustion = c.Combustion with { PartialOxidation = PartialOxidation },
+        Combustion = c.Combustion with { PartialOxidation = PartialOxidation, Wiebe = Wiebe },
         Numerics = c.Numerics with { IntakeRadialMouth = IntakeRadialMouth,
-            ExhaustRadialMouth = ExhaustRadialMouth, ResearchHighSpeed = ResearchHighSpeed }
+            ExhaustRadialMouth = ExhaustRadialMouth, ResearchHighSpeed = ResearchHighSpeed, Integrator = Integrator,
+            CdPolicy = CdPolicy, RadiatingExhaust = RadiatingExhaust, RadiationFlanged = RadiationFlanged,
+            PressureSampleStepDeg = PressureSampleStepDeg }
     };
 }
 
@@ -72,7 +102,7 @@ internal static class ScientificOptionsWindow
         Func<TOptions, TConfiguration> apply, Action<TConfiguration> validate, Action<TConfiguration> commit,
         string details) where TOptions : class
     {
-        var window = new Window { Owner = owner, Title = "Opciones físicas avanzadas", Width = 685, Height = 560,
+            var window = new Window { Owner = owner, Title = "Opciones científicas", Width = 685, Height = 560,
             MinWidth = 460, MinHeight = 380, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         DesktopLayout.Fit(window);
         var panel = new DockPanel { Margin = new Thickness(12), LastChildFill = true };

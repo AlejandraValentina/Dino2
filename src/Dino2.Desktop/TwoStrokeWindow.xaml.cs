@@ -16,7 +16,7 @@ namespace Dino2.Desktop;
 
 public partial class TwoStrokeWindow : EngineDocument
 {
-    private TwoStrokeConfiguration template = TwoStrokeConfiguration.RecoveryExample;
+    private TwoStrokeConfiguration template = TwoStrokeConfiguration.MotorcycleTemplate;
     private TwoStrokeConfiguration? original;
     private TwoStrokeSweep? curve, baseline;
     private readonly List<TwoStrokeSweep> historicalResults = [];
@@ -118,7 +118,8 @@ public partial class TwoStrokeWindow : EngineDocument
                 (config.DryMotoring ? "arrastre sin combustión" : config.Combustion.ProductEquilibrium ?
                     "combustión prescrita con equilibrio UV" : "combustión prescrita con productos congelados") + " · " +
                 (config.IndependentTransfers is null ? "transfer agregado" : $"{config.IndependentTransfers.Paths.Count} ramas de transfer 1D") +
-                ". Validación experimental pendiente.";
+                $" · {TwoStrokeDesktopOptions.Profile(config)}. Predicción absoluta sin validación experimental.";
+            TwoStrokeModelStatus.ToolTip = string.Join("\n", config.ConfigurationNotices());
         }
         catch (ArgumentException ex)
         {
@@ -208,9 +209,11 @@ public partial class TwoStrokeWindow : EngineDocument
             input.IsEnabled = field.Label switch
             {
                 "Cd de transfers" => configuration.Transfer.DischargeMap is null && configuration.Transfer.ReverseDischargeMap is null,
-                "Cd de escape" => configuration.Exhaust.DischargeMap is null && configuration.Exhaust.ReverseDischargeMap is null,
+                "Cd de escape" => configuration.Exhaust.DischargeMap is null && configuration.Exhaust.ReverseDischargeMap is null &&
+                    configuration.Exhaust.BlairCdaMap is null && configuration.Exhaust.BlairCdaReverseMap is null,
                 "Cd de láminas" => configuration.Reed.DischargeMap is null && configuration.Reed.ReverseDischargeMap is null,
-                _ => true
+                _ => !field.Label.StartsWith("FMEP ", StringComparison.Ordinal) ||
+                    configuration.FrictionModel == TwoStrokeFrictionModel.LegacyCoefficients
             };
         }
         equilibrium.IsChecked = configuration.Combustion.ProductEquilibrium;
@@ -262,14 +265,28 @@ public partial class TwoStrokeWindow : EngineDocument
         {
             var configuration = CurrentConfiguration();
             ScientificOptionsWindow.Edit(DialogOwner, TwoStrokeScientificOptions.From(configuration),
-                options => options.Apply(configuration), candidate => candidate.Validate(), candidate =>
+                options => options.BlairProfilesByCylinder is null ? options.Apply(configuration) :
+                    throw new ArgumentException("La lista por cilindro corresponde al editor multicilíndrico."),
+                candidate => candidate.Validate(), candidate =>
                 {
                     Populate(candidate);
                     Edited();
-                }, "Disco rotativo, restricción de escape, bocas radiales, paredes de cámara, oxidación y tramos de admisión.");
+                }, "Para usar un perfil propio, declaralo en customBlairProfile y poné blair1990Scavenging en null. " +
+                    "Wiebe explícita y Annand requieren parámetros declarados.");
         }
         catch (ArgumentException error) { ShowStatus(error.Message); }
     }
+
+    private void Preset_Click(object sender, RoutedEventArgs e) => Guard(() =>
+    {
+        if (TwoStrokeDesktopOptions.ChoosePreset(DialogOwner) is not int cells) return;
+        ParametersGroup.SelectedItem = "Resolución numérica";
+        if (cells == 0) return;
+        var candidate = TwoStrokeDesktopOptions.ApplyPreset(CurrentConfiguration(), cells);
+        candidate.Validate();
+        Populate(candidate);
+        Edited();
+    });
 
     private void EditTransferFaces_Click(object sender, RoutedEventArgs e)
     {
@@ -342,10 +359,10 @@ public partial class TwoStrokeWindow : EngineDocument
         var reed = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)
             ? configuration.Reed with { ReverseDischargeMap = map }
             : configuration.Reed with { DischargeMap = map };
-        template = configuration with { Reed = reed };
-        template.Validate();
-        Populate(template);
-        dirty = true; UpdateProjectTitle();
+        var candidate = configuration with { Reed = reed };
+        candidate.Validate();
+        Populate(candidate);
+        Edited();
         ShowStatus($"Mapa Cd de láminas importado: {imported.Source}, {map.Metadata.Direction}, {map.Points.Count} puntos, SHA-256 {imported.Sha256[..12]}…");
     }
 
@@ -376,10 +393,10 @@ public partial class TwoStrokeWindow : EngineDocument
         var updated = map.Metadata.Direction.Equals("reverse", StringComparison.OrdinalIgnoreCase)
             ? port with { ReverseDischargeMap = map }
             : port with { DischargeMap = map };
-        template = transfer ? configuration with { Transfer = updated } : configuration with { Exhaust = updated };
-        template.Validate();
-        Populate(template);
-        dirty = true; UpdateProjectTitle();
+        var candidate = transfer ? configuration with { Transfer = updated } : configuration with { Exhaust = updated };
+        candidate.Validate();
+        Populate(candidate);
+        Edited();
         ShowStatus($"Mapa Cd {(transfer ? "de transfer 0D" : "de escape ports-v4 1D")} importado: {imported.Source}, {map.Metadata.Direction}, {map.Points.Count} puntos, SHA-256 {imported.Sha256[..12]}…");
     }
 
@@ -395,11 +412,12 @@ public partial class TwoStrokeWindow : EngineDocument
     {
         var configuration = CurrentConfiguration();
         static PistonPort ClearMaps(PistonPort port) => port with
-        { DischargeMap = null, ReverseDischargeMap = null, PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null };
+        { DischargeMap = null, ReverseDischargeMap = null, PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null,
+            BlairCdaMap = null, BlairCdaReverseMap = null };
         template = configuration with
         {
             Transfer = ClearMaps(configuration.Transfer),
-            Exhaust = configuration.Exhaust with { DischargeMap = null, ReverseDischargeMap = null },
+            Exhaust = ClearMaps(configuration.Exhaust),
             Reed = configuration.Reed with { DischargeMap = null, ReverseDischargeMap = null },
             IndependentTransfers = configuration.IndependentTransfers is { } topology
                 ? new TransferDuctSet(topology.Paths.Select(path => path with
@@ -409,8 +427,8 @@ public partial class TwoStrokeWindow : EngineDocument
                 }).ToArray()) : null
         };
         Populate(template);
-        dirty = true; UpdateProjectTitle();
-        ShowStatus("Se usa Cd constante en transfer y escape.");
+        Edited();
+        ShowStatus("Se usa Cd constante en láminas, transfer y escape.");
     }
 
     private void ImportPortContour(bool transfer)
@@ -424,11 +442,11 @@ public partial class TwoStrokeWindow : EngineDocument
             var imported = PistonPortWidthProfileFile.Load(path, port.HeightM, port.WidthM);
             var updated = port with { WidthProfile = imported.Points, WidthProfileSource = imported.Source,
                 WidthProfileSha256 = imported.Sha256 };
-            template = transfer ? configuration with { Transfer = updated } : configuration with { Exhaust = updated };
-            template.Validate();
-            Populate(template);
-            dirty = true; UpdateProjectTitle();
-            ShowStatus($"Contorno {(transfer ? "de transfer" : "de escape")} importado: {imported.Source}, SHA-256 {imported.Sha256[..12]}… · la curva conserva CD constante.");
+            var candidate = transfer ? configuration with { Transfer = updated } : configuration with { Exhaust = updated };
+            candidate.Validate();
+            Populate(candidate);
+            Edited();
+            ShowStatus($"Contorno {(transfer ? "de transfer" : "de escape")} importado: {imported.Source}, SHA-256 {imported.Sha256[..12]}…");
         });
     }
 
@@ -448,7 +466,8 @@ public partial class TwoStrokeWindow : EngineDocument
         if (!CanDiscard()) return;
         original = null;
         baseline = curve = null;
-        Populate(TwoStrokeConfiguration.RecoveryExample);
+        historicalResults.Clear();
+        Populate(TwoStrokeConfiguration.MotorcycleTemplate);
         removedReference = null;
         projectPath = null;
         ClearRecovery();
@@ -504,9 +523,29 @@ public partial class TwoStrokeWindow : EngineDocument
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => operation?.Cancel();
 
+    private async void Resume_Click(object sender, RoutedEventArgs e) => await Guard(ResumeEditorAsync);
+
+    internal async Task ResumeEditorAsync()
+    {
+        if (curve is not { } previous || previous.Runs.FirstOrDefault(r => r.RestartState is not null)?.RestartState is not { } restart)
+            return;
+        var config = TwoStrokeDesktopOptions.ForResume(CurrentConfiguration(), restart.StepAttempts);
+        await Execute($"Reanudando {restart.Rpm} RPM desde EVO…", async token =>
+        {
+            var run = await Task.Run(() => TwoStrokeSimulator.Resume(config, restart, cancellation: token), token);
+            curve = new(config, previous.Runs.Select(r => r.Rpm == run.Rpm ? run : r).ToArray(), config.Revision)
+                { Provenance = Dino2.Core.ResultProvenance.Capture(TwoStrokeConfiguration.ModelId, config.Revision) };
+            Populate(config);
+            dirty = true;
+            UpdateProjectTitle();
+            ShowStatus($"{run.Rpm} RPM · {StateLabel(run.Status)} · presupuesto {config.Numerics.MaximumStepAttempts:N0}.");
+        });
+    }
+
     private async void Calculate_Click(object sender, RoutedEventArgs e) => await Guard(async () =>
     {
         var config = CurrentConfiguration();
+        var previous = curve;
         var stamp = Dino2.Core.ResultProvenance.Capture(TwoStrokeConfiguration.ModelId, config.Revision);
         var pending = new List<TwoStrokeRun>();
         var clock = Stopwatch.StartNew();
@@ -538,8 +577,15 @@ public partial class TwoStrokeWindow : EngineDocument
             catch (OperationCanceledException)
             {
                 if (pending.Count > 0) { curve = new(config, pending.ToArray(), config.Revision) { Provenance = stamp }; dirty = true; UpdateProjectTitle(); }
+                else curve = previous;
                 Render();
-                ShowStatus($"Cálculo cancelado. {pending.Count} regímenes procesados.");
+                ShowStatus($"Cálculo cancelado. {pending.Count} de {config.SpeedValues().Count()} regímenes procesados.");
+            }
+            catch
+            {
+                curve = previous;
+                Render();
+                throw;
             }
         });
     });
@@ -700,7 +746,8 @@ public partial class TwoStrokeWindow : EngineDocument
     internal TwoStrokeProject WorkspaceSnapshot() => Snapshot(CurrentConfiguration());
 
     private TwoStrokeProject Snapshot(TwoStrokeConfiguration current) =>
-        new(current, original, curve?.Configuration == current ? curve : null, baseline, comparisonEvidence, historicalResults.ToArray());
+        new(current, original, TwoStrokeFiles.SameConfiguration(curve?.Configuration, current) ? curve : null,
+            baseline, comparisonEvidence, historicalResults.ToArray());
 
     private sealed record RecoveryDraft(string? Path, TwoStrokeProject Project, Dictionary<string, string> Fields,
         Dictionary<string, string> ReedFields, bool Equilibrium, bool DynamicReed, DuctScheme Scheme);
@@ -741,7 +788,7 @@ public partial class TwoStrokeWindow : EngineDocument
         if (curve is null) return;
         string? path = Choose(true, "CSV (*.csv)|*.csv", "curva-2t.csv");
         if (path is null) return;
-        TwoStrokeFiles.Export(path, curve);
+        TwoStrokeFiles.Export(path, curve, includeConfiguration: true);
         if (baseline is not null && TwoStrokeFiles.CanCompare(baseline, curve))
         {
             TwoStrokeFiles.ExportComparison(Path.ChangeExtension(path, ".ab.csv"), baseline, curve);
@@ -772,24 +819,32 @@ public partial class TwoStrokeWindow : EngineDocument
         KeepButton.IsEnabled = curve is not null && original is null;
         UndoOriginalButton.IsEnabled = original is null && removedReference.HasValue;
         ExportButton.IsEnabled = curve is not null;
+        ResumeButton.IsEnabled = operation is null && curve?.Runs.Any(r => r.RestartState is not null) == true;
         RecalculateOriginalButton.IsEnabled = original is not null && baseline is not null && !TwoStrokeFiles.IsScientificallyCurrent(baseline) && operation is null;
         RemoveOriginalButton.IsEnabled = original is not null;
         UndoOriginalButton.IsEnabled = original is null && removedReference.HasValue;
         RenderCurves(PowerPlot, TorquePlot, baseline, curve);
         ResultGrid.ItemsSource = curve?.Runs.Select(r => Describe(r)).ToArray();
         ResultProvenance.Visibility = curve is null ? Visibility.Collapsed : Visibility.Visible;
-        ResultSource.Text = curve is null ? "" : "Periodicidad y resolución espacial son comprobaciones distintas. Curva absoluta sin contraste de malla.\n" +
+        ResultSource.Text = curve is null ? "" :
+            $"{curve.Runs.Count(r => r.Point is not null)}/{curve.Configuration.SpeedValues().Count()} previstos periódicos · " +
+            "predicción condicionada a las entradas y a la malla.\n" +
+            string.Join("\n", curve.Configuration.ConfigurationNotices()) + "\n" +
             Dino2.Core.ResultProvenance.Describe(curve.Provenance);
         bool historical = baseline is not null && curve is not null && !TwoStrokeFiles.CanCompare(baseline, curve);
         var pairs = Points(historical ? null : baseline).Join(Points(curve), a => a.Rpm, b => b.Rpm, (a, b) => new
         {
             RPM = a.Rpm, A_W = a.ShaftPowerW, B_W = b.ShaftPowerW, Delta_W = b.ShaftPowerW - a.ShaftPowerW,
             A_Nm = a.ShaftTorqueNm, B_Nm = b.ShaftTorqueNm, Delta_Nm = b.ShaftTorqueNm - a.ShaftTorqueNm,
+            Cambio_potencia_pct = ResultPresentation.Percent(a.ShaftPowerW, b.ShaftPowerW - a.ShaftPowerW),
+            Cambio_par_pct = ResultPresentation.Percent(a.ShaftTorqueNm, b.ShaftTorqueNm - a.ShaftTorqueNm),
             Delta_atrapada_mg = (b.FreshTrappedKg - a.FreshTrappedKg) * 1e6
         }).ToArray();
         ComparisonNotice.Text = historical
-            ? "Curvas históricas. Calculá A y B con la revisión actual para comparar y verificar la malla."
+            ? "Curvas históricas o modelos distintos. La comparación cuantitativa requiere revisiones equivalentes."
             : "Diferencias B − A en regímenes comunes. Resolución de par y potencia al mismo régimen.";
+        if (baseline is not null && curve is not null && TwoStrokeDesktopOptions.DifferentNumerics(baseline.Configuration, curve.Configuration))
+            ComparisonNotice.Text += " A y B usan configuraciones numéricas distintas.";
         var noticeA = baseline?.Configuration.Numerics.BoundaryNotice();
         var noticeB = curve?.Configuration.Numerics.BoundaryNotice();
         if (noticeA == noticeB && noticeA is not null) ComparisonNotice.Text += " " + noticeA;
@@ -824,14 +879,24 @@ public partial class TwoStrokeWindow : EngineDocument
         {
             RPM = run.Rpm, Estado = StateLabel(run.Status), Indicada_neta_W = p?.IndicatedPowerW, Cigüeñal_W = p?.ShaftPowerW,
             Par_Nm = p?.ShaftTorqueNm, IMEP_bar = p?.ImepPa / 1e5, BMEP_bar = p?.BmepPa / 1e5,
-            BSFC_g_kWh = p?.BsfcGPerKwh, Entrega = p?.DeliveryRatio, Atrapamiento = p?.TrappingEfficiency,
+            BSFC_g_kWh = p?.BsfcGPerKwh, Entrega = p?.DeliveryRatio, TE_histórica_con_retorno = p?.TrappingEfficiency,
+            TE_transfer_bruta = p?.ChargeIndicators?.TeGrossTransfer,
+            Denom_bruto_mg = p?.ChargeIndicators?.TeGrossTransferDenominatorKg * 1e6,
+            TE_suministro_neto = p?.ChargeIndicators?.TeNetSupply,
+            Denom_neto_mg = p?.ChargeIndicators?.TeNetSupplyDenominatorKg * 1e6,
+            TE_transfer_más_retorno = p?.ChargeIndicators?.TeIncludingExhaustReturn,
+            Denom_con_retorno_mg = p?.ChargeIndicators?.TeIncludingExhaustReturnDenominatorKg * 1e6,
+            TE_admisión_neta = p?.ChargeIndicators?.TeMetered,
+            Denom_admisión_mg = p?.ChargeIndicators?.TeMeteredDenominatorKg * 1e6,
+            CE_Blair = p?.ChargeIndicators?.CeBlair,
             Barrido = p?.ScavengingEfficiency, Carga = p?.ChargingEfficiency, Fresca_mg = p?.FreshTrappedKg * 1e6,
             Residual_mg = p?.ResidualMassKg * 1e6, Cortocircuito_bruto_mg = p?.FreshExhaustOutKg * 1e6,
             Retorno_escape_mg = p?.FreshExhaustReturnKg * 1e6, Pmáx_bar = p?.PeakPressurePa / 1e5,
             Tmáx_K = p?.PeakTemperatureK, Ciclos = p?.Cycles, Error_periódico = p?.PeriodicError,
             Balance_J = p?.Balance.EnergyJ, Cortocircuito_neto_mg = p?.NetFreshExhaustKg * 1e6,
             Atrapada_por_entrega = p?.TrappingPerTransferDelivery, Ciclos_completados = run.Convergence?.Cycles,
-            Residuo_final = run.Convergence?.Residual, Componente_dominante = run.Convergence?.Dominant, Diagnóstico = run.Failure
+            Residuo_final = run.Convergence?.Residual, Componente_dominante = run.Convergence?.Dominant,
+            Dominio_Cd = p is null ? null : TwoStrokeDesktopOptions.Domain(p), Diagnóstico = run.Failure
         };
     }
 
@@ -840,6 +905,7 @@ public partial class TwoStrokeWindow : EngineDocument
         TwoStrokeRunStatus.Periodic => "Periódico",
         TwoStrokeRunStatus.NonConverged => "No convergió",
         TwoStrokeRunStatus.OutsideDomain => "Fuera de dominio",
+        TwoStrokeRunStatus.WorkBudgetExceeded => "Presupuesto agotado (EVO si se completó un ciclo)",
         _ => "Fallo numérico"
     };
 

@@ -89,7 +89,8 @@ public static partial class TwoStrokeFiles
     private static void CheckMulti(MultiTwoStrokeConfiguration? c, MultiTwoStrokeSweep? sweep, bool allowSummary = false)
     {
         if (sweep is null) return;
-        if (c is null || c != sweep.Configuration || sweep.Runs is null || sweep.Runs.Any(r => r is null) ||
+        if (c is null || sweep.Configuration is null || (c != sweep.Configuration && !SameStoredConfiguration(c, sweep.Configuration)) ||
+            sweep.Runs is null || sweep.Runs.Any(r => r is null) ||
             !c.Cylinder.SpeedValues().SequenceEqual(sweep.Runs.Select(r => r.Rpm)))
             throw new InvalidDataException("Curva multicilíndrica incompatible con su configuración.");
         if (sweep.Provenance is { } provenance &&

@@ -1,0 +1,19 @@
+area,flujo,entrada_desktop,evidencia,alcance
+Navegación,Cuatro motores,Selector lateral y Nuevo proyecto,Prueba gráfica 1.0 y ShellSmoke,WPF
+Configuración,Motor 2T,Básico Avanzado Científico,Prueba gráfica 1.0,Motor genérico con prior SCRE
+Configuración,Motor 4T,Editor básico y Avanzada,FourStrokeSmoke y DesktopAuditSmoke,Familias disponibles en el solver existente
+Configuración,Motor 2T multicilíndrico,Motor y fases Colectores Opciones físicas,MultiTwoStrokeSmoke y prueba gráfica 1.0,Red Heun y límites de la configuración acoplada
+Configuración,Motor 4T multicilíndrico,Motor Colectores y Fases,MultiDesktopSmoke,Cilindros en línea
+Configuración,Transfer independiente y mapas Cd,Editor por cara y Opciones físicas,DesktopAuditSmoke y prueba gráfica 1.0,Los datos de área y Cd corresponden a su contrato
+Configuración,Perfil propio y Wiebe explícita,Opciones físicas,Prueba gráfica 1.0,JSON SI dentro de Desktop
+Configuración,Presets 12 24 48 y manual,Resolución 2T,Prueba gráfica 1.0,Colectores de la red editables por separado
+Simulación,Asíncrona y cancelable,Simular y Cancelar,FourStrokeSmoke y MultiTwoStrokeSmoke,Curvas distinguen puntos periódicos
+Simulación,Reanudar EVO,Reanudar EVO,Prueba gráfica 1.0,Requiere un estado recuperable emitido por el solver
+Resultados,Curvas y ciclo,Curvas Resultados Ciclo Ondas 1D,CycleVisualizationSmoke y prueba gráfica 1.0,Según canales publicados por cada familia
+Resultados,TE y balance,Tabla de resultados y CSV,Prueba gráfica 1.0,Cuatro TE en el monocilíndrico donde se calcularon
+Comparación,Edición A B y exportación,Conservar como A y Comparación,FourStrokeSmoke MultiDesktopSmoke MultiTwoStrokeSmoke,Se advierte incompatibilidad
+Estudios,Plan y ranking,Panel de estudios,StudySmoke y pruebas multicilíndricas,Ranking para resultados válidos y objetivo seleccionado
+Persistencia,Guardar Abrir Recuperar,Menú de proyecto,DesktopAuditSmoke UxWorkflowReplay prueba gráfica 1.0,Proyectos históricos y perfiles por cilindro
+Exportación,CSV y PNG,Exportar y menú contextual,DesktopAuditSmoke y prueba gráfica 1.0,SI en CSV y estado de ejecución por fila
+Comunicación,Validación y advertencias,Encabezado 2T y pantalla Validación,Prueba gráfica 1.0,Dictamen científico de etapa 3 sin cambios
+Distribución,Portable x64,Ejecutable y ejemplos,Script verify-dino2-1.0-portable,Runtime incluido

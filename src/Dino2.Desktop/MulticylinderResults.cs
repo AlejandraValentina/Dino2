@@ -33,7 +33,7 @@ public partial class MulticylinderWindow
         differences ?? MultiComparison.Compare(originalResult, currentResult);
 
     private sealed record DifferenceDisplay(int RPM, double? Delta_potencia_W, double? Delta_par_Nm,
-        double? Delta_llenado, string Resolución, double? Banda_W);
+        double? Delta_llenado, string? Potencia_pct, string? Par_pct, string Resolución, double? Banda_W);
 
     private void CylinderCurve_Changed(object sender, RoutedEventArgs e) => Render();
 
@@ -77,9 +77,25 @@ public partial class MulticylinderWindow
             Balance_energía_J = p.Balance?.TotalEnergyJ, Diagnóstico = p.Detail
         }).ToArray();
         int? selected = (DifferenceRows.SelectedItem as DifferenceDisplay)?.RPM;
-        var rows = ComparisonRows().Select(d => new DifferenceDisplay(d.Rpm, d.PowerDifferenceW, d.TorqueDifferenceNm,
-            d.FillingDifference, VerdictLabel(d.Verdict), d.ObservedBandW)).ToArray();
+        var references = originalResult?.Points.Where(p => p.Metrics is not null).ToDictionary(p => p.Rpm, p => p.Metrics!);
+        var rows = ComparisonRows().Select(d =>
+        {
+            var a = references?.GetValueOrDefault(d.Rpm);
+            return new DifferenceDisplay(d.Rpm, d.PowerDifferenceW, d.TorqueDifferenceNm, d.FillingDifference,
+                a is not null && d.PowerDifferenceW is double power ? ResultPresentation.Percent(a.BrakePowerW, power) : null,
+                a is not null && d.TorqueDifferenceNm is double torque ? ResultPresentation.Percent(a.BrakeTorqueNm, torque) : null,
+                VerdictLabel(d.Verdict), d.ObservedBandW);
+        }).ToArray();
         DifferenceRows.ItemsSource = rows;
+        MultiComparisonNotice.Text = originalResult is not { } aResult || currentResult is not { } bResult ? "" :
+            aResult.Configuration.Cylinder.ModelIdentifier != bResult.Configuration.Cylinder.ModelIdentifier
+                ? "A y B usan modelos distintos." :
+            aResult.Configuration.Cylinder.Solver != bResult.Configuration.Cylinder.Solver ||
+            aResult.Configuration.Cylinder.Ducts?.Intake.Cells != bResult.Configuration.Cylinder.Ducts?.Intake.Cells ||
+            aResult.Configuration.Cylinder.Ducts?.Exhaust.Cells != bResult.Configuration.Cylinder.Ducts?.Exhaust.Cells ||
+            aResult.Configuration.Manifolds?.Intake.Trunk.Cells != bResult.Configuration.Manifolds?.Intake.Trunk.Cells ||
+            aResult.Configuration.Manifolds?.Exhaust.Trunk.Cells != bResult.Configuration.Manifolds?.Exhaust.Trunk.Cells
+                ? "A y B usan configuraciones numéricas distintas." : "";
         DifferenceRows.SelectedItem = rows.FirstOrDefault(d => d.RPM == selected) ?? rows.FirstOrDefault(d => d.Delta_potencia_W.HasValue);
         ResetCycleSpeeds();
         RefreshButtons();

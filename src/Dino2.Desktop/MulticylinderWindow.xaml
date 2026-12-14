@@ -99,6 +99,7 @@
           <DockPanel Margin="8">
             <StackPanel DockPanel.Dock="Top">
               <TextBlock Text="Diferencias B−A en RPM comunes. Elegí una fila periódica para cotejar tres mallas." TextWrapping="Wrap" Margin="0,0,0,6"/>
+              <TextBlock x:Name="MultiComparisonNotice" TextWrapping="Wrap"/>
               <WrapPanel>
                 <Button x:Name="MultiCheck" Content="Contrastar resolución" Click="Compare_Click"/>
                 <Button x:Name="MultiABExport" Content="CSV A/B…" Click="ExportComparison_Click"/>

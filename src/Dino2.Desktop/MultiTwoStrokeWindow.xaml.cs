@@ -14,7 +14,7 @@ namespace Dino2.Desktop;
 
 public partial class MultiTwoStrokeWindow : EngineDocument
 {
-    private MultiTwoStrokeConfiguration template = MultiTwoStrokeConfiguration.Example(exterior: ExteriorBoundary.PressureReservoir);
+    private MultiTwoStrokeConfiguration template = TwoStrokeDesktopOptions.NewNetwork();
     private MultiTwoStrokeConfiguration? original;
     private MultiTwoStrokeSweep? curve, baseline;
     private TwoStrokeComparisonEvidence? contrast;
@@ -249,10 +249,15 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             LengthM = Si(suffix + "Length", old.LengthM), ReservoirDiameterM = Si(suffix + "Outer", old.ReservoirDiameterM),
             ValveDiameterM = Si(suffix + "Inner", old.ValveDiameterM), Cells = Integer(network[suffix + "Cells"])
         };
-        var config = new MultiTwoStrokeConfiguration(c, ReadPhases(),
-            sharedIntake.IsChecked == true ? new(Geometry("A", a.Trunk), Si("AVolume", a.VolumeM3)) : null,
-            sharedExhaust.IsChecked == true ? e with { Primary = Geometry("E", e.Primary), JunctionVolumeM3 = Si("EVolume", e.JunctionVolumeM3) } : null)
-            { AcceleratePeriodicity = periodicShooting.IsChecked == true, PeriodicVerificationCycles = template.PeriodicVerificationCycles };
+        var config = template with
+        {
+            Cylinder = c,
+            Phases = ReadPhases(),
+            SharedIntake = sharedIntake.IsChecked == true ? a with { Trunk = Geometry("A", a.Trunk), VolumeM3 = Si("AVolume", a.VolumeM3) } : null,
+            SharedExhaust = sharedExhaust.IsChecked == true
+                ? e with { Primary = Geometry("E", e.Primary), JunctionVolumeM3 = Si("EVolume", e.JunctionVolumeM3) } : null,
+            AcceleratePeriodicity = periodicShooting.IsChecked == true
+        };
         config.Validate();
         return config;
     }
@@ -278,7 +283,16 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         sharedIntake.IsChecked = config.SharedIntake is not null;
         sharedExhaust.IsChecked = config.SharedExhaust is not null;
         periodicShooting.IsChecked = config.AcceleratePeriodicity;
-        foreach (var (field, box) in editor) box.Text = Text(field.Read(config.Cylinder));
+        foreach (var (field, box) in editor)
+        {
+            box.Text = Text(field.Read(config.Cylinder));
+            box.IsEnabled = !field.Label.StartsWith("FMEP ", StringComparison.Ordinal) ||
+                config.Cylinder.FrictionModel == TwoStrokeFrictionModel.LegacyCoefficients;
+        }
+        M2ModelStatus.Text = "Cárteres separados · " + (config.BlairProfilesByCylinder is null
+            ? TwoStrokeDesktopOptions.Profile(config.Cylinder) : "perfiles Blair por cilindro") +
+            ". Predicción absoluta sin validación experimental.";
+        M2ModelStatus.ToolTip = string.Join("\n", config.Cylinder.ConfigurationNotices());
         var sample = MultiTwoStrokeConfiguration.Example();
         var a = config.SharedIntake ?? sample.SharedIntake!;
         var e = config.SharedExhaust ?? sample.SharedExhaust!;
@@ -323,13 +337,32 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         try
         {
             var configuration = ReadEditor();
-            ScientificOptionsWindow.Edit(DialogOwner, TwoStrokeScientificOptions.From(configuration.Cylinder),
-                options => configuration with { Cylinder = options.Apply(configuration.Cylinder) },
+            var options = TwoStrokeScientificOptions.From(configuration.Cylinder) with
+                { BlairProfilesByCylinder = configuration.BlairProfilesByCylinder };
+            ScientificOptionsWindow.Edit(DialogOwner, options,
+                edit => configuration with
+                { Cylinder = edit.Apply(configuration.Cylinder), BlairProfilesByCylinder = edit.BlairProfilesByCylinder },
                 candidate => candidate.Validate(), candidate =>
                 {
                     Populate(candidate);
                     Edited();
-                }, "El simulador de red comprueba qué opciones admite en la configuración elegida.");
+                }, "Los perfiles por cilindro se declaran en orden de encendido. La red valida las opciones admitidas.");
+        }
+        catch (ArgumentException error) { M2Status.Text = error.Message; }
+    }
+
+    private void Preset_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (TwoStrokeDesktopOptions.ChoosePreset(DialogOwner) is not int cells) return;
+            EditorGroups.SelectedItem = "Resolución numérica";
+            if (cells == 0) return;
+            var config = ReadEditor();
+            var candidate = config with { Cylinder = TwoStrokeDesktopOptions.ApplyPreset(config.Cylinder, cells) };
+            candidate.Validate();
+            Populate(candidate);
+            Edited();
         }
         catch (ArgumentException error) { M2Status.Text = error.Message; }
     }
@@ -405,6 +438,28 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     }
 
     private async void Run_Click(object sender, RoutedEventArgs e) => await RunEditor();
+    private async void Resume_Click(object sender, RoutedEventArgs e)
+    {
+        if (curve is not { } previous || previous.Runs.FirstOrDefault(r => r.RestartState is not null)?.RestartState is not { } restart)
+            return;
+        try
+        {
+            var current = ReadEditor();
+            var config = current with { Cylinder = TwoStrokeDesktopOptions.ForResume(current.Cylinder, restart.StepAttempts) };
+            M2Status.Text = $"Reanudando {restart.Rpm} RPM desde EVO…";
+            await Execute((token, _) => TwoStrokeSimulator.Resume(config, restart, cancellation: token), run =>
+            {
+                curve = new(config, previous.Runs.Select(r => r.Rpm == run.Rpm ? run : r).ToArray())
+                    { Provenance = Dino2.Core.ResultProvenance.Capture(MultiTwoStrokeConfiguration.ModelId, config.Revision) };
+                Populate(config);
+                contrast = null;
+                MarkModified();
+                M2Status.Text = $"{run.Rpm} RPM · {State(run.Status)} · presupuesto {config.Cylinder.Numerics.MaximumStepAttempts:N0}.";
+            });
+        }
+        catch (ArgumentException ex) { Message(ex); }
+    }
+
     internal async Task RunEditor()
     {
         MultiTwoStrokeConfiguration c;
@@ -512,7 +567,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     {
         if (!CanDiscard()) return;
         projectPath = null;
-        Restore(new(MultiTwoStrokeConfiguration.Example(exterior: ExteriorBoundary.PressureReservoir)));
+        Restore(new(TwoStrokeDesktopOptions.NewNetwork()));
         ClearRecovery();
         MarkModified();
     }
@@ -567,7 +622,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     private void ExportAB_Click(object sender, RoutedEventArgs e)
     {
         if (baseline is { } a && curve is { } b)
-            if (CurrentRevision(a) && CurrentRevision(b))
+            if (TwoStrokeFiles.CanCompare(a, b))
                 Export("2t-multicilindrico-ab", path => TwoStrokeFiles.ExportMultiComparison(path, a, b, contrast));
     }
 

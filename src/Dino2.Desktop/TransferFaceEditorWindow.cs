@@ -50,7 +50,8 @@ internal sealed class TransferFaceEditorWindow : Window
         root.Children.Add(footer);
         status.Margin = new Thickness(2, 8, 2, 8);
         status.TextWrapping = TextWrapping.Wrap;
-        status.Text = "Cada fila define un runner 1D, su fracción de área y ventanas separadas de cárter y cilindro.";
+        status.Text = "Cada fila define un runner 1D, su fracción de área y ventanas separadas de cárter y cilindro. " +
+            "En Blair se asignan identificadores estables a las ramas nuevas.";
         footer.Children.Add(status);
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         footer.Children.Add(actions);
@@ -114,9 +115,11 @@ internal sealed class TransferFaceEditorWindow : Window
     {
         var transfer = configuration.Transfer with { DischargeMap = null, ReverseDischargeMap = null,
             PortsV4DischargeMap = null, PortsV4ReverseDischargeMap = null };
-        yield return new(new DuctGeometry(.12, .030, .026, 12), .5)
+        int? cells = configuration.Blair1990Scavenging is not null || configuration.CustomBlairProfile is not null
+            ? configuration.IntakeDuct.Cells : null;
+        yield return new(new DuctGeometry(.12, .030, .026, cells ?? 12), .5)
         { CrankcaseFace = transfer, CylinderFace = transfer };
-        yield return new(new DuctGeometry(.22, .026, .033, 20), .5)
+        yield return new(new DuctGeometry(.22, .026, .033, cells ?? 20), .5)
         { CrankcaseFace = transfer, CylinderFace = transfer };
     }
 
@@ -186,7 +189,21 @@ internal sealed class TransferFaceEditorWindow : Window
     {
         grid.CommitEdit(DataGridEditingUnit.Cell, true);
         grid.CommitEdit(DataGridEditingUnit.Row, true);
-        var candidate = configuration with { IndependentTransfers = new TransferDuctSet(rows.Select(row => row.ToPath()).ToArray()) };
+        var paths = rows.Select(row => row.ToPath()).ToArray();
+        if (configuration.Blair1990Scavenging is not null || configuration.CustomBlairProfile is not null)
+        {
+            var used = new HashSet<string>(paths.Where(path => path.Jet is not null).Select(path => path.Jet!.Id),
+                StringComparer.Ordinal);
+            int suffix = 1;
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (paths[i].Jet is not null) continue;
+                string id;
+                do { id = $"transfer-{suffix++}"; } while (!used.Add(id));
+                paths[i] = paths[i] with { Jet = new TransferJetGeometry(id, 0, 0, 0) };
+            }
+        }
+        var candidate = configuration with { IndependentTransfers = new TransferDuctSet(paths) };
         candidate.Validate();
         return candidate.IndependentTransfers!;
     }
@@ -250,7 +267,7 @@ internal sealed class TransferFaceEditorWindow : Window
 
         public TransferFaceRow Clone(double fraction)
         {
-            var clone = new TransferFaceRow(template with { CrankcaseFace = caseTemplate, CylinderFace = cylinderTemplate },
+            var clone = new TransferFaceRow(template with { CrankcaseFace = caseTemplate, CylinderFace = cylinderTemplate, Jet = null },
                 caseTemplate) { AreaFraction = fraction };
             clone.LengthM = LengthM; clone.CaseDiameterM = CaseDiameterM; clone.CylinderDiameterM = CylinderDiameterM;
             clone.Cells = Cells;

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Dino2.Desktop"
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls" xmlns:ic="http://metro.mahapps.com/winfx/xaml/iconpacks"
         Style="{StaticResource Dino2.Window}" Title="Dino2 · Simulación 2T" Width="1260" Height="860" MinWidth="810" MinHeight="520">
+  <local:EngineDocument.Resources><local:ParameterLevelTitle x:Key="ParameterLevel"/></local:EngineDocument.Resources>
   <mah:MetroWindow.IconTemplate>
     <DataTemplate><ic:PackIconMaterial Kind="Numeric2BoxOutline" Width="18" Height="18" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="White"/></DataTemplate>
   </mah:MetroWindow.IconTemplate>
@@ -22,6 +23,8 @@
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Simulación"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="CalculateButton" Click="Calculate_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" ToolTip="Simular el barrido de RPM (F5)" AutomationProperties.Name="Simular">
             <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Play" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Simular"/></StackPanel></Button>
+          <Button x:Name="ResumeButton" Content="Reanudar EVO" Click="Resume_Click"
+                  ToolTip="Continuar un régimen con estado EVO guardado y ampliar su presupuesto de intentos"/>
         </StackPanel>
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Comparación A/B"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="KeepButton" Click="Keep_Click" ToolTip="Conservar el resultado actual como original A" AutomationProperties.Name="Conservar como A">
@@ -43,6 +46,7 @@
           <Button x:Name="EditTransferFacesButton" Content="Editar ramas y longitudes de transfers 1D…" Click="EditTransferFaces_Click"/>
           <Button x:Name="ClearTransferFacesButton" Content="Usar transfer agregado" Click="ClearTransferFaces_Click"/>
           <Button Content="Opciones físicas…" Click="ScientificOptions_Click"/>
+          <Button Content="Resolución 2T…" Click="Preset_Click"/>
         </StackPanel>
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Mapas de descarga"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="ImportTransferMapButton" Content="Mapa Cd transfer…" Click="ImportTransferMap_Click"/>
@@ -61,7 +65,9 @@
         </DockPanel>
       </Border>
       <Button x:Name="InputProblem" Click="InputProblem_Click" Visibility="Collapsed" HorizontalAlignment="Left"/>
-      <TextBlock x:Name="PortContourInfo" Margin="0,5,0,0" TextWrapping="Wrap" Style="{StaticResource Dino2.Muted}"/>
+      <Expander Header="Contornos y descarga" Margin="0,4,0,0">
+        <TextBlock x:Name="PortContourInfo" TextWrapping="Wrap" Style="{StaticResource Dino2.Muted}"/>
+      </Expander>
     </StackPanel>
     <Border DockPanel.Dock="Bottom" Style="{StaticResource Dino2.StatusBar}">
       <Grid Margin="10,3,6,3" MinHeight="28">
@@ -78,7 +84,9 @@
       <GridSplitter Grid.Column="1" ToolTip="Arrastrar para redimensionar"/>
       <DockPanel x:Name="Editor" Background="White">
         <TextBlock x:Name="GeometrySummary" DockPanel.Dock="Bottom" Margin="10" TextWrapping="Wrap"/>
-        <ComboBox x:Name="ParametersGroup" DockPanel.Dock="Top" Margin="8" AutomationProperties.Name="Grupo de parámetros 2T"/>
+        <ComboBox x:Name="ParametersGroup" DockPanel.Dock="Top" Margin="8" AutomationProperties.Name="Grupo de parámetros 2T">
+          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource ParameterLevel}}"/></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
         <ContentControl x:Name="ParametersContent"/>
       </DockPanel>
       <TabControl Grid.Column="2" x:Name="Analysis">

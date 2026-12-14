@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="clr-namespace:Dino2.Desktop"
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls" xmlns:ic="http://metro.mahapps.com/winfx/xaml/iconpacks"
         Style="{StaticResource Dino2.Window}" Title="Dino2 · Multicilíndrico 2T" Width="1330" Height="875" MinWidth="820" MinHeight="520">
+  <d:EngineDocument.Resources><d:ParameterLevelTitle x:Key="ParameterLevel"/></d:EngineDocument.Resources>
   <mah:MetroWindow.IconTemplate>
     <DataTemplate><ic:PackIconMaterial Kind="ViewParallelOutline" Width="18" Height="18" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="White"/></DataTemplate>
   </mah:MetroWindow.IconTemplate>
@@ -21,6 +22,8 @@
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Simulación"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="M2Run" Click="Run_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="0" ToolTip="Simular el motor acoplado (F5)" AutomationProperties.Name="Simular">
             <StackPanel Orientation="Horizontal"><ic:PackIconMaterial Kind="Play" Style="{StaticResource Dino2.ToolIcon}"/><TextBlock Text="Simular"/></StackPanel></Button>
+          <Button x:Name="M2Resume" Content="Reanudar EVO" Click="Resume_Click"
+                  ToolTip="Continuar un régimen con estado EVO de red y ampliar su presupuesto de intentos"/>
         </StackPanel>
         <StackPanel Style="{StaticResource Dino2.CommandGroup}" ToolTipService.ToolTip="Comparación A/B"><Border Style="{StaticResource Dino2.CommandSeparator}"/>
           <Button x:Name="M2Keep" Click="Keep_Click" ToolTip="Conservar el resultado actual como original A" AutomationProperties.Name="Conservar como A">
@@ -36,6 +39,7 @@
           <Button x:Name="M2EditTransferFaces" Content="Transfers 1D por cara…" Click="TransferFaces_Click"/>
           <Button x:Name="M2ClearTransferFaces" Content="Usar transfer agregado" Click="ClearTransferFaces_Click"/>
           <Button Content="Opciones físicas…" Click="ScientificOptions_Click"/>
+          <Button Content="Resolución 2T…" Click="Preset_Click"/>
         </StackPanel>
       </WrapPanel>
     </Border>
@@ -43,7 +47,7 @@
       <Border Style="{StaticResource Dino2.Notice}">
         <DockPanel>
           <ic:PackIconMaterial Kind="AlertOutline" Width="16" Height="16" Margin="0,1,8,0" Foreground="{StaticResource Dino2.Brushes.WarningEdge}" VerticalAlignment="Top"/>
-          <TextBlock TextWrapping="Wrap" Text="360° · cárteres separados · colectores compactos · pérdidas estimadas · validación experimental pendiente"/>
+          <TextBlock x:Name="M2ModelStatus" TextWrapping="Wrap"/>
         </DockPanel>
       </Border>
     </StackPanel>
@@ -61,7 +65,9 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="275" MinWidth="230"/><ColumnDefinition Width="8"/><ColumnDefinition MinWidth="380"/></Grid.ColumnDefinitions>
       <GridSplitter Grid.Column="1" ToolTip="Arrastrar para redimensionar"/>
       <DockPanel x:Name="Editor" Background="White">
-        <ComboBox x:Name="EditorGroups" DockPanel.Dock="Top" Margin="8" AutomationProperties.Name="Grupo de configuración 2T multicilíndrico"/>
+        <ComboBox x:Name="EditorGroups" DockPanel.Dock="Top" Margin="8" AutomationProperties.Name="Grupo de configuración 2T multicilíndrico">
+          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource ParameterLevel}}"/></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
         <ContentControl x:Name="EditorContent"/>
       </DockPanel>
       <TabControl x:Name="Pages" Grid.Column="2">
@@ -108,6 +114,7 @@
               </WrapPanel>
               <TextBlock x:Name="ContrastText" TextWrapping="Wrap" Margin="0,4"/>
             </StackPanel>
+            <TextBlock x:Name="M2ComparisonNotice" DockPanel.Dock="Top" TextWrapping="Wrap"/>
             <DataGrid x:Name="DiffRows" IsReadOnly="True" CanUserAddRows="False" SelectionChanged="Diff_Changed"/>
           </DockPanel>
         </TabItem>

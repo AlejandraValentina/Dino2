@@ -28,6 +28,13 @@ public static partial class TwoStrokeFiles
         IsScientificallyCurrent(a) && IsScientificallyCurrent(b) &&
         StringComparer.Ordinal.Equals(a!.NumericalRevision, b!.NumericalRevision);
 
+    public static bool SameConfiguration(TwoStrokeConfiguration? a, TwoStrokeConfiguration? b) =>
+        a == b || a is not null && b is not null && SameStoredConfiguration(a, b);
+
+    private static bool SameStoredConfiguration<T>(T a, T b) =>
+        JsonSerializer.SerializeToUtf8Bytes(a, IntegrityJson).AsSpan()
+            .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(b, IntegrityJson));
+
     private static void RequireCurrent(TwoStrokeSweep sweep, string use)
     {
         if (!IsScientificallyCurrent(sweep))
@@ -91,7 +98,7 @@ public static partial class TwoStrokeFiles
     private static void CheckResult(TwoStrokeConfiguration? configuration, TwoStrokeSweep? sweep)
     {
         if (sweep is null) return;
-        if (configuration is null || sweep.Configuration != configuration || sweep.Runs is null ||
+        if (configuration is null || !SameConfiguration(sweep.Configuration, configuration) || sweep.Runs is null ||
             sweep.Runs.Any(run => run is null) ||
             !sweep.Runs.Select(r => r.Rpm).SequenceEqual(configuration!.SpeedValues().Take(sweep.Runs.Count)) ||
             sweep.Runs.Any(run => !Enum.IsDefined(run.Status) || (run.Point is { } point
@@ -148,7 +155,7 @@ public static partial class TwoStrokeFiles
         finally { File.Delete(temporary); }
     }
 
-    public static void Export(string path, TwoStrokeSweep sweep)
+    public static void Export(string path, TwoStrokeSweep sweep, bool includeConfiguration = false)
     {
         using var csv = File.CreateText(path);
         string header = "model,rpm,status,diagnostic,pi_w,p_shaft_w,t_shaft_nm,imep_pa,bmep_pa,bsfc_g_kwh,delivery_ratio,trapping_efficiency,scavenging_efficiency,charging_efficiency,fresh_delivered_kg,fresh_transfer_return_kg,fresh_trapped_kg,fresh_exhaust_out_kg,fresh_exhaust_return_kg,residual_kg,peak_p_pa,peak_t_k,cycles,steps,periodic_error,mass_error_kg,energy_error_j,fresh_marker_error_kg,cycle_steps_total,rejected_steps,fuel_supplied_kg,fuel_burned_kg,work_cylinder_j,work_crankcase_j,wall_heat_j,residual_fuel_kg,residual_o2_kg,residual_n2_kg,residual_co2_kg,residual_h2o_kg,residual_co_kg,residual_h2_kg,numerical_revision,net_fresh_exhaust_kg,trapping_per_transfer_delivery,fresh_accounting_residual_kg,reed_viscous_loss_j,reed_impact_loss_j,reed_projection_correction_j,reed_projection_signed_j,reed_seat_impulse_ns,reed_stop_impulse_ns,support_reaction_impulse_ns,completed_cycles,final_periodic_residual,previous_periodic_residual,dominant_component,accepted_steps_diagnostic,rejected_steps_diagnostic,radiated_acoustic_energy_j,acoustic_energy_quadrature_correction_j,cd_exposure_json";
@@ -206,6 +213,8 @@ public static partial class TwoStrokeFiles
             csv.WriteLine();
         }
         CsvProvenance(csv, sweep.Provenance, "provenance");
+        if (includeConfiguration)
+            csv.WriteLine("# configuration_SI=" + JsonSerializer.Serialize(sweep.Configuration, IntegrityJson));
     }
 
     public static void ExportTrace(string path, TwoStrokePoint point, ResultProvenance? provenance = null)

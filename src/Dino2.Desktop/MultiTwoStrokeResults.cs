@@ -13,13 +13,14 @@ public partial class MultiTwoStrokeWindow
     private MultiTwoStrokeSweep? CycleCurve => CycleSource.SelectedIndex == 1 ? baseline : curve;
     private MultiTwoStrokePoint? CyclePoint => CycleRpm.SelectedItem is int rpm ? CycleCurve?.Runs.SingleOrDefault(r => r.Rpm == rpm)?.Point : null;
     private sealed record DiffRow(int RPM, double? Delta_potencia_W, double? Delta_par_Nm, double? Delta_fresca_mg,
-        string Resolución, double? Banda_Nm);
+        string? Potencia_pct, string? Par_pct, string Resolución, double? Banda_Nm);
 
     private static string State(TwoStrokeRunStatus status) => status switch
     {
         TwoStrokeRunStatus.Periodic => "Periódico",
         TwoStrokeRunStatus.NonConverged => "Sin periodicidad",
         TwoStrokeRunStatus.OutsideDomain => "Fuera de dominio",
+        TwoStrokeRunStatus.WorkBudgetExceeded => "Presupuesto agotado",
         _ => "Fallo numérico"
     };
 
@@ -67,10 +68,19 @@ public partial class MultiTwoStrokeWindow
         int? previous = (DiffRows.SelectedItem as DiffRow)?.RPM;
         var differences = baseline is not null && curve is not null && TwoStrokeFiles.CanCompare(baseline, curve)
             ? MultiTwoStrokeComparison.Compare(baseline, curve) : [];
+        var references = baseline?.Runs.Where(r => r.Point is not null).ToDictionary(r => r.Rpm, r => r.Point!);
         var rows = differences.Select(r => new DiffRow(r.Rpm, r.DeltaPowerW, r.DeltaTorqueNm, r.DeltaFreshTrappedKg * 1e6,
+            r.DeltaPowerW is double dw && references?.GetValueOrDefault(r.Rpm) is { } a ? ResultPresentation.Percent(a.ShaftPowerW, dw) : null,
+            r.DeltaTorqueNm is double dt && references?.GetValueOrDefault(r.Rpm) is { } b ? ResultPresentation.Percent(b.ShaftTorqueNm, dt) : null,
             r.Rpm == contrast?.Rpm ? TwoStrokeWindow.StudyLabel(contrast.Check.Verdict) : "Sin contraste",
             r.Rpm == contrast?.Rpm ? contrast.Check.ObservedBand : null)).ToArray();
         DiffRows.ItemsSource = rows;
+        M2ComparisonNotice.Text = baseline is not { } reference || curve is not { } candidate ? "" :
+            !TwoStrokeFiles.CanCompare(reference, candidate) ? "A y B usan revisiones o modelos distintos." :
+            TwoStrokeDesktopOptions.DifferentNumerics(reference.Configuration.Cylinder, candidate.Configuration.Cylinder) ||
+            reference.Configuration.SharedIntake?.Trunk.Cells != candidate.Configuration.SharedIntake?.Trunk.Cells ||
+            reference.Configuration.SharedExhaust?.Primary.Cells != candidate.Configuration.SharedExhaust?.Primary.Cells
+                ? "A y B usan configuraciones numéricas distintas." : "";
         DiffRows.SelectedItem = rows.FirstOrDefault(r => r.RPM == previous) ?? rows.FirstOrDefault(r => r.Delta_par_Nm is not null);
         ResetRpm();
         Buttons();
@@ -98,7 +108,9 @@ public partial class MultiTwoStrokeWindow
             Cilindro = c.Number, Desfase = c.PhaseDeg, Indicada_kW = c.Point.IndicatedPowerW / 1000,
             Cigüeñal_kW = c.Point.ShaftPowerW / 1000, Trabajo_cilindro_J = c.Point.CylinderWorkJ,
             Trabajo_cárter_J = c.Point.CrankcaseWorkJ, Suministro = c.Point.DeliveryRatio,
-            Atrapamiento = c.Point.TrappingEfficiency, Barrido = c.Point.ScavengingEfficiency,
+            TE_transfer_más_retorno = c.Point.TrappingEfficiency,
+            Denom_con_retorno_mg = (c.Point.FreshDeliveredKg + c.Point.FreshExhaustReturnKg) * 1e6,
+            Barrido = c.Point.ScavengingEfficiency,
             Carga = c.Point.ChargingEfficiency, Fresca_atrapada_mg = c.Point.FreshTrappedKg * 1e6,
             Fresca_escapada_neta_mg = c.Point.NetFreshExhaustKg * 1e6, Residual_mg = c.Point.ResidualMassKg * 1e6,
             Fracción_residual = c.Point.ResidualMassKg / (c.Point.ResidualMassKg + c.Point.FreshTrappedKg)
@@ -155,6 +167,7 @@ public partial class MultiTwoStrokeWindow
         if (initializing) return;
         bool ready = operation is null;
         M2Keep.IsEnabled = ready && curve is not null;
+        M2Resume.IsEnabled = ready && curve?.Runs.Any(r => r.RestartState is not null) == true;
         M2Export.IsEnabled = ready && (curve ?? baseline) is not null;
         M2Trace.IsEnabled = ready && CyclePoint is not null;
         M2Cylinders.IsEnabled = ready && CycleCurve?.Runs.Any(r => r.Point is not null) == true;
