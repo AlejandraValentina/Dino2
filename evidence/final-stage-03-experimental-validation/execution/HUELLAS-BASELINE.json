@@ -1,0 +1,18 @@
+{
+  "archivos": {
+    "curvas/cartwright-comparacion.csv": "1ecea64853689fd3bd5689a957233a707e0880e844837c9848e1bda0e9d9e370",
+    "curvas/cartwright-modelo.csv": "d4c1a758bf3c72a110bb0fb4643a0b18f014fba8e6c08950edc83356565f70a5",
+    "curvas/greeves-prestaciones.csv": "74f478248e1132d1c215ac6fa8a2458b88a0b5548cd4559899fefc9c70fd15ee",
+    "curvas/tcc-iii-comparacion.csv": "5282e2279c828d0ddd5639a172b7704cc6e4b5ebc2bb8ed96323f9921b0fe6a7",
+    "curvas/x30-diferencial.csv": "9bab6bc9bf2a4fdbe80f2c41bbea691c2da140ebdcaa1f180af59c8b9a2650f5",
+    "curvas/x30-potencia.csv": "0bced3821e21a0f914c83130da0860ba65c88e551e1ce9eeef534120cde1bbe2",
+    "originales-a.zip": "dfe1b1fd927ac7ebc398101d395e8b4ccaa4e1c51e187c351b0f271b3c9bcec8",
+    "RESULTADOS-BASELINE.csv": "515177a8718e3dcb66944b139df24eca93f8aac7b1193b9af7d8b9c88ea025aa"
+  },
+  "reutilizado_lj465q": {
+    "evidence/real-engines/original/LJ465Q-PROXY.json": "e93ec1de9596ed271dbf23e22359b3de0dd46f4cdffcbed1837fa23cedf7eb6f",
+    "evidence/real-engines/original/LJ465Q-PROXY.csv": "5d4929e3a9dc0898c6a2a6dce2c6a14aaf7655c01ad0ed4d6432d64bb3cf5ca5",
+    "evidence/real-engines/original/INFORME-PARA-CODEX.md": "2e85694b23030d4757b8fb6ca8bf1bddbbafae37821b452151d2ebc4cc08853c"
+  },
+  "solver_commit": "60e8c4e3dd9f5617f98238f611fd0bbf0127c61c"
+}
