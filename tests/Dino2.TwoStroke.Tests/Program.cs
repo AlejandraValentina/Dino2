@@ -1312,7 +1312,7 @@ Check(pointA.Trace.Count > 250 && pointA.Trace.Zip(pointA.Trace.Skip(1)).All(x =
     var profiled = TwoStrokeSimulator.Simulate(config with { Transfer = port }, 5000, false);
     Check(double.IsFinite(profiled.ShaftPowerW) && Math.Abs(profiled.ShaftPowerW - pointA.ShaftPowerW) > .1,
         "contour geometry changes a complete 2T cycle");
-    Console.WriteLine($"PORT CONTOUR 2T 5000 RPM reference={pointA.ShaftPowerW:F5} W profile={profiled.ShaftPowerW:F5} W Â· synthetic verification, not experiment");
+    Console.WriteLine($"PORT CONTOUR 2T 5000 RPM reference={pointA.ShaftPowerW:F5} W profile={profiled.ShaftPowerW:F5} W · synthetic verification, not experiment");
     var profiledConfiguration = config with { Transfer = port };
     var profiledSweep = new TwoStrokeSweep(profiledConfiguration,
         [new(5000, profiled, null, TwoStrokeRunStatus.Periodic)]);
@@ -2471,15 +2471,16 @@ static void TwoStrokeStateLabelChecks()
     };
     configuration.Validate();
     int width = SpeciesThermodynamics.ExtendedCount + 3;
-    int intakeOffset = 42, outletOffset = intakeOffset + configuration.IntakeDuct.Cells * width;
+    int intakeOffset = 4 * SpeciesThermodynamics.ExtendedCount + 14;
+    int outletOffset = intakeOffset + configuration.IntakeDuct.Cells * width;
     int transferOffset = outletOffset + configuration.Expansion.Cells * width;
     string exhaust = TwoStrokeSimulator.DescribeStateComponent(configuration, 5000,
         outletOffset + SpeciesThermodynamics.ExtendedCount + 1);
     string secondTransfer = TwoStrokeSimulator.DescribeStateComponent(configuration, 5000,
         transferOffset + 12 * width + SpeciesThermodynamics.ExtendedCount + 1);
-    Check(exhaust == "escape Â· celda 1 Â· energÃ­a",
-        "2T periodicity dominant maps exhaust indices inside the exhaust mesh");
-    Check(secondTransfer == "transfer rama 2 Â· celda 1 Â· energÃ­a",
+    Check(exhaust == "escape · celda 1 · energía",
+        $"2T periodicity dominant maps exhaust indices inside the exhaust mesh (actual='{exhaust}', N={SpeciesThermodynamics.ExtendedCount}, intakeOffset={intakeOffset}, outletOffset={outletOffset})");
+    Check(secondTransfer == "transfer rama 2 · celda 1 · energía",
         "2T periodicity dominant identifies transfer runner rather than mislabeling it as exhaust");
     Console.WriteLine("PASS 2T state labels: exhaust and independent transfer branches are mapped to their actual meshes");
 }
