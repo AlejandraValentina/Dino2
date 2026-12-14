@@ -45,10 +45,10 @@ con las lumbreras y el escape de las herramientas).
 
 ## Portable
 
-`Dino2-1.1-win-x64.zip` autocontenido (script `scripts/publish-dino2-1.1.ps1`,
-mismo procedimiento que 1.0): ZIP con `RELEASE.json` (commit de esta rama) y
-`SHA256SUMS.txt` interno; su SHA-256 externo se registra en el dictamen tras
-la publicación. Verificación de integridad ejecutada sobre el ZIP final.
+`artifacts/dino2-1.1/distribucion/Dino2-1.1-win-x64.zip` (68 461 864 bytes,
+427 hashes internos verificados, SHA-256 externo
+`B6E262FD8AEC808457660070BB71BFDCD9F88F6A3362F46134466F57C870F011`;
+detalle en `VERIFICACION-PORTABLE.md`).
 
 Documentos: `FUNDAMENTOS-MATEMATICOS.md` · `MANUAL-HERRAMIENTAS.md` ·
 `PRUEBAS.md` · `LIMITACIONES.md` · `DICTAMEN.md`.
