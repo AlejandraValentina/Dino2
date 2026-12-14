@@ -1,0 +1,3 @@
+caso,con_auditoria,tiempo_pared_s,tiempo_cpu_s,working_set_pico_bytes,pasos_aceptados,nota
+base-12,si,33.8782388,34.109375,69255168,47571,"registro CFL por paso y contadores zonales habilitados"
+base-12,no,33.363296,33.625,69025792,47571,"misma malla, solver, traza y captura de presión; auditoría desligada"

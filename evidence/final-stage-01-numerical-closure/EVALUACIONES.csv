@@ -1,0 +1,9 @@
+variante,celdas_transfer_A,celdas_admision,celdas_expansion,courant,ciclos,pasos_aceptados_total,rechazos,evaluaciones_ultimo_ciclo,evaluaciones_totales
+all-cfl,12,12,32,0.44,42,47571,0,2301,95604
+all-cfl,24,24,64,0.44,43,96294,0,4515,193061
+all-cfl,48,48,128,0.44,46,207661,0,9065,415828
+common-dt,12,12,32,0.11,42,189685,0,9145,379832
+common-dt,24,24,64,0.22,43,192376,0,9009,385225
+all-cfl,96,96,256,0.44,56,513095,0,18369,1026806
+transfer-only,48,12,32,0.44,43,187474,0,8777,375421
+main-only,12,48,128,0.44,44,188474,0,8575,377432

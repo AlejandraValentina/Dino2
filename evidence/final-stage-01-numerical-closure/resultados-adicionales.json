@@ -1,0 +1,335 @@
+﻿[
+    {
+        "variant":  "all-cfl",
+        "cells":  {
+                      "intake":  96,
+                      "exhaust":  256,
+                      "transfers":  [
+                                        {
+                                            "id":  "A",
+                                            "Cells":  96
+                                        },
+                                        {
+                                            "id":  "B",
+                                            "Cells":  96
+                                        }
+                                    ]
+                  },
+        "cellLengthsM":  {
+                             "intakeCellM":  0.0014583333333333334,
+                             "exhaustCellM":  0.003515625,
+                             "transferCellM":  [
+                                                   {
+                                                       "id":  "A",
+                                                       "LengthM":  0.15,
+                                                       "effectiveCellM":  0.0015624999999999999
+                                                   },
+                                                   {
+                                                       "id":  "B",
+                                                       "LengthM":  0.19,
+                                                       "effectiveCellM":  0.001979166666666667
+                                                   }
+                                               ]
+                         },
+        "MaximumStepDeg":  0.65,
+        "Courant":  0.44,
+        "PeriodicTolerance":  5E-05,
+        "MaximumCycles":  160,
+        "Scheme":  1,
+        "rpm":  4000,
+        "Cycles":  56,
+        "acceptedStepsLastCycle":  9179,
+        "TotalAcceptedSteps":  513095,
+        "TotalRejectedSteps":  0,
+        "PeriodicError":  3.8861622935204565E-05,
+        "IndicatedPowerW":  3726.395669135925,
+        "ShaftPowerW":  2938.031085272742,
+        "ShaftTorqueNm":  7.014032552682041,
+        "CylinderWorkJ":  61.031302707049356,
+        "PeakPressurePa":  4416554.34938094,
+        "peakPressureAngleDeg":  365.27467810186846,
+        "FreshTrappedKg":  6.1742575991575229E-05,
+        "TrappingEfficiency":  0.5222821097706464,
+        "ScavengingEfficiency":  0.8570752627681385,
+        "TransferSrInstantaneous":  null,
+        "NumericalAudit":  {
+                               "AcceptedSteps":  9179,
+                               "RejectedSteps":  0,
+                               "MinimumStepDeg":  0.0023769417905157297,
+                               "MeanStepDeg":  0.039219958601154965,
+                               "MaximumStepDeg":  0.043801660521365915,
+                               "MinimumStepS":  9.9039241271488742E-08,
+                               "MeanStepS":  1.6341649417147966E-06,
+                               "MaximumStepS":  1.8250691883902464E-06,
+                               "MaximumAdvectiveCourant":  0.11369800438129365,
+                               "MaximumAcousticCourant":  0.4311890832645448,
+                               "DuctCourant":  [
+                                                   {
+                                                       "Duct":  "exhaust",
+                                                       "MaximumAdvectiveCourant":  0.11369800438129365,
+                                                       "MaximumAcousticCourant":  0.3830652860130301
+                                                   },
+                                                   {
+                                                       "Duct":  "intake",
+                                                       "MaximumAdvectiveCourant":  0.05367091208886177,
+                                                       "MaximumAcousticCourant":  0.4311890832645448
+                                                   },
+                                                   {
+                                                       "Duct":  "transfer:A",
+                                                       "MaximumAdvectiveCourant":  0.01039419716377007,
+                                                       "MaximumAcousticCourant":  0.4303321072366539
+                                                   },
+                                                   {
+                                                       "Duct":  "transfer:B",
+                                                       "MaximumAdvectiveCourant":  0.00904075059335643,
+                                                       "MaximumAcousticCourant":  0.36851588706405913
+                                                   }
+                                               ],
+                               "ZoneNegativeReadCount":  313,
+                               "ZoneNegativeMassReadSumKg":  2.2499221074843601E-13,
+                               "ZoneMaximumNegativeReadKg":  4.344321533369692E-15,
+                               "AcceptedZoneProjectionCount":  0,
+                               "AcceptedZoneProjectedMassKg":  0,
+                               "MaximumAcceptedZoneProjectionKg":  0,
+                               "ProjectedFreshMarkerKg":  0,
+                               "ZoneProjectionEnergyChangeJ":  0,
+                               "ProjectedZoneSpeciesKg":  [
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0
+                                                          ]
+                           },
+        "durationS":  1884.7848928,
+        "cpuSeconds":  1883.140625,
+        "peakWorkingSetBytes":  66547712,
+        "configurationPath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\all-cfl-96-cfl-0.44.json",
+        "pressurePath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\all-cfl-96-cfl-0.44-presion-conductos.csv",
+        "tracePath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\all-cfl-96-cfl-0.44-traza-cilindro.csv"
+    },
+    {
+        "variant":  "transfer-only",
+        "cells":  {
+                      "intake":  12,
+                      "exhaust":  32,
+                      "transfers":  [
+                                        {
+                                            "id":  "A",
+                                            "Cells":  48
+                                        },
+                                        {
+                                            "id":  "B",
+                                            "Cells":  48
+                                        }
+                                    ]
+                  },
+        "cellLengthsM":  {
+                             "intakeCellM":  0.011666666666666667,
+                             "exhaustCellM":  0.028125,
+                             "transferCellM":  [
+                                                   {
+                                                       "id":  "A",
+                                                       "LengthM":  0.15,
+                                                       "effectiveCellM":  0.0031249999999999997
+                                                   },
+                                                   {
+                                                       "id":  "B",
+                                                       "LengthM":  0.19,
+                                                       "effectiveCellM":  0.003958333333333334
+                                                   }
+                                               ]
+                         },
+        "MaximumStepDeg":  0.65,
+        "Courant":  0.44,
+        "PeriodicTolerance":  5E-05,
+        "MaximumCycles":  160,
+        "Scheme":  1,
+        "rpm":  4000,
+        "Cycles":  43,
+        "acceptedStepsLastCycle":  4383,
+        "TotalAcceptedSteps":  187474,
+        "TotalRejectedSteps":  0,
+        "PeriodicError":  3.2145903657975757E-05,
+        "IndicatedPowerW":  3665.469748508084,
+        "ShaftPowerW":  2878.788597774363,
+        "ShaftTorqueNm":  6.87260153178564,
+        "CylinderWorkJ":  60.126551065203216,
+        "PeakPressurePa":  4365977.329726292,
+        "peakPressureAngleDeg":  364.70341633227014,
+        "FreshTrappedKg":  6.0925359737074748E-05,
+        "TrappingEfficiency":  0.5112971342648338,
+        "ScavengingEfficiency":  0.8541903106197598,
+        "TransferSrInstantaneous":  null,
+        "NumericalAudit":  {
+                               "AcceptedSteps":  4383,
+                               "RejectedSteps":  0,
+                               "MinimumStepDeg":  0.001597837952459713,
+                               "MeanStepDeg":  0.08213552361396335,
+                               "MaximumStepDeg":  0.08762610418637623,
+                               "MinimumStepS":  6.6576581352488039E-08,
+                               "MeanStepS":  3.4223134839151328E-06,
+                               "MaximumStepS":  3.651087674432343E-06,
+                               "MaximumAdvectiveCourant":  0.029951392108185784,
+                               "MaximumAcousticCourant":  0.43106707135470634,
+                               "DuctCourant":  [
+                                                   {
+                                                       "Duct":  "exhaust",
+                                                       "MaximumAdvectiveCourant":  0.029951392108185784,
+                                                       "MaximumAcousticCourant":  0.10139694334404196
+                                                   },
+                                                   {
+                                                       "Duct":  "intake",
+                                                       "MaximumAdvectiveCourant":  0.015014523269654634,
+                                                       "MaximumAcousticCourant":  0.1078260142076549
+                                                   },
+                                                   {
+                                                       "Duct":  "transfer:A",
+                                                       "MaximumAdvectiveCourant":  0.010863144304471176,
+                                                       "MaximumAcousticCourant":  0.43106707135470634
+                                                   },
+                                                   {
+                                                       "Duct":  "transfer:B",
+                                                       "MaximumAdvectiveCourant":  0.009098721656303124,
+                                                       "MaximumAcousticCourant":  0.3540677319744321
+                                                   }
+                                               ],
+                               "ZoneNegativeReadCount":  456,
+                               "ZoneNegativeMassReadSumKg":  1.2373707677870552E-10,
+                               "ZoneMaximumNegativeReadKg":  1.4894161509849525E-12,
+                               "AcceptedZoneProjectionCount":  0,
+                               "AcceptedZoneProjectedMassKg":  0,
+                               "MaximumAcceptedZoneProjectionKg":  0,
+                               "ProjectedFreshMarkerKg":  0,
+                               "ZoneProjectionEnergyChangeJ":  0,
+                               "ProjectedZoneSpeciesKg":  [
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0
+                                                          ]
+                           },
+        "durationS":  207.8608438,
+        "cpuSeconds":  207.875,
+        "peakWorkingSetBytes":  65716224,
+        "configurationPath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\transfer-only-48-cfl-0.44.json",
+        "pressurePath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\transfer-only-48-cfl-0.44-presion-conductos.csv",
+        "tracePath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\transfer-only-48-cfl-0.44-traza-cilindro.csv"
+    },
+    {
+        "variant":  "main-only",
+        "cells":  {
+                      "intake":  48,
+                      "exhaust":  128,
+                      "transfers":  [
+                                        {
+                                            "id":  "A",
+                                            "Cells":  12
+                                        },
+                                        {
+                                            "id":  "B",
+                                            "Cells":  12
+                                        }
+                                    ]
+                  },
+        "cellLengthsM":  {
+                             "intakeCellM":  0.002916666666666667,
+                             "exhaustCellM":  0.00703125,
+                             "transferCellM":  [
+                                                   {
+                                                       "id":  "A",
+                                                       "LengthM":  0.15,
+                                                       "effectiveCellM":  0.012499999999999999
+                                                   },
+                                                   {
+                                                       "id":  "B",
+                                                       "LengthM":  0.19,
+                                                       "effectiveCellM":  0.015833333333333335
+                                                   }
+                                               ]
+                         },
+        "MaximumStepDeg":  0.65,
+        "Courant":  0.44,
+        "PeriodicTolerance":  5E-05,
+        "MaximumCycles":  160,
+        "Scheme":  1,
+        "rpm":  4000,
+        "Cycles":  44,
+        "acceptedStepsLastCycle":  4282,
+        "TotalAcceptedSteps":  188474,
+        "TotalRejectedSteps":  0,
+        "PeriodicError":  3.1184539894487642E-05,
+        "IndicatedPowerW":  3409.035966447712,
+        "ShaftPowerW":  2628.4807303608345,
+        "ShaftTorqueNm":  6.275035515880832,
+        "CylinderWorkJ":  56.26593199757798,
+        "PeakPressurePa":  4181930.514872916,
+        "peakPressureAngleDeg":  364.49597835510997,
+        "FreshTrappedKg":  5.7228489682747979E-05,
+        "TrappingEfficiency":  0.48710249502086256,
+        "ScavengingEfficiency":  0.8313720385257497,
+        "TransferSrInstantaneous":  null,
+        "NumericalAudit":  {
+                               "AcceptedSteps":  4282,
+                               "RejectedSteps":  0,
+                               "MinimumStepDeg":  0.0022202367701993353,
+                               "MeanStepDeg":  0.08407286314806159,
+                               "MaximumStepDeg":  0.08760303426384929,
+                               "MinimumStepS":  9.25098654249723E-08,
+                               "MeanStepS":  3.5030359645025605E-06,
+                               "MaximumStepS":  3.650126427660387E-06,
+                               "MaximumAdvectiveCourant":  0.11364320061820436,
+                               "MaximumAcousticCourant":  0.43118438622988736,
+                               "DuctCourant":  [
+                                                   {
+                                                       "Duct":  "exhaust",
+                                                       "MaximumAdvectiveCourant":  0.11364320061820436,
+                                                       "MaximumAcousticCourant":  0.38075529011319836
+                                                   },
+                                                   {
+                                                       "Duct":  "intake",
+                                                       "MaximumAdvectiveCourant":  0.053465227567808485,
+                                                       "MaximumAcousticCourant":  0.43118438622988736
+                                                   },
+                                                   {
+                                                       "Duct":  "transfer:A",
+                                                       "MaximumAdvectiveCourant":  0.003083931347356511,
+                                                       "MaximumAcousticCourant":  0.13024552418159863
+                                                   },
+                                                   {
+                                                       "Duct":  "transfer:B",
+                                                       "MaximumAdvectiveCourant":  0.0023351641322830064,
+                                                       "MaximumAcousticCourant":  0.10268186965917821
+                                                   }
+                                               ],
+                               "ZoneNegativeReadCount":  540,
+                               "ZoneNegativeMassReadSumKg":  1.0398774272581062E-09,
+                               "ZoneMaximumNegativeReadKg":  1.0371341806612098E-11,
+                               "AcceptedZoneProjectionCount":  0,
+                               "AcceptedZoneProjectedMassKg":  0,
+                               "MaximumAcceptedZoneProjectionKg":  0,
+                               "ProjectedFreshMarkerKg":  0,
+                               "ZoneProjectionEnergyChangeJ":  0,
+                               "ProjectedZoneSpeciesKg":  [
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0,
+                                                              0
+                                                          ]
+                           },
+        "durationS":  299.0992997,
+        "cpuSeconds":  298.96875,
+        "peakWorkingSetBytes":  66375680,
+        "configurationPath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\main-only-48-cfl-0.44.json",
+        "pressurePath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\main-only-48-cfl-0.44-presion-conductos.csv",
+        "tracePath":  "E:\\dino2-consolidated\\evidence\\final-stage-01-numerical-closure\\runs\\main-only-48-cfl-0.44-traza-cilindro.csv"
+    }
+]

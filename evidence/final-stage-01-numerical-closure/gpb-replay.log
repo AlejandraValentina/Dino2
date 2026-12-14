@@ -1,0 +1,107 @@
+=== OUTFLOW (Sec. 2.16) p0=101325 Pa ===
+case 1 choked=True (published Mt=1.0)
+   Pr2     calc=    1.0350  publ=    1.0351  err=-0.005%
+   Ps2     calc=    1.0350  publ=    1.0351  err=-0.005%
+   Ts2C    calc=  999.8537  publ=  999.9000  err=-0.005%
+   Pt      calc=    2.6756  publ=    2.6760  err=-0.016%
+   TtC     calc=  805.7907  publ=  805.8000  err=-0.001%
+   m_g_s   calc=    3.5352  publ=    3.5400  err=-0.135%
+   Ct      calc=  663.4816  publ=  663.4000  err=+0.012%
+   Mt      calc=    1.0000  publ=    1.0000  err=+0.000%
+   Cs2     calc=   18.2121  publ=   18.2500  err=-0.208%
+   Ms2     calc=    0.0253  publ=    0.0250  err=+1.082%
+   ao2     calc=  717.4059  publ=  717.4000  err=+0.001%
+case 2 choked=True (published Mt=1.0)
+   Pr2     calc=    1.0359  publ=    1.0360  err=-0.009%
+   Ps2     calc=    1.0359  publ=    1.0360  err=-0.009%
+   Ts2C    calc=  999.8391  publ=  999.9000  err=-0.006%
+   Pt      calc=    2.6414  publ=    2.6410  err=+0.015%
+   TtC     calc=  787.8083  publ=  787.8000  err=+0.001%
+   m_g_s   calc=    3.6509  publ=    3.6600  err=-0.248%
+   Ct      calc=  652.9112  publ=  652.9000  err=+0.002%
+   Mt      calc=    1.0000  publ=    1.0000  err=+0.000%
+   Cs2     calc=   17.9778  publ=   18.0100  err=-0.179%
+   Ms2     calc=    0.0251  publ=    0.0250  err=+0.549%
+   ao2     calc=  711.5877  publ=  711.5000  err=+0.012%
+case 3 choked=False (published Mt=0.69)
+   Pr2     calc=    1.5544  publ=    1.5540  err=+0.029%
+   Ps2     calc=    1.5544  publ=    1.5540  err=+0.029%
+   Ts2C    calc=  486.4280  publ=  486.4000  err=+0.006%
+   Pt      calc=    1.3192  publ=    1.3190  err=+0.016%
+   TtC     calc=  438.9477  publ=  440.0000  err=-0.239%
+   m_g_s   calc=   85.6932  publ=   85.7000  err=-0.008%
+   Ct      calc=  372.0016  publ=  372.0000  err=+0.000%
+   Mt      calc=    0.6902  publ=    0.6900  err=+0.022%
+   Cs2     calc=  175.3945  publ=  175.4000  err=-0.003%
+   Ms2     calc=    0.3151  publ=    0.3150  err=+0.021%
+   ao2     calc=  525.1226  publ=  525.1000  err=+0.004%
+case 4 choked=False (published Mt=0.48)
+   Pr2     calc=    1.5278  publ=    1.5280  err=-0.013%
+   Ps2     calc=    1.6719  publ=    1.6720  err=-0.005%
+   Ts2C    calc=  492.4809  publ=  492.5000  err=-0.004%
+   Pt      calc=    1.5461  publ=    1.5460  err=+0.009%
+   TtC     calc=  469.5046  publ=  469.5000  err=+0.001%
+   m_g_s   calc=   68.0612  publ=   68.1000  err=-0.057%
+   Ct      calc=  262.9125  publ=  262.9000  err=+0.005%
+   Mt      calc=    0.4776  publ=    0.4800  err=-0.495%
+   Cs2     calc=  130.5496  publ=  130.5000  err=+0.038%
+   Ms2     calc=    0.2336  publ=    0.2340  err=-0.179%
+   ao2     calc=  522.1515  publ=  522.1000  err=+0.010%
+case 5 choked=False (published Mt=0.945)
+   Pr2     calc=    1.5378  publ=    1.5380  err=-0.014%
+   Ps2     calc=    1.3922  publ=    1.3920  err=+0.012%
+   Ts2C    calc=  479.8773  publ=  479.9000  err=-0.005%
+   Pt      calc=    1.0248  publ=    1.0250  err=-0.022%
+   TtC     calc=  392.8972  publ=  392.9000  err=-0.001%
+   m_g_s   calc=   94.2636  publ=   94.3000  err=-0.039%
+   Ct      calc=  492.7133  publ=  492.7000  err=+0.003%
+   Mt      calc=    0.9452  publ=    0.9450  err=+0.018%
+   Cs2     calc=  213.5685  publ=  213.5000  err=+0.032%
+   Ms2     calc=    0.3853  publ=    0.3850  err=+0.079%
+   ao2     calc=  530.5394  publ=  530.5000  err=+0.007%
+=== INFLOW (Sec. 2.17) p0=101325 Pa ===
+case 1
+   Pr2     calc=    0.8008  publ=    0.8010  err=-0.030%
+   Ps2     calc=    0.8008  publ=    0.8010  err=-0.030%
+   Ts2C    calc=   48.8923  publ=   48.9000  err=-0.016%
+   Pt      calc=    0.6500  publ=    0.6500  err=+0.000%
+   TtC     calc=   30.2605  publ=   30.3000  err=-0.130%
+   m_g_s   calc=   35.9946  publ=   36.0000  err=-0.015%
+   Ct      calc=  201.9802  publ=  201.9000  err=+0.040%
+   Mt      calc=    0.5785  publ=    0.5780  err=+0.083%
+   Cs2     calc=   58.0072  publ=   58.0000  err=+0.012%
+   Ms2     calc=    0.1613  publ=    0.1610  err=+0.160%
+case 3
+   Pr2     calc=    0.7787  publ=    0.7790  err=-0.039%
+   Ps2     calc=    0.6981  publ=    0.6980  err=+0.018%
+   Ts2C    calc=   36.5158  publ=   36.5000  err=+0.043%
+   Pt      calc=    0.6500  publ=    0.6500  err=+0.000%
+   TtC     calc=   30.2605  publ=   30.3000  err=-0.130%
+   m_g_s   calc=   21.0620  publ=   21.1000  err=-0.180%
+   Ct      calc=  118.1873  publ=  118.2000  err=-0.011%
+   Mt      calc=    0.3385  publ=    0.3380  err=+0.146%
+   Cs2     calc=   37.4363  publ=   37.4000  err=+0.097%
+   Ms2     calc=    0.1061  publ=    0.1060  err=+0.123%
+case 2
+   Pr2     calc=    0.9100  publ=    0.9100  err=-0.002%
+   Ps2     calc=    1.0946  publ=    1.0950  err=-0.032%
+   Ts2C    calc=   78.9816  publ=   78.9000  err=+0.103%
+   Pt      calc=    0.6500  publ=    0.6500  err=+0.000%
+   TtC     calc=   30.2605  publ=   30.3000  err=-0.130%
+   m_g_s   calc=   57.2861  publ=   57.3000  err=-0.024%
+   Ct      calc=  321.4552  publ=  321.4000  err=+0.017%
+   Mt      calc=    0.9207  publ=    0.9210  err=-0.037%
+   Cs2     calc=   73.8437  publ=   73.8000  err=+0.059%
+   Ms2     calc=    0.1963  publ=    0.1960  err=+0.161%
+case 4
+   Pr2     calc=    0.9100  publ=    0.9100  err=-0.002%
+   Ps2     calc=    1.0946  publ=    1.0950  err=-0.032%
+   Ts2C    calc=   48.1964  publ=   48.2000  err=-0.008%
+   Pt      calc=    0.6500  publ=    0.6500  err=+0.000%
+   TtC     calc=    3.7348  publ=    3.7500  err=-0.406%
+   m_g_s   calc=   59.9673  publ=   60.0000  err=-0.054%
+   Ct      calc=  307.0822  publ=  307.0000  err=+0.027%
+   Mt      calc=    0.9207  publ=    0.9210  err=-0.037%
+   Cs2     calc=   70.5420  publ=   70.5000  err=+0.060%
+   Ms2     calc=    0.1963  publ=    0.1960  err=+0.161%
+wrote evidence/final-stage-01-numerical-closure/GPB-REPLAY.csv

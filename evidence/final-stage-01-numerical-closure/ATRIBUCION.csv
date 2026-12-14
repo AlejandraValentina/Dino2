@@ -1,0 +1,4 @@
+variant,shaft_power_delta_vs_12_pct,shaft_power_delta_vs_full48_pct,trapped_mass_delta_vs_12_pct,peak_pressure_delta_vs_12_pct,trapping_eff_delta_vs_12_pct,scavenging_eff_delta_vs_12_pct,duration_s,cells_intake,cells_expansion,transfer_cells
+transfer-only-48,8.70439552,0.16730880,5.82771916,4.21372230,5.41052153,2.21586539,207.86084380,12,32,48
+main-only-48,-0.74734590,-8.54214123,-0.59376653,-0.17938426,0.42248352,-0.51466129,299.09929970,48,128,12
+all-cfl-48,8.52282728,0.00000000,5.62571259,4.33028930,6.05514513,1.83720046,417.72764510,48,128,48
