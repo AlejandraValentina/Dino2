@@ -2,10 +2,10 @@
 
 Base del solver: `60e8c4e`. Manifiesto congelado:
 `evidence/final-stage-02-physical-consolidation/implementation/MANIFIESTO-VALIDACION.json`
-(baseline `a02df6f`, fecha 2026-12-14). **Hecho central: `campaign_started=false`**
-— la campaña experimental de la etapa 3 aún no se ha ejecutado y no existen sus
-CSV en el repositorio. Todo lo ejecutable en esta auditoría son los artefactos
-previos, identificados como tales en `METRICAS-INDEPENDIENTES.csv`.
+(baseline `a02df6f`, fecha 2026-12-14). **Hecho central: `campaign_started=false` en el manifiesto.** Durante la auditoría llegó la
+baseline ejecutada por Codex (`execution/`, solver `60e8c4e`); ambas cosas se
+documentan: los artefactos previos (provisionales) y la baseline (campaña),
+identificados por ámbito en `METRICAS-INDEPENDIENTES.csv` (ver §6).
 
 ## 1. SHA-256 de entradas congeladas — PASS (verificado dos veces)
 
@@ -111,11 +111,39 @@ Comprobado por comparación campo a campo de los JSON congelados:
    entre variantes, no como validación de motor completo.
 5. **LJ465Q:** sin curvas digitalizadas locales no hay observable; solo proxy.
 
-## 6. Herramientas entregadas
+## 6. Actualización durante la auditoría: baseline de la campaña recibido
+
+Durante la preparación de esta auditoría, Codex entregó en
+`evidence/final-stage-03-experimental-validation/execution/` su ejecución
+baseline (`ejecutar.py`/`consolidar.py`, solver `60e8c4e`): huellas verificadas
+(8/8 en `HUELLAS-BASELINE.json`), errores de su columna `error` recalculados sin
+discrepancias (54 filas Cartwright). Hallazgos de datos/campaña:
+
+- **Cartwright D estricta: `OutsideDomain`** — confirmado el bloqueo anticipado
+  en §5.1 (sin plateau el mapa Cda se sale del casco). Sin resultado comparable.
+- **D plateau y C: `periodic`** a 11 740 rpm (28,42 y 30,92 kW).
+- **Escape a 100 mm: sí exportado** en `curvas/cartwright-comparacion.csv`
+  (canal `escape_100mm` con ángulo/fase): el problema de plano de §5.2 queda
+  resuelto en la campaña, no en los artefactos previos.
+- **X30: 15 regímenes periódicos por motor** (6500–16000 por mil, con densado
+  10500–14500; el resto figura `regimen_no_muestreado` en sus curvas). No es la
+  malla completa de ±500 rpm de la entrada congelada: el pico simulado de
+  Senior cae en el borde (16 000 rpm), lo que refuerza el veredicto de régimen.
+- **TCC-III:** reproduce exactamente las métricas de la etapa 13 (misma entrada).
+- **Greeves Mk I/II/III:** código `sin_proyecto_representativo`; **LJ465Q:**
+  proxy histórico `Converged`. Sin cambios respecto a §2.
+- Verificación a 48 celdas, rondas de corrección y consolidados posteriores
+  seguían en curso al cierre de esta actualización: las filas de campaña de
+  `METRICAS-INDEPENDIENTES.csv` son la **baseline 24 celdas**, y
+  `ejecutar_campana.py` las regenerará si los archivos cambian (recomprobar
+  `HUELLAS-BASELINE.json` antes de citarlas).
+
+## 7. Herramientas entregadas
 
 `comparar.py` (potencia/par por rpm exacto, angular con ventana declarada y
 rechazo de plano distinto, diferencial Junior−Senior y C−D, sensibilidad 24/48,
 TCC-III por fases A1; nunca desplaza ejes), `verificar-manifiesto.py` (SHA-256
-independiente) y `ejecutar_provisional.py` (métricas sobre artefactos existentes
-→ `METRICAS-INDEPENDIENTES.csv`). Al recibir los CSV de la campaña, se reejecuta
-`comparar.py` sobre ellos sin cambiar criterios ni introducir realineaciones.
+independiente), `ejecutar_provisional.py` (artefactos previos) y
+`ejecutar_campana.py` (baseline de Codex, con chequeo de huellas y de su columna
+de error) → `METRICAS-INDEPENDIENTES.csv`. Si llegan 48 celdas o rondas de
+corrección, se reejecutan sin cambiar criterios ni introducir realineaciones.

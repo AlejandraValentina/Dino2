@@ -50,3 +50,8 @@ pico de potencia es invisible en potencia (≤2 %) y visible solo en `p(θ)`.
 - Ronda 0 (consolidación): **aprobada** en los términos anteriores.
 - Rondas 1–2 de la etapa 3: **sin propuestas**; quedan 2 rondas disponibles,
   reservadas a correcciones con observable propio e independencia de reservados.
+- Actualización: la baseline de la campaña de Codex (§6 de AUDITORIA-DATOS)
+  no ajusta ningún parámetro — ejecuta las entradas congeladas tal cual
+  (incluido registrar el `OutsideDomain` de Cartwright D estricta). Esa es la
+  conducta correcta y queda aprobada como baseline; cualquier corrección
+  posterior de Codex deberá pasar la plantilla de rondas 1–2 anterior.

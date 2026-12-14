@@ -69,6 +69,12 @@ def cargar_sim_potencia(path, variante=None, engine=None):
                 continue
             if engine and (r.get("engine") or "") != engine:
                 continue
+        if "id" in r:  # formato campana etapa 3: id tipo x30-senior-8500
+            rid = (r.get("id") or "").lower()
+            if engine and not rid.startswith(engine.lower()):
+                continue
+            if variante and variante.lower() not in rid:
+                continue
         rpm = f(r, "rpm")
         p = f(r, "p_shaft_w", "p_kw", "power_kw")
         if rpm is None or p is None:

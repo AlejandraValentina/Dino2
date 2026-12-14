@@ -1,14 +1,43 @@
 # Dictamen independiente — etapa 3
 
-**Dictamen global: NOT VALIDATED.** Motivo único y suficiente a la fecha de
-esta auditoría: la campaña experimental de la etapa 3 **no se ha ejecutado**
-(manifiesto congelado con `campaign_started=false`, verificado de forma
-independiente: 33/33 SHA-256 coinciden). Sin los CSV de la campaña sobre las
-entradas congeladas (24/48 celdas) no puede emitirse ningún `VALIDATED` ni
-ningún `FAILED` definitivo de la etapa 3 conforme a los criterios congelados
-en la etapa 2. Las herramientas de comparación están listas y probadas sobre
-artefactos previos; al llegar los CSV de Codex se reejecutan sin cambiar
-criterios, ejes ni definiciones.
+**Dictamen global: NOT VALIDATED para predicción absoluta de potencia/presión,
+con FAILED por observable en la baseline de la campaña.** Durante la auditoría,
+Codex entregó su baseline de la etapa 3 (`execution/`, solver `60e8c4e`, huellas
+8/8 verificadas y errores recalculados sin discrepancias): Cartwright C/D y X30
+a 24 celdas sobre las entradas congeladas. Sobre esa baseline sí pueden
+emitirse veredictos por observable con los criterios congelados en la etapa 2 —
+y varios son `FAILED` por márgenes que ninguna banda orientativa (lectura,
+malla habitual) puede absorber. Siguen pendientes al cierre de esta actualización
+la verificación a 48 celdas y las rondas de corrección (máx. 2); ninguno de los
+veredictos `FAILED` de abajo depende de un margen fino, pero deberán confirmarse
+tras la propagación 24→48 antes del cierre definitivo de la etapa. Ningún
+observable alcanza `VALIDATED`.
+
+## Baseline de la campaña (entradas congeladas, 24 celdas; recalculado en `ejecutar_campana.py`)
+
+| Caso / observable | Resultado baseline | Criterio congelado | Veredicto |
+|---|---|---|---|
+| Cartwright D (estricta, Throw) | Solver: `OutsideDomain` (Cda fuera del casco sin plateau) | Ejecutable comparable | NOT VALIDATED (sin resultado) |
+| Cartwright D (plateau) potencia | 28,42 kW (+9,3 % sobre 26,0) | ±10 % | NOT VALIDATED (dentro en potencia puntual; plateau 76,3 % > 25 % invalida certificar escape; 1 régimen) |
+| Cartwright C potencia | 30,92 kW (+18,9 %) | ±10 % | **FAILED** (exceso > lectura ±2,7 % + banda de malla habitual) |
+| Cartwright `p` expansión (C / D-plateau) | RMSE 7,89 / 9,01 bar, sesgo −6,5/−7,6 bar (n=5) | RMSE ≈ σ lectura (1,5 bar) como escala | **FAILED** (≈5–6σ) |
+| Cartwright `p` escape a 100 mm (C y D-plateau, todas las subfases) | RMSE 0,26–0,47 (razón) | σ = 0,08 | **FAILED** (≥3σ en cada subfase) |
+| Cartwright `p` compresión | RMSE 2,76 / 3,45 bar (n=4) | σ = 0,5–2,0 bar | NOT VALIDATED |
+| Cartwright TE_metered | C: 0,694 aprox. (Δ+0,013); D: 0,720 aprox. (Δ+0,040) sobre 0,68 | σ=0,03 pero denominador ambiguo | NOT VALIDATED (la medida no certifica definición) |
+| X30 Senior potencia (15 regímenes) | Sesgo +0,72 kW, RMSE 2,70 kW, máx. 6,0 kW; pico simulado en el borde 16 000 rpm (22,19 kW) | ±10 % pico y ±250 rpm | **FAILED** (régimen: Δ+4 500 rpm; forma no reproducida) |
+| X30 Junior potencia (15 regímenes) | Sesgo +1,44 kW, RMSE 2,39 kW; pico 13 500 (16,95 kW) | Idem | **FAILED** (régimen Δ+2 500 rpm) |
+| X30 diferencial Junior−Senior | RMSE 1,13 kW (n=15) sobre la diferencia | Lectura diferencial ±0,4 kW | NOT VALIDATED (el restrictor se capta en signo/orden, no en magnitud fina) |
+| TCC-III `p(θ)` | Idéntico a etapa 13: admisión/escape RMSE ≤0,024 bar; compresión/expansión 0,37/0,48 bar con sesgo +0,23/+0,30 | Por fase, sesión emparejada | NOT VALIDATED (sesión no emparejada; desacuerdo localizado en cerrado) |
+| Greeves Mk I/II/III | `sin_proyecto_representativo` en campaña | Observable comparable | NOT VALIDATED |
+| LJ465Q | Proxy histórico ejecutado, sin serie medida | Idem | NOT VALIDATED |
+
+Lectura de conjunto de la baseline: con la configuración congelada, Dino2
+**sobreestima Cartwright** en potencia (peor en C, que solo difiere en Cd) y
+falla la presión de expansión/escape por varios σ; en **X30 reproduce la
+magnitud en la zona del pico medido pero no la forma** (la curva simulada sigue
+creciendo hasta el borde de la malla). Son los mismos síntomas anticipados por
+la auditoría integrada previa, ahora sobre las entradas congeladas: no son un
+problema de malla (24 celdas, paso y periodicidad correctos) ni de lectura.
 
 ## Provisionales sobre artefactos previos (no campaña; `METRICAS-INDEPENDIENTES.csv`)
 
@@ -46,22 +75,18 @@ una sesión no emparejada.
 
 ## Qué falta para cerrar la etapa 3 (sin abrir otra investigación)
 
-1. Codex ejecuta la campaña congelada (Cartwright C/D 24/48 — registrando el
-   `OutsideDomain` previsible de D estricta — y X30 Senior/Junior 24 con
-   verificación a 48 a 8 500/11 500/14 500 rpm) sobre árbol limpio, y entrega
-   los CSV de curva/traza y, para Fig. 5.32, la serie de presión a 100 mm.
-2. Esta auditoría reejecuta `comparar.py`/`ejecutar_provisional.py` (con los
-   CSV de campaña) y actualiza `METRICAS-INDEPENDIENTES.csv` y los veredictos
-   por observable: `VALIDATED` solo si se cumple el criterio congelado con la
-   incertidumbre propagada; `FAILED` solo si el exceso persiste tras propagar.
-3. Como máximo dos rondas de corrección, auditadas según
-   `AUDITORIA-CALIBRACIONES.md`; ninguna aceptada por potencia sola.
-4. Greeves (sin subsistema de admisión por pistón ni escape doble, IVO con
-   signo por resolver) y LJ465Q (sin serie medida) se cierran como
+1. **Hecho:** baseline 24 celdas ejecutada y auditada (tabla anterior). **Pendiente:**
+   verificación a 48 celdas (Cartwright C/D; X30 a 8 500/11 500/14 500 rpm) para
+   propagar la banda numérica sobre los `FAILED` — se espera que no los revierta
+   (márgenes de 1 000–4 500 rpm y de 3–6σ), pero el cierre formal exige ese paso.
+2. Como máximo dos rondas de corrección, auditadas según
+   `AUDITORIA-CALIBRACIONES.md`; ninguna aceptada por potencia sola. Toda
+   corrección se reejecuta contra los reservados sin re-ajuste.
+3. Greeves (sin subsistema de admisión por pistón ni escape doble, IVO con
+   signo por resolver en el ledger) y LJ465Q (sin serie medida) se cierran como
    **limitaciones documentadas**, no como validaciones, conforme a la consigna
    de no exigir perfección para cerrar Dino2 1.0.
 
-Con la campaña ejecutada, el dictamen anterior se sustituye por veredictos
-`VALIDATED`/`FAILED`/`NOT VALIDATED` por observable y caso; hasta entonces, el
-estado honesto de la etapa 3 es: herramientas listas, datos auditados,
-campaña pendiente.
+Estado de la etapa 3 a esta actualización: **baseline auditada con veredictos
+por observable; cierre definitivo condicionado a la propagación a 48 celdas y,
+en su caso, a las (máx. dos) rondas de corrección auditadas.**
