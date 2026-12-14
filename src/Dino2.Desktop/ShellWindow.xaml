@@ -13,7 +13,7 @@
       <DockPanel>
         <TextBlock x:Name="NavHeader" DockPanel.Dock="Top" Text="MOTORES" Style="{StaticResource Dino2.NavHeader}"/>
         <TextBlock x:Name="NavFooter" DockPanel.Dock="Bottom" Style="{StaticResource Dino2.NavFooter}"
-                   Text="Resultados de modelo. Validación experimental pendiente."/>
+                   Text="Dino2 1.0 · Predicción absoluta sin validación experimental."/>
         <Button x:Name="SettingsButton" DockPanel.Dock="Bottom" Click="Settings_Click"
                 ToolTip="Configuración" AutomationProperties.Name="Configuración" HorizontalContentAlignment="Stretch"
                 Margin="0,5,0,0" Padding="16,9,10,9" BorderThickness="0" Cursor="Hand">
