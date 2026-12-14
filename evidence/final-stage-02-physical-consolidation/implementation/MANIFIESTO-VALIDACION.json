@@ -1,0 +1,449 @@
+{
+  "schema": 1,
+  "frozen_date": "2026-12-14",
+  "baseline_commit": "a02df6f",
+  "campaign_started": false,
+  "stage_02_focused_reproductions": [
+    "Cartwright D SCRE, Zonal y Wiebe: banco previo, sin ajuste"
+  ],
+  "controls": [
+    {
+      "path": "evidence/final-stage-02-physical-consolidation/PLAN-VALIDACION.md",
+      "sha256": "8775fbf4d187bc3449f751229a39d19625cb00946a6e8a25e434a7cfb076b259",
+      "purpose": "Regla congelada"
+    },
+    {
+      "path": "evidence/final-stage-02-physical-consolidation/MODELOS-PREDETERMINADOS.md",
+      "sha256": "20b6a346c32a7e23ef16cdefd09564fdb8f9e5c8b25e4bf670f0b0fd85b6490f",
+      "purpose": "Regla congelada"
+    },
+    {
+      "path": "evidence/final-stage-02-physical-consolidation/CONFIGURACION-NUMERICA.md",
+      "sha256": "d17a60ebf588a81562730f6eb66d3715d38a7829666205f83ad64f68e877c6e4",
+      "purpose": "Regla congelada"
+    }
+  ],
+  "cases": [
+    {
+      "id": "cartwright-d",
+      "role": "calibracion_permitida",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "contraste_subsistemas",
+      "configurations": [
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/cartwright-d-24-plateau.json",
+          "sha256": "af2aa581a26fbf387be5de495b4c756ae7ec8ae9585ec002e2de22a6ec279ae8",
+          "purpose": "Exploratorio 24, se autoriza plateau explícito y se reporta"
+        },
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/cartwright-d-24.json",
+          "sha256": "87a5410832dcc04831b570d4d6894f0816a6623f5371b91359005e3cd360d3f5",
+          "purpose": "Habitual"
+        },
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/cartwright-d-48-plateau.json",
+          "sha256": "c883d7d734e6e8ce6d73b274a34dacfe0a01468b26e67d71ab264a7f3aa10e24",
+          "purpose": "Exploratorio 48, se autoriza plateau explícito y se reporta"
+        },
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/cartwright-d-48.json",
+          "sha256": "35524d2940785c41c0b9b9154c250598453f0a4ae5bc695d45ac1228cbb1881b",
+          "purpose": "Verificación espacial en subconjunto"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/blair-engine-gas-dynamics-validation/cartwright-digitized.csv",
+          "sha256": "134880eab6760d89d965a8413c8d189c2f5f863f34da4a777b88c245111b253c",
+          "purpose": "Curvas medidas digitalizadas Figs. 5.32 y 5.33; seleccionar filas measured"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/2t-integrated-scientific-audit/runs/cart-D-Historical.json",
+          "sha256": "e0be029d34503b291f17d519241d11e6cca65dc243cb67a499c8a9b3a7e10be7",
+          "purpose": "Proyecto histórico de procedencia"
+        },
+        {
+          "path": "evidence/blair-engine-gas-dynamics-validation/cartwright-125-ficha.md",
+          "sha256": "d37e61d93d8cff78006bebf7ee70c3c5359ccd4afeb4ac211e41d6b270467920",
+          "purpose": "Blair 1996 §5.5.2, geometría y cifras publicadas"
+        },
+        {
+          "path": "evidence/2t-physical-domain-discharge-development/blair-a23-cda-digitized.csv",
+          "sha256": "656b7e4189ec98fe9898345160ae7db3331480fb116b427103ad70a41f645e9f",
+          "purpose": "Origen de Cda D, Ap. A2.3 de Blair 1996"
+        }
+      ],
+      "limitations": [
+        "Transfers agregados sin geometría por runner",
+        "SCRE genérico; TE de banco con denominador ambiguo",
+        "Presión publicada común a C/D; se contrasta el cambio de descarga entre las configuraciones",
+        "Plateau D exploratorio y fuera del dominio de certificación del escape si supera 25 %"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "cartwright-c",
+      "role": "reservado_sin_ajuste",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "contraste_subsistemas",
+      "configurations": [
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/cartwright-c-24.json",
+          "sha256": "b5d1de1f49faa16a7883a60eaa4c59dcd104712b6bafc8fbb210a5a45d5e600f",
+          "purpose": "Habitual"
+        },
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/cartwright-c-48.json",
+          "sha256": "20187b90c4d238c673faadeb60cb87e3cf398d9ff7880edcc071a13eb0418c2d",
+          "purpose": "Verificación espacial en subconjunto"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/blair-engine-gas-dynamics-validation/cartwright-digitized.csv",
+          "sha256": "134880eab6760d89d965a8413c8d189c2f5f863f34da4a777b88c245111b253c",
+          "purpose": "Curvas medidas digitalizadas Figs. 5.32 y 5.33; seleccionar filas measured"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/2t-integrated-scientific-audit/runs/cart-C-Historical.json",
+          "sha256": "610321210db5aa5287e3051bdf4f8cafe4e420835c94d53a3f2b58b1afadcd48",
+          "purpose": "Proyecto histórico de procedencia"
+        },
+        {
+          "path": "evidence/blair-engine-gas-dynamics-validation/cartwright-125-ficha.md",
+          "sha256": "d37e61d93d8cff78006bebf7ee70c3c5359ccd4afeb4ac211e41d6b270467920",
+          "purpose": "Blair 1996 §5.5.2, geometría y cifras publicadas"
+        },
+        {
+          "path": "evidence/2t-physical-domain-discharge-development/blair-a23-cda-digitized.csv",
+          "sha256": "656b7e4189ec98fe9898345160ae7db3331480fb116b427103ad70a41f645e9f",
+          "purpose": "Origen de Cda D, Ap. A2.3 de Blair 1996"
+        }
+      ],
+      "limitations": [
+        "Transfers agregados sin geometría por runner",
+        "SCRE genérico; TE de banco con denominador ambiguo",
+        "Presión publicada común a C/D; se contrasta el cambio de descarga entre las configuraciones",
+        "Plateau D exploratorio y fuera del dominio de certificación del escape si supera 25 %"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "x30-senior",
+      "role": "calibracion_permitida",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "contraste_parcial",
+      "configurations": [
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/x30-senior-24.json",
+          "sha256": "816eb09cedcf81174f35666b78de440f31423339d8afb3bc075f1c834df7f65d",
+          "purpose": "Habitual"
+        },
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/x30-senior-48.json",
+          "sha256": "8b84461c241d61d98705cf0ef0a31cd460209f8dcad322ad46ef67e709b33cc5",
+          "purpose": "Verificación espacial a 8500, 11500 y 14500 RPM, fijadas antes de la campaña"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/real-engines/x30-measured.csv",
+          "sha256": "30c35a68ade8728410f019a518d3c142fb0e3eb5ea1b010c04896ee8046aab79",
+          "purpose": "Fig. 10; filtrar engine=Senior. Comparar el diferencial en RPM comunes"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/real-engines/configurations/X30-Senior-trazado-fig9-sweep.json",
+          "sha256": "11c9d174d0b5bccfa7ff96c404ddec944cf6d5df4f8ceb244f9403e2f076af48",
+          "purpose": "Geometría proxy trazada de Fig. 9"
+        },
+        {
+          "path": "evidence/real-engines/REPRODUCIR.md",
+          "sha256": "0e9df656fe1b5eaba9f0a29797d970cfd989a17eb0bee29ba6a959d08d679a38",
+          "purpose": "Procedencia del trazado y digitalización"
+        },
+        {
+          "path": "evidence/experimental-validation-13/x30-root-cause/fuentes.sha256",
+          "sha256": "17d603bfdd4140be86013878b63ab068dfc1a2ac3ec106593a1c16af1211a4ea",
+          "purpose": "Huellas registradas de artículo y homologación"
+        }
+      ],
+      "external_sources": [
+        {
+          "uri": "https://doi.org/10.3390/en16134947",
+          "sha256": "c7d6f01fd0b11f5b4f3d69b0ab271fb568b3424416b512dc9ae68f10db9e5860",
+          "status": "PDF local de la campaña verificado, externo al repositorio"
+        }
+      ],
+      "limitations": [
+        "Geometría interna por runner insuficiente; transfers agregados",
+        "Solo potencia y diferencial Senior−Junior; lectura ±0,2 kW por curva",
+        "Combustión histórica en ambas variantes; parámetros Wiebe explícitos del motor sin fundamentar"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "x30-junior",
+      "role": "reservado_sin_ajuste",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "contraste_parcial",
+      "configurations": [
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/x30-junior-24.json",
+          "sha256": "49523fc7a4553319ec3b6ecb154f3a603077998fc33c659ac11fd19d30bc5105",
+          "purpose": "Habitual"
+        },
+        {
+          "path": "evidence/final-stage-02-physical-consolidation/implementation/entradas/x30-junior-48.json",
+          "sha256": "97bc1a7a2b891217f2e430c3ac90ec3cf8521698310de56e8df924b399f462d3",
+          "purpose": "Verificación espacial a 8500, 11500 y 14500 RPM, fijadas antes de la campaña"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/real-engines/x30-measured.csv",
+          "sha256": "30c35a68ade8728410f019a518d3c142fb0e3eb5ea1b010c04896ee8046aab79",
+          "purpose": "Fig. 10; filtrar engine=Junior. Comparar el diferencial en RPM comunes"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/real-engines/configurations/X30-Junior-trazado-fig9-sweep.json",
+          "sha256": "b7fc00d3df685643cfc923f3b261cc1f300568f591c1a87df0714fc057da25cc",
+          "purpose": "Geometría proxy trazada de Fig. 9"
+        },
+        {
+          "path": "evidence/real-engines/REPRODUCIR.md",
+          "sha256": "0e9df656fe1b5eaba9f0a29797d970cfd989a17eb0bee29ba6a959d08d679a38",
+          "purpose": "Procedencia del trazado y digitalización"
+        },
+        {
+          "path": "evidence/experimental-validation-13/x30-root-cause/fuentes.sha256",
+          "sha256": "17d603bfdd4140be86013878b63ab068dfc1a2ac3ec106593a1c16af1211a4ea",
+          "purpose": "Huellas registradas de artículo y homologación"
+        }
+      ],
+      "external_sources": [
+        {
+          "uri": "https://doi.org/10.3390/en16134947",
+          "sha256": "c7d6f01fd0b11f5b4f3d69b0ab271fb568b3424416b512dc9ae68f10db9e5860",
+          "status": "PDF local de la campaña verificado, externo al repositorio"
+        }
+      ],
+      "limitations": [
+        "Geometría interna por runner insuficiente; transfers agregados",
+        "Solo potencia y diferencial Senior−Junior; lectura ±0,2 kW por curva",
+        "Combustión histórica en ambas variantes; parámetros Wiebe explícitos del motor sin fundamentar"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "greeves-mk-i",
+      "role": "referencia_de_diseno",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "geometria_insuficiente",
+      "configurations": [],
+      "geometry": [
+        {
+          "path": "evidence/v4-2t-stage13/greeves/configuration-ledger.csv",
+          "sha256": "f18df24108645ed5338e3110005f7b4ce560a1e2167056b65fc268ddc448dc91",
+          "purpose": "Fila Mk I; especificación y geometría derivada, sin proyecto ejecutable"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/experimental-validation-13/greeves/prestaciones.csv",
+          "sha256": "74f478248e1132d1c215ac6fa8a2458b88a0b5548cd4559899fefc9c70fd15ee",
+          "purpose": "Tablas 4.1–4.3; filtrar variant= Mk I"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/experimental-validation-13/greeves/fuente.md",
+          "sha256": "762d2b743816f4cdc3ab22b15b8e8ab90c4f193227b083cfb915084eb30a6aa2",
+          "purpose": "Cahoon, tesis QUB; procedencia de tablas y geometría"
+        }
+      ],
+      "external_sources": [
+        {
+          "uri": "https://pure.qub.ac.uk/en/studentTheses/unsteady-gas-flow-through-a-naturally-aspirated-two-stroke-intern/",
+          "sha256": "d4985dbc31b3f00020f736095b32b9362fbf265d0b7c7ff6c9df0ad2d5519683",
+          "status": "Huella registrada por la campaña anterior; PDF ausente localmente"
+        }
+      ],
+      "limitations": [
+        "Admisión por pistón, escape doble, sin Cd ni geometría fina",
+        "Curvas de cinco planos sin extraer; sin incertidumbre publicada por punto"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "greeves-mk-ii",
+      "role": "reservado_sin_ajuste",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "geometria_insuficiente",
+      "configurations": [],
+      "geometry": [
+        {
+          "path": "evidence/v4-2t-stage13/greeves/configuration-ledger.csv",
+          "sha256": "f18df24108645ed5338e3110005f7b4ce560a1e2167056b65fc268ddc448dc91",
+          "purpose": "Fila Mk II; especificación y geometría derivada, sin proyecto ejecutable"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/experimental-validation-13/greeves/prestaciones.csv",
+          "sha256": "74f478248e1132d1c215ac6fa8a2458b88a0b5548cd4559899fefc9c70fd15ee",
+          "purpose": "Tablas 4.1–4.3; filtrar variant= Mk II"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/experimental-validation-13/greeves/fuente.md",
+          "sha256": "762d2b743816f4cdc3ab22b15b8e8ab90c4f193227b083cfb915084eb30a6aa2",
+          "purpose": "Cahoon, tesis QUB; procedencia de tablas y geometría"
+        }
+      ],
+      "external_sources": [
+        {
+          "uri": "https://pure.qub.ac.uk/en/studentTheses/unsteady-gas-flow-through-a-naturally-aspirated-two-stroke-intern/",
+          "sha256": "d4985dbc31b3f00020f736095b32b9362fbf265d0b7c7ff6c9df0ad2d5519683",
+          "status": "Huella registrada por la campaña anterior; PDF ausente localmente"
+        }
+      ],
+      "limitations": [
+        "Admisión por pistón, escape doble, sin Cd ni geometría fina",
+        "Curvas de cinco planos sin extraer; sin incertidumbre publicada por punto"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "greeves-mk-iii",
+      "role": "reservado_sin_ajuste",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "geometria_insuficiente",
+      "configurations": [],
+      "geometry": [
+        {
+          "path": "evidence/v4-2t-stage13/greeves/configuration-ledger.csv",
+          "sha256": "f18df24108645ed5338e3110005f7b4ce560a1e2167056b65fc268ddc448dc91",
+          "purpose": "Fila Mk III; especificación y geometría derivada, sin proyecto ejecutable"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/experimental-validation-13/greeves/prestaciones.csv",
+          "sha256": "74f478248e1132d1c215ac6fa8a2458b88a0b5548cd4559899fefc9c70fd15ee",
+          "purpose": "Tablas 4.1–4.3; filtrar variant= Mk III"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/experimental-validation-13/greeves/fuente.md",
+          "sha256": "762d2b743816f4cdc3ab22b15b8e8ab90c4f193227b083cfb915084eb30a6aa2",
+          "purpose": "Cahoon, tesis QUB; procedencia de tablas y geometría"
+        }
+      ],
+      "external_sources": [
+        {
+          "uri": "https://pure.qub.ac.uk/en/studentTheses/unsteady-gas-flow-through-a-naturally-aspirated-two-stroke-intern/",
+          "sha256": "d4985dbc31b3f00020f736095b32b9362fbf265d0b7c7ff6c9df0ad2d5519683",
+          "status": "Huella registrada por la campaña anterior; PDF ausente localmente"
+        }
+      ],
+      "limitations": [
+        "Admisión por pistón, escape doble, sin Cd ni geometría fina",
+        "Curvas de cinco planos sin extraer; sin incertidumbre publicada por punto"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "tcc-iii",
+      "role": "reservado_sin_ajuste",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "contraste_parcial_subsistema_4t_arrastre",
+      "configurations": [
+        {
+          "path": "evidence/experimental-validation-13/tcc-iii/engine.json",
+          "sha256": "ff064bc6af3886ed3753fc5f50ee78d6b31022b9807d36847e77a08be3621ca6",
+          "purpose": "Modelo de arrastre de 800 rpm"
+        }
+      ],
+      "data": [
+        {
+          "path": "evidence/experimental-validation-13/tcc-iii/chamberPressure.txt",
+          "sha256": "df6802e2159cbf193639ceb74debade9a2c58211bdb0b644411245234fde9da8",
+          "purpose": "Presión observada, 1440 muestras; fuera de la configuración"
+        }
+      ],
+      "sources": [
+        {
+          "path": "evidence/experimental-validation-13/tcc-iii/fuente.md",
+          "sha256": "cb192d165a899023b594b62c539e0b292b8e2bd6fd5bfe8d8b01535341068bba",
+          "purpose": "Procedencia OpenFOAM y Schiffmann et al. Tablas A1/A2"
+        },
+        {
+          "path": "evidence/experimental-validation-13/tcc-iii/intakeLift.txt",
+          "sha256": "b7a260f115eb0b80d09c64cd959b100f79a3843b08d0afcc9b74c0be6a0e095b",
+          "purpose": "Fuente de alzada máxima de admisión"
+        },
+        {
+          "path": "evidence/experimental-validation-13/tcc-iii/exhaustLift.txt",
+          "sha256": "30c3c231960031c23b4994221e427a5b8f994841c935f71b604e9b00a7792b11",
+          "purpose": "Fuente de alzada máxima de escape"
+        }
+      ],
+      "limitations": [
+        "Curva y sesión A2 sin emparejamiento verificado",
+        "Solo compresión/expansión, bombeo y trabajo indicado en arrastre"
+      ],
+      "calibration_runs_during_stage_02": []
+    },
+    {
+      "id": "lj465q",
+      "role": "solo_proxy",
+      "previously_examined": true,
+      "blind": false,
+      "coverage": "contraste_parcial_4t",
+      "configurations": [
+        {
+          "path": "evidence/real-engines/configurations/LJ465Q-sweep.json",
+          "sha256": "a07e3db1883a4a79222131593d454709344ef7684fd8fac7f0335188b84e7585",
+          "purpose": "Proxy histórico de conductos y multicilíndrico"
+        }
+      ],
+      "data": [],
+      "sources": [
+        {
+          "path": "evidence/real-engines/original/INFORME-PARA-CODEX.md",
+          "sha256": "2e85694b23030d4757b8fb6ca8bf1bddbbafae37821b452151d2ebc4cc08853c",
+          "purpose": "Nominal publicado 38,5 kW; referencia bibliográfica"
+        }
+      ],
+      "external_sources": [
+        {
+          "uri": "https://doi.org/10.1155/2021/6673612",
+          "status": "Referencia publicada; curvas sin digitalizar localmente"
+        }
+      ],
+      "limitations": [
+        "Curvas de potencia, par y BSFC sin serie de observaciones local",
+        "Geometría parcial; sin alcance de validación 2T"
+      ],
+      "calibration_runs_during_stage_02": []
+    }
+  ]
+}
