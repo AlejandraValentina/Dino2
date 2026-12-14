@@ -14,6 +14,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--product-1.0", var productOutput]) return RunWpf(productOutput, ProductReleaseSmoke.Run);
         if (args is ["--ux-phase2", var workspace2]) return RunWpf(workspace2, Phase2Smoke.Run);
         if (args is ["--ux-heat-map", var heatOutput, var heatStudy])
             return RunWpf(heatOutput, output => Phase2Smoke.VerifyHeatMap(output, heatStudy));
