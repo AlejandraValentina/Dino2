@@ -13,6 +13,11 @@ public sealed record TwoStrokeCdExposure(string Face, double PreperiodDeficitKg,
     double CycleQueriedSeconds, double PreperiodUncertifiedSeconds, double CycleUncertifiedSeconds,
     double PreperiodMeanPhaseDeg, double CycleMeanPhaseDeg);
 
+public sealed record TwoStrokeCdDomain(string Face, int QueriedSamples, int OutsideDomainSamples, bool PlateauUsed)
+{
+    public double? OutsideDomainFraction => QueriedSamples > 0 ? (double)OutsideDomainSamples / QueriedSamples : null;
+}
+
 public readonly record struct TransferBranchSample(double CrankcaseFacePressurePa, double CylinderFacePressurePa,
     double CrankcaseMassKgPerS, double CylinderMassKgPerS, double CrankcaseFreshKgPerS, double CylinderFreshKgPerS,
     double? MeanWallTemperatureK);
@@ -24,6 +29,8 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     double ExhaustOutKgPerS, double CylinderVolumeM3, double CrankcaseVolumeM3, double FreshCylinderKg,
     double CylinderMassKg, double IntakeValvePressurePa, double ExhaustPortPressurePa)
 {
+    [JsonIgnore]
+    internal IReadOnlyList<TwoStrokePortMapDiagnostic>? CdDiagnostics { get; init; }
     [JsonIgnore]
     public double? HeatReleaseJPerDegree { get; init; }
     [JsonIgnore]
@@ -190,10 +197,14 @@ public sealed record TwoStrokeChargeIndicators(double SweptReferenceKg, double B
     double TransferBackKg, double ExhaustOutKg, double ExhaustBackKg)
 {
     private double? TrapPer(double denominator) => denominator > 0 ? TrappedFreshKg / denominator : null;
-    public double? TeGrossTransfer => TrapPer(TransferInKg);
-    public double? TeNetSupply => TrapPer(TransferInKg - TransferBackKg + ExhaustBackKg);
-    public double? TeIncludingExhaustReturn => TrapPer(TransferInKg + ExhaustBackKg);
-    public double? TeMetered => TrapPer(FreshMeteredNetKg);
+    public double TeGrossTransferDenominatorKg => TransferInKg;
+    public double TeNetSupplyDenominatorKg => TransferInKg - TransferBackKg + ExhaustBackKg;
+    public double TeIncludingExhaustReturnDenominatorKg => TransferInKg + ExhaustBackKg;
+    public double TeMeteredDenominatorKg => FreshMeteredNetKg;
+    public double? TeGrossTransfer => TrapPer(TeGrossTransferDenominatorKg);
+    public double? TeNetSupply => TrapPer(TeNetSupplyDenominatorKg);
+    public double? TeIncludingExhaustReturn => TrapPer(TeIncludingExhaustReturnDenominatorKg);
+    public double? TeMetered => TrapPer(TeMeteredDenominatorKg);
     public double DrMeteredSwept => FreshMeteredNetKg / SweptReferenceKg;
     public double DrMeteredBlair => FreshMeteredNetKg / BlairReferenceKg;
     public double SrFreshTransferAtInlet => TransferInKg / SweptReferenceKg;
@@ -223,6 +234,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<TwoStrokeCdExposure>? CdExposure { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TwoStrokeCdDomain>? CdDomain { get; init; }
     public double IndicatedTorqueNm => IndicatedPowerW / (Rpm * Math.PI / 30);
     public double NetFreshExhaustKg => FreshExhaustOutKg - FreshExhaustReturnKg;
     public double NetFreshTransferKg => FreshDeliveredKg - FreshTransferReturnKg;

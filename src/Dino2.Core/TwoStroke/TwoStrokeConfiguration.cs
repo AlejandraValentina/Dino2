@@ -504,6 +504,71 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         }
     }
 
+    public static TwoStrokeConfiguration MotorcycleTemplate
+    {
+        get
+        {
+            var basis = RecoveryExample;
+            return basis with
+            {
+                Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+                CylinderHeatTransfer = new(SplitByZoneVolume: true),
+                FrictionModel = TwoStrokeFrictionModel.Blair1996,
+                IntakeDuct = basis.IntakeDuct with { Cells = 24 },
+                Expansion = basis.Expansion with { Cells = 64 }
+            };
+        }
+    }
+
+    public IEnumerable<string> ConfigurationNotices()
+    {
+        if (Numerics.BoundaryNotice() is { } boundary) yield return boundary;
+        if (Blair1990Scavenging is Blair1990ScavengingProfile.Scre)
+            yield return "Barrido SCRE: prior genérico ajeno al cilindro introducido; requiere caracterización propia.";
+        else if (Blair1990Scavenging is Blair1990ScavengingProfile.Yamaha6)
+            yield return "Barrido Yamaha6: prior de familia; requiere caracterización del cilindro objetivo.";
+        else if (Blair1990Scavenging is Blair1990ScavengingProfile.Yamaha14)
+            yield return "Barrido Yamaha14 experimental: perfil derivado, dominio SR de 0 a 1,8.";
+        else if (CustomBlairProfile is { } profile && profile.Source.Evidence != ScavengingEvidence.Measured)
+            yield return FormattableString.Invariant($"Barrido {profile.Id}: evidencia {profile.Source.Evidence}, dominio SR de 0 a {profile.MaximumSr:G}, incertidumbre estándar SEv {profile.Source.StandardUncertaintySe:G}.");
+        else if (!UsesBlairScavenging && Scavenging is null)
+            yield return "Barrido histórico: ley de extracción por pureza.";
+        if (Combustion.Wiebe is null)
+            yield return "Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.";
+        if (FrictionModel == TwoStrokeFrictionModel.Blair1996)
+            yield return "Fricción Blair 1996 motocicleta: prior estimado con banda orientativa de ±50 %.";
+        else
+            yield return "Fricción: formulación histórica por coeficientes.";
+        if (Reed.DischargeMap is null && Reed.ReverseDischargeMap is null ||
+            Transfer.DischargeMap is null && Transfer.ReverseDischargeMap is null && IndependentTransfers is null ||
+            Exhaust.DischargeMap is null && Exhaust.ReverseDischargeMap is null &&
+            Exhaust.BlairCdaMap is null && Exhaust.BlairCdaReverseMap is null ||
+            IndependentTransfers?.Paths.Any(path => ScalarFace(path.CrankcaseFace) || ScalarFace(path.CylinderFace)) == true)
+            yield return "Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.";
+        if (CylinderHeatTransfer?.AnnandCoefficient is not null)
+            yield return "Transferencia térmica Annand experimental.";
+        if (Reed.DynamicLeaf is not null)
+            yield return "Lámina dinámica experimental; requiere datos de alzada y presión.";
+        if (RotaryIntake is not null)
+            yield return "Admisión por disco rotativo experimental.";
+        if (Numerics.RadiatingExhaust)
+            yield return "Boca de escape radiativa experimental.";
+        if (Scavenging is not null)
+            yield return "Barrido jet-bulk experimental, de formulación histórica.";
+        if (BlairExtraction is { } extraction)
+            yield return extraction.ByVolume ? "Extracción volumétrica diagnóstica seleccionada explícitamente."
+                : "Extracción JetReach experimental seleccionada explícitamente.";
+        if (CdaPlateauEnabled)
+            yield return "Mapa Cda con plateau habilitado: extrapolación por valor de borde fuera del dominio medido.";
+
+        static bool ScalarFace(PistonPort? face) =>
+            face?.PortsV4DischargeMap is null && face?.PortsV4ReverseDischargeMap is null;
+    }
+
+    internal bool CdaPlateauEnabled =>
+        Exhaust.BlairCdaMap?.Metadata.OutsidePolicy == BlairCdaOutsidePolicy.Plateau ||
+        Exhaust.BlairCdaReverseMap?.Metadata.OutsidePolicy == BlairCdaOutsidePolicy.Plateau;
+
     public void Validate()
     {
         if (Geometry is null || Intake is null || Tail is null || Reed is null || Transfer is null ||

@@ -9,6 +9,21 @@ using Dino2.Core.Thermochemistry;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.Calibration;
 
+static void WriteTwoStrokeNotices(TwoStrokeConfiguration configuration)
+{
+    foreach (string notice in configuration.ConfigurationNotices()) Console.Error.WriteLine(notice);
+}
+
+static void WriteTwoStrokeDomainNotices(TwoStrokeRun run)
+{
+    if (run.Status == TwoStrokeRunStatus.OutsideDomain)
+        Console.Error.WriteLine($"{run.Rpm} RPM · fuera de dominio: {run.Failure}");
+    if (run.Point?.CdDomain is { } domains)
+        foreach (var domain in domains.Where(face => face.OutsideDomainSamples > 0))
+            Console.Error.WriteLine(FormattableString.Invariant(
+                $"{run.Rpm} RPM · {domain.Face}: {domain.OutsideDomainSamples}/{domain.QueriedSamples} muestras Cd/Cda fuera de dominio{(domain.PlateauUsed ? "; se usó plateau" : "")}."));
+}
+
 if (args.Length == 3 && args[0] == "--import-cfd-scavenging-profile")
 {
     try
@@ -284,7 +299,7 @@ try
     if (args[0] == "--multi-2t" && args.Length >= 3)
     {
         var project = TwoStrokeFiles.LoadMulti(args[1]);
-        if (project.Current.Cylinder.Numerics.BoundaryNotice() is { } notice) Console.Error.WriteLine(notice);
+        WriteTwoStrokeNotices(project.Current.Cylinder);
         var sweep = TwoStrokeSimulator.Sweep(project.Current);
         TwoStrokeFiles.ExportMulti(args[2], sweep);
         foreach (var run in sweep.Runs.Where(r => r.RestartState is not null))
@@ -357,13 +372,15 @@ try
     }
     if (args[0] == "--example-2t" && args.Length == 2)
     {
-        TwoStrokeFiles.Save(args[1], new(TwoStrokeConfiguration.RecoveryExample, null));
+        var template = TwoStrokeConfiguration.MotorcycleTemplate;
+        TwoStrokeFiles.Save(args[1], new(template, null));
+        WriteTwoStrokeNotices(template);
         return 0;
     }
     if (args[0] == "--2t" && args.Length is >= 3 and <= 5)
     {
         var project = TwoStrokeFiles.Load(args[1]);
-        if (project.Current.Numerics.BoundaryNotice() is { } notice) Console.Error.WriteLine(notice);
+        WriteTwoStrokeNotices(project.Current);
         var timer = System.Diagnostics.Stopwatch.StartNew();
         bool pressureMap = args.Length == 5;
         var current = TwoStrokeSimulator.Sweep(project.Current, trace: args.Length >= 4, observeDuctPressure: pressureMap);
@@ -385,21 +402,28 @@ try
             TwoStrokeFiles.ExportTrace(args[3], p, current.Provenance);
         if (project.Original is not null)
         {
+            WriteTwoStrokeNotices(project.Original);
             var original = TwoStrokeSimulator.Sweep(project.Original, false);
+            foreach (var run in original.Runs) WriteTwoStrokeDomainNotices(run);
             TwoStrokeFiles.ExportComparison(Path.ChangeExtension(args[2], ".comparison.csv"), original, current);
         }
         foreach (var run in current.Runs)
+        {
+            WriteTwoStrokeDomainNotices(run);
             Console.WriteLine(run.Point is { } point
                 ? FormattableString.Invariant($"{point.Rpm}: Pi={point.IndicatedPowerW:F2} W, P={point.ShaftPowerW:F2} W, T={point.ShaftTorqueNm:F4} Nm, fresh={point.FreshTrappedKg:E4} kg, cycles={point.Cycles}, periodic={point.PeriodicError:E3}")
                 : $"{run.Rpm}: {run.Failure}");
+        }
         Console.WriteLine(FormattableString.Invariant($"{current.ModelId}: {timer.Elapsed.TotalSeconds:F3} s."));
         return current.Complete ? 0 : 1;
     }
     if (args[0] == "--resume-2t" && args.Length == 4)
     {
         var project = TwoStrokeFiles.Load(args[1]);
+        WriteTwoStrokeNotices(project.Current);
         var restart = TwoStrokeFiles.LoadRestart(args[2]);
         var run = TwoStrokeSimulator.Resume(project.Current, restart, trace: true);
+        WriteTwoStrokeDomainNotices(run);
         var sweep = new TwoStrokeSweep(project.Current, [run], project.Current.Revision)
             { Provenance = ResultProvenance.Capture(TwoStrokeConfiguration.ModelId, project.Current.Revision) };
         TwoStrokeFiles.Export(args[3], sweep);

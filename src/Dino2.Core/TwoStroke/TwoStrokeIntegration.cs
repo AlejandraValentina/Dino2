@@ -15,6 +15,7 @@ public sealed partial class TwoStrokeSimulator
             ExpansionWallMeanTemperatureK = outlet.MeanWallTemperature(state.Slice(outletOffset, outlet.Size)),
             TransferBranches = c.Numerics.TraceCalibrationChannels ? transferDucts?.ObserveBranches(state[transferOffset..]) : null,
             EnergyRates = default,
+            CdDiagnostics = null,
             TransferJets = transferDucts?.ObserveJets(),
             TransferFaceAreas = observeVisuals ? transferDucts?.ObserveAreas() : null,
             ExhaustCellTemperatureK = exhaustCell?.Temperature,
@@ -97,6 +98,9 @@ public sealed partial class TwoStrokeSimulator
                 ? Array.Empty<(string Duct, double Advective, double Acoustic)>()
                 : new (string Duct, double Advective, double Acoustic)[2 + (transferDucts is not null ? c.IndependentTransfers!.Paths.Count : 0)];
             var samples = new List<TwoStrokeSample>();
+            var cdDomain = observeCycleEnergy && cdFaceNames.Length > 0
+                ? cdFaceNames.ToDictionary(face => face, face => new TwoStrokeCdDomain(face, 0, 0, false))
+                : null;
             List<DuctPressureFrame>? pressure = record && observeVisuals ? [] : null;
             void ObservePressure(bool last = false)
             {
@@ -106,7 +110,28 @@ public sealed partial class TwoStrokeSimulator
                     outlet.StepM, outlet.ObservePressure(state.AsSpan(outletOffset, outlet.Size), reverse: true))
                     { Transfers = transferDucts?.ObservePressure(state.AsSpan(transferOffset)) });
             }
-            double nextSample = open;
+            double nextSample = open, lastSample = double.NaN;
+            void ObserveSample(TwoStrokeSample sample)
+            {
+                if (lastSample == sample.AngleDeg) return;
+                lastSample = sample.AngleDeg;
+                if (record) samples.Add(WithPhysicalTrace(sample, state));
+                if (cdDomain is null || sample.CdDiagnostics is not { } diagnostics) return;
+                foreach (var face in diagnostics)
+                {
+                    if (!face.Queried) continue;
+                    var count = cdDomain[face.Face];
+                    bool outside = face.OutOfDomainSamples > 0;
+                    cdDomain[face.Face] = count with
+                    {
+                        QueriedSamples = count.QueriedSamples + 1,
+                        OutsideDomainSamples = count.OutsideDomainSamples + (outside ? 1 : 0),
+                        PlateauUsed = count.PlateauUsed || (outside && face.Face == "exhaust" &&
+                            (face.FlowFromReservoir ? c.Exhaust.BlairCdaMap : c.Exhaust.BlairCdaReverseMap)
+                                ?.Metadata.OutsidePolicy == BlairCdaOutsidePolicy.Plateau)
+                    };
+                }
+            }
             int steps = 0;
             burning = false;
             burnFuel = 0;
@@ -116,9 +141,9 @@ public sealed partial class TwoStrokeSimulator
                 {
                     if ((steps & 63) == 0) token.ThrowIfCancellationRequested();
                     double limit = Evaluate(angle, state, k1, out var first);
-                    if (record && angle >= nextSample - 1e-9)
+                    if ((record || cdDomain is not null) && angle >= nextSample - 1e-9)
                     {
-                        samples.Add(WithPhysicalTrace(first, state));
+                        ObserveSample(first);
                         ObservePressure();
                         nextSample = angle + 1;
                     }
@@ -281,9 +306,9 @@ public sealed partial class TwoStrokeSimulator
                 }
 
                 Evaluate(angle, state, k1, out var sample);
-                if (record)
+                if (record || cdDomain is not null)
                 {
-                    if (samples.Count == 0 || samples[^1].AngleDeg != angle) samples.Add(WithPhysicalTrace(sample, state));
+                    ObserveSample(sample);
                     ObservePressure(last: angle >= open + 360 - 1e-9);
                     nextSample = angle + 1;
                 }
@@ -421,6 +446,7 @@ public sealed partial class TwoStrokeSimulator
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
                 {
                     CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly(),
+                    CdDomain = cdDomain is null ? null : Array.AsReadOnly(cdDomain.Values.ToArray()),
                     NumericalAudit = numericalAudit?.Build(rejected - rejectedAtCycleStart, numericalEvaluateCalls,
                         zoneNegativeReadCount, zoneNegativeMassReadSumKg, zoneMaximumNegativeReadKg,
                         acceptedZoneProjectionCount, acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg,

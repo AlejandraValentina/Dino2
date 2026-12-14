@@ -737,6 +737,7 @@ public sealed partial class TwoStrokeSimulator
             ReedSeatImpulseNs = c.Reed.DynamicLeaf is null ? 0 : y[ReedSeatImpulseIndex],
             ReedStopImpulseNs = c.Reed.DynamicLeaf is null ? 0 : y[ReedStopImpulseIndex],
             CdFacesJson = JsonSerializer.Serialize(cdDiagnostics),
+            CdDiagnostics = cdDiagnostics.Count > 0 ? cdDiagnostics : null,
             JetMassKg = zoned && !blair ? zones.Jet.MassKg : null,
             JetTemperatureK = zoned && !blair && zones.Closure.JetVolumeM3 > 0 ? zones.Closure.JetTemperatureK : null,
             JetFreshExhaustKgPerS = zoned && c.Scavenging?.ExhaustJetAccess > 0
