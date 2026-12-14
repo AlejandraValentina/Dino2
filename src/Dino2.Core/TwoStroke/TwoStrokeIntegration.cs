@@ -88,6 +88,13 @@ public sealed partial class TwoStrokeSimulator
             CycleFlux cycleFlux = default;
             double fuelAtIgnition = 0, oxygenAtIgnition = 0, chemicalAtIgnition = 0;
             bool record = trace && observeCycleEnergy;
+            captureNumericalAudit = record && observeNumericalAudit;
+            if (captureNumericalAudit) ResetZoneNumericalAudit();
+            int rejectedAtCycleStart = rejected;
+            var numericalAudit = captureNumericalAudit ? new TwoStrokeNumericalAuditBuilder() : null;
+            var ductCourantScratch = numericalAudit is null
+                ? Array.Empty<(string Duct, double Advective, double Acoustic)>()
+                : new (string Duct, double Advective, double Acoustic)[2 + (transferDucts is not null ? c.IndependentTransfers!.Paths.Count : 0)];
             var samples = new List<TwoStrokeSample>();
             List<DuctPressureFrame>? pressure = record && observeVisuals ? [] : null;
             void ObservePressure(bool last = false)
@@ -225,6 +232,11 @@ public sealed partial class TwoStrokeSimulator
                     peakP = Math.Max(peakP, Math.Max(first.CylinderPressurePa, last.CylinderPressurePa));
                     peakT = Math.Max(peakT, Math.Max(first.CylinderTemperatureK, last.CylinderTemperatureK));
                     angle += h;
+                    if (numericalAudit is not null)
+                    {
+                        int ductCount = CopyDuctCourantNumbers(state, h / dps, ductCourantScratch);
+                        numericalAudit.Add(h, dps, ductCourantScratch, ductCount);
+                    }
                     steps++;
                     totalSteps++;
                 }
@@ -408,6 +420,10 @@ public sealed partial class TwoStrokeSimulator
                     trapMass - trap, trappedSpecies, residualSpecies, peakP, peakT, cycle, steps, totalSteps, rejected, periodic, balance, samples.AsReadOnly())
                 {
                     CdExposure = BuildCdExposure(state), DuctPressure = pressure?.AsReadOnly(),
+                    NumericalAudit = numericalAudit?.Build(rejected - rejectedAtCycleStart,
+                        zoneNegativeReadCount, zoneNegativeMassReadSumKg, zoneMaximumNegativeReadKg,
+                        acceptedZoneProjectionCount, acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg,
+                        projectedFreshMarkerKg, projectedZoneSpeciesKg),
                     CombustionPhases = burnFuel > 0 ? CombustionPhaseAngles() : null,
                     ChargeIndicators = new(reference, reference * (volume + clearance) / volume,
                         cycleFlux.FreshMetered, cycleFlux.FreshThroughReed,

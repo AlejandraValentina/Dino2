@@ -52,9 +52,15 @@ public sealed partial class TwoStrokeSimulator
     private double burnSeedHeatPerKg = SpeciesThermodynamics.LowerHeatingValue;
     private bool burning;
     private readonly bool observeVisuals;
+    private readonly bool observeNumericalAudit;
+    private bool captureNumericalAudit;
+    private int zoneNegativeReadCount, acceptedZoneProjectionCount;
+    private double zoneNegativeMassReadSumKg, zoneMaximumNegativeReadKg;
+    private double acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg, projectedFreshMarkerKg;
+    private readonly double[] projectedZoneSpeciesKg = new double[N];
 
     private TwoStrokeSimulator(TwoStrokeConfiguration configuration, int rpm, TwoStrokeProfile? profile = null,
-        DuctGeometry? exhaustPrimary = null, bool observeVisuals = false)
+        DuctGeometry? exhaustPrimary = null, bool observeVisuals = false, bool observeNumericalAudit = false)
     {
         c = configuration;
         customBlairProfile = c.Blair1990Scavenging == Blair1990ScavengingProfile.Yamaha14
@@ -66,6 +72,7 @@ public sealed partial class TwoStrokeSimulator
             _ => null
         };
         this.observeVisuals = observeVisuals;
+        this.observeNumericalAudit = observeNumericalAudit;
         this.profile = profile;
         this.rpm = rpm;
         HasRadiatingExhaust = c.Numerics.RadiatingExhaust && exhaustPrimary is null;
@@ -737,6 +744,19 @@ public sealed partial class TwoStrokeSimulator
             BlairBypassKgPerS = blair ? bypassMass : null
         };
         return Math.Min(Math.Min(dtI, dtE), Math.Min(dtT, dtZone)) * c.Numerics.Courant * dps;
+    }
+
+    private int CopyDuctCourantNumbers(ReadOnlySpan<double> state, double dt,
+        (string Duct, double Advective, double Acoustic)[] destination)
+    {
+        int at = 0;
+        var intakeCfl = inlet.CourantNumbers(state.Slice(IntakeOffset, inlet.Size), dt);
+        destination[at++] = ("intake", intakeCfl.Advective, intakeCfl.Acoustic);
+        var exhaustCfl = outlet.CourantNumbers(state.Slice(outletOffset, outlet.Size), dt);
+        destination[at++] = ("exhaust", exhaustCfl.Advective, exhaustCfl.Acoustic);
+        if (transferDucts is not null)
+            at += transferDucts.CopyCourantNumbers(state[transferOffset..], dt, destination.AsSpan(at));
+        return at;
     }
 
     private double WallTemperatureArea(double travel, double wettedArea, double temperature) =>

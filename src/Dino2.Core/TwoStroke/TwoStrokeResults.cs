@@ -121,6 +121,64 @@ public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, do
     public double DuctWallHeatJ { get; init; }
 }
 
+public sealed record TwoStrokeDuctCourantAudit(string Duct, double MaximumAdvectiveCourant,
+    double MaximumAcousticCourant);
+
+public sealed record TwoStrokeNumericalAudit(int AcceptedSteps, int RejectedSteps,
+    double MinimumStepDeg, double MeanStepDeg, double MaximumStepDeg,
+    double MinimumStepS, double MeanStepS, double MaximumStepS,
+    double MaximumAdvectiveCourant, double MaximumAcousticCourant,
+    IReadOnlyList<TwoStrokeDuctCourantAudit> DuctCourant,
+    int ZoneNegativeReadCount, double ZoneNegativeMassReadSumKg, double ZoneMaximumNegativeReadKg,
+    int AcceptedZoneProjectionCount, double AcceptedZoneProjectedMassKg,
+    double MaximumAcceptedZoneProjectionKg, double ProjectedFreshMarkerKg,
+    double ZoneProjectionEnergyChangeJ, IReadOnlyList<double> ProjectedZoneSpeciesKg);
+
+internal sealed class TwoStrokeNumericalAuditBuilder
+{
+    private readonly Dictionary<string, (double Advective, double Acoustic)> cfl = new(StringComparer.Ordinal);
+    private double minStepDeg = double.PositiveInfinity, maxStepDeg, sumStepDeg;
+    private double minStepS = double.PositiveInfinity, maxStepS, sumStepS;
+    private double maxAdvective, maxAcoustic;
+    private int accepted;
+
+    internal void Add(double stepDeg, double degreesPerSecond,
+        (string Duct, double Advective, double Acoustic)[] ducts, int ductCount)
+    {
+        double stepS = stepDeg / degreesPerSecond;
+        accepted++;
+        minStepDeg = Math.Min(minStepDeg, stepDeg);
+        maxStepDeg = Math.Max(maxStepDeg, stepDeg);
+        sumStepDeg += stepDeg;
+        minStepS = Math.Min(minStepS, stepS);
+        maxStepS = Math.Max(maxStepS, stepS);
+        sumStepS += stepS;
+        for (int i = 0; i < ductCount; i++)
+        {
+            var duct = ducts[i];
+            maxAdvective = Math.Max(maxAdvective, duct.Advective);
+            maxAcoustic = Math.Max(maxAcoustic, duct.Acoustic);
+            if (!cfl.TryGetValue(duct.Duct, out var prior)) prior = default;
+            cfl[duct.Duct] = (Math.Max(prior.Advective, duct.Advective), Math.Max(prior.Acoustic, duct.Acoustic));
+        }
+    }
+
+    internal TwoStrokeNumericalAudit Build(int rejected, int zoneNegativeReadCount,
+        double zoneNegativeMassReadSumKg, double zoneMaximumNegativeReadKg,
+        int acceptedZoneProjectionCount, double acceptedZoneProjectedMassKg,
+        double maximumAcceptedZoneProjectionKg, double projectedFreshMarkerKg,
+        IReadOnlyList<double> projectedZoneSpeciesKg) =>
+        new(accepted, rejected,
+            accepted == 0 ? 0 : minStepDeg, accepted == 0 ? 0 : sumStepDeg / accepted, maxStepDeg,
+            accepted == 0 ? 0 : minStepS, accepted == 0 ? 0 : sumStepS / accepted, maxStepS,
+            maxAdvective, maxAcoustic,
+            cfl.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new TwoStrokeDuctCourantAudit(pair.Key, pair.Value.Advective, pair.Value.Acoustic)).ToArray(),
+            zoneNegativeReadCount, zoneNegativeMassReadSumKg, zoneMaximumNegativeReadKg,
+            acceptedZoneProjectionCount, acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg,
+            projectedFreshMarkerKg, 0, projectedZoneSpeciesKg.ToArray());
+}
+
 public sealed record TwoStrokeOxidationDiagnostics(double SocResidualMassFraction,
     double SeedChemicalReleaseJ, double FrozenChemicalReleaseJ);
 
@@ -159,6 +217,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public TwoStrokeChargeIndicators? ChargeIndicators { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeCombustionPhases? CombustionPhases { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeNumericalAudit? NumericalAudit { get; init; }
     [JsonIgnore]
     public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -229,14 +289,16 @@ public sealed partial class TwoStrokeSimulator
     }
 
     public static TwoStrokeSweep Sweep(TwoStrokeConfiguration configuration, bool trace = true,
-        IProgress<TwoStrokeRun>? progress = null, CancellationToken cancellation = default, bool observeDuctPressure = false)
+        IProgress<TwoStrokeRun>? progress = null, CancellationToken cancellation = default, bool observeDuctPressure = false,
+        bool observeNumericalAudit = false)
     {
         configuration.Validate();
         var results = new List<TwoStrokeRun>();
         foreach (int rpm in configuration.SpeedValues())
         {
             cancellation.ThrowIfCancellationRequested();
-            var run = Solve(configuration, rpm, trace, cancellation, null, out _, observeDuctPressure: observeDuctPressure);
+            var run = Solve(configuration, rpm, trace, cancellation, null, out _, observeDuctPressure: observeDuctPressure,
+                observeNumericalAudit: observeNumericalAudit);
             results.Add(run);
             progress?.Report(run);
         }
@@ -275,14 +337,16 @@ public sealed partial class TwoStrokeSimulator
 
     internal static TwoStrokeRun Solve(TwoStrokeConfiguration configuration, int rpm, bool trace,
         CancellationToken cancellation, double[]? seed, out double[]? periodicState, long priorAttempts = 0,
-        int completedCycleOffset = 0, int priorAccepted = 0, int priorRejected = 0, bool observeDuctPressure = false)
+        int completedCycleOffset = 0, int priorAccepted = 0, int priorRejected = 0, bool observeDuctPressure = false,
+        bool observeNumericalAudit = false)
     {
         TwoStrokeConvergence? diagnostic = null;
         periodicState = null;
         try
         {
             configuration.ValidateOperatingPoint(rpm);
-            var simulator = new TwoStrokeSimulator(configuration, rpm, observeVisuals: observeDuctPressure);
+            var simulator = new TwoStrokeSimulator(configuration, rpm, observeVisuals: observeDuctPressure,
+                observeNumericalAudit: observeNumericalAudit);
             seed ??= simulator.EstablishOxidationStart(cancellation, out diagnostic);
             var point = simulator.Run(trace, cancellation, seed,
                 out periodicState, out diagnostic, initialStepAttempts: priorAttempts,

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using Dino2.Core;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
@@ -99,6 +100,125 @@ if (args.Length is 1 or 2 && args[0] == "--blair-2t-grid-convergence")
         int cells = configuration.IndependentTransfers!.Paths[0].Geometry.Cells;
         Console.WriteLine(FormattableString.Invariant($"{kind},{scale},{cells},{configuration.Numerics.MaximumStepDeg:R},{configuration.Numerics.Courant:R},{point.ShaftPowerW:R},{point.FreshTrappedKg:R},{point.PeakPressurePa:R},{maxSr:R},{maxZone:R},{point.ScavengingEfficiency:R},{point.TrappingEfficiency:R},{flowA:R},{flowB:R}"));
     }
+    return;
+}
+if (args.Length is 5 or 6 && args[0] == "--final-stage-01-case")
+{
+    string caseKind = args[1], cellText = args[2], courantText = args[3], outputDirectory = args[4];
+    bool numericalAudit = args.Length != 6 || args[5] != "no-audit";
+    int transferCells = int.Parse(cellText, CultureInfo.InvariantCulture);
+    double courant = double.Parse(courantText, CultureInfo.InvariantCulture);
+    int scale = transferCells / 12;
+    if (transferCells is not (12 or 24 or 48 or 96) || !double.IsFinite(courant) || courant is < .05 or > .5)
+        throw new ArgumentOutOfRangeException(nameof(args), "Celdas 12/24/48/96 y Courant 0,05–0,5 requeridos.");
+    var baseCylinder = TwoStrokeConfiguration.RecoveryExample with
+    {
+        Blair1990Scavenging = Blair1990ScavengingProfile.Scre,
+        Speeds = new(4000, 4000, 1000),
+        IndependentTransfers = new TransferDuctSet([
+            new(new DuctGeometry(.15, .08, .08, 12), .6) { Jet = new TransferJetGeometry("A", 0, 0, 0) },
+            new(new DuctGeometry(.19, .07, .07, 12), .4) { Jet = new TransferJetGeometry("B", 180, 0, 0) }])
+    };
+    TwoStrokeConfiguration RefinedAllDucts() => baseCylinder with
+    {
+        IntakeDuct = baseCylinder.IntakeDuct with { Cells = baseCylinder.IntakeDuct.Cells * scale },
+        Expansion = baseCylinder.Expansion with { Cells = Math.Min(baseCylinder.Expansion.Cells * scale, 256) },
+        IndependentTransfers = new TransferDuctSet(baseCylinder.IndependentTransfers!.Paths.Select(path =>
+            path with { Geometry = path.Geometry with { Cells = transferCells } }).ToArray()),
+        Numerics = baseCylinder.Numerics with { Courant = courant,
+            MaximumStepDeg = baseCylinder.Numerics.MaximumStepDeg,
+            PeriodicTolerance = baseCylinder.Numerics.PeriodicTolerance }
+    };
+    TwoStrokeConfiguration configuration = caseKind switch
+    {
+        "all-cfl" => RefinedAllDucts(),
+        "common-dt" => RefinedAllDucts(),
+        "transfer-only" => baseCylinder with
+        { IndependentTransfers = new TransferDuctSet(baseCylinder.IndependentTransfers!.Paths.Select(path =>
+            path with { Geometry = path.Geometry with { Cells = transferCells } }).ToArray()),
+          Numerics = baseCylinder.Numerics with { Courant = courant } },
+        "main-only" => baseCylinder with
+        {
+            IntakeDuct = baseCylinder.IntakeDuct with { Cells = baseCylinder.IntakeDuct.Cells * scale },
+            Expansion = baseCylinder.Expansion with { Cells = Math.Min(baseCylinder.Expansion.Cells * scale, 256) },
+            Numerics = baseCylinder.Numerics with { Courant = courant }
+        },
+        "time-only" when transferCells == 12 => baseCylinder with
+        { Numerics = baseCylinder.Numerics with { Courant = courant } },
+        _ => throw new ArgumentException($"Variante de banco desconocida: {caseKind}.", nameof(caseKind))
+    };
+    string folder = Path.GetFullPath(outputDirectory);
+    Directory.CreateDirectory(folder);
+    string name = $"{caseKind}-{transferCells}-cfl-{courant.ToString("0.###", CultureInfo.InvariantCulture)}";
+    TwoStrokeFiles.Save(Path.Combine(folder, name + ".json"), new TwoStrokeProject(configuration, null));
+    var process = Process.GetCurrentProcess();
+    var wall = Stopwatch.StartNew();
+    TimeSpan cpuStart = process.TotalProcessorTime;
+    var run = TwoStrokeSimulator.Sweep(configuration, trace: true, observeDuctPressure: true,
+        observeNumericalAudit: numericalAudit).Runs.Single();
+    wall.Stop();
+    process.Refresh();
+    if (run.Status != TwoStrokeRunStatus.Periodic || run.Point is null)
+        throw new Exception($"{caseKind}/{transferCells}/CFL={courant}: {run.Status}: {run.Failure}");
+    var point = run.Point;
+    var pressurePath = Path.Combine(folder, name + "-presion-conductos.csv");
+    using (var writer = new StreamWriter(pressurePath, false, System.Text.Encoding.UTF8))
+    {
+        writer.WriteLine("angle_deg,duct,cell,x_m,pressure_pa");
+        foreach (var frame in point.DuctPressure ?? [])
+        {
+            void Write(string duct, double step, IReadOnlyList<float> pressure, bool reversed = false)
+            {
+                for (int i = 0; i < pressure.Count; i++)
+                {
+                    double x = (reversed ? pressure.Count - i - .5 : i + .5) * step;
+                    writer.WriteLine(FormattableString.Invariant($"{frame.AngleDeg:R},{duct},{i + 1},{x:R},{pressure[i]:R}"));
+                }
+            }
+            Write("intake", frame.IntakeStepM, frame.IntakePa);
+            Write("exhaust", frame.ExhaustStepM, frame.ExhaustPa, reversed: true);
+            foreach (var transfer in frame.Transfers ?? [])
+                Write(configuration.IndependentTransfers!.Paths[transfer.Branch - 1].Jet!.Id,
+                    transfer.StepM, transfer.PressurePa);
+        }
+    }
+    var tracePath = Path.Combine(folder, name + "-traza-cilindro.csv");
+    using (var writer = new StreamWriter(tracePath, false, System.Text.Encoding.UTF8))
+    {
+        writer.WriteLine("angle_deg,cylinder_pressure_pa,crankcase_pressure_pa,transfer_A_kg_s,transfer_B_kg_s,sr,displacement_zone_kg");
+        foreach (var sample in point.Trace)
+        {
+            var jets = sample.TransferJets ?? [];
+            double flowA = jets.Where(jet => jet.Geometry.Id == "A").Sum(jet => jet.MassKgPerS);
+            double flowB = jets.Where(jet => jet.Geometry.Id == "B").Sum(jet => jet.MassKgPerS);
+            writer.WriteLine(FormattableString.Invariant($"{sample.AngleDeg:R},{sample.CylinderPressurePa:R},{sample.CrankcasePressurePa:R},{flowA:R},{flowB:R},{sample.BlairScavengeRatio ?? 0:R},{sample.BlairDisplacementMassKg ?? 0:R}"));
+        }
+    }
+    var lengths = new
+    {
+        intakeCellM = configuration.IntakeDuct.LengthM / configuration.IntakeDuct.Cells,
+        exhaustCellM = configuration.Expansion.LengthM / configuration.Expansion.Cells,
+        transferCellM = configuration.IndependentTransfers!.Paths.Select(path =>
+            new { id = path.Jet!.Id, path.Geometry.LengthM, effectiveCellM = path.Geometry.LengthM / path.Geometry.Cells }).ToArray()
+    };
+    var result = new
+    {
+        variant = caseKind, cells = new { intake = configuration.IntakeDuct.Cells, exhaust = configuration.Expansion.Cells,
+            transfers = configuration.IndependentTransfers!.Paths.Select(path => new { id = path.Jet!.Id, path.Geometry.Cells }).ToArray() },
+        cellLengthsM = lengths, configuration.Numerics.MaximumStepDeg, configuration.Numerics.Courant,
+        configuration.Numerics.PeriodicTolerance, configuration.Numerics.MaximumCycles, configuration.Numerics.Scheme,
+        rpm = point.Rpm, point.Cycles, acceptedStepsLastCycle = point.Steps,
+        point.TotalAcceptedSteps, point.TotalRejectedSteps, point.PeriodicError,
+        point.IndicatedPowerW, point.ShaftPowerW, point.ShaftTorqueNm, point.CylinderWorkJ,
+        point.PeakPressurePa, peakPressureAngleDeg = point.Trace.MaxBy(sample => sample.CylinderPressurePa).AngleDeg,
+        point.FreshTrappedKg, point.TrappingEfficiency, point.ScavengingEfficiency,
+        point.ChargeIndicators?.TransferSrInstantaneous,
+        point.NumericalAudit, durationS = wall.Elapsed.TotalSeconds,
+        cpuSeconds = (process.TotalProcessorTime - cpuStart).TotalSeconds,
+        peakWorkingSetBytes = process.PeakWorkingSet64,
+        configurationPath = Path.Combine(folder, name + ".json"), pressurePath, tracePath
+    };
+    Console.WriteLine(JsonSerializer.Serialize(result));
     return;
 }
 if (args is ["--blair-multicylinder-restart"])

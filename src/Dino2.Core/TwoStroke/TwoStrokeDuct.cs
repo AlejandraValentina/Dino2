@@ -32,6 +32,8 @@ internal sealed class TwoStrokeDuct(DuctMesh mesh, GasEquation gas, double[] gho
     private bool RequireMapCertificate { get; } = requireMapCertificate;
     internal ReactiveRadiationBoundary? Radiation { get; } = radiation;
     internal double Volume(int cell) => mesh.Volume(cell);
+    internal (double Advective, double Acoustic) CourantNumbers(ReadOnlySpan<double> tube, double dt) =>
+        mesh.CourantNumbers(tube[..GasSize], dt);
     internal void Validate(ReadOnlySpan<double> tube)
     {
         for (int i = 0; i < mesh.GasSize; i += gas.Size)

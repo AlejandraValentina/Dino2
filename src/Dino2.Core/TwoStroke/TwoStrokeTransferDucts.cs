@@ -102,6 +102,19 @@ internal sealed class TransferDuctMeshSet
     internal IReadOnlyList<TwoStrokePortMapDiagnostic> LastMapDiagnostics { get; private set; } = [];
     internal int Cells => paths.Sum(p => p.Mesh.Cells);
     internal IReadOnlyList<TransferCylinderFacePacket> LastCylinderFacePackets => cylinderFacePackets;
+    internal int CopyCourantNumbers(ReadOnlySpan<double> state, double dt,
+        Span<(string Duct, double Advective, double Acoustic)> destination)
+    {
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var path = paths[i];
+            var values = path.Mesh.CourantNumbers(
+                state.Slice(path.Offset - paths[0].Offset, path.Mesh.GasSize), dt);
+            destination[i] = ($"transfer:{path.Definition.Jet?.Id ?? $"{i + 1}"}",
+                values.Advective, values.Acoustic);
+        }
+        return paths.Length;
+    }
     internal bool IsWallState(int index)
     {
         foreach (var path in paths)

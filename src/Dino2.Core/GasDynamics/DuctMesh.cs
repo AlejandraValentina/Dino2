@@ -386,6 +386,20 @@ internal sealed partial class DuctMesh
     internal double ReservoirArea => area[0];
     internal double Volume(int cell) => volume[cell];
 
+    internal (double Advective, double Acoustic) CourantNumbers(ReadOnlySpan<double> state, double dt)
+    {
+        double advective = 0, acoustic = 0;
+        int width = equation.Size;
+        for (int i = 0; i < Cells; i++)
+        {
+            var gas = equation.Decode(state.Slice(i * width, width));
+            double dx = volume[i] / Math.Max(area[i], area[i + 1]);
+            advective = Math.Max(advective, Math.Abs(gas.Velocity) * dt / dx);
+            acoustic = Math.Max(acoustic, gas.SoundSpeed * dt / dx);
+        }
+        return (advective, acoustic);
+    }
+
     // Used on the intake mesh, whose diameter is linear inside every cell.
     internal void AddValvePower(Span<double> rates, double power, double supportLength)
     {
