@@ -124,6 +124,30 @@ public sealed class CycleDrawing : FrameworkElement
         void Port(PistonPort port, double px, Brush color, bool open)
         {
             double roof = faceAtPms + port.RoofM * mm;
+            if (port.WidthProfile is { Count: > 0 } profile && port.WidthM > 0)
+            {
+                // Contorno variable punto a punto (Dino2 1.3): cada punto del perfil se
+                // dibuja a su anchura sobre los 18 px de la ventana (antes: rectángulo equivalente).
+                var geo = new StreamGeometry();
+                using (var ctx = geo.Open())
+                {
+                    bool first = true;
+                    foreach (var pt in profile)
+                    {
+                        double half = 9 * Math.Clamp(pt.WidthM / port.WidthM, 0, 1);
+                        var point = new Point(px + 9 - half, roof + pt.HeightM * mm);
+                        if (first) { ctx.BeginFigure(point, true, true); first = false; }
+                        else ctx.LineTo(point, true, false);
+                    }
+                    for (int i = profile.Count - 1; i >= 0; i--)
+                    {
+                        double half = 9 * Math.Clamp(profile[i].WidthM / port.WidthM, 0, 1);
+                        ctx.LineTo(new Point(px + 9 + half, roof + profile[i].HeightM * mm), true, false);
+                    }
+                }
+                dc.DrawGeometry(open ? color : Air, new Pen(color, 1), geo);
+                return;
+            }
             dc.DrawRectangle(open ? color : Air, new Pen(color, 1),
                 new Rect(px, roof, 18, Math.Max(4, port.HeightM * mm)));
         }

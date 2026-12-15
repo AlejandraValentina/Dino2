@@ -34,6 +34,9 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     private readonly CheckBox sharedExhaust = new() { Content = "Escape compartido", Name = "M2SharedExhaust" };
     private readonly CheckBox periodicShooting = new() { Content = "Acelerar búsqueda periódica de la red", Name = "M2PeriodicShooting" };
     private readonly TextBox[] phases = [new(), new(), new()];
+    private readonly ComboBox architecture = new() { Name = "M2Architecture",
+        ItemsSource = new[] { "En línea uniforme 2T", "En línea plano (0-180-180-0)", "V90 · pines independientes", "V90 · pines compartidos (cinemática)", "Bóxer" } };
+    private readonly TextBlock architectureInfo = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
     private readonly TextBlock diagram = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
 
     public MultiTwoStrokeWindow() : this(null) { }
@@ -120,6 +123,10 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             Label(general, $"Cilindro {i + 2} · desfase [°]", phases[i]);
             phases[i].TextChanged += (_, _) => Edited();
         }
+        RegisterName(architecture.Name, architecture);
+        Label(general, "Arquitectura (aplica las fases de encendido)", architecture);
+        architecture.SelectionChanged += (_, _) => ApplyArchitecture();
+        general.Children.Add(architectureInfo);
         foreach (var toggle in new[] { sharedIntake, sharedExhaust, periodicShooting })
         {
             RegisterName(toggle.Name, toggle);
@@ -210,6 +217,53 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             phases[i].IsEnabled = inLayout;
             phases[i].Text = inLayout ? Text(values[i + 1]) : "";
         }
+    }
+
+    /// <summary>Arquitectura mecánica 1.3: deriva fases 2T y resume el equilibrado (cinemática de rígidos; no estructural).</summary>
+    private void ApplyArchitecture()
+    {
+        if (populating || architecture.SelectedItem is not string choice || count.SelectedItem is not int n) return;
+        try
+        {
+            MulticylinderArchitecture arch = choice switch
+            {
+                "En línea uniforme 2T" => MulticylinderArchitecture.InlineEvenFiring2T(n, .25),
+                "En línea plano (0-180-180-0)" => n != 4
+                    ? throw new ArgumentException("El patrón plano es de 4 cilindros: ajuste el número de cilindros a 4.")
+                    : new MulticylinderArchitecture(CrankLayout.Inline, 0,
+                        [new(0, 0, 0, .25), new(0, 180, .06, .25), new(0, 180, .12, .25), new(0, 0, .18, .25)]),
+                "V90 · pines independientes" => n != 4
+                    ? throw new ArgumentException("La preset V90 es de 4 cilindros: ajuste el número de cilindros a 4.")
+                    : MulticylinderArchitecture.Vee(2, 90, [225, 45, 135, 135], sharedPins: false, .25),
+                "V90 · pines compartidos (cinemática)" => n != 4
+                    ? throw new ArgumentException("La preset V90 es de 4 cilindros: ajuste el número de cilindros a 4.")
+                    : MulticylinderArchitecture.Vee(2, 90, [0, 90], sharedPins: true, .25),
+                "Bóxer" => n % 2 != 0
+                    ? throw new ArgumentException("El bóxer requiere un número par de cilindros.")
+                    : MulticylinderArchitecture.Boxer(n / 2,
+                        Enumerable.Range(0, n / 2).Select(i => (double)(i * 360 / (n / 2) % 360)).ToArray(), .25),
+                _ => throw new ArgumentException("Arquitectura no reconocida.")
+            };
+            var balance = arch.Sweep(template.Cylinder.Geometry, 8000);
+            string summary = $"Eventos [{string.Join(", ", arch.FiringEventsDeg().Select(e => e.ToString("0")))}]° · " +
+                $"intervalos [{string.Join(", ", balance.FiringIntervalsDeg.Select(e => e.ToString("0")))}]° · " +
+                $"primaria {balance.PrimaryMaxN / 1000:0.0} kN ({balance.PrimaryRelativeToSingleCylinder:0.00}× un cilindro), " +
+                $"secundaria {balance.SecondaryMaxN / 1000:0.0} kN (masa recíproca de referencia 0,25 kg/cil. a 8000 rpm). " +
+                "Cinemática/dinámica de sólidos rígidos: no es cálculo estructural ni certificación del cigüeñal.";
+            FiringPhases phasesToApply;
+            try { phasesToApply = arch.FiringPhases2T(); }
+            catch (InvalidOperationException ex)
+            {
+                architectureInfo.Text = summary + "\n" + ex.Message + " Las fases gaseosas no se modificaron.";
+                return;
+            }
+            populating = true;
+            SetPhases(phasesToApply);
+            populating = false;
+            architectureInfo.Text = summary + "\nFases aplicadas al editor gaseoso.";
+            Edited();
+        }
+        catch (Exception ex) { architectureInfo.Text = "Arquitectura rechazada: " + ex.Message; }
     }
 
     private FiringPhases ReadPhases()

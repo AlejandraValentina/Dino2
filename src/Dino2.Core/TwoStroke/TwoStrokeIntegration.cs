@@ -63,6 +63,10 @@ public sealed partial class TwoStrokeSimulator
                 for (int face = 0; face < cdFaceNames.Length; face++)
                     state.AsSpan(CdExposureOffset + face * 2 * CdExposureScopeWidth + CdExposureScopeWidth,
                         CdExposureScopeWidth).Clear();
+            if (knockIndex >= 0) state[knockIndex] = 0;
+            if (boostAccumulatorIndex >= 0) state[boostAccumulatorIndex] = 0;
+            if (c.AdvancedExhaust is not null)
+                state.AsSpan(headerOffset + Width, exhaustPathPorts.Count).Clear();
             if (HasRadiatingExhaust)
             {
                 state[RadiationEnergyIndex] = 0;
@@ -96,7 +100,7 @@ public sealed partial class TwoStrokeSimulator
             var numericalAudit = captureNumericalAudit ? new TwoStrokeNumericalAuditBuilder() : null;
             var ductCourantScratch = numericalAudit is null
                 ? Array.Empty<(string Duct, double Advective, double Acoustic)>()
-                : new (string Duct, double Advective, double Acoustic)[2 + (transferDucts is not null ? c.IndependentTransfers!.Paths.Count : 0)];
+                : new (string Duct, double Advective, double Acoustic)[2 + (transferDucts is not null ? c.IndependentTransfers!.Paths.Count : 0) + (exhaustBranches?.Count ?? 0)];
             var samples = new List<TwoStrokeSample>();
             var cdDomain = observeCycleEnergy && cdFaceNames.Length > 0
                 ? cdFaceNames.ToDictionary(face => face, face => new TwoStrokeCdDomain(face, 0, 0, false))
@@ -136,6 +140,7 @@ public sealed partial class TwoStrokeSimulator
             burning = false;
             burnFuel = 0;
             duration = nominalDuration;
+            activeWiebeExponent = c.Combustion.WiebeExponent;
             foreach (double end in events)
             {
                 while (angle < end - 1e-10)
@@ -320,6 +325,38 @@ public sealed partial class TwoStrokeSimulator
                         duration = TurbulentBurn2T.Estimate(c.Geometry, rpm, tempSoc, pressSoc,
                             phiTrap, residualEst, turb).DurationDeg;
                     }
+                    var entrainmentOpts = c.EntrainmentCombustion;
+                    if (entrainmentOpts is not null || c.Knock is not null)
+                    {
+                        // Estado al encendido para knock (gas no quemado) y entrainment 1.3.
+                        var trappedNow = state.AsSpan(Old, N);
+                        double trappedNowMass = SpeciesThermodynamics.TotalMass(trappedNow);
+                        double tempNow = SpeciesThermodynamics.Temperature(trappedNow, state[Uc]);
+                        double volNow = SliderCrank.At(c.Geometry, soc).VolumeM3;
+                        double pressNow = trappedNowMass * SpeciesThermodynamics.GasConstant(trappedNow) * tempNow / volNow;
+                        if (c.Knock is not null)
+                        {
+                            knockSocP = pressNow;
+                            knockSocT = tempNow;
+                            knockGammaU = SpeciesThermodynamics.Gamma(trappedNow, tempNow);
+                        }
+                        if (entrainmentOpts is not null)
+                        {
+                            double phiNow = state[Old] > 0
+                                ? SpeciesThermodynamics.StoichiometricAfr / Math.Max(1e-12, (state[Old + 1] / 0.2314) / state[Old])
+                                : 1.0;
+                            double residualNow = trappedNowMass > 0
+                                ? Math.Clamp(1 - removedMarker / trappedNowMass, 0, 1) : 0;
+                            var estimate = EntrainmentBurn2T.Estimate(c.Geometry, rpm, soc, tempNow, pressNow, phiNow,
+                                residualNow, trappedNowMass, SpeciesThermodynamics.GasConstant(trappedNow),
+                                SpeciesThermodynamics.Gamma(trappedNow, tempNow), entrainmentOpts);
+                            if (double.IsFinite(estimate.EquivalentWiebeDurationDeg) && estimate.EquivalentWiebeDurationDeg > 0)
+                            {
+                                duration = estimate.EquivalentWiebeDurationDeg;
+                                activeWiebeExponent = estimate.EquivalentWiebeExponent;
+                            }
+                        }
+                    }
                     burning = burnFuel > 0;
                 }
 
@@ -470,6 +507,10 @@ public sealed partial class TwoStrokeSimulator
                         acceptedZoneProjectionCount, acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg,
                         projectedFreshMarkerKg, projectedZoneSpeciesKg),
                     CombustionPhases = burnFuel > 0 ? CombustionPhaseAngles() : null,
+                    KnockIntegral = knockIndex >= 0 ? state[knockIndex] : null,
+                    ExhaustBranchMassKg = c.AdvancedExhaust is null ? null
+                        : state.AsSpan(headerOffset + Width, exhaustPathPorts.Count).ToArray(),
+                    BoostFreshMassKg = boostAccumulatorIndex >= 0 ? state[boostAccumulatorIndex] : null,
                     ChargeIndicators = new(reference, reference * (volume + clearance) / volume,
                         cycleFlux.FreshMetered, cycleFlux.FreshThroughReed,
                         transferDucts is null ? cycleFlux.TransferVolumeAtCylinder / volume : null,
@@ -517,6 +558,10 @@ public sealed partial class TwoStrokeSimulator
         inlet.Validate(state.Slice(IntakeOffset, inlet.Size));
         outlet.Validate(state.Slice(outletOffset, outlet.Size));
         if (transferDucts is not null) transferDucts.Validate(state[transferOffset..]);
+        if (exhaustBranches is not null)
+            exhaustBranches.Validate(state.Slice(exhaustBranchOffset, exhaustBranches.Size));
+        if (c.AdvancedExhaust is not null)
+            gas.ValidateMixture(state.Slice(headerOffset, Width));
     }
 
     private void CorrectRadiationEnergy(ReadOnlySpan<double> initial, Span<double> final)
@@ -540,6 +585,13 @@ public sealed partial class TwoStrokeSimulator
         AddDuct(inlet, state[IntakeOffset..], species, ref energy, ref fresh);
         AddDuct(outlet, state[outletOffset..], species, ref energy, ref fresh);
         transferDucts?.AddInventory(state[transferOffset..], species, ref energy, ref fresh);
+        exhaustBranches?.AddInventory(state.Slice(exhaustBranchOffset, exhaustBranches.Size), species, ref energy, ref fresh);
+        if (c.AdvancedExhaust is not null)
+        {
+            for (int i = 0; i < N; i++) species[i] += state[headerOffset + i];
+            energy += state[headerOffset + gas.Energy];
+            fresh += state[headerOffset + gas.Tag];
+        }
         if (c.Reed.DynamicLeaf is { } leaf)
             energy += leaf.StoredEnergyTotalJ(new(state[ReedLiftIndex], state[ReedVelocityIndex]));
         if (outlet.Radiation is { } radiation) energy += radiation.StoredEnergy(state[RadiationStateIndex]);
@@ -570,10 +622,20 @@ public sealed partial class TwoStrokeSimulator
 
     private bool IsDuctWallState(int index) =>
         index < outletOffset ? inlet.IsWallState(index - IntakeOffset) :
-        index < transferOffset ? outlet.IsWallState(index - outletOffset) : transferDucts?.IsWallState(index) == true;
+        index < transferOffset ? outlet.IsWallState(index - outletOffset) :
+        exhaustBranches is not null && index >= exhaustBranchOffset && index < headerOffset
+            ? exhaustBranches.IsWallState(index - exhaustBranchOffset) :
+        c.AdvancedExhaust is not null && index >= headerOffset && index < headerOffset + headerSize ? false :
+        transferDucts?.IsWallState(index) == true;
 
     private int DuctGasField(int index) => index < outletOffset ? inlet.GasField(index - IntakeOffset) :
-        index < transferOffset ? outlet.GasField(index - outletOffset) : transferDucts!.GasField(index);
+        index < transferOffset ? outlet.GasField(index - outletOffset) :
+        exhaustBranches is not null && index >= exhaustBranchOffset && index < headerOffset
+            ? exhaustBranches.GasField(index - exhaustBranchOffset) :
+        c.AdvancedExhaust is not null && index >= headerOffset && index < headerOffset + Width
+            ? (index - headerOffset) % Width :
+        c.AdvancedExhaust is not null && index >= headerOffset + Width && index < ReedLiftIndex ? -1 :
+        transferDucts!.GasField(index);
 
     private (double Error, string Dominant) PeriodicError(ReadOnlySpan<double> before, ReadOnlySpan<double> after)
     {
@@ -584,6 +646,8 @@ public sealed partial class TwoStrokeSimulator
         {
             if (i >= CdExposureOffset) { i = dimension - 1; continue; }
             if (i >= Wc && i < IntakeOffset) { i = IntakeOffset - 1; continue; }
+            if (c.AdvancedExhaust is not null && i >= headerOffset + Width && i < headerOffset + headerSize)
+            { i = headerOffset + headerSize - 1; continue; }
             if (c.Reed.DynamicLeaf is not null && (i == ReedDissipationIndex || i == ReedImpactDissipationIndex ||
                 i == ReedEnergyCorrectionIndex || i == ReedEnergySignedCorrectionIndex ||
                 i == ReedSeatImpulseIndex || i == ReedStopImpulseIndex)) continue;
@@ -655,6 +719,14 @@ public sealed partial class TwoStrokeSimulator
                     return DuctComponent($"transfer rama {branch + 1}", local, gasSize);
                 local -= branchSize;
             }
+        }
+        if (exhaustBranches is not null && index >= exhaustBranchOffset && index < headerOffset)
+            return $"escape avanzado · conducto auxiliar · celda {(index - exhaustBranchOffset) / Width + 1}";
+        if (c.AdvancedExhaust is not null && index >= headerOffset && index < headerOffset + Width)
+        {
+            int local = index - headerOffset;
+            return $"colector de escape · {(local < N ? SpeciesThermodynamics.Name(local) :
+                local == gas.Momentum ? "momento (no usado)" : local == gas.Energy ? "energía" : "marcador fresco")}";
         }
         return $"estado {index}";
 

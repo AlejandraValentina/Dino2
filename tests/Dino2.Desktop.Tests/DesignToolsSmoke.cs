@@ -30,7 +30,7 @@ internal static class DesignToolsSmoke
         void Assert(bool c, string m) { if (!c) throw new Exception(m); Console.WriteLine("PASS " + m); }
         Assert(window.Title.Contains("Herramientas"), "La ventana de herramientas no se abre");
         var tabs = Find<TabControl>(window);
-        Assert(tabs is not null && tabs.Items.Count == 4, "La ventana no expone cuatro pestañas");
+        Assert(tabs is not null && tabs.Items.Count == 5, "La ventana no expone cinco pestañas");
         await Capture(window, output, "herramientas-lumbreras.png");
         tabs!.SelectedIndex = 1; await Idle(window);
         await Capture(window, output, "herramientas-areas-tiempo.png");
@@ -38,6 +38,29 @@ internal static class DesignToolsSmoke
         await Capture(window, output, "herramientas-escape.png");
         tabs.SelectedIndex = 3; await Idle(window);
         await Capture(window, output, "herramientas-admision.png");
+        tabs.SelectedIndex = 4; await Idle(window);
+        await Capture(window, output, "herramientas-avanzado-1.3.png");
+        // Integración 1.3: powervalve aplicable con el barrido Blair predeterminado.
+        var valveButtons = FindAll<Button>(window).Where(b => b.Content?.ToString() == "Aplicar/utilizar ley").ToList();
+        Assert(valveButtons.Count == 1, "Botón de powervalve no encontrado");
+        valveButtons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Idle(window);
+        Assert(two.CurrentConfiguration().Powervalve is not null, "La powervalve aplicada no llegó al proyecto 2T");
+        // Escape avanzado: requiere sin barrido zonal en 1.3; se retira Blair y se aplica.
+        two.RestoreProject(two.WorkspaceSnapshot() with
+        {
+            Current = two.CurrentConfiguration() with { Blair1990Scavenging = null, CustomBlairProfile = null }
+        });
+        await Idle(window);
+        var addAux = FindAll<Button>(window).Where(b => b.Content?.ToString() == "Añadir/actualizar auxiliar").ToList();
+        Assert(addAux.Count == 1, "Botón de auxiliar no encontrado");
+        addAux[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Idle(window);
+        var applyAdv = FindAll<Button>(window).Where(b => b.Content?.ToString() == "Aplicar escapes avanzados").ToList();
+        Assert(applyAdv.Count == 1, "Botón de escape avanzado no encontrado");
+        applyAdv[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Idle(window);
+        Assert(two.CurrentConfiguration().AdvancedExhaust is not null, "El escape avanzado aplicado no llegó al proyecto 2T");
         // Integración con el proyecto abierto: aplicar escape principal y cámara
         tabs.SelectedIndex = 0; await Idle(window);
         var applyButtons = FindAll<Button>(window).Where(b => b.Content?.ToString() == "Aplicar escape principal").ToList();

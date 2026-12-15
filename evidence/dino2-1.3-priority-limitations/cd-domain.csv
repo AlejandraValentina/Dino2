@@ -1,0 +1,3 @@
+variante,rpm,estado,potencia_eje_w,muestras_consultadas,muestras_fuera_dominio,fraccion_fuera_dominio_o_error
+cd-escalar,5000,ok,5090.878619183834,,,
+cd-mapa-biblioteca,5000,ok,4817.9694993700205,147,0,0

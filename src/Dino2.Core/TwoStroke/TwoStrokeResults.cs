@@ -101,7 +101,22 @@ public readonly record struct TwoStrokeSample(double AngleDeg, double CylinderPr
     public double AcousticPowerOutW { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CdFacesJson { get; init; }
+    /// <summary>Flujos por rama de escape avanzado (1.3): principal y auxiliares, kg/s positivos fuera del cilindro.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ExhaustBranchSample>? ExhaustBranches { get; init; }
+    /// <summary>Flujo total de boost ports cárter→cilindro [kg/s] (1.3).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? BoostKgPerS { get; init; }
+    /// <summary>Integral de Livengood–Wu acumulada hasta la muestra (1.3, experimental).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? KnockIntegral { get; init; }
+    /// <summary>Presión del colector común de escape avanzado [Pa] (1.3).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ExhaustJunctionPressurePa { get; init; }
 }
+
+/// <summary>Muestra instantánea de una rama de escape (1.3).</summary>
+public readonly record struct ExhaustBranchSample(string Id, double MassKgPerS, double? EffectiveAreaM2);
 
 public sealed record TwoStrokeBalance(double MassKg, SpeciesMasses SpeciesKg, double CarbonKg, double HydrogenKg,
     double OxygenKg, double NitrogenKg, double EnergyJ, double FreshMarkerKg)
@@ -236,6 +251,15 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public IReadOnlyList<TwoStrokeCdExposure>? CdExposure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<TwoStrokeCdDomain>? CdDomain { get; init; }
+    /// <summary>Integral de Livengood–Wu al fin de combustión del ciclo medido (1.3 experimental; ≥1 = riesgo según correlación).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? KnockIntegral { get; init; }
+    /// <summary>Masa total por ciclo que cruzó cada rama de escape hacia el colector [kg] (1.3): principal + auxiliares.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<double>? ExhaustBranchMassKg { get; init; }
+    /// <summary>Masa fresca entregada por boost ports en el ciclo [kg] (1.3).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? BoostFreshMassKg { get; init; }
     public double IndicatedTorqueNm => IndicatedPowerW / (Rpm * Math.PI / 30);
     public double NetFreshExhaustKg => FreshExhaustOutKg - FreshExhaustReturnKg;
     public double NetFreshTransferKg => FreshDeliveredKg - FreshTransferReturnKg;

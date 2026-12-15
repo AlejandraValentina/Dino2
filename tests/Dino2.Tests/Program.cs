@@ -8,6 +8,8 @@ using Dino2.Core.Thermochemistry;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
+if (args is ["--stage13-evidence", var stage13OutDir]) { Stage13Evidence.Run(stage13OutDir); return 0; }
+
 var checks = new List<(string Name, Action Check)>();
 var example = OttoConfiguration.Example;
 var baseline = OttoCycle.Calculate(example);
@@ -980,6 +982,7 @@ Check("Reed modal bank reports structural frequency, damping and contact guard",
 });
 
 DesignToolsChecks.Register(Check);
+Stage13Checks.Register(Check);
 
 int failures = 0;
 try

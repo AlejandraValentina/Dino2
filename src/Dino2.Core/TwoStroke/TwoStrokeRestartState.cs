@@ -9,7 +9,7 @@ public sealed record TwoStrokeRestartState(string ConfigurationSha256, int Rpm, 
 {
     public bool IsCompatible(TwoStrokeConfiguration configuration, int rpm) =>
         ConfigurationSha256 == TwoStrokeConfiguration.RestartFingerprint(configuration) && Rpm == rpm &&
-        EvoAngleDeg == configuration.Exhaust.Opening(configuration.Geometry) && CompletedCycles >= 0 &&
+        EvoAngleDeg == configuration.EffectiveExhaustPort(rpm).Opening(configuration.Geometry) && CompletedCycles >= 0 &&
         StepAttempts >= 0 && AcceptedSteps >= 0 && RejectedSteps >= 0 && State is not null &&
         State.All(double.IsFinite);
 }

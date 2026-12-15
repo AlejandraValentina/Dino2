@@ -1,0 +1,5 @@
+variante,rpm,potencia_eje_w,delivery_ratio,ef_barrido,ef_atrapamiento,balance_energia_j
+scre,5000,5750.221022817607,1.1596029093439741,0.9104226466685172,0.464830955984359,1.5631940186722204E-13
+scre,7000,5335.541279019291,0.8751144947855245,0.8985831555191794,0.47755079968998,-8.384404281969182E-13
+geometrico,5000,,,,,NumericalStateException: Paso 2T insuficiente ciclo 3 a 238;8515°:  [pc=87530;tc=499;96;pk=1;0692E+05;tk=394;75;e=0;0273518;t=0;00559579;work=11;3788;q=5;72592]
+geometrico,7000,,,,,NumericalStateException: Paso 2T insuficiente ciclo 4 a 266;3529°:  [pc=1;2984E+05;tc=443;73;pk=1;2503E+05;tk=443;19;e=0;00903244;t=0;work=10;3988;q=7;45868]

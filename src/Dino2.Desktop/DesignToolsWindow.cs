@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Dino2.Core.DesignTools;
 using Dino2.Core.FourStroke;
+using Dino2.Core.GasDynamics;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 using Microsoft.Win32;
@@ -64,6 +65,7 @@ internal sealed class DesignToolsWindow : Window
         tabs.Items.Add(new TabItem { Header = "Áreas-tiempo", Content = BuildAreaTab() });
         tabs.Items.Add(new TabItem { Header = "Cámaras de expansión", Content = BuildEscapeTab() });
         tabs.Items.Add(new TabItem { Header = "Admisión y combustión", Content = BuildAdmissionTab() });
+        tabs.Items.Add(new TabItem { Header = "Escape avanzado 1.3", Content = BuildAdvancedTab() });
         Content = tabs;
         portList.SelectedIndex = 0;
         portCanvas.SizeChanged += (_, _) => RefreshAll();
@@ -316,8 +318,161 @@ internal sealed class DesignToolsWindow : Window
 
     private void RefreshAll()
     {
-        try { RefreshPorts(); RefreshAreas(); RefreshEscape(); RefreshAdmission(); }
+        try { RefreshPorts(); RefreshAreas(); RefreshEscape(); RefreshAdmission(); RefreshAdvancedInfo(); }
         catch (Exception ex) { portInfo.Text = "Error: " + ex.Message; }
+    }
+
+    private readonly ObservableCollection<AuxiliaryExhaustPort> auxPorts = [];
+    private readonly ObservableCollection<BoostPortDefinition> boostDefs = [];
+    private readonly ListBox auxList = new();
+    private readonly ListBox boostList = new();
+    private readonly TextBlock advInfo = new() { TextWrapping = TextWrapping.Wrap };
+
+    private UIElement BuildAdvancedTab()
+    {
+        var panel = new StackPanel();
+        TextBlock Head(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) };
+        panel.Children.Add(new TextBlock { Text = "Escape avanzado y modelos 1.3 (aplicar al proyecto 2T abierto):", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 4) });
+        panel.Children.Add(Head("Powervalve (ley de apertura por régimen):"));
+        foreach (var (k, label, init) in new[] {
+            ("pv_open", "Abre desde rpm", "4000"), ("pv_full", "Abierta desde rpm", "8000"),
+            ("pv_closed", "Fracción cubierta cerrada", "0.45"), ("pv_mode", "Modo (0=techo, 1=altura)", "0"),
+            ("pv_aux", "También en auxiliares (0/1)", "0") })
+            panel.Children.Add(Field(k, label, init, 84));
+        var pvBtns = new WrapPanel();
+        pvBtns.Children.Add(Btn("Aplicar/utilizar ley", ApplyPowervalve));
+        pvBtns.Children.Add(Btn("Fija abierta", () => ApplyAdmission(c => c with { Powervalve = (c.Powervalve ?? new Powervalve(Parse("pv_open", 4000), Parse("pv_full", 8000), Parse("pv_closed", .45))) with { FixedOpenFraction = 1 } })));
+        pvBtns.Children.Add(Btn("Fija cerrada", () => ApplyAdmission(c => c with { Powervalve = (c.Powervalve ?? new Powervalve(Parse("pv_open", 4000), Parse("pv_full", 8000), Parse("pv_closed", .45))) with { FixedOpenFraction = 0 } })));
+        pvBtns.Children.Add(Btn("Quitar válvula", () => ApplyAdmission(c => c with { Powervalve = null })));
+        panel.Children.Add(pvBtns);
+        panel.Children.Add(Head("Escapes auxiliares y colector común:"));
+        auxList.ItemsSource = auxPorts; auxList.DisplayMemberPath = nameof(AuxiliaryExhaustPort.Id);
+        panel.Children.Add(auxList);
+        foreach (var (k, label, init) in new[] {
+            ("aux_id", "Id auxiliar", "aux-der"), ("aux_roof", "Techo desde PMS mm", "34"), ("aux_h", "Altura mm", "16"),
+            ("aux_w", "Anchura mm", "20"), ("aux_throat", "Garganta mm²", "300"), ("aux_cd", "Cd", "0.72"),
+            ("br_len", "Conducto propio: longitud mm (0=directo)", "0"), ("br_diam", "Conducto propio: Ø mm", "30"),
+            ("br_cells", "Conducto propio: celdas", "12") })
+            panel.Children.Add(Field(k, label, init, 84));
+        panel.Children.Add(Field("junc_vol", "Volumen de unión L", "1.2", 84));
+        foreach (var (k, label, init) in new[] {
+            ("mb_len", "Conducto principal: longitud mm (0=directo)", "0"), ("mb_diam", "Conducto principal: Ø mm", "35"),
+            ("mb_cells", "Conducto principal: celdas", "12") })
+            panel.Children.Add(Field(k, label, init, 84));
+        var auxBtns = new WrapPanel();
+        auxBtns.Children.Add(Btn("Añadir/actualizar auxiliar", () =>
+        {
+            try
+            {
+                var aux = AuxFromFields();
+                int idx = auxPorts.ToList().FindIndex(a => a.Id == aux.Id);
+                if (idx >= 0) auxPorts[idx] = aux; else auxPorts.Add(aux);
+                auxList.SelectedItem = aux;
+            }
+            catch (Exception ex) { advInfo.Text = "Error: " + ex.Message; }
+        }));
+        auxBtns.Children.Add(Btn("Eliminar auxiliar", () => { if (auxList.SelectedItem is AuxiliaryExhaustPort a) auxPorts.Remove(a); }));
+        auxBtns.Children.Add(Btn("Aplicar escapes avanzados", ApplyAdvanced));
+        auxBtns.Children.Add(Btn("Quitar avanzados", () => ApplyAdmission(c => c with { AdvancedExhaust = null })));
+        panel.Children.Add(auxBtns);
+        panel.Children.Add(Head("Boost ports (cárter→cilindro):"));
+        boostList.ItemsSource = boostDefs; boostList.DisplayMemberPath = nameof(BoostPortDefinition.Id);
+        panel.Children.Add(boostList);
+        foreach (var (k, label, init) in new[] {
+            ("b_id", "Id boost", "boost"), ("b_roof", "Techo desde PMS mm", "48"), ("b_h", "Altura mm", "4"),
+            ("b_w", "Anchura mm", "30"), ("b_throat", "Garganta mm²", "200"), ("b_cd", "Cd", "0.70") })
+            panel.Children.Add(Field(k, label, init, 84));
+        var bBtns = new WrapPanel();
+        bBtns.Children.Add(Btn("Añadir/actualizar boost", () =>
+        {
+            try
+            {
+                var boost = new BoostPortDefinition(TextOf("b_id"), PortFrom("b"));
+                int idx = boostDefs.ToList().FindIndex(b => b.Id == boost.Id);
+                if (idx >= 0) boostDefs[idx] = boost; else boostDefs.Add(boost);
+                boostList.SelectedItem = boost;
+            }
+            catch (Exception ex) { advInfo.Text = "Error: " + ex.Message; }
+        }));
+        bBtns.Children.Add(Btn("Eliminar boost", () => { if (boostList.SelectedItem is BoostPortDefinition b) boostDefs.Remove(b); }));
+        bBtns.Children.Add(Btn("Aplicar boosts", () => ApplyAdmission(c => c with { BoostPorts = boostDefs.Count > 0 ? boostDefs.ToList() : null })));
+        bBtns.Children.Add(Btn("Quitar boosts", () => ApplyAdmission(c => c with { BoostPorts = null })));
+        panel.Children.Add(bBtns);
+        panel.Children.Add(Head("Detonación (indicador experimental) y entrainment:"));
+        panel.Children.Add(Field("knock_on", "ON declarado (95 RON = 95)", "95", 84));
+        panel.Children.Add(Field("ent_c", "Entrainment C_turb", "1.5", 84));
+        panel.Children.Add(Field("ent_lam", "Entrainment λ/B", "0.03", 84));
+        var kBtns = new WrapPanel();
+        kBtns.Children.Add(Btn("Activar indicador knock", () => ApplyAdmission(c => c with { Knock = new TwoStrokeKnockOptions(Parse("knock_on", 95)) })));
+        kBtns.Children.Add(Btn("Quitar knock", () => ApplyAdmission(c => c with { Knock = null })));
+        kBtns.Children.Add(Btn("Usar entrainment experimental", () => ApplyAdmission(c => c with { EntrainmentCombustion = new TwoStrokeEntrainmentCombustion(Parse("ent_c", 1.5), Parse("ent_lam", .03)) })));
+        kBtns.Children.Add(Btn("Volver a Wiebe", () => ApplyAdmission(c => c with { EntrainmentCombustion = null })));
+        panel.Children.Add(kBtns);
+        panel.Children.Add(Btn("Cargar estado del proyecto abierto", LoadAdvanced));
+        panel.Children.Add(advInfo);
+        return new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    private PistonPort PortFrom(string prefix) => new(
+        Parse(prefix + "_roof", 30) / 1000, Parse(prefix + "_h", 10) / 1000, Parse(prefix + "_w", 20) / 1000,
+        Parse(prefix + "_throat", 300) / 1e6, Parse(prefix + "_cd", .7));
+
+    private AuxiliaryExhaustPort AuxFromFields()
+    {
+        double len = Parse("br_len", 0);
+        return new(TextOf("aux_id"), PortFrom("aux"),
+            len > 0 ? new DuctGeometry(len / 1000, Parse("br_diam", 30) / 1000, Parse("br_diam", 30) / 1000,
+                Math.Max(3, (int)Parse("br_cells", 12))) : null);
+    }
+
+    private void ApplyPowervalve() => ApplyAdmission(c => c with
+    {
+        Powervalve = new Powervalve(Parse("pv_open", 4000), Parse("pv_full", 8000), Parse("pv_closed", .45),
+            (int)Parse("pv_mode", 0) == 1 ? PowervalveMode.HeightScale : PowervalveMode.RoofShift)
+        { AppliesToAuxiliary = Parse("pv_aux", 0) >= .5 }
+    });
+
+    private void ApplyAdvanced() => ApplyAdmission(c => c with
+    {
+        AdvancedExhaust = auxPorts.Count == 0 && Parse("mb_len", 0) <= 0 ? null : new AdvancedExhaust(
+            Parse("junc_vol", 1.2) / 1000, auxPorts.ToList(),
+            Parse("mb_len", 0) > 0 ? new DuctGeometry(Parse("mb_len", 0) / 1000, Parse("mb_diam", 35) / 1000,
+                Parse("mb_diam", 35) / 1000, Math.Max(3, (int)Parse("mb_cells", 12))) : null)
+    });
+
+    private void LoadAdvanced()
+    {
+        var cfg = getConfig?.Invoke();
+        auxPorts.Clear(); boostDefs.Clear();
+        if (cfg?.AdvancedExhaust is { } advanced)
+        {
+            foreach (var aux in advanced.Auxiliary) auxPorts.Add(aux);
+            void Set(string k, double v) { if (f.TryGetValue(k, out var t) && t is TextBox tb) tb.Text = v.ToString("0.###", Inv); }
+            Set("junc_vol", advanced.JunctionVolumeM3 * 1000);
+        }
+        if (cfg?.BoostPorts is { } boosts) foreach (var b in boosts) boostDefs.Add(b);
+        void SetT(string k, double v) { if (f.TryGetValue(k, out var t) && t is TextBox tb) tb.Text = v.ToString("0.###", Inv); }
+        if (cfg?.Powervalve is { } valve)
+        {
+            SetT("pv_open", valve.OpensAtRpm); SetT("pv_full", valve.FullyOpenAtRpm);
+            SetT("pv_closed", valve.ClosedFraction); SetT("pv_mode", valve.Mode == PowervalveMode.HeightScale ? 1 : 0);
+            SetT("pv_aux", valve.AppliesToAuxiliary ? 1 : 0);
+        }
+        if (cfg?.Knock is { } knock) SetT("knock_on", knock.OctaneNumber);
+        if (cfg?.EntrainmentCombustion is { } ent) { SetT("ent_c", ent.TurbulenceCoefficient); SetT("ent_lam", ent.IntegralScaleFractionOfBore); }
+        RefreshAdvancedInfo();
+    }
+
+    private void RefreshAdvancedInfo()
+    {
+        var cfg = getConfig?.Invoke();
+        if (cfg is null) { advInfo.Text = "Sin proyecto 2T abierto: abra un documento 2T para aplicar las opciones 1.3."; return; }
+        advInfo.Text =
+            $"Proyecto abierto — Powervalve: {(cfg.Powervalve is null ? "no" : "sí")}; escapes auxiliares: {cfg.AdvancedExhaust?.Auxiliary.Count ?? 0}; " +
+            $"boosts: {cfg.BoostPorts?.Count ?? 0}; knock: {(cfg.Knock is null ? "no" : $"ON {cfg.Knock.OctaneNumber:0} (experimental)")};" +
+            $" combustión: {(cfg.EntrainmentCombustion is not null ? "entrainment EXPERIMENTAL" : cfg.TurbulentCombustion is not null ? "turbulenta MK experimental" : "Wiebe (predeterminada)")}.\n" +
+            "Lista en edición — auxiliares: " + (auxPorts.Count == 0 ? "ninguno" : string.Join(", ", auxPorts.Select(a => a.Id))) +
+            "; boosts: " + (boostDefs.Count == 0 ? "ninguno" : string.Join(", ", boostDefs.Select(b => b.Id))) + ".";
     }
 
     private void RefreshPorts()
@@ -338,9 +493,24 @@ internal sealed class DesignToolsWindow : Window
             var rects = x1 >= x0 ? new[] { (x0, x1) } : new[] { (x0, W), (0.0, x1) };
             foreach (var (rx0, rx1) in rects)
             {
-                var r = new Rectangle { Fill = cols[i++ % cols.Length], Opacity = 0.55, Stroke = Brushes.Black,
-                    Width = Math.Max(1, rx1 - rx0), Height = Math.Max(1, Y(p.RoofM + p.HeightM) - Y(p.RoofM)) };
-                Canvas.SetLeft(r, rx0); Canvas.SetTop(r, Y(p.RoofM)); portCanvas.Children.Add(r);
+                var brush = cols[i++ % cols.Length];
+                if (p.WidthProfile is { Count: > 0 } profile && p.WidthM > 0)
+                {
+                    // Contorno variable punto a punto (Dino2 1.3): polígono del perfil de ancho.
+                    double cx = (rx0 + rx1) / 2, halfTotal = (rx1 - rx0) / 2;
+                    var points = new PointCollection();
+                    foreach (var pt in profile)
+                        points.Add(new(cx - halfTotal * Math.Clamp(pt.WidthM / p.WidthM, 0, 1), Y(p.RoofM + pt.HeightM)));
+                    for (int k = profile.Count - 1; k >= 0; k--)
+                        points.Add(new(cx + halfTotal * Math.Clamp(profile[k].WidthM / p.WidthM, 0, 1), Y(p.RoofM + profile[k].HeightM)));
+                    portCanvas.Children.Add(new Polygon { Points = points, Fill = brush, Opacity = 0.55, Stroke = Brushes.Black });
+                }
+                else
+                {
+                    var r = new Rectangle { Fill = brush, Opacity = 0.55, Stroke = Brushes.Black,
+                        Width = Math.Max(1, rx1 - rx0), Height = Math.Max(1, Y(p.RoofM + p.HeightM) - Y(p.RoofM)) };
+                    Canvas.SetLeft(r, rx0); Canvas.SetTop(r, Y(p.RoofM)); portCanvas.Children.Add(r);
+                }
             }
             var tb = new TextBlock { Text = p.Id, FontSize = 11 };
             Canvas.SetLeft(tb, Math.Min(x0 > x1 ? 0 : x0, W - 90)); Canvas.SetTop(tb, Math.Max(0, Y(p.RoofM) - 16));

@@ -1,0 +1,4 @@
+rpm,estado,potencia_eje_w,residuo_periodico,componente_dominante,ciclos,fallo
+12000,Periodic,7465.600099629822,2.8747140662162566E-05,escape · celda 1 · energía,37,
+13500,Periodic,4917.182662966403,3.9841543150771484E-05,escape · celda 3 · momento,53,
+15000,OutsideDomain,,,,0,A 15000 RPM; la combustión prevista (355;40–454;40°) sale del tramo con lumbreras cerradas (269;32–450;68°).

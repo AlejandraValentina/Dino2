@@ -1,0 +1,7 @@
+variante,rpm,potencia_eje_w,delivery_ratio,ef_barrido,ef_atrapamiento,error_vs_banco_w_o_estado
+base-zonas,7000,9723.891506730484,1.1317668879629674,0.9189104316554191,0.4866109737145586,846.8915067304843,periodic
+base-zonas,8500,11034.680121243066,1.0917022553394673,0.9293446193503363,0.48035256681808375,-1008.3198787569345,periodic
+base-zonas,10000,15768.770648939902,1.1471515088418485,0.9323637381442383,0.5292110894219013,517.7706489399025,periodic
+perfil-geometrico,7000,,,,NumericalStateException: Paso 2T insuficiente ciclo 3 a 188;4417°:  [pc=88839;tc=477;35;pk=90002;tk=295;18;e=0;0839181;t=0;0726209;work=16;7689;q=4;47348]
+perfil-geometrico,8500,,,,NumericalStateException: Paso 2T insuficiente ciclo 2 a 203;0032°:  [pc=84982;tc=524;87;pk=87502;tk=292;86;e=0;0785381;t=0;0601572;work=10;3383;q=2;63502]
+perfil-geometrico,10000,,,,NumericalStateException: Paso 2T insuficiente ciclo 2 a 224;9192°:  [pc=92203;tc=419;61;pk=92580;tk=297;95;e=0;0423381;t=0;0122082;work=9;5531;q=2;40954]

@@ -425,6 +425,21 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public PistonIntake? PistonIntake { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeTurbulentCombustion? TurbulentCombustion { get; init; }
+    /// <summary>Powervalve variable de escape (1.3): ley de apertura por régimen. Nulo = lumbrera fija histórica.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Powervalve? Powervalve { get; init; }
+    /// <summary>Escapes auxiliares y colector común antes de la expansión (1.3). Nulo = escape principal directo histórico.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AdvancedExhaust? AdvancedExhaust { get; init; }
+    /// <summary>Boost ports independientes cárter→cilindro (1.3). Nulo = sin boost (histórico).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BoostPortDefinition>? BoostPorts { get; init; }
+    /// <summary>Indicador experimental de detonación Livengood–Wu/Douaud–Eyzat (1.3). Nulo = sin indicador.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeKnockOptions? Knock { get; init; }
+    /// <summary>Combustión cuasidemensional por entrainment (1.3, experimental). Nulo = Wiebe/turbulenta MK histórica.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeEntrainmentCombustion? EntrainmentCombustion { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeChamberWalls? ChamberWalls { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -471,6 +486,11 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (RotaryIntake is null ? "" : "-rotary-intake-v1") +
         (PistonIntake is null ? "" : "-piston-intake-v1") +
         (TurbulentCombustion is null ? "" : "-turbulent-burn-v1-experimental") +
+        (Powervalve is null ? "" : "-powervalve-v1") +
+        (AdvancedExhaust is null ? "" : "-advanced-exhaust-v1") +
+        (BoostPorts is null ? "" : "-boost-ports-v1") +
+        (Knock is null ? "" : "-knock-livengoodwu-v1-experimental") +
+        (EntrainmentCombustion is null ? "" : "-entrainment-burn-v1-experimental") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
         (Expansion.DiffuserSegments is null && Expansion.ConeSegments is null ? "" : "-expansion-segments-v1") +
         (IntakeDuct.InteriorSections is not null ||
@@ -490,6 +510,13 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Combustion.DurationDeg.HasValue ? "-wiebe-angle" : "");
     public double TrappedCompressionRatio =>
         SliderCrank.At(Geometry, 360 - Exhaust.Opening(Geometry)).VolumeM3 / TwoStrokeGeometry.Clearance(Geometry);
+
+    /// <summary>Lumbrera de escape efectiva a un régimen (aplica la powervalve si está declarada).</summary>
+    public PistonPort EffectiveExhaustPort(int rpm) => Powervalve?.ApplyTo(Exhaust, rpm) ?? Exhaust;
+
+    /// <summary>CR atrapada con la powervalve en la posición que corresponde a `rpm`.</summary>
+    public double TrappedCompressionRatioAt(int rpm) =>
+        SliderCrank.At(Geometry, 360 - EffectiveExhaustPort(rpm).Opening(Geometry)).VolumeM3 / TwoStrokeGeometry.Clearance(Geometry);
     public double PrimaryCompressionRatio => 1 + Geometry.DisplacementM3 / CrankcaseMinimumM3;
 
     public static TwoStrokeConfiguration Example => new(
@@ -566,6 +593,18 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 : "Extracción JetReach experimental seleccionada explícitamente.";
         if (CdaPlateauEnabled)
             yield return "Mapa Cda con plateau habilitado: extrapolación por valor de borde fuera del dominio medido.";
+        if (Powervalve is not null)
+            yield return "Powervalve 1.3: ley geométrica de apertura por régimen declarada por el usuario; sin validación experimental del mecanismo ni de su ley.";
+        if (AdvancedExhaust is not null)
+            yield return "Escape avanzado 1.3: auxiliares y colector bien mezclado; los conductos propios se simulan en 1D y las descargas directas son caras 0D al colector.";
+        if (BoostPorts is { Count: > 0 })
+            yield return "Boost ports 1.3: caras 0D cárter→cilindro en paralelo a los transfers; sin zonas de barrido (combinación no soportada).";
+        if (Knock is not null)
+            yield return $"Detonación 1.3: indicador experimental Livengood–Wu/Douaud–Eyzat con ON declarado {Knock.OctaneNumber:0}; no declara seguridad de CR ni de avance.";
+        if (EntrainmentCombustion is not null)
+            yield return "Combustión por entrainment 1.3 EXPERIMENTAL: equivalencia Wiebe desde el modelo cuasidemensional; fuera de dominio laminar típico en 2T de competición.";
+        if (UsesBlairScavenging && BlairExtraction?.JetReach is not null && IndependentTransfers is not null)
+            yield return "Extracción JetReach multicara 1.3 EXPERIMENTAL: acceso por chorro con la ley de penetración de Blair (C declarado); sin rig del cilindro.";
 
         static bool ScalarFace(PistonPort? face) =>
             face?.PortsV4DischargeMap is null && face?.PortsV4ReverseDischargeMap is null;
@@ -630,6 +669,65 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
                 throw new ArgumentException("La admisión por pistón requiere ports-v4 y excluye disco, lámina dinámica y mapas de láminas (sin híbridos no soportados).");
         }
         TurbulentCombustion?.Validate();
+        Powervalve?.Validate();
+        Knock?.Validate();
+        EntrainmentCombustion?.Validate();
+        if (EntrainmentCombustion is not null && TurbulentCombustion is not null)
+            throw new ArgumentException("El entrainment cuasidemensional (1.3) y la duración turbulenta MK (1.2) son excluyentes; declare uno solo.");
+        if (AdvancedExhaust is { } advanced)
+        {
+            advanced.Validate();
+            if (Numerics.Exterior != ExteriorBoundary.PressureReservoir || Numerics.RadiatingExhaust ||
+                UsesBlairScavenging || Scavenging is not null)
+                throw new ArgumentException("El escape avanzado 1.3 requiere ports-v4, sin escape radiativo y sin barrido zonal (Blair/jet-bulk) en esta versión.");
+            if (Exhaust.BlairCdaMap is not null || Exhaust.BlairCdaReverseMap is not null)
+                throw new ArgumentException("El escape avanzado no admite mapas Cda de Blair en el escape principal (la cara al colector usa Cd/DischargeMap de lumbrera); retire el Cda o el avance.");
+            foreach (var aux in advanced.Auxiliary)
+            {
+                ValidateAdvancedPort(aux.Port);
+                if (aux.BranchDuct is null && (aux.Port.PortsV4DischargeMap is not null || aux.Port.PortsV4ReverseDischargeMap is not null))
+                    throw new ArgumentException($"El auxiliar {aux.Id} descarga directo al colector: sus mapas ports-v4 por cara no aplican a una cara 0D; declare BranchDuct o use DischargeMap/Cd.");
+            }
+            if (advanced.MainBranchDuct is null && (Exhaust.PortsV4DischargeMap is not null || Exhaust.PortsV4ReverseDischargeMap is not null))
+                throw new ArgumentException("El escape principal descarga directo al colector: declare MainBranchDuct para usar sus mapas ports-v4 por cara, o retire esos mapas.");
+            if (Powervalve is { AppliesToAuxiliary: true })
+                foreach (var aux in advanced.Auxiliary)
+                {
+                    var effective = Powervalve.ApplyTo(aux.Port, Speeds.Start);
+                    if (!(effective.RoofM >= 0 && effective.RoofM + effective.HeightM <= Geometry.StrokeM))
+                        throw new ArgumentException($"La powervalve aplicada al auxiliar {aux.Id} sale de la camisa.");
+                }
+        }
+        else if (Powervalve is { AppliesToAuxiliary: true })
+            throw new ArgumentException("Powervalve.AppliesToAuxiliary requiere un escape avanzado declarado.");
+        if (BoostPorts is { } boosts)
+        {
+            if (boosts.Count is < 1 or > 8) throw new ArgumentException("Se requieren de 1 a 8 boost ports.");
+            if (UsesBlairScavenging || Scavenging is not null)
+                throw new ArgumentException("Los boost ports 1.3 no se combinan con barrido zonal (Blair/jet-bulk) en esta versión.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var boost in boosts)
+            {
+                boost.Validate();
+                if (!ids.Add(boost.Id)) throw new ArgumentException("Los boost ports requieren identificadores únicos.");
+                ValidateAdvancedPort(boost.Port);
+                if (boost.Port.RoofM <= Transfer.RoofM)
+                    throw new ArgumentException($"El boost {boost.Id} debe abrir tras los transfers (techo mayor que el de transfer) en esta modelación cárter→cilindro.");
+            }
+        }
+
+        void ValidateAdvancedPort(PistonPort? port)
+        {
+            if (port is null) return;
+            if (!(port.RoofM >= 0 && port.RoofM < Geometry.StrokeM && port.HeightM > 0 &&
+                port.RoofM + port.HeightM <= Geometry.StrokeM + 1e-12 && port.WidthM > 0 &&
+                port.ThroatM2 > 0 && port.Cd > 0 && port.Cd <= 1) ||
+                !double.IsFinite(port.RoofM + port.HeightM + port.WidthM + port.ThroatM2 + port.Cd))
+                throw new ArgumentException("La geometría de una lumbrera avanzada (auxiliar/boost) no es válida dentro de la camisa.");
+            ValidateWidthProfile(port);
+            if (port.BlairCdaMap is not null || port.BlairCdaReverseMap is not null)
+                throw new ArgumentException("Los mapas Cda de Blair son del escape principal medido; los puertos avanzados usan DischargeMap/Cd propios.");
+        }
         if (!(ReedWorkLengthM >= 0 && ReedWorkLengthM <= IntakeDuct.LengthM) ||
             (ReedWorkLengthM > 0 && Reed.DynamicLeaf is null))
             throw new ArgumentException("La longitud de trabajo de lámina debe caber en la admisión y requiere una lámina dinámica.");
@@ -649,8 +747,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         if (UsesBlairScavenging && IndependentTransfers is { Paths.Count: > 1 } multiTransfer &&
             multiTransfer.Paths.Any(path => path.Jet is null))
             throw new ArgumentException("El barrido Blair multicara requiere un TransferJet con identificador único en cada runner para fijar un orden reproducible.");
-        if (UsesBlairScavenging && IndependentTransfers is not null && BlairExtraction?.JetReach is not null)
-            throw new ArgumentException("La extracción orientada BlairJetReach no está caracterizada para combinar varios paquetes 1D; use extracción volumétrica o la regla bulk predeterminada.");
+        if (UsesBlairScavenging && IndependentTransfers is not null && BlairExtraction?.JetReach is not null &&
+            IndependentTransfers.Paths.Any(path => path.Jet is null))
+            throw new ArgumentException("La extracción JetReach multicara 1.3 requiere TransferJet en cada runner (identifica chorro y azimuth); sin él declare extracción volumétrica.");
         CustomBlairProfile?.Validate();
         if (BlairExtraction is { } extraction)
         {
@@ -873,7 +972,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     {
         if (Combustion.PartialOxidation is null && Combustion.AirFuelRatio < SpeciesThermodynamics.StoichiometricAfr * (1 - 1e-10))
             throw new ModelDomainException($"{rpm} RPM: la oxidación parcial de mezclas ricas está fuera de dominio del modelo 2T.");
-        double opening = Exhaust.Opening(Geometry);
+        double opening = EffectiveExhaustPort(rpm).Opening(Geometry);
         double start = 360 - Combustion.AdvanceDeg + 6 * rpm * Combustion.DelayS;
         double end = start + Combustion.CrankDuration(rpm);
         if (start <= 360 - opening || end >= 360 + opening)

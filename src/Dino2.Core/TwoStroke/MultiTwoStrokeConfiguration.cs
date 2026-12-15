@@ -80,6 +80,10 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
             throw new ArgumentException("La oxidación UV parcial se admite actualmente en el simulador monocilíndrico.");
         if (Cylinder.Numerics.Integrator != TwoStrokeIntegrator.Heun)
             throw new ArgumentException("La red 2T usa el integrador conjunto Heun.");
+        if (Cylinder.AdvancedExhaust is not null)
+            throw new ArgumentException("El escape avanzado 1.3 (auxiliares+colector) está soportado en monocilíndrico; la red multicilíndrica usa escapes individuales/colectores existentes.");
+        if (Cylinder.EntrainmentCombustion is not null)
+            throw new ArgumentException("El entrainment 1.3 se acopla en el acoplamiento monocilíndrico; la red multicilíndrica conserva Wiebe/MK por cilindro en esta versión.");
         if (PeriodicVerificationCycles != 0 &&
             (PeriodicVerificationCycles < 2 || PeriodicVerificationCycles > Cylinder.Numerics.MaximumCycles))
             throw new ArgumentException("La verificación periódica requiere entre dos ciclos y el presupuesto total.");
