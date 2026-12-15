@@ -1,0 +1,17 @@
+CAPTURE 01-bienvenida.png 1440x900
+CAPTURE 02-2t-basico.png 1440x900
+UX131 STATUS-AFR13: Curva 2T: 0/5 regímenes periódicos · 0,04 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+CAPTURE 03-2t-dominio-afr.png 1440x900
+UX131 DOMAIN-FIELD focused AFR: False
+CAPTURE 04-2t-ir-al-campo.png 1440x900
+UX131 STATUS-RECOVERED: Curva 2T: 3/3 regímenes periódicos · 24,71 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+CAPTURE 05-2t-curvas-ok.png 1440x900
+CAPTURE 06-verificar-2t.png 1440x900
+CAPTURE 07-herramientas-lumbreras.png 1240x780
+CAPTURE 08-herramientas-escape-avanzado.png 1240x780
+CAPTURE 09-herramientas-areas-tiempo.png 1240x780
+CAPTURE 10-4t-basico.png 1440x900
+CAPTURE 11-verificar-4t.png 1440x900
+CAPTURE 12-otto.png 1440x900
+CAPTURE 13-multi4t-inputproblem.png 1440x900
+UX131 CAPTURES DONE
