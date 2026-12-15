@@ -75,8 +75,8 @@ internal sealed class TransferFaceEditorWindow : Window
         grid.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         grid.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         AddColumn("Longitud [mm]", nameof(TransferFaceRow.LengthMillimetres), 105);
-        AddColumn("D cárter [m]", nameof(TransferFaceRow.CaseDiameterM), 86);
-        AddColumn("D cilindro [m]", nameof(TransferFaceRow.CylinderDiameterM), 90);
+        AddColumn("Ø cárter [mm]", nameof(TransferFaceRow.CaseDiameterMillimetres), 92);
+        AddColumn("Ø cilindro [mm]", nameof(TransferFaceRow.CylinderDiameterMillimetres), 96);
         AddColumn("Celdas", nameof(TransferFaceRow.Cells), 66);
         AddColumn("Fracción", nameof(TransferFaceRow.AreaFraction), 72);
         grid.Columns.Add(new DataGridComboBoxColumn
@@ -89,11 +89,11 @@ internal sealed class TransferFaceEditorWindow : Window
         AddColumn("Pared [K]", nameof(TransferFaceRow.WallTemperatureK), 85);
         AddColumn("Capacidad [J/(m·K)]", nameof(TransferFaceRow.WallCapacity), 126);
         AddColumn("Conductancia [W/(m·K)]", nameof(TransferFaceRow.WallConductance), 146);
-        AddFaceColumns("Cara cárter", nameof(TransferFaceRow.CaseRoofM), nameof(TransferFaceRow.CaseHeightM),
-            nameof(TransferFaceRow.CaseWidthM), nameof(TransferFaceRow.CaseThroatM2), nameof(TransferFaceRow.CaseCd),
+        AddFaceColumns("Cara cárter", nameof(TransferFaceRow.CaseRoofMillimetres), nameof(TransferFaceRow.CaseHeightMillimetres),
+            nameof(TransferFaceRow.CaseWidthMillimetres), nameof(TransferFaceRow.CaseThroatMm2), nameof(TransferFaceRow.CaseCd),
             nameof(TransferFaceRow.CasePhaseDeg));
-        AddFaceColumns("Cara cilindro", nameof(TransferFaceRow.CylinderRoofM), nameof(TransferFaceRow.CylinderHeightM),
-            nameof(TransferFaceRow.CylinderWidthM), nameof(TransferFaceRow.CylinderThroatM2), nameof(TransferFaceRow.CylinderCd),
+        AddFaceColumns("Cara cilindro", nameof(TransferFaceRow.CylinderRoofMillimetres), nameof(TransferFaceRow.CylinderHeightMillimetres),
+            nameof(TransferFaceRow.CylinderWidthMillimetres), nameof(TransferFaceRow.CylinderThroatMm2), nameof(TransferFaceRow.CylinderCd),
             nameof(TransferFaceRow.CylinderPhaseDeg));
         root.Children.Add(grid);
         AutomationProperties.SetName(grid, "Ramas 1D y geometría independiente de cada cara transfer");
@@ -105,8 +105,8 @@ internal sealed class TransferFaceEditorWindow : Window
         });
         void AddFaceColumns(string prefix, string roof, string height, string width, string throat, string cd, string phase)
         {
-            AddColumn($"{prefix} techo [m]", roof, 86); AddColumn($"{prefix} altura [m]", height, 90);
-            AddColumn($"{prefix} ancho [m]", width, 90); AddColumn($"{prefix} garganta [m²]", throat, 94);
+            AddColumn($"{prefix} techo [mm]", roof, 92); AddColumn($"{prefix} altura [mm]", height, 94);
+            AddColumn($"{prefix} ancho [mm]", width, 94); AddColumn($"{prefix} garganta [mm²]", throat, 100);
             AddColumn($"{prefix} Cd", cd, 70); AddColumn($"{prefix} fase [°]", phase, 76);
         }
     }
@@ -222,6 +222,16 @@ internal sealed class TransferFaceEditorWindow : Window
         private PistonPort caseTemplate, cylinderTemplate;
         public double LengthM { get; set; }
         public double LengthMillimetres { get => LengthM * 1000; set => LengthM = value / 1000; }
+        public double CaseDiameterMillimetres { get => CaseDiameterM * 1000; set => CaseDiameterM = value / 1000; }
+        public double CylinderDiameterMillimetres { get => CylinderDiameterM * 1000; set => CylinderDiameterM = value / 1000; }
+        public double CaseRoofMillimetres { get => CaseRoofM * 1000; set => CaseRoofM = value / 1000; }
+        public double CaseHeightMillimetres { get => CaseHeightM * 1000; set => CaseHeightM = value / 1000; }
+        public double CaseWidthMillimetres { get => CaseWidthM * 1000; set => CaseWidthM = value / 1000; }
+        public double CaseThroatMm2 { get => CaseThroatM2 * 1e6; set => CaseThroatM2 = value / 1e6; }
+        public double CylinderRoofMillimetres { get => CylinderRoofM * 1000; set => CylinderRoofM = value / 1000; }
+        public double CylinderHeightMillimetres { get => CylinderHeightM * 1000; set => CylinderHeightM = value / 1000; }
+        public double CylinderWidthMillimetres { get => CylinderWidthM * 1000; set => CylinderWidthM = value / 1000; }
+        public double CylinderThroatMm2 { get => CylinderThroatM2 * 1e6; set => CylinderThroatM2 = value / 1e6; }
         public double CaseDiameterM { get; set; }
         public double CylinderDiameterM { get; set; }
         public int Cells { get; set; }

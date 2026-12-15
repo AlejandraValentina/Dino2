@@ -181,13 +181,14 @@ public partial class FourStrokeWindow : EngineDocument
         };
         RefreshReferenceButton();
         ResultPresentation.SetColumns(ResultGrid,
-            ("Rpm", "RPM", null), ("Estado", "Periodicidad y dominio", null), ("Plausibilidad", "Plausibilidad", null),
+            ("Rpm", "RPM", null), ("Estado", "Periodicidad y dominio", null), ("Diagnóstico", "Detalle", null),
             ("Indicada_neta_kW", "Indicada neta [kW]", "G6"), ("Cigüeñal_kW", "Cigüeñal [kW]", "G6"),
             ("Par_indicado_Nm", "Par indicado [N·m]", "G6"), ("Par_cigüeñal_Nm", "Par al cigüeñal [N·m]", "G6"),
-            ("BMEP_bar", "BMEP [bar]", "G6"), ("Eficiencia_volumétrica", "Llenado", "P2"), ("Eficiencia_indicada", "Rendimiento indicado", "P2"),
+            ("BMEP_bar", "BMEP [bar]", "G6"), ("Plausibilidad", "Plausibilidad", null),
+            ("Eficiencia_volumétrica", "Llenado", "P2"), ("Eficiencia_indicada", "Rendimiento indicado", "P2"),
             ("Eficiencia_cigüeñal", "Rendimiento al cigüeñal", "P2"), ("Ciclos", "Ciclos", null),
             ("Combustión_extrapolada", "Extrapolación de combustión", null), ("Masa", "Balance de masa [kg]", "E2"),
-            ("Energía", "Balance de energía [J]", "E2"), ("Diagnóstico", "Detalle", null));
+            ("Energía", "Balance de energía [J]", "E2"));
         ResultPresentation.SetColumns(ComparisonGrid,
             ("Rpm", "RPM", null), ("A_kW", "A [kW]", "G6"), ("B_kW", "B [kW]", "G6"), ("Delta_kW", "B − A [kW]", "G6"),
             ("Percent", "B − A [% de |A|]", null), ("Band", "Variación de malla [kW]", "G6"), ("Verdict", "Veredicto de malla", null),
@@ -412,12 +413,15 @@ public partial class FourStrokeWindow : EngineDocument
             var units = ParameterUnits.For(parameter, workshop?.Display);
             ((TextBlock)((Label)FindName("Label_" + parameter.Key)).Content).Text = units.Label;
             System.Windows.Automation.AutomationProperties.SetName(fields[parameter.Key], units.Label);
-            fields[parameter.Key].Text = units.ToDisplay(parameter.Get(configuration) * parameter.Scale).ToString("R", CultureInfo.CurrentCulture);
+            fields[parameter.Key].Text = EngineeringFormat.Format(units.ToDisplay(parameter.Get(configuration) * parameter.Scale));
         }
         foreach(var parameter in EngineParameter.All.Where(p=>p.Group=="Comb. v2")) fields[parameter.Key].IsEnabled=configuration.Thermochemistry?.BurnLaw==BurnLaw.ConditionScaledWiebe;
         foreach (var parameter in EngineParameter.All.Where(p => p.Group == "Conductos"))
             fields[parameter.Key].IsEnabled = configuration.Ducts is not null;
         fields["LocalTolerance"].IsEnabled = configuration.Ducts is null;
+        fields["LocalTolerance"].ToolTip = configuration.Ducts is null
+            ? "Tolerancia local del integrador 0D."
+            : "Deshabilitada con conductos 1D: el paso lo fija el esquema de conductos (CFL y paso máximo en Conductos).";
         fields["DurationDeg"].IsEnabled = configuration.Thermochemistry?.BurnLaw != BurnLaw.ConditionScaledWiebe;
         void Label(string key,string text)=>((TextBlock)((Label)FindName("Label_"+key)).Content).Text=text;
         Label("Duration",configuration.Thermochemistry?.BurnLaw==BurnLaw.ConditionScaledWiebe?"Duración de referencia [ms]":"Duración prescrita [ms]");
@@ -460,7 +464,9 @@ public partial class FourStrokeWindow : EngineDocument
         catch (ArgumentException error)
         {
             inputIssue = error.Message;
-            var match = EngineParameter.All.FirstOrDefault(p => error.Message.Contains(p.Label, StringComparison.CurrentCultureIgnoreCase));
+            var match = EngineParameter.All.FirstOrDefault(p => error.Message.Contains(p.Label, StringComparison.CurrentCultureIgnoreCase))
+                ?? EngineParameter.All.FirstOrDefault(p => p.Label.Split('[')[0].Trim().Length >= 8 &&
+                    error.Message.Contains(p.Label.Split('[')[0].Trim(), StringComparison.CurrentCultureIgnoreCase));
             if (match is null && error.Message.Contains("RPM", StringComparison.OrdinalIgnoreCase))
                 match = EngineParameter.All.First(p => p.Key == "RpmEnd");
             if (match is not null)
@@ -470,7 +476,8 @@ public partial class FourStrokeWindow : EngineDocument
                 if (FieldValidation.GetMessage(inputIssueField) is null) FieldValidation.SetMessage(inputIssueField, inputIssue);
             }
         }
-        InputProblem.Content = inputIssue;
+        InputProblem.Content = inputIssue is null ? null :
+            "No se puede simular: " + inputIssue + (inputIssueField is null ? "" : "  (pulsá para ir al campo)");
         InputProblem.Visibility = inputIssue is null ? Visibility.Collapsed : Visibility.Visible;
         CalculateButton.IsEnabled = inputIssue is null;
     }
@@ -528,7 +535,7 @@ public partial class FourStrokeWindow : EngineDocument
             CurrentResult = await Task.Run(() => EngineSimulation.Run(config, token, progress, observeDuctPressure: true), token);
             MarkModified();
             RenderResults();
-            Status.Text = $"{CurrentResult.Points.Count}/{config.Speeds.Values().Count()} RPM · {CurrentResult.ElapsedMilliseconds:F0} ms · {CurrentResult.Model}. Ver diagnósticos.";
+            Status.Text = $"{CurrentResult.Points.Count}/{config.Speeds.Values().Count()} RPM · {CurrentResult.ElapsedMilliseconds:F0} ms · {ModelFamily.SelectedItem}. Ver diagnósticos.";
             if (config.Ducts is { } path)
                 Status.Text += $" CFL {path.Courant:G3} · paso máximo {config.Solver.MaximumStepDeg:G3}° · tolerancia periódica {config.Solver.PeriodicTolerance:G3}.";
             if (config.Ducts?.BoundaryNotice() is { } notice) Status.Text += " " + notice;
@@ -686,17 +693,17 @@ public partial class FourStrokeWindow : EngineDocument
     private List<PlotLine> SweepLines(bool power)
     {
         var lines = new List<PlotLine>();
-        void Explicit(FourStrokeResult? r, string name, Brush color)
+        void Explicit(FourStrokeResult? r, string name, Brush color, Brush indicatedColor)
         {
             if (r is null) return;
             var points = r.Points.ToDictionary(p => p.Rpm);
             Point[] Plot(Func<FourStrokePoint, double> ordinate) => r.Configuration.Speeds.Values().Select(rpm =>
                 new Point(rpm, points.TryGetValue(rpm, out var p) ? ordinate(p) : double.NaN)).ToArray();
-            lines.Add(new(name + " indicada", Plot(p => power ? p.IndicatedPowerW / 1000 : DisplayTorque(p.IndicatedTorqueNm)), color, true));
+            lines.Add(new(name + " indicada", Plot(p => power ? p.IndicatedPowerW / 1000 : DisplayTorque(p.IndicatedTorqueNm)), indicatedColor, true));
             lines.Add(new(name + " cigüeñal", Plot(p => power ? p.BrakePowerW / 1000 : DisplayTorque(p.BrakeTorqueNm)), color));
         }
-        Explicit(OriginalResult, "A", Brushes.SteelBlue);
-        Explicit(CurrentResult, original is null ? "Actual" : "B", Brushes.DarkOrange);
+        Explicit(OriginalResult, "A", Brushes.SteelBlue, Brushes.LightSteelBlue);
+        Explicit(CurrentResult, original is null ? "Actual" : "B", Brushes.DarkOrange, Brushes.SeaGreen);
         return lines;
     }
 
@@ -733,6 +740,8 @@ public partial class FourStrokeWindow : EngineDocument
             (r.Points.Count == 0 ? "." : $" · Tmáx {r.Points.Max(p => p.PeakTemperatureK):F0} K.");
         if(r?.Configuration.Thermochemistry is not null)
             Summary.Text+=$" Extrapolación de combustión: {r.Points.Count(p=>p.Chemistry!.FlameCorrelationExtrapolated)}/{r.Points.Count} RPM. Ver diagnósticos.";
+        if(r is not null && r.Failures.Count > 0)
+            Summary.Text+=$" {r.Failures.Count} régimen(es) sin punto ({string.Join(", ", r.Failures.GroupBy(f => f.Kind).Select(g => $"{g.Key}: {g.Count()}"))}). Detalle en Resultados.";
         ResultGrid.ItemsSource = r?.Configuration.Speeds.Values().Select(rpm =>
         {
             var p = r.Points.SingleOrDefault(x => x.Rpm == rpm);
@@ -1015,6 +1024,106 @@ public partial class FourStrokeWindow : EngineDocument
         ClearRecovery(explicitSave: true);
         Status.Text = "Proyecto guardado: " + path;
     }
+    internal override void ApplyDisplayMode(bool advanced)
+    {
+        foreach (TabItem tab in ParameterTabs.Items.OfType<TabItem>())
+        {
+            string header = tab.Header?.ToString() ?? "";
+            if (header is "Ley escalada" or "Evidencia" or "Avanzada")
+                tab.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (FindName("MapTab") is TabItem mapTab) mapTab.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
+        if (!advanced && ParameterTabs.SelectedItem is TabItem selected &&
+            selected.Visibility == Visibility.Collapsed)
+            ParameterTabs.SelectedIndex = 0;
+    }
+
+    internal override string EngineSummaryText()
+    {
+        try
+        {
+            var c = ReadConfiguration(false);
+            string ducts = c.Ducts is null ? "sin conductos 1D" : "conductos 1D";
+            return $"{c.Geometry.DisplacementM3 * 1e6:F1} cm³ · {ModelFamily.SelectedItem} · {BurnLawChoice.SelectedItem} · válvulas {c.IntakeValve.Count}×Ø{c.IntakeValve.DiameterM * 1000:F0} / {c.ExhaustValve.Count}×Ø{c.ExhaustValve.DiameterM * 1000:F0} · {ducts}";
+        }
+        catch (ArgumentException) { return ""; }
+    }
+
+    internal override IReadOnlyList<VerificationRow> DescribeVerification()
+    {
+        ValidateInputs();
+        var rows = new List<VerificationRow>();
+        void Go(string key)
+        {
+            if (!UxPreferences.Current.AdvancedMode && key is "Evidencia") { UxPreferences.Current.SetAdvancedMode(true); ApplyDisplayMode(true); }
+            if (fields.TryGetValue(key, out var field))
+            {
+                foreach (var parameter in EngineParameter.All.Where(p => p.Key == key))
+                {
+                    foreach (TabItem tab in ParameterTabs.Items.OfType<TabItem>())
+                        if (Equals(tab.Header?.ToString(),
+                            parameter.Group == "Comb. v2" ? "Ley escalada" : parameter.Group))
+                        { ParameterTabs.SelectedItem = tab; break; }
+                }
+                ParameterReference.Focus(field);
+            }
+        }
+        var invalid = FieldValidation.Invalid(ParameterTabs).ToList();
+        rows.Add(invalid.Count == 0
+            ? new("Correcta", "Formato numérico de los campos", "Todos los campos se leen como número.")
+            : new("Bloqueante", $"{invalid.Count} campo(s) con formato inválido", "Revisá el campo marcado en rojo (coma o punto decimal, sin separadores de miles).",
+                () => ParameterReference.Focus(invalid[0])));
+        FourStrokeConfiguration? config = null;
+        try { config = ReadConfiguration(); }
+        catch (ArgumentException error)
+        {
+            rows.Add(new("Bloqueante", "Configuración no admisible", error.Message,
+                inputIssueField is not null ? (Action)(() => ParameterReference.Focus(inputIssueField)) : null));
+        }
+        if (config is not null)
+        {
+            var iv = config.IntakeValve; var ev = config.ExhaustValve;
+            double areaIn = iv.Count * Math.Min(Math.PI * iv.DiameterM * iv.MaximumLiftM, Math.PI * iv.DiameterM * iv.DiameterM / 4) * 1e6;
+            double areaEx = ev.Count * Math.Min(Math.PI * ev.DiameterM * ev.MaximumLiftM, Math.PI * ev.DiameterM * ev.DiameterM / 4) * 1e6;
+            rows.Add(new("Correcta", "Geometría y compresión",
+                $"{config.Geometry.DisplacementM3 * 1e6:F1} cm³ · relación de compresión {config.Geometry.CompressionRatio:F2} · biela/carrera {config.Geometry.RodLengthM / config.Geometry.StrokeM:F2}.",
+                () => Go("Bore")));
+            rows.Add(new("Correcta", "Áreas de válvula máximas",
+                $"Admisión ≈ {areaIn:F0} mm² · Escape ≈ {areaEx:F0} mm² (n·min(π·D·h, π·D²/4), antes del Cd).",
+                () => Go("IntakeDiameter")));
+            rows.Add(new("Correcta", "Distribución angular",
+                $"Admisión {config.IntakeValve.OpensDeg:G6}° a {config.IntakeValve.ClosesDeg:G6}° · Escape {config.ExhaustValve.OpensDeg:G6}° a {config.ExhaustValve.ClosesDeg:G6}° (convención de cada campo).",
+                () => Go("Ivo")));
+            rows.Add(config.Ducts is null
+                ? new("Advertencia", "Sin conductos 1D", "El modelo actual no resuelve ondas en admisión/escape; elegí un modelo con conductos para incluirlas.", () => Go("IntakeCd"))
+                : new("Correcta", "Conductos 1D", config.Ducts.BoundaryNotice() ?? "Contornos y pared según la pestaña Conductos.", () => Go("Courant")));
+            rows.Add(config.Thermochemistry?.BurnLaw == BurnLaw.ConditionScaledWiebe
+                ? new("Advertencia", "Ley de combustión escalada (estimada)", "Wiebe escalada con correlación extrapolada en los regímenes fuera de su rango; ver Diagnósticos tras simular.", () => Go("ReferenceT"))
+                : new("Correcta", "Combustión", $"Modelo: {BurnLawChoice.SelectedItem}.", () => Go("Spark")));
+            rows.Add(new("Requiere simulación", "Dominio y periodicidad por régimen",
+                "La extrapolación química y la convergencia periódica solo se conocen con el estado calculado en cada RPM.", null));
+        }
+        if (CurrentResult is { } result)
+        {
+            var failures = result.Failures;
+            rows.Add(failures.Count == 0
+                ? new("Correcta", $"Última simulación: {result.Points.Count} punto(s) periódicos", "Sin fallos registrados.")
+                : new("Advertencia", $"Última simulación con {failures.Count} fallo(s)",
+                    string.Join(" · ", failures.Take(2).Select(f => $"{f.Rpm} RPM: {f.Message}")), null));
+        }
+        return rows;
+    }
+
+    internal override Task<bool> OpenProjectFileAsync(string path)
+    {
+        if (!ConfirmDiscard()) return Task.FromResult(false);
+        LoadFrom(path);
+        projectPath = null;
+        dirty = true;
+        UpdateProjectTitle();
+        return Task.FromResult(true);
+    }
+
     internal void LoadFrom(string path)
     {
         if (Path.GetExtension(path).Equals(".dino2", StringComparison.OrdinalIgnoreCase))

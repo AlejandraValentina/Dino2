@@ -9,11 +9,56 @@
     </DataTemplate>
   </mah:MetroWindow.IconTemplate>
   <DockPanel>
+    <Menu DockPanel.Dock="Top" Padding="6,2">
+      <MenuItem Header="Archivo" AutomationProperties.Name="Archivo">
+        <MenuItem Header="Pantalla inicial" Click="Home_Click" AutomationProperties.Name="Pantalla inicial"/>
+        <MenuItem Header="Abrir proyecto del motor activo…" Click="MenuOpen_Click" AutomationProperties.Name="Abrir proyecto"/>
+        <Separator/>
+        <MenuItem Header="Guardar" Click="MenuSave_Click" AutomationProperties.Name="Guardar"/>
+        <MenuItem Header="Guardar como…" Click="MenuSaveAs_Click" AutomationProperties.Name="Guardar como"/>
+        <Separator/>
+        <MenuItem Header="Salir" Click="MenuExit_Click" AutomationProperties.Name="Salir"/>
+      </MenuItem>
+      <MenuItem Header="Editar" AutomationProperties.Name="Editar">
+        <MenuItem Header="Buscar parámetro" Click="MenuFind_Click" AutomationProperties.Name="Buscar parámetro"/>
+        <MenuItem x:Name="AdvancedModeItem" Header="Modo Avanzado (muestra todos los parámetros)" IsCheckable="True" Click="MenuAdvancedMode_Click" AutomationProperties.Name="Modo Avanzado"/>
+      </MenuItem>
+      <MenuItem Header="Ver" AutomationProperties.Name="Ver">
+        <MenuItem Header="Árbol del proyecto" Click="ShowTree_Click" AutomationProperties.Name="Ver árbol del proyecto"/>
+        <MenuItem Header="Esquema técnico" Click="ShowTopology_Click" AutomationProperties.Name="Ver esquema técnico"/>
+        <MenuItem Header="Verificar antes de simular" Click="ShowVerify_Click" AutomationProperties.Name="Verificar antes de simular"/>
+        <MenuItem Header="Proyecto y variantes" Click="ShowProject_Click" AutomationProperties.Name="Ver proyecto y variantes"/>
+        <MenuItem Header="Configuración y análisis" Click="ShowEditor_Click" AutomationProperties.Name="Ver configuración y análisis"/>
+      </MenuItem>
+      <MenuItem Header="Herramientas" AutomationProperties.Name="Herramientas">
+        <MenuItem Header="Herramientas de diseño" Click="DesignTools_Click" AutomationProperties.Name="Herramientas de diseño"/>
+        <MenuItem Header="Configuración (unidades de gráficos)" Click="Settings_Click" AutomationProperties.Name="Configuración de unidades"/>
+      </MenuItem>
+      <MenuItem Header="Ayuda" AutomationProperties.Name="Ayuda">
+        <MenuItem Header="Cómo leer los modelos y el modo Avanzado" Click="MenuHelp_Click" AutomationProperties.Name="Ayuda de modelos"/>
+        <MenuItem Header="Manual local" Click="MenuManual_Click" AutomationProperties.Name="Manual local"/>
+        <MenuItem Header="Documentación en esta carpeta..." Click="MenuDocs_Click" AutomationProperties.Name="Documentación"/>
+        <Separator/>
+        <MenuItem Header="Acerca de Dino2" Click="MenuAbout_Click" AutomationProperties.Name="Acerca de Dino2"/>
+      </MenuItem>
+    </Menu>
     <Border x:Name="NavPane" DockPanel.Dock="Left" Width="190" Background="{StaticResource Dino2.Brushes.TitleBar}">
       <DockPanel>
         <TextBlock x:Name="NavHeader" DockPanel.Dock="Top" Text="MOTORES" Style="{StaticResource Dino2.NavHeader}"/>
+        <Button x:Name="HomeButton" DockPanel.Dock="Top" Click="Home_Click" ToolTip="Pantalla inicial"
+                AutomationProperties.Name="Pantalla inicial" HorizontalContentAlignment="Stretch"
+                Margin="0,0,0,4" Padding="16,9,10,9" BorderThickness="0" Cursor="Hand"
+                Foreground="{StaticResource Dino2.Brushes.NavText}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="⌂" FontSize="16" Margin="0,0,10,0"/>
+            <StackPanel>
+              <TextBlock Text="Inicio" FontWeight="SemiBold"/>
+              <TextBlock Text="Motores y plantillas" FontSize="11" Opacity="0.7"/>
+            </StackPanel>
+          </StackPanel>
+        </Button>
         <TextBlock x:Name="NavFooter" DockPanel.Dock="Bottom" Style="{StaticResource Dino2.NavFooter}"
-                   Text="Dino2 1.2 · Predicción absoluta sin validación experimental."/>
+                   Text="Dino2 1.3.1 · Predicción absoluta sin validación experimental."/>
         <Button x:Name="SettingsButton" DockPanel.Dock="Bottom" Click="Settings_Click"
                 ToolTip="Configuración" AutomationProperties.Name="Configuración" HorizontalContentAlignment="Stretch"
                 Margin="0,5,0,0" Padding="16,9,10,9" BorderThickness="0" Cursor="Hand">
@@ -103,9 +148,19 @@
       </DockPanel>
       <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" AutomationProperties.Name="Ancho del árbol del proyecto"/>
       <DockPanel Grid.Column="2">
+        <Border x:Name="EngineSummaryBar" DockPanel.Dock="Top" Background="{StaticResource Dino2.Brushes.Panel}"
+                BorderBrush="{StaticResource Dino2.Brushes.Border}" BorderThickness="0,0,0,1" Padding="10,4">
+          <DockPanel>
+            <Button x:Name="VerifyButton" DockPanel.Dock="Right" Content="Verificar…" Click="ShowVerify_Click" Margin="8,0,0,0"
+                    ToolTip="Comprobaciones previas a simular, con acceso directo a cada campo"/>
+            <TextBlock x:Name="EngineSummaryText" VerticalAlignment="Center" TextWrapping="Wrap"
+                       AutomationProperties.Name="Resumen del motor activo"/>
+          </DockPanel>
+        </Border>
         <WrapPanel DockPanel.Dock="Top" Margin="6,4">
           <Button x:Name="ShowTreeButton" Content="Árbol del proyecto" Click="ShowTree_Click"/>
           <Button x:Name="ShowTopologyButton" Content="Esquema técnico" Click="ShowTopology_Click"/>
+          <Button x:Name="ShowVerifyButton" Content="Verificar" Click="ShowVerify_Click"/>
           <Button x:Name="ShowProjectButton" Content="Proyecto y variantes" Click="ShowProject_Click"/>
           <Button x:Name="ShowEditorButton" Content="Configuración y análisis" Click="ShowEditor_Click"/>
         </WrapPanel>

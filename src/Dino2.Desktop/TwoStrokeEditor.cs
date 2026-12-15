@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.TwoStroke;
 
@@ -12,6 +13,55 @@ public partial class TwoStrokeWindow
         Func<TwoStrokeConfiguration, double, TwoStrokeConfiguration> Set);
 
     private readonly Dictionary<string, TechnicalReference> parameterReferences = [];
+    private readonly Dictionary<string, FrameworkElement> editorViews = [];
+    private readonly List<FrameworkElement> advancedElements = [];
+
+    private static bool IsAdvancedField(string label) =>
+        label.Contains("Rugosidad") || label.Contains("Pared de") || label.Contains("Capacidad lineal") ||
+        label.Contains("Conductancia") || label.Contains("Longitud de trabajo") || label.Contains("jet") ||
+        label.Contains("Acceso relativo") || label.StartsWith("FMEP") || label.Contains("Arrastre con aire");
+
+    private static readonly Dictionary<string, string> FieldHelp = new()
+    {
+        ["Diámetro cilindro"] = "Diámetro interior del cilindro [mm]. Junto con la carrera determina la cilindrada (ver resumen).",
+        ["Carrera"] = "Carrera del pistón entre PMS y PMI [mm].",
+        ["Biela"] = "Longitud entre centros de biela [mm]; influye en la cinemática y en el volumen de cárter.",
+        ["Compresión geométrica"] = "Relación de compresión geométrica (sin unidades). La atrapada y la primaria se muestran en el resumen.",
+        ["RPM inicio"] = "Régimen inicial del barrido [rpm]. Entero.",
+        ["RPM fin"] = "Régimen final del barrido, incluido si lo alcanza el paso [rpm]. Entero.",
+        ["RPM paso"] = "Paso entre regímenes del barrido [rpm]. Entero positivo.",
+        ["Relación aire/combustible"] = "Relación aire/combustible de la mezcla [kg/kg]. Mezclas ricas pueden quedar fuera del dominio del modelo de oxidación parcial (ver Verificar).",
+        ["Avance"] = "Avance de encendido [° antes del PMS de combustión].",
+        ["Techo de transfers"] = "Techo de la lumbrera de transfer medido desde el PMS [mm].",
+        ["Techo de escape"] = "Techo de la lumbrera de escape medido desde el PMS [mm].",
+        ["Cd de transfers"] = "Coeficiente de descarga de los transfers (adimensional, típicamente 0–1).",
+        ["Cd de escape"] = "Coeficiente de descarga de la lumbrera de escape (adimensional, típicamente 0–1).",
+        ["Cd de láminas"] = "Coeficiente de descarga de la admisión por láminas (adimensional, típicamente 0–1).",
+        ["Diámetro del colector"] = "Diámetro de entrada de la cámara de expansión [mm].",
+        ["Presión admisión"] = "Presión absoluta del depósito de admisión [kPa abs]. Sin sobrealimentación, suele estar cerca de la atmosférica.",
+        ["Temperatura admisión"] = "Temperatura del depósito de admisión [K].",
+    };
+
+    private static string? HelpFor(string label)
+    {
+        foreach (var (key, text) in FieldHelp)
+            if (label.StartsWith(key, StringComparison.Ordinal)) return text;
+        return null;
+    }
+
+    internal override void ApplyDisplayMode(bool advanced)
+    {
+        if (editorViews.Count == 0) return;
+        string? selected = ParametersGroup.SelectedItem as string;
+        var visible = editorViews.Keys.Where(group => advanced || group != "Resolución numérica").ToList();
+        ParametersGroup.ItemsSource = visible;
+        foreach (var element in advancedElements) element.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
+        if (ModeHint is not null)
+            ModeHint.Text = advanced ? "" :
+                "Modo Básico: la resolución numérica y los parámetros avanzados de cada sección están plegados (sin cambiar valores). " +
+                "Buscá cualquier parámetro con el buscador del árbol o activá Modo Avanzado en el menú Editar.";
+        ParametersGroup.SelectedItem = selected is not null && visible.Contains(selected) ? selected : visible.FirstOrDefault();
+    }
 
     private void BuildEditor()
     {
@@ -34,8 +84,15 @@ public partial class TwoStrokeWindow
             AutomationProperties.SetName(input, displayLabel);
             controls.Add(label, target);
             var panel = Group(field.Group);
-            panel.Children.Add(new Label { Content = displayLabel, Target = target, Padding = new Thickness(0, 6, 0, 3) });
+            var labelControl = new Label { Content = displayLabel, Target = target, Padding = new Thickness(0, 6, 0, 3) };
+            panel.Children.Add(labelControl);
             panel.Children.Add(editor);
+            input.ToolTip = HelpFor(displayLabel);
+            if (IsAdvancedField(label))
+            {
+                advancedElements.Add(labelControl);
+                advancedElements.Add(editor);
+            }
             inputs.Add(field, input);
             FieldValidation.Attach(input, FieldValidation.Flexible);
             input.TextChanged += (_, _) => Edited();
@@ -50,19 +107,25 @@ public partial class TwoStrokeWindow
         dynamicReed.Checked += (_, _) => Edited();
         dynamicReed.Unchecked += (_, _) => Edited();
         Group("Cárter, láminas y admisión").Children.Add(dynamicReed);
+        advancedElements.Add(dynamicReed);
         foreach (string label in new[] { "Longitud modal [mm]", "Ancho modal [mm]", "Espesor modal [mm]",
                      "Densidad modal [kg/m³]", "Módulo de Young [GPa]", "Amortiguamiento modal ζ",
                      "Tope de alzada [mm]", "Área efectiva de presión [mm²]" })
         {
             var input = new TextBox();
             AutomationProperties.SetName(input, label);
-            Group("Cárter, láminas y admisión").Children.Add(new Label { Content = label, Target = input, Padding = new Thickness(0, 4, 0, 2) });
+            var leafLabel = new Label { Content = label, Target = input, Padding = new Thickness(0, 4, 0, 2) };
+            Group("Cárter, láminas y admisión").Children.Add(leafLabel);
             Group("Cárter, láminas y admisión").Children.Add(input);
+            advancedElements.Add(leafLabel);
+            advancedElements.Add(input);
             reedLeafInputs.Add(label, input);
             input.TextChanged += (_, _) => Edited();
         }
 
         scheme = new ComboBox { ItemsSource = Enum.GetValues<DuctScheme>() };
+        scheme.ItemTemplate = new DataTemplate(typeof(ComboBoxItem)) { VisualTree = new FrameworkElementFactory(typeof(TextBlock)) };
+        scheme.ItemTemplate.VisualTree.SetBinding(TextBlock.TextProperty, new Binding(".") { Converter = new EnumHumanLabelConverter() });
         AutomationProperties.SetName(scheme, "Esquema de conductos");
         Group("Resolución numérica").Children.Add(new Label { Content = "Esquema de conductos", Target = scheme });
         Group("Resolución numérica").Children.Add(scheme);
@@ -79,6 +142,11 @@ public partial class TwoStrokeWindow
         groups.Add(schemeKey, "Resolución numérica");
         void Focus(string key)
         {
+            if (!UxPreferences.Current.AdvancedMode && groups[key] == "Resolución numérica")
+            {
+                UxPreferences.Current.SetAdvancedMode(true);
+                ApplyDisplayMode(true);
+            }
             ParametersGroup.SelectedItem = groups[key];
             ParametersContent.UpdateLayout();
             ParameterReference.Focus(controls[key]);
@@ -95,6 +163,7 @@ public partial class TwoStrokeWindow
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
         });
+        foreach (var (key, view) in views) editorViews.Add(key, view);
         ParametersGroup.ItemsSource = views.Keys;
         ParametersGroup.SelectionChanged += (_, _) =>
         {
@@ -105,6 +174,7 @@ public partial class TwoStrokeWindow
             }
         };
         ParametersGroup.SelectedIndex = 0;
+        ApplyDisplayMode(UxPreferences.Current.AdvancedMode);
     }
 
     private void RefreshParameterReference(TwoStrokeConfiguration? configuration = null, bool alreadyValidated = false)

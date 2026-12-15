@@ -36,7 +36,28 @@ internal sealed class DesignToolsWindow : Window
     private readonly Dictionary<string, FrameworkElement> f = new();
     private CylinderGeometry Geom() => new(
         Parse("bore", 54) / 1000, Parse("stroke", 54.5) / 1000, Parse("rod", 110) / 1000, Parse("cr", 14));
-    private double Parse(string k, double def) => f.TryGetValue(k, out var t) && t is TextBox tb && double.TryParse(tb.Text, NumberStyles.Float, Inv, out var v) ? v : def;
+    private double Parse(string k, double def)
+    {
+        if (!f.TryGetValue(k, out var t)) return def;
+        if (t is ComboBox cb) return cb.SelectedIndex >= 0 ? cb.SelectedIndex : def;
+        return t is TextBox tb && double.TryParse(tb.Text, NumberStyles.Float, Inv, out var v) ? v : def;
+    }
+
+    private UIElement ComboField(string key, string label, params string[] options)
+    {
+        var combo = new ComboBox { Width = 210, Margin = new Thickness(2), SelectedIndex = 0 };
+        foreach (string option in options) combo.Items.Add(option);
+        combo.SelectionChanged += (_, _) => RefreshAll();
+        f[key] = combo;
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = label, Margin = new Thickness(6, 3, 2, 3) }, combo } }.Wrap();
+    }
+
+    private void SetFieldValue(string key, double value)
+    {
+        if (!f.TryGetValue(key, out var t)) return;
+        if (t is TextBox tb) tb.Text = value.ToString("0.###", Inv);
+        else if (t is ComboBox cb) cb.SelectedIndex = Math.Clamp((int)value, 0, Math.Max(0, cb.Items.Count - 1));
+    }
     private string TextOf(string k) => f.TryGetValue(k, out var t) && t is TextBox tb ? tb.Text : "";
     private UIElement Field(string key, string label, string init, double width = 78)
     {
@@ -87,11 +108,12 @@ internal sealed class DesignToolsWindow : Window
         editor.Children.Add(Field("rod", "Biela mm", "110")); editor.Children.Add(Field("cr", "CR geom.", "14"));
         editor.Children.Add(portList);
         foreach (var (k, label, init) in new[] {
-            ("pid", "Id", ""), ("pkind", "Tipo (0=esc,1=aux,2=tr.ppal,3=tr.sec,4=boost,5=adm)", "0"),
+            ("pid", "Id", ""),
             ("proof", "Techo desde PMS mm", "27"), ("ph", "Altura mm", "27.4"), ("pw", "Anchura desarrollada mm", "46"),
             ("pcenter", "Centro °", "90"), ("pcorner", "Radio esquina mm", "2"), ("pthroat", "Garganta mm²", "1200"),
             ("pcd", "Cd", "0.74"), ("paz", "Azimut conducto °", "90"), ("pel", "Elevación conducto °", "0"), ("pyaw", "Yaw °", "0") })
             editor.Children.Add(Field(k, label, init, 92));
+        editor.Children.Add(ComboField("pkind", "Tipo de lumbrera", "Escape principal", "Escape auxiliar", "Transfer principal", "Transfer secundario", "Boost", "Admisión"));
         var btns = new WrapPanel();
         btns.Children.Add(Btn("Añadir/actualizar", ApplyEditor));
         btns.Children.Add(Btn("Eliminar", () => { if (Selected is { } s) { ports.Remove(s); RefreshAll(); } }));
@@ -102,7 +124,7 @@ internal sealed class DesignToolsWindow : Window
         btns.Children.Add(Btn("Exportar CSV", () => ExportText(PortDesigner.ExportCsv(Geom(), ports.ToList()), ".csv", "lumbreras.csv")));
         editor.Children.Add(btns);
         editor.Children.Add(portInfo);
-        var right = new ScrollViewer { Content = editor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Width = 430 };
+        var right = new ScrollViewer { Content = editor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Width = 340 };
         var left = new DockPanel();
         DockPanel.SetDock(pistonSlider, Dock.Bottom);
         var sliderLabel = new TextBlock { Text = "Ángulo del pistón (° tras PMS):" }; DockPanel.SetDock(sliderLabel, Dock.Bottom);
@@ -121,9 +143,9 @@ internal sealed class DesignToolsWindow : Window
         panel.Children.Add(cdBox);
         panel.Children.Add(new TextBlock { Text = "Izquierda: área (azul) y acumulada (verde) vs ángulo de la lumbrera seleccionada en Lumbreras.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) });
         panel.Children.Add(areaInfo);
-        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(430) } } };
+        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(340) } } };
         grid.Children.Add(chartCanvas);
-        Grid.SetColumn(panel, 1); panel.Width = 430; grid.Children.Add(panel);
+        Grid.SetColumn(panel, 1); panel.Width = 340; grid.Children.Add(panel);
         return grid;
     }
 
@@ -148,8 +170,8 @@ internal sealed class DesignToolsWindow : Window
         btns.Children.Add(Btn("Guardar A / comparar B", CompareEscape));
         panel.Children.Add(btns);
         panel.Children.Add(escapeInfo);
-        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(430) } } };
-        grid.Children.Add(escapeCanvas); Grid.SetColumn(panel, 1); panel.Width = 430; grid.Children.Add(panel);
+        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(340) } } };
+        grid.Children.Add(escapeCanvas); Grid.SetColumn(panel, 1); panel.Width = 340; grid.Children.Add(panel);
         return grid;
     }
 
@@ -204,7 +226,7 @@ internal sealed class DesignToolsWindow : Window
     private void LoadEditor()
     {
         if (Selected is not { } p) return;
-        void Set(string k, double v) { if (f.TryGetValue(k, out var t) && t is TextBox tb) tb.Text = v.ToString("0.###", Inv); }
+        void Set(string k, double v) => SetFieldValue(k, v);
         if (f.TryGetValue("pid", out var pidEl) && pidEl is TextBox pidTb) pidTb.Text = p.Id;
         Set("pkind", (int)p.Kind); Set("proof", p.RoofM * 1000); Set("ph", p.HeightM * 1000);
         Set("pw", p.WidthM * 1000); Set("pcenter", p.CenterAngleDeg); Set("pcorner", p.CornerRadiusM * 1000);
@@ -339,9 +361,10 @@ internal sealed class DesignToolsWindow : Window
         panel.Children.Add(Head("Powervalve (ley de apertura por régimen):"));
         foreach (var (k, label, init) in new[] {
             ("pv_open", "Abre desde rpm", "4000"), ("pv_full", "Abierta desde rpm", "8000"),
-            ("pv_closed", "Fracción cubierta cerrada", "0.45"), ("pv_mode", "Modo (0=techo, 1=altura)", "0"),
-            ("pv_aux", "También en auxiliares (0/1)", "0") })
+            ("pv_closed", "Fracción cubierta cerrada", "0.45") })
             panel.Children.Add(Field(k, label, init, 84));
+        panel.Children.Add(ComboField("pv_mode", "Modo de apertura", "Desplazar el techo", "Escalar la altura"));
+        panel.Children.Add(ComboField("pv_aux", "También en auxiliares", "No", "Sí"));
         var pvBtns = new WrapPanel();
         pvBtns.Children.Add(Btn("Aplicar/utilizar ley", ApplyPowervalve));
         pvBtns.Children.Add(Btn("Fija abierta", () => ApplyAdmission(c => c with { Powervalve = (c.Powervalve ?? new Powervalve(Parse("pv_open", 4000), Parse("pv_full", 8000), Parse("pv_closed", .45))) with { FixedOpenFraction = 1 } })));
@@ -474,7 +497,7 @@ internal sealed class DesignToolsWindow : Window
             Set("junc_vol", advanced.JunctionVolumeM3 * 1000);
         }
         if (cfg?.BoostPorts is { } boosts) foreach (var b in boosts) boostDefs.Add(b);
-        void SetT(string k, double v) { if (f.TryGetValue(k, out var t) && t is TextBox tb) tb.Text = v.ToString("0.###", Inv); }
+        void SetT(string k, double v) => SetFieldValue(k, v);
         if (cfg?.Powervalve is { } valve)
         {
             SetT("pv_open", valve.OpensAtRpm); SetT("pv_full", valve.FullyOpenAtRpm);
@@ -575,6 +598,18 @@ internal sealed class DesignToolsWindow : Window
         }
         chartCanvas.Children.Add(new Polyline { Points = pts, Stroke = Brushes.SteelBlue, StrokeThickness = 2 });
         chartCanvas.Children.Add(new Polyline { Points = cum, Stroke = Brushes.SeaGreen, StrokeThickness = 2 });
+        var axisPen = new Pen(Brushes.Gray, 1);
+        chartCanvas.Children.Add(new Line { X1 = 0, Y1 = H - 10, X2 = W, Y2 = H - 10, Stroke = Brushes.Gray, StrokeThickness = 1 });
+        chartCanvas.Children.Add(new Line { X1 = 0, Y1 = 10, X2 = 0, Y2 = H - 10, Stroke = Brushes.Gray, StrokeThickness = 1 });
+        void ChartText(string text, double x, double y, double size = 11)
+        {
+            var tb = new TextBlock { Text = text, FontSize = size, Foreground = Brushes.DimGray };
+            Canvas.SetLeft(tb, x); Canvas.SetTop(tb, y); chartCanvas.Children.Add(tb);
+        }
+        ChartText("0°", 2, H - 26); ChartText("360°", Math.Max(0, W - 42), H - 26);
+        ChartText("Ángulo de lumbrera [°]", W / 2 - 70, Math.Max(0, H - 24));
+        ChartText("1 (máx.)", 4, 12); ChartText("0", 4, H - 34);
+        ChartText("— Área instantánea (azul)", 12, 24); ChartText("— Acumulada normalizada (verde)", 12, 42);
         int rpm2 = (int)Parse("rpm2", 15000);
         var r2 = AreaTimeCalculator.Compute(g, p, rpm2, cdConocido: cdKnown);
         areaInfo.Text = $"{p.Id} a {rpm} rpm: área-ángulo {r.AreaAngleM2Deg*1e4:0.0} cm²·° · área-tiempo {r.AreaTimeM2S*1e4:0.000} cm²·s · "

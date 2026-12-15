@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
@@ -127,9 +128,14 @@ public partial class MulticylinderWindow : EngineDocument
         setup.Children.Add(presets);
         cylinderCount.SelectionChanged += (_, _) => { if (!populating) ResetPhases(); };
         scheme.ItemsSource = Enum.GetValues<DuctScheme>();
+        scheme.ItemTemplate = new DataTemplate(typeof(ComboBoxItem))
+            { VisualTree = new FrameworkElementFactory(typeof(TextBlock)) };
+        scheme.ItemTemplate.VisualTree.SetBinding(TextBlock.TextProperty, new Binding(".") { Converter = new EnumHumanLabelConverter() });
         Label(setup, "Reconstrucción en conductos", scheme);
         scheme.SelectionChanged += (_, _) => Changed();
         burnLaw.ItemsSource = new[] { BurnLaw.PrescribedWiebe, BurnLaw.ConditionScaledWiebe };
+burnLaw.ItemTemplate = new DataTemplate(typeof(ComboBoxItem)) { VisualTree = new FrameworkElementFactory(typeof(TextBlock)) };
+        burnLaw.ItemTemplate.VisualTree.SetBinding(TextBlock.TextProperty, new Binding(".") { Converter = new EnumHumanLabelConverter() });
         Label(setup, "Ley de combustión", burnLaw);
         burnLaw.SelectionChanged += (_, _) => Changed();
         shared.Margin = new Thickness(0, 9, 0, 4);
@@ -177,9 +183,11 @@ public partial class MulticylinderWindow : EngineDocument
     {
         if (cylinderCount.SelectedItem is not int count) return;
         populating = true;
-        SetPhases(FiringPhases.Inline(count));
+        var layout = FiringPhases.Inline(count);
+        SetPhases(layout);
         populating = false;
         Changed();
+        MultiStatusText.Text = $"Fases de ejemplo aplicadas para {count} cilindros: {string.Join(" ° · ", layout.Values().Select(v => $"{v:G6}°"))}. Editá los desfases si necesitás otro orden de encendido.";
     }
 
     private void SetPhases(FiringPhases layout)
@@ -193,7 +201,7 @@ public partial class MulticylinderWindow : EngineDocument
         }
     }
 
-    private static string Format(double value) => value.ToString("G17", CultureInfo.CurrentCulture);
+    private static string Format(double value) => EngineeringFormat.Format(value);
     private static double Value(TextBox box, string label, bool whole = false)
     {
         if ((!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double d) &&
@@ -327,12 +335,87 @@ public partial class MulticylinderWindow : EngineDocument
 
     private void ValidateInputState()
     {
-        try { ReadEditor(); MultiCalculate.IsEnabled = true; }
+        try
+        {
+            ReadEditor();
+            MultiCalculate.IsEnabled = true;
+            InputProblem.Visibility = Visibility.Collapsed;
+            InputProblem.Content = null;
+        }
         catch (ArgumentException error)
         {
             MultiCalculate.IsEnabled = false;
             MultiStatusText.Text = "Revisá la configuración: " + error.Message;
+            InputProblem.Content = "No se puede simular: " + error.Message + "  (pulsá para ir al campo)";
+            InputProblem.Visibility = Visibility.Visible;
         }
+    }
+
+    private void InputProblem_Click(object sender, RoutedEventArgs e)
+    {
+        var property = WorkspaceProperties().FirstOrDefault(p =>
+            MultiStatusText.Text.Contains(p.Name, StringComparison.CurrentCultureIgnoreCase) ||
+            p.Name.Contains("desfase", StringComparison.CurrentCultureIgnoreCase) && MultiStatusText.Text.Contains("desfase", StringComparison.OrdinalIgnoreCase));
+        if (property is not null) { ShowEditorView(); property.Focus(); return; }
+        SelectTab(Editor, "Motor");
+        ParameterReference.Focus(phases[0]);
+    }
+
+    internal override void ApplyDisplayMode(bool advanced)
+    {
+        foreach (TabItem tab in Editor.Items.OfType<TabItem>())
+            if (Equals(tab.Header?.ToString(), "Comb. v2"))
+                tab.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal override string EngineSummaryText()
+    {
+        try
+        {
+            var config = ReadEditor();
+            int count = config.Phases.Count;
+            return $"{count} cilindros en línea · {config.Cylinder.Geometry.DisplacementM3 * 1e6:F1} cm³ por cilindro ({count} \u00d7) · " +
+                $"colectores {(shared.IsChecked == true ? "compartidos" : "individuales")} · {new EnumHumanLabelConverter().Convert(scheme.SelectedItem, typeof(string), "", CultureInfo.CurrentCulture)} · {new EnumHumanLabelConverter().Convert(burnLaw.SelectedItem, typeof(string), "", CultureInfo.CurrentCulture)}";
+        }
+        catch (ArgumentException) { return ""; }
+    }
+
+    internal override IReadOnlyList<VerificationRow> DescribeVerification()
+    {
+        ValidateInputState();
+        var rows = new List<VerificationRow>();
+        MultiConfiguration? config = null;
+        try { config = ReadEditor(); }
+        catch (ArgumentException error)
+        {
+            rows.Add(new("Bloqueante", "Configuración no admisible", error.Message,
+                () => { ShowEditorView(); SelectTab(Editor, "Motor"); ParameterReference.Focus(phases[0]); }));
+        }
+        if (config is not null)
+        {
+            rows.Add(new("Correcta", "Geometría por cilindro",
+                $"{config.Cylinder.Geometry.DisplacementM3 * 1e6:F1} cm³ × {config.Phases.Count} cilindros · compresión {config.Cylinder.Geometry.CompressionRatio:F2}.",
+                () => { ShowEditorView(); SelectTab(Editor, "Geometría"); }));
+            rows.Add(new("Correcta", "Fases de combustión",
+                "Desfases: " + string.Join(" · ", config.Phases.Values().Select(v => $"{v:G6}°")) + " (distintos y en [0, 720)°).",
+                () => { ShowEditorView(); SelectTab(Editor, "Motor"); ParameterReference.Focus(phases[0]); }));
+            rows.Add(new("Correcta", "Colectores",
+                shared.IsChecked == true ? "Colectores compartidos de admisión y escape (tronco + unión + ramales)." : "Ramales individuales por cilindro.",
+                () => { ShowEditorView(); SelectTab(Editor, "Colectores"); }));
+            rows.Add(new("Requiere simulación", "Red gaseosa, alcance cinemático vs. gaseoso",
+                "Los desfases definen la cinemática; la influencia real de colectores y ondas solo se determina al simular la red completa."));
+        }
+        return rows;
+    }
+
+    internal override async Task<bool> OpenProjectFileAsync(string path)
+    {
+        if (!ConfirmDiscard()) return false;
+        await LoadProjectAsync(path);
+        projectPath = null;
+        dirty = true;
+        UpdateTitle();
+        return true;
     }
 
     private async Task ExecuteAsync<T>(Func<CancellationToken, IProgress<string>, T> work, Action<T> show)

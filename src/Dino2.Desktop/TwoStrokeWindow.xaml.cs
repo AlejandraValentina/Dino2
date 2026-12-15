@@ -45,6 +45,12 @@ public partial class TwoStrokeWindow : EngineDocument
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Control, ExportButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, CancelButton);
         DesktopLayout.FormatGrid(ResultGrid);
+        ResultGrid.AutoGeneratingColumn += (_, e) =>
+        {
+            if (e.PropertyName == "Diagnóstico") e.Column.DisplayIndex = Math.Min(7, ResultGrid.Columns.Count);
+            if (e.PropertyName == "BMEP_bar") e.Column.DisplayIndex = 5;
+            if (e.PropertyName == "BSFC_g_kWh") e.Column.DisplayIndex = 6;
+        };
         DesktopLayout.FormatGrid(ComparisonGrid);
         CycleMotion.BindRpm(TraceRpm);
         DuctPressure.BindRpm(TraceRpm);
@@ -113,18 +119,20 @@ public partial class TwoStrokeWindow : EngineDocument
         try
         {
             var config = CurrentConfiguration();
-            TwoStrokeModelStatus.Text = "Cárter 0D · admisión y escape 1D · " +
+            TwoStrokeModelStatus.Text = "Cárter 0D · " +
                 (config.RotaryIntake is not null ? "disco rotativo" : config.Reed.DynamicLeaf is null ? "láminas cuasiestáticas" : "láminas modales") + " · " +
                 (config.DryMotoring ? "arrastre sin combustión" : config.Combustion.ProductEquilibrium ?
                     "combustión prescrita con equilibrio UV" : "combustión prescrita con productos congelados") + " · " +
                 (config.IndependentTransfers is null ? "transfer agregado" : $"{config.IndependentTransfers.Paths.Count} ramas de transfer 1D") +
                 $" · {TwoStrokeDesktopOptions.Profile(config)}. Predicción absoluta sin validación experimental.";
-            TwoStrokeModelStatus.ToolTip = string.Join("\n", config.ConfigurationNotices());
+            TwoStrokeModelStatus.ToolTip = TwoStrokeModelStatus.Text + "\n" + string.Join("\n", config.ConfigurationNotices());
         }
         catch (ArgumentException ex)
         {
             message = ex.Message;
-            invalidField = inputs.Keys.FirstOrDefault(field => ex.Message.Contains(field.Label, StringComparison.CurrentCultureIgnoreCase));
+            invalidField = inputs.Keys.FirstOrDefault(field => ex.Message.Contains(field.Label, StringComparison.CurrentCultureIgnoreCase))
+                ?? inputs.Keys.FirstOrDefault(field => ex.Message.Contains(field.Label.Split('[')[0].Trim(), StringComparison.CurrentCultureIgnoreCase)
+                    && field.Label.Split('[')[0].Trim().Length >= 8);
             if (invalidField is null && ex.Message.Contains("RPM", StringComparison.OrdinalIgnoreCase))
                 invalidField = inputs.Keys.FirstOrDefault(field => field.Label.Contains("RPM fin", StringComparison.OrdinalIgnoreCase));
             if (invalidField is { } key)
@@ -134,7 +142,8 @@ public partial class TwoStrokeWindow : EngineDocument
             }
         }
         CalculateButton.IsEnabled = message is null;
-        InputProblem.Content = message;
+        InputProblem.Content = message is null ? null :
+            "No se puede simular: " + message + (invalidField is null ? "" : "  (pulsá para ir al campo)");
         InputProblem.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -205,7 +214,7 @@ public partial class TwoStrokeWindow : EngineDocument
         template = configuration;
         foreach (var (field, input) in inputs)
         {
-            input.Text = field.Read(configuration).ToString("R", CultureInfo.CurrentCulture);
+            input.Text = EngineeringFormat.Format(field.Read(configuration));
             input.IsEnabled = field.Label switch
             {
                 "Cd de transfers" => configuration.Transfer.DischargeMap is null && configuration.Transfer.ReverseDischargeMap is null,
@@ -214,6 +223,14 @@ public partial class TwoStrokeWindow : EngineDocument
                 "Cd de láminas" => configuration.Reed.DischargeMap is null && configuration.Reed.ReverseDischargeMap is null,
                 _ => !field.Label.StartsWith("FMEP ", StringComparison.Ordinal) ||
                     configuration.FrictionModel == TwoStrokeFrictionModel.LegacyCoefficients
+            };
+            input.ToolTip = input.IsEnabled ? HelpFor(field.Label) : field.Label switch
+            {
+                "Cd de transfers" or "Cd de escape" or "Cd de láminas" =>
+                    "Deshabilitado porque hay un mapa Cd importado para esta abertura: el valor ya no se usa. Quitalo con «Cd constante».",
+                _ when field.Label.StartsWith("FMEP ") =>
+                    "Deshabilitado: estos coeficientes FMEP solo se usan con el modelo de fricción LegacyCoefficients. La configuración actual usa otro modelo de pérdidas.",
+                _ => HelpFor(field.Label)
             };
         }
         equilibrium.IsChecked = configuration.Combustion.ProductEquilibrium;
@@ -230,7 +247,7 @@ public partial class TwoStrokeWindow : EngineDocument
             ["Tope de alzada [mm]"] = leaf.LimitM * 1000,
             ["Área efectiva de presión [mm²]"] = leaf.EffectivePressureAreaM2 * 1e6
         };
-        foreach (var (label, input) in reedLeafInputs) input.Text = leafValues[label].ToString("R", CultureInfo.CurrentCulture);
+        foreach (var (label, input) in reedLeafInputs) input.Text = EngineeringFormat.Format(leafValues[label]);
         scheme.SelectedItem = configuration.Numerics.Scheme;
         string Contour(PistonPort port) => port.WidthProfile is null
             ? "rectangular constante"
@@ -825,6 +842,7 @@ public partial class TwoStrokeWindow : EngineDocument
         UndoOriginalButton.IsEnabled = original is null && removedReference.HasValue;
         RenderCurves(PowerPlot, TorquePlot, baseline, curve);
         ResultGrid.ItemsSource = curve?.Runs.Select(r => Describe(r)).ToArray();
+        UpdateDomainNotice();
         ResultProvenance.Visibility = curve is null ? Visibility.Collapsed : Visibility.Visible;
         ResultSource.Text = curve is null ? "" :
             $"{curve.Runs.Count(r => r.Point is not null)}/{curve.Configuration.SpeedValues().Count()} previstos periódicos · " +
@@ -868,6 +886,126 @@ public partial class TwoStrokeWindow : EngineDocument
         GeometrySummary.Text = FormattableString.CurrentCulture($"{cfg.Geometry.DisplacementM3 * 1e6:F1} cm³ · Compresión atrapada {cfg.TrappedCompressionRatio:F2} · Primaria {cfg.PrimaryCompressionRatio:F2}");
         RefreshParameterReference(cfg, alreadyValidated: true);
         RenderTrace();
+    }
+
+    private void DomainGo_Click(object sender, RoutedEventArgs e) => SelectTab(Analysis, "Resultados");
+
+    private void DomainField_Click(object sender, RoutedEventArgs e)
+    {
+        var field = inputs.Keys.FirstOrDefault(f => f.Label.StartsWith("Relación aire/combustible", StringComparison.Ordinal));
+        if (field is null) return;
+        if (!UxPreferences.Current.AdvancedMode && field.Group == "Resolución numérica") { UxPreferences.Current.SetAdvancedMode(true); ApplyDisplayMode(true); }
+        ParametersGroup.SelectedItem = field.Group;
+        ParametersContent.UpdateLayout();
+        ParameterReference.Focus(inputs[field]);
+    }
+
+    private void UpdateDomainNotice()
+    {
+        if (curve is null) { DomainNotice.Visibility = Visibility.Collapsed; return; }
+        var failed = curve.Runs.Where(r => r.Point is null).ToArray();
+        if (failed.Length == 0) { DomainNotice.Visibility = Visibility.Collapsed; return; }
+        var groups = failed.GroupBy(r => StateLabel(r.Status)).Select(g => $"{g.Key}: {g.Count()}").ToArray();
+        string cause = failed.Select(r => r.Failure).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s)) ?? "sin diagnóstico del modelo";
+        DomainNoticeText.Text = $"{failed.Length} de {curve.Runs.Count} regímenes sin punto calculado ({string.Join(" · ", groups)}). Causa: {cause} " +
+            "El detalle completo está en Resultados (columna Diagnóstico).";
+        DomainFieldButton.Visibility = cause.Contains("oxidación", StringComparison.OrdinalIgnoreCase) ||
+            cause.Contains("mezcla", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+        DomainNotice.Visibility = Visibility.Visible;
+    }
+
+    internal override string EngineSummaryText()
+    {
+        TwoStrokeConfiguration config;
+        try { config = CurrentConfiguration(); }
+        catch (ArgumentException) { return GeometrySummary.Text ?? ""; }
+        string intake = config.RotaryIntake is not null ? "disco rotativo" : config.PistonIntake is not null ? "admisión por pistón" :
+            config.Reed.DynamicLeaf is not null ? "láminas dinámicas" : "láminas";
+        string extra = "";
+        if (config.AdvancedExhaust is { } aux) extra += $" · {aux.Auxiliary.Count} escape(s) auxiliar(es)";
+        if (config.BoostPorts is { } boosts) extra += $" · {boosts.Count} boost port(s)";
+        if (config.Powervalve is not null) extra += " · powervalve";
+        return $"{config.Geometry.DisplacementM3 * 1e6:F1} cm³ · atrapada {config.TrappedCompressionRatio:F2} · primaria {config.PrimaryCompressionRatio:F2} · " +
+            $"{intake} · {TwoStrokeDesktopOptions.Profile(config)}{extra}";
+    }
+
+    internal override IReadOnlyList<VerificationRow> DescribeVerification()
+    {
+        ValidateInputs();
+        var rows = new List<VerificationRow>();
+        Action<string> goField = prefix =>
+        {
+            var field = inputs.Keys.FirstOrDefault(f => f.Label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            if (field is null) return;
+            if (field.Group == "Resolución numérica" && !UxPreferences.Current.AdvancedMode)
+            { UxPreferences.Current.SetAdvancedMode(true); ApplyDisplayMode(true); }
+            ParametersGroup.SelectedItem = field.Group;
+            ParametersContent.UpdateLayout();
+            ParameterReference.Focus(inputs[field]);
+        };
+        int invalid = inputs.Count(pair => FieldValidation.GetIsInvalid(pair.Value));
+        rows.Add(invalid > 0
+            ? new("Bloqueante", $"{invalid} campo(s) con formato inválido", "Corregí el número marcado en rojo (coma o punto decimal, sin separadores de miles).", () => goField(inputs.Keys.First(f => FieldValidation.GetIsInvalid(inputs[f])).Label[..12]))
+            : new("Correcta", "Formato numérico de los campos", "Todos los campos se leen como número."));
+        TwoStrokeConfiguration? config = null;
+        try { config = CurrentConfiguration(); }
+        catch (ArgumentException error)
+        {
+            rows.Add(new("Bloqueante", "Configuración no admisible", error.Message,
+                invalidField is { } key ? () => goField(key.Label) : null));
+        }
+        if (config is not null)
+        {
+            rows.Add(new("Correcta", "Geometría y compresiones",
+                $"{config.Geometry.DisplacementM3 * 1e6:F1} cm³ · geométrica {config.Geometry.CompressionRatio:F2} · atrapada {config.TrappedCompressionRatio:F2} · primaria {config.PrimaryCompressionRatio:F2}.",
+                () => goField("Diámetro cilindro")));
+            rows.Add(new("Correcta", "Admisión activa",
+                config.RotaryIntake is not null ? "Disco rotativo." : config.PistonIntake is not null ? "Admisión por pistón." :
+                    config.Reed.DynamicLeaf is not null ? "Láminas dinámicas (modal)." : "Láminas cuasiestáticas.",
+                () => goField("Garganta de láminas")));
+            rows.Add(new("Correcta", "Barrido",
+                TwoStrokeDesktopOptions.Profile(config) + (config.IndependentTransfers is null ? " · transfer agregado." : $" · {config.IndependentTransfers.Paths.Count} rama(s) 1D por cara."),
+                () => goField("Techo de transfers")));
+            string escape = $"Escape principal: techo a {config.Exhaust.RoofM * 1000:F1} mm, altura {config.Exhaust.HeightM * 1000:F1} mm, ancho {config.Exhaust.WidthM * 1000:F1} mm · colector Ø{config.Expansion.InletDiameterM * 1000:F0} mm.";
+            if (config.AdvancedExhaust is { } aux) escape += $" {aux.Auxiliary.Count} auxiliar(es) con colector común.";
+            if (config.BoostPorts is { } boosts) escape += $" {boosts.Count} boost port(s).";
+            if (config.Powervalve is not null) escape += " Powervalve activa.";
+            rows.Add(new("Correcta", "Escape", escape, () => goField("Techo de escape")));
+            rows.Add(new("Requiere simulación", "Dominio de la combustión (AFR / oxidación parcial)",
+                "Si la mezcla atrapada resulta demasiado rica, el modelo puede quedar fuera de dominio: solo se determina con el estado calculado al simular. La relación aire/combustible de entrada es " +
+                $"{config.Combustion.AirFuelRatio:G6} kg/kg.", () => goField("Relación aire/combustible")));
+            var experimental = new List<string>();
+            if (config.EntrainmentCombustion is not null) experimental.Add("entrainment (simulación bloqueada)");
+            if (config.TurbulentCombustion is not null) experimental.Add("combustión turbulenta experimental");
+            if (config.CustomBlairProfile is not null) experimental.Add("perfil de barrido personalizado");
+            if (config.Reed.DynamicLeaf is not null) experimental.Add("lámina dinámica modal");
+            rows.Add(experimental.Count == 0
+                ? new("Correcta", "Modelos experimentales activos", "Ninguno: se usa el camino predeterminado (Wiebe prescrita).")
+                : new("Advertencia", "Modelos experimentales activos", string.Join(" · ", experimental) + ". Sus resultados deben interpretarse como tales.", () => goField("Exponente Wiebe")));
+            rows.Add(new("Correcta", "Resolución numérica",
+                $"{config.IntakeDuct.Cells} celdas de admisión · {config.Expansion.Cells} de escape · paso máximo {config.Numerics.MaximumStepDeg:G6}° · CFL {config.Numerics.Courant:G6}.",
+                () => goField("Celdas admisión")));
+        }
+        if (curve is not null)
+        {
+            int ok = curve.Runs.Count(r => r.Point is not null);
+            var outside = curve.Runs.Count(r => r.Status == TwoStrokeRunStatus.OutsideDomain);
+            rows.Add(outside > 0
+                ? new("Advertencia", $"Última simulación: {ok}/{curve.Runs.Count} puntos periódicos",
+                    $"{outside} punto(s) fuera de dominio. Ver el aviso en Curvas y el detalle en Resultados.", () => SelectTab(Analysis, "Resultados"))
+                : new("Correcta", $"Última simulación: {ok}/{curve.Runs.Count} puntos periódicos", "Sin puntos fuera de dominio en la última curva."));
+        }
+        return rows;
+    }
+
+    internal override async Task<bool> OpenProjectFileAsync(string path)
+    {
+        if (!CanDiscard()) return false;
+        await LoadProjectAsync(path);
+        projectPath = null;
+        dirty = true;
+        UpdateProjectTitle();
+        return true;
     }
 
     internal static bool CurrentRevision(TwoStrokeSweep? result) => TwoStrokeFiles.IsScientificallyCurrent(result);
@@ -929,16 +1067,16 @@ public partial class TwoStrokeWindow : EngineDocument
         IReadOnlyList<PlotLine> Lines(Func<TwoStrokePoint, double> shaft, Func<TwoStrokePoint, double> indicated)
         {
             var lines = new List<PlotLine>();
-            void Add(TwoStrokeSweep? sweep, string name, Brush brush)
+            void Add(TwoStrokeSweep? sweep, string name, Brush brush, Brush indicatedBrush)
             {
                 if (sweep is null) return;
                 var points = Points(sweep).ToArray();
                 bool markers = !sweep.Complete;
                 lines.Add(new(name + " cigüeñal", points.Select(p => new Point(p.Rpm, shaft(p))).ToArray(), brush, MarkersOnly: markers));
-                lines.Add(new(name + " indicada", points.Select(p => new Point(p.Rpm, indicated(p))).ToArray(), brush, true, markers));
+                lines.Add(new(name + " indicada", points.Select(p => new Point(p.Rpm, indicated(p))).ToArray(), indicatedBrush, true, markers));
             }
-            Add(a, "A", Blue);
-            Add(b, a is null ? "Actual" : "B", Orange);
+            Add(a, "A", Brushes.SteelBlue, Brushes.LightSteelBlue);
+            Add(b, a is null ? "Actual" : "B", Brushes.DarkOrange, Brushes.SeaGreen);
             return lines;
         }
         power.SetLines(Lines(p => p.ShaftPowerW / 1000, p => p.IndicatedPowerW / 1000));

@@ -73,6 +73,10 @@ public static class SidebarIcons
         Line("M4 3V27H29", 2.2),
         Line("M9 23V8C14 13 20 15 26 16V23C20 25 14 25 9 23Z", 2.35));
 
+    public static Geometry Validation { get; } = Join(
+        Line("M16 3L25 6V15Q25 24 16 29Q7 24 7 15V6Z", 2.2),
+        Line("M11.5 16L14.5 19L21 11", 2.4));
+
     public static Geometry Calibration { get; } = Join(
         Line("M3 5V27H29 M6 23L12 16L18 18L27 7", 2.2),
         Shape("M12 13.5A2.5 2.5 0 1 0 12 18.5A2.5 2.5 0 1 0 12 13.5Z M18 15.5A2.5 2.5 0 1 0 18 20.5A2.5 2.5 0 1 0 18 15.5Z M27 4.5A2.5 2.5 0 1 0 27 9.5A2.5 2.5 0 1 0 27 4.5Z"),

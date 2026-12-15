@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.TwoStroke;
@@ -180,6 +181,8 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             Label(Group("Cárter, láminas y admisión"), label, input);
             input.TextChanged += (_, _) => Edited();
         }
+        scheme.ItemTemplate = new DataTemplate(typeof(ComboBoxItem)) { VisualTree = new FrameworkElementFactory(typeof(TextBlock)) };
+        scheme.ItemTemplate.VisualTree.SetBinding(TextBlock.TextProperty, new Binding(".") { Converter = new EnumHumanLabelConverter() });
         Label(Group("Resolución numérica"), "Esquema 1D", scheme);
         scheme.SelectionChanged += (_, _) => Edited();
         EditorGroups.ItemsSource = groups.Keys;
@@ -342,6 +345,8 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             box.Text = Text(field.Read(config.Cylinder));
             box.IsEnabled = !field.Label.StartsWith("FMEP ", StringComparison.Ordinal) ||
                 config.Cylinder.FrictionModel == TwoStrokeFrictionModel.LegacyCoefficients;
+            if (!box.IsEnabled)
+                box.ToolTip = "Deshabilitado: estos coeficientes FMEP solo se usan con el modelo de fricción LegacyCoefficients.";
         }
         M2ModelStatus.Text = "Cárteres separados · " + (config.BlairProfilesByCylinder is null
             ? TwoStrokeDesktopOptions.Profile(config.Cylinder) : "perfiles Blair por cilindro") +
@@ -463,12 +468,86 @@ public partial class MultiTwoStrokeWindow : EngineDocument
 
     private void ValidateInputState()
     {
-        try { ReadEditor(); M2Run.IsEnabled = true; }
+        try
+        {
+            ReadEditor();
+            M2Run.IsEnabled = true;
+            InputProblem.Visibility = Visibility.Collapsed;
+            InputProblem.Content = null;
+        }
         catch (ArgumentException error)
         {
             M2Run.IsEnabled = false;
             M2Status.Text = "Revisá la configuración: " + error.Message;
+            InputProblem.Content = "No se puede simular: " + error.Message + "  (pulsá para ir al campo)";
+            InputProblem.Visibility = Visibility.Visible;
         }
+    }
+
+    private void InputProblem_Click(object sender, RoutedEventArgs e)
+    {
+        var property = WorkspaceProperties().FirstOrDefault(p =>
+            M2Status.Text.Contains(p.Name, StringComparison.CurrentCultureIgnoreCase));
+        if (property is not null) { ShowEditorView(); property.Focus(); return; }
+        EditorGroups.SelectedItem = "Motor y fases";
+    }
+
+    internal override void ApplyDisplayMode(bool advanced)
+    {
+        if (EditorGroups.ItemsSource is IEnumerable<string> groups)
+        {
+            string? selected = EditorGroups.SelectedItem as string;
+            var visible = groups.Where(g => advanced || g != "Resolución numérica").ToList();
+            EditorGroups.ItemsSource = visible;
+            EditorGroups.SelectedItem = selected is not null && visible.Contains(selected) ? selected : visible.FirstOrDefault();
+        }
+    }
+
+    internal override string EngineSummaryText()
+    {
+        try
+        {
+            var config = ReadEditor();
+            int count = config.Phases.Count;
+            return $"{count} cilindros en línea · {config.Cylinder.Geometry.DisplacementM3 * 1e6:F1} cm³ por cilindro · " +
+                $"cárteres separados · {TwoStrokeDesktopOptions.Profile(config.Cylinder)}";
+        }
+        catch (ArgumentException) { return ""; }
+    }
+
+    internal override IReadOnlyList<VerificationRow> DescribeVerification()
+    {
+        ValidateInputState();
+        var rows = new List<VerificationRow>();
+        MultiTwoStrokeConfiguration? config = null;
+        try { config = ReadEditor(); }
+        catch (ArgumentException error)
+        {
+            rows.Add(new("Bloqueante", "Configuración no admisible", error.Message,
+                () => { ShowEditorView(); EditorGroups.SelectedItem = "Motor y fases"; }));
+        }
+        if (config is not null)
+        {
+            rows.Add(new("Correcta", "Geometría por cilindro",
+                $"{config.Cylinder.Geometry.DisplacementM3 * 1e6:F1} cm³ × {config.Phases.Count} cilindros · cárter separado por cilindro.",
+                () => { ShowEditorView(); EditorGroups.SelectedItem = "Motor y fases"; }));
+            rows.Add(new("Correcta", "Barrido y escape",
+                TwoStrokeDesktopOptions.Profile(config.Cylinder) + ".",
+                () => { ShowEditorView(); EditorGroups.SelectedItem = "Escape de expansión"; }));
+            rows.Add(new("Requiere simulación", "Red gaseosa y búsqueda periódica",
+                "La convergencia periódica de colectores compartidos solo se determina al simular; el detalle queda en Diagnósticos RPM."));
+        }
+        return rows;
+    }
+
+    internal override async Task<bool> OpenProjectFileAsync(string path)
+    {
+        if (!CanDiscard()) return false;
+        await LoadProjectAsync(path);
+        projectPath = null;
+        dirty = true;
+        UpdateTitle();
+        return true;
     }
 
     private async Task Execute<T>(Func<CancellationToken, IProgress<string>, T> work, Action<T> show)
@@ -477,7 +556,13 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         using var token = new CancellationTokenSource();
         operation = token;
         SetBusy(true);
-        var progress = new Progress<string>(s => { if (operation == token) M2Status.Text = s; });
+        var progress = new Progress<string>(s =>
+        {
+            if (operation != token) return;
+            M2Status.Text = s.StartsWith("norm=", StringComparison.Ordinal)
+                ? "Buscando el régimen periódico de la red (detalle en Diagnósticos RPM)…"
+                : s;
+        });
         try { show(await Task.Run(() => work(token.Token, progress), token.Token)); }
         catch (OperationCanceledException) { M2Status.Text = "Cancelado. Se conservan los resultados anteriores."; }
         catch (Exception ex) when (Expected(ex)) { Message(ex); }

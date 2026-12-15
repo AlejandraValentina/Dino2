@@ -83,7 +83,9 @@
           <TextBlock x:Name="ModelNotice" TextWrapping="Wrap" Text="Predicción aproximada sin validación experimental de motor. Revise hipótesis y procedencia de los parámetros."/>
         </DockPanel>
       </Border>
-      <Button x:Name="InputProblem" Click="InputProblem_Click" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,3,0,0"/>
+      <Button x:Name="InputProblem" Click="InputProblem_Click" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,4,0,0"
+              Padding="8,4" Background="{StaticResource Dino2.Brushes.Warning}" Foreground="{StaticResource Dino2.Brushes.Text}"
+              ToolTip="Ir directamente al campo que hay que corregir" AutomationProperties.Name="Problema de entrada que impide simular"/>
       <TextBlock x:Name="PresentationProblem" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{StaticResource Dino2.Brushes.WarningEdge}"/>
       <TextBlock x:Name="ValveProfileInfo" Margin="0,5,0,0" TextWrapping="Wrap" Style="{StaticResource Dino2.Muted}"/>
     </StackPanel>

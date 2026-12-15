@@ -118,6 +118,18 @@ public class EngineDocument : MetroWindow
 
     internal virtual WorkspaceTopology? DescribeTopology() => null;
 
+    /// <summary>Resumen permanente del motor (cilindrada, admisión, escape, combustión, subsistemas activos).</summary>
+    internal virtual string EngineSummaryText() => "";
+
+    /// <summary>Ítems del panel «Verificar» previo a simular. Solo estado de presentación (Desktop).</summary>
+    internal virtual IReadOnlyList<VerificationRow> DescribeVerification() => [];
+
+    /// <summary>Aplica el modo Básico/Avanzado a los editores del documento sin tocar valores.</summary>
+    internal virtual void ApplyDisplayMode(bool advanced) { }
+
+    /// <summary>Abre un proyecto/plantilla desde la pantalla inicial como copia editable independiente.</summary>
+    internal virtual Task<bool> OpenProjectFileAsync(string path) => Task.FromResult(false);
+
     internal virtual IEnumerable<WorkspaceProperty> WorkspaceProperties() => [];
     internal event Action? RequestEditorView;
     internal void ShowEditorView() => RequestEditorView?.Invoke();

@@ -42,6 +42,9 @@
           <TextBlock TextWrapping="Wrap" Text="Modelo 4T en línea con RPM impuesta. Pérdidas estimadas y colectores compactos. Sin validación experimental de motor."/>
         </DockPanel>
       </Border>
+      <Button x:Name="InputProblem" Click="InputProblem_Click" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,4,0,0"
+              Padding="8,4" Background="{StaticResource Dino2.Brushes.Warning}" Foreground="{StaticResource Dino2.Brushes.Text}"
+              ToolTip="Ir directamente al campo que hay que corregir" AutomationProperties.Name="Problema de entrada que impide simular"/>
     </StackPanel>
     <Border DockPanel.Dock="Bottom" Style="{StaticResource Dino2.StatusBar}">
       <Grid Margin="10,3,6,3" MinHeight="28">

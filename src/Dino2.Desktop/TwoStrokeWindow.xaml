@@ -64,7 +64,10 @@
           <TextBlock x:Name="TwoStrokeModelStatus" TextWrapping="Wrap" Text="Motor 2T"/>
         </DockPanel>
       </Border>
-      <Button x:Name="InputProblem" Click="InputProblem_Click" Visibility="Collapsed" HorizontalAlignment="Left"/>
+      <Button x:Name="InputProblem" Click="InputProblem_Click" Visibility="Collapsed" HorizontalAlignment="Left"
+              Margin="0,4,0,0" Padding="8,4" Background="{StaticResource Dino2.Brushes.Warning}"
+              Foreground="{StaticResource Dino2.Brushes.Text}" ToolTip="Ir directamente al campo que hay que corregir"
+              AutomationProperties.Name="Problema de entrada que impide simular"/>
       <Expander Header="Contornos y descarga" Margin="0,4,0,0">
         <TextBlock x:Name="PortContourInfo" TextWrapping="Wrap" Style="{StaticResource Dino2.Muted}"/>
       </Expander>
@@ -83,15 +86,25 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="298" MinWidth="230"/><ColumnDefinition Width="8"/><ColumnDefinition MinWidth="380"/></Grid.ColumnDefinitions>
       <GridSplitter Grid.Column="1" ToolTip="Arrastrar para redimensionar"/>
       <DockPanel x:Name="Editor" Background="White">
-        <TextBlock x:Name="GeometrySummary" DockPanel.Dock="Bottom" Margin="10" TextWrapping="Wrap"/>
-        <ComboBox x:Name="ParametersGroup" DockPanel.Dock="Top" Margin="8" AutomationProperties.Name="Grupo de parámetros 2T">
+        <ComboBox x:Name="ParametersGroup" DockPanel.Dock="Top" Margin="8,8,8,2" AutomationProperties.Name="Grupo de parámetros 2T">
           <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource ParameterLevel}}"/></DataTemplate></ComboBox.ItemTemplate>
         </ComboBox>
+        <TextBlock x:Name="GeometrySummary" DockPanel.Dock="Top" Margin="10,2" TextWrapping="Wrap" FontWeight="SemiBold"
+                   AutomationProperties.Name="Resumen de geometría y compresiones"/>
+        <TextBlock x:Name="ModeHint" DockPanel.Dock="Top" Margin="10,0,10,4" TextWrapping="Wrap" Style="{StaticResource Dino2.Muted}"/>
         <ContentControl x:Name="ParametersContent"/>
       </DockPanel>
       <TabControl Grid.Column="2" x:Name="Analysis">
         <TabItem Header="Curvas">
           <DockPanel Margin="8">
+            <Border x:Name="DomainNotice" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,0,0,6"
+                    Background="{StaticResource Dino2.Brushes.Warning}" BorderBrush="{StaticResource Dino2.Brushes.WarningEdge}" BorderThickness="3,0,0,0" Padding="8,6">
+              <DockPanel>
+                <Button x:Name="DomainGoButton" DockPanel.Dock="Right" Content="Ir a Resultados" Click="DomainGo_Click" Margin="8,0,0,0"/>
+                <Button x:Name="DomainFieldButton" DockPanel.Dock="Right" Content="Ir al campo" Click="DomainField_Click" Margin="8,0,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="DomainNoticeText" TextWrapping="Wrap"/>
+              </DockPanel>
+            </Border>
             <TextBlock DockPanel.Dock="Top" Text="Puntos calculados · rueda: zoom · clic derecho: PNG." TextWrapping="Wrap"/>
             <ScrollViewer VerticalScrollBarVisibility="Auto"><Grid MinHeight="272"><Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
               <local:ScientificPlot x:Name="PowerPlot" Caption="Potencia [kW]"/>

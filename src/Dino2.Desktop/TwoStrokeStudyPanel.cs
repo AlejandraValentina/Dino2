@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Dino2.Core.Studies;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
@@ -161,11 +162,16 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private static WrapPanel AxisLine(string name, out ComboBox parameter, out TextBox start, out TextBox end, out TextBox step)
     {
         var panel = new WrapPanel();
-        parameter = Combo(name, 268);
+        parameter = Combo(name, 250);
         panel.Children.Add(parameter);
-        start = Box(panel, $"{name} inicio", "", 58);
-        end = Box(panel, $"{name} fin", "", 58);
-        step = Box(panel, $"{name} paso", "", 58);
+        (string caption, string suffix)[] caps = [("Inicio", "inicio"), ("Fin", "fin"), ("Paso", "paso")];
+        var boxes = new TextBox[3];
+        for (int i = 0; i < caps.Length; i++)
+        {
+            panel.Children.Add(new TextBlock { Text = caps[i].caption, FontSize = 10, Foreground = Brushes.Gray, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            boxes[i] = Box(panel, $"{name} {caps[i].suffix}", "", 58);
+        }
+        start = boxes[0]; end = boxes[1]; step = boxes[2];
         return panel;
     }
 

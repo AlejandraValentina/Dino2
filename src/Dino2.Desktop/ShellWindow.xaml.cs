@@ -32,6 +32,7 @@ public partial class ShellWindow : MetroWindow
         {
             if (Document is not null) return Document;
             Document = create();
+            Document.ApplyDisplayMode(UxPreferences.Current.AdvancedMode);
             Document.Detach(shell);
             LinkCycle(Document);
             Document.RequestEditorView += () => shell.ShowEditor_Click(shell,new RoutedEventArgs());
@@ -78,6 +79,8 @@ public partial class ShellWindow : MetroWindow
     }
 
     private readonly Dictionary<EngineDocument, FrameworkElement> projects = [];
+    private readonly WelcomeView welcome;
+    private readonly System.Windows.Threading.DispatcherTimer summaryTimer;
     private double inspectorWidth = 220;
     private const string LayoutFile = "workspace-layout";
     private sealed record WorkspaceLayout(bool Visible, double Width);
@@ -101,13 +104,51 @@ public partial class ShellWindow : MetroWindow
             new("Multicilíndrico 2T", "Cárteres separados", SidebarIcons.Multi2T,
                 () => new MultiTwoStrokeWindow(confirmDiscard)),
             new("Otto ideal", "Ciclo de referencia", SidebarIcons.Otto, () => new MainWindow()),
-            new("Calibración", "Campañas y diagnóstico", SidebarIcons.Calibration, () => new CalibrationWindow()),
-            new("Validación", "Comparaciones con banco", SidebarIcons.Calibration,
+            new("Calibración", "Investigación · campañas y diagnóstico", SidebarIcons.Calibration, () => new CalibrationWindow()),
+            new("Validación", "Investigación · comparaciones con banco", SidebarIcons.Validation,
                 () => new ExperimentalValidationWindow()),
         ];
         EngineNav.Tag = true;
         EngineNav.ItemsSource = Entries;
-        EngineNav.SelectedIndex = 0;
+        welcome = new WelcomeView(
+            index => { EngineNav.SelectedIndex = index; },
+            () => InvokeDocumentButton("Abrir"),
+            index => { EngineNav.SelectedIndex = index; });
+        welcome.TemplateRequested += async (path, _) =>
+        {
+            if (Active is not { } document) return;
+            try
+            {
+                await document.OpenProjectFileAsync(path);
+                UxPreferences.Current.AddRecent(path);
+                UpdateEngineSummary();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+            {
+                MessageBox.Show(this, "No se pudo abrir la plantilla:\n" + error.Message, "Plantilla", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        AdvancedModeItem.IsChecked = UxPreferences.Current.AdvancedMode;
+        if (UxPreferences.Current.SkipWelcome && Application.Current is App)
+        {
+            EngineNav.SelectedIndex = UxPreferences.Current.LastEngine;
+        }
+        else if (Application.Current is App)
+        {
+            ShowWelcomeView();
+        }
+        else
+        {
+            EngineNav.SelectedIndex = 0;
+        }
+        UxPreferences.Current.Changed += (_, _) =>
+        {
+            AdvancedModeItem.IsChecked = UxPreferences.Current.AdvancedMode;
+            foreach (var entry in Entries) entry.Document?.ApplyDisplayMode(UxPreferences.Current.AdvancedMode);
+        };
+        summaryTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        summaryTimer.Tick += (_, _) => UpdateEngineSummary();
+        summaryTimer.Start();
         ProjectTree.SelectedItemChanged += (_, e) =>
         {
             if (e.NewValue is TreeViewItem { Tag: Action navigate }) navigate();
@@ -201,9 +242,11 @@ public partial class ShellWindow : MetroWindow
         var document = entry.Open(this);
         Workspace.Content = document.HostedRoot;
         ShowEditor_Click(this, new RoutedEventArgs());
-        ShowTopologyButton.IsEnabled = ShowProjectButton.IsEnabled =
+        ShowTopologyButton.IsEnabled = ShowProjectButton.IsEnabled = ShowVerifyButton.IsEnabled =
             document is FourStrokeWindow or TwoStrokeWindow or MulticylinderWindow or MultiTwoStrokeWindow;
+        UxPreferences.Current.SetLastEngine(Entries.ToList().IndexOf(entry));
         RebuildProjectTree();
+        UpdateEngineSummary();
         Title = document.Title;
         // Los atajos del documento se reenvían a su raíz para que funcionen aunque el foco esté en el panel lateral.
         InputBindings.Clear();
@@ -228,6 +271,126 @@ public partial class ShellWindow : MetroWindow
         IntegratedWorkspace.Visibility = Visibility.Collapsed;
         Workspace.Visibility = Visibility.Visible;
     }
+
+    private void ShowWelcomeView()
+    {
+        EngineNav.SelectedIndex = -1;
+        Workspace.Content = welcome;
+        IntegratedWorkspace.Visibility = Visibility.Collapsed;
+        Workspace.Visibility = Visibility.Visible;
+        EngineSummaryBar.Visibility = Visibility.Collapsed;
+        Title = "Dino2 · Inicio";
+    }
+
+    private void Home_Click(object sender, RoutedEventArgs e) => ShowWelcomeView();
+
+    private void ShowVerify_Click(object sender, RoutedEventArgs e)
+    {
+        if (Active is not { } doc) return;
+        IntegratedWorkspace.Content = new VerificationView(doc);
+        Workspace.Visibility = Visibility.Collapsed;
+        IntegratedWorkspace.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateEngineSummary()
+    {
+        if (Active is null) { EngineSummaryBar.Visibility = Visibility.Collapsed; return; }
+        EngineSummaryBar.Visibility = Visibility.Visible;
+        string text = "";
+        try { text = Active.EngineSummaryText() ?? ""; }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException) { text = ""; }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            foreach (string key in new[] { "GeometrySummary", "Summary" })
+                if (Active.HostedRoot?.FindName(key) is TextBlock block && !string.IsNullOrWhiteSpace(block.Text))
+                { text = block.Text; break; }
+        }
+        EngineSummaryText.Text = string.IsNullOrWhiteSpace(text)
+            ? "Resumen del motor: sin datos todavía."
+            : text + (UxPreferences.Current.AdvancedMode ? "" : "  ·  Modo Básico");
+    }
+
+    private Button? FindDocumentButton(string automationId)
+    {
+        if (Active?.HostedRoot is not { } root) return null;
+        Button? found = null;
+        void Search(DependencyObject node)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            {
+                if (found is not null) return;
+                if (child is Button button && button.Name == automationId) { found = button; return; }
+                Search(child);
+            }
+        }
+        Search(root);
+        return found;
+    }
+
+    private bool InvokeDocumentButton(params string[] automationIds)
+    {
+        foreach (string id in automationIds)
+        {
+            if (FindDocumentButton(id) is { IsEnabled: true } button)
+            {
+                button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void MenuOpen_Click(object sender, RoutedEventArgs e)
+    {
+        if (Active is null) { EngineNav.SelectedIndex = UxPreferences.Current.LastEngine; }
+        if (!InvokeDocumentButton("OpenTwoStroke", "OpenButton", "OpenMultiButton", "OpenMultiTwoButton"))
+            MessageBox.Show(this, "Seleccioná primero un motor en el panel lateral.", "Abrir proyecto", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void MenuSave_Click(object sender, RoutedEventArgs e)
+    {
+        if (!InvokeDocumentButton("SaveTwoStroke", "SaveButton", "SaveMultiButton", "SaveMultiTwoButton"))
+            InvokeDocumentButton("SaveAsTwoStroke", "SaveAsButton");
+    }
+
+    private void MenuSaveAs_Click(object sender, RoutedEventArgs e) =>
+        InvokeDocumentButton("SaveAsTwoStroke", "SaveAsButton");
+
+    private void MenuExit_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void MenuFind_Click(object sender, RoutedEventArgs e)
+    {
+        ShowTree(true);
+        ShowEditor_Click(this, new RoutedEventArgs());
+        ParameterQuery.Focus();
+        ParameterQuery.SelectAll();
+    }
+
+    private void MenuAdvancedMode_Click(object sender, RoutedEventArgs e)
+    {
+        UxPreferences.Current.SetAdvancedMode(!UxPreferences.Current.AdvancedMode);
+    }
+
+    private void MenuHelp_Click(object sender, RoutedEventArgs e) => new HelpWindow { Owner = this }.ShowDialog();
+
+    private void MenuManual_Click(object sender, RoutedEventArgs e)
+    {
+        string? docs = WelcomeView.DocsDirectory();
+        if (docs is null)
+        {
+            MessageBox.Show(this, "No se encontró docs/manual-desktop.md junto a la aplicación.", "Manual", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(docs, "manual-desktop.md")) { UseShellExecute = true });
+    }
+
+    private void MenuDocs_Click(object sender, RoutedEventArgs e) => WelcomeView.OpenDocsFolder();
+
+    private void MenuAbout_Click(object sender, RoutedEventArgs e) =>
+        MessageBox.Show(this, "Dino2 1.3.1 · Revisión de interfaz sobre Dino2 1.3\n" +
+            "Motores 2T/4T monocilíndricos y multicilíndricos, Otto ideal, calibración y validación experimental.\n" +
+            "La predicción absoluta de motores reales sigue sin validación experimental; la aplicaci\u00f3n lo indica en cada motor.",
+            "Acerca de Dino2", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void ShowTopology_Click(object sender,RoutedEventArgs e)
     {

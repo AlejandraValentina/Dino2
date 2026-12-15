@@ -153,6 +153,16 @@ public partial class MainWindow : EngineDocument
 
     internal override bool CanCloseDocument() => ConfirmDiscard();
 
+    internal override Task<bool> OpenProjectFileAsync(string path)
+    {
+        if (!ConfirmDiscard()) return Task.FromResult(false);
+        LoadFrom(path);
+        projectPath = null;
+        dirty = true;
+        UpdateProjectTitle();
+        return Task.FromResult(true);
+    }
+
     private sealed record RecoveryDraft(string? Path, string[] Fields);
 
     private void UpdateProjectTitle() => Title = "Dino2 · Otto ideal · " +

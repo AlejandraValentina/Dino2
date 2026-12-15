@@ -116,7 +116,7 @@ internal static class EngineWorkspace
                 = (editor,capture,restore,inputs,original,pair,applyNumerics,solve,stamp,readings,import);
             recovery = RecoveryStore.PathFor("integrado-" + typeof(T).Name);
             Margin = new Thickness(8);
-            Button("Integrar editor", Integrate);
+            Button("Guardar configuración actual como variante", Integrate);
             Button("Abrir…", Open);
             Button("Guardar", () => Save(false));
             Button("Guardar como…", () => Save(true));
@@ -127,7 +127,7 @@ internal static class EngineWorkspace
             Button("Fijar referencia", () => Change(v => project! with { Reference = v.Id }));
             Button("Archivar o restaurar…", Archive);
             Button("Compartir ajustes numéricos…", Share);
-            Button("Cambiar excepción numérica", () => Change(v => project!.Replace(v with { NumericalOverride = !v.NumericalOverride })));
+            Button("Usar ajuste numérico alternativo", () => Change(v => project!.Replace(v with { NumericalOverride = !v.NumericalOverride })));
             Button("Calcular pendientes", () => _ = Run());
             Button("Vincular archivo…", Attach);
             Button("Extraer archivo vinculado…", Extract);
