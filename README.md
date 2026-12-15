@@ -1,13 +1,14 @@
 # Dino2 Desktop
 
-La consolidación reúne las etapas científicas 11 y 12, las campañas de motores reales y las fases 0–2 de la interfaz profesional. La aceptación experimental sigue abierta. El historial anterior de etapa 16 y el resultado de esta integración se describen en los informes correspondientes. [Informe de consolidación](docs/consolidacion-integral.md) · [Historial de etapa 16](docs/consolidacion-etapa16-main.md)
+**Dino2 1.3 consolidado en main** (etiqueta `v1.3.0`, commit `a5217b7`). La aceptación experimental sigue abierta: verificación numérica completa en los casos ensayados, capacidad comparativa condicionada y predicción absoluta no validada (etapa 3: 13 FAILED / 177 NOT VALIDATED / 0 VALIDATED, conservados). [Informe general de la consolidación 1.3](evidence/dino2-1.3-final-consolidation/INFORME-GENERAL.md) · [Inventario funcional](evidence/dino2-1.3-final-consolidation/INVENTARIO-FUNCIONAL.md) · [Matriz de limitaciones definitiva](evidence/dino2-1.3-final-consolidation/MATRIZ-LIMITACIONES-DEFINITIVA.csv)
 
-Dino2 calcula curvas de rendimiento para motores 4T y 2T monocilíndricos y en línea de dos, tres o cuatro cilindros. En 2T representa admisión por láminas o disco rotativo, cárteres separados y transfers independientes dentro del dominio de cada simulador. Permite gestionar variantes y evaluar estudios paramétricos. Incluye el ciclo Otto ideal como referencia independiente.
+Dino2 calcula curvas de rendimiento para motores 4T y 2T monocilíndricos y multicilíndricos (en línea, V y bóxer en alcance cinemático). En 2T representa admisión por láminas (estáticas/dinámicas), pistón o disco rotativo, cárteres separados, transfers independientes, **escapes auxiliares con colector común, boost ports y powervalves**, barrido zonal Blair con variantes geométricas experimentales y JetReach multicara. Incluye un **indicador experimental de detonación** (Livengood–Wu/Douaud–Eyzat, diagnóstico: no declara seguridad) y un banco de entrainment **bloqueado para simulación normal** (la predeterminada es Wiebe). Permite gestionar variantes, estudios paramétricos y comparación A/B. Incluye el ciclo Otto ideal como referencia independiente. El detalle por capacidad (predeterminada/alternativa/experimental/bloqueada/no implementada) está en el inventario funcional enlazado arriba.
 
 ## Empezar en Windows
 
 Extraé todo el ZIP Windows x64 y abrí **Dino2.Desktop.exe**. El portable incluye el runtime de .NET 10. Al iniciar se carga un caso sintético 4T. Desde esa ventana se puede abrir **Motor 2T**, **Multicilíndrico 2T**, **Multicilíndrico 4T** u **Otto de referencia**.
 
+- [Consolidación definitiva 1.3: versiones, comparación comercial, limitaciones y capacidades V4](evidence/dino2-1.3-final-consolidation/DICTAMEN-FINAL.md)
 - [Manual de Desktop](docs/manual-desktop.md)
 - [Biblioteca de validación y configuraciones reproducibles](docs/biblioteca-validacion.md)
 - [Referencia científica y convenciones](docs/referencia-cientifica.md)
@@ -39,4 +40,4 @@ dotnet run --project src/Dino2.Desktop -c Release
 
 Los scripts detectan un SDK local en **.tools/dotnet** si existe. Las pruebas usan ejecutores de consola. **verify.ps1** devuelve un error si falla una comprobación. Los binarios y resultados generados quedan en **artifacts**.
 
-La evidencia disponible es de verificación numérica. Los modelos para motor real conservan parámetros estimados y la validación experimental sigue pendiente. [Evidencia 4T](docs/validacion-experimental.md) · [Evidencia 2T](docs/datos-experimentales-2t.md).
+La evidencia disponible es de verificación numérica. Los modelos para motor real conservan parámetros estimados y la validación experimental sigue pendiente (predicción absoluta no validada). [Evidencia 4T](docs/validacion-experimental.md) · [Evidencia 2T](docs/datos-experimentales-2t.md) · [Limitaciones definitivas 1.3](evidence/dino2-1.3-final-consolidation/MATRIZ-LIMITACIONES-DEFINITIVA.csv)
