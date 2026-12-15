@@ -16,6 +16,11 @@ internal static class Program
     {
         if (args is ["--product-1.0", var productOutput]) return RunWpf(productOutput, ProductReleaseSmoke.Run);
         if (args is ["--design-tools-1.1", var designOutput]) return RunWpf(designOutput, DesignToolsSmoke.Run);
+        if (args is ["--portable-1.3", var portableOutput]) return RunWpf(portableOutput, async output =>
+        {
+            await DesignToolsSmoke.Run(output);
+            await DesignToolsSmoke.SimulatePortable(output);
+        });
         if (args is ["--ux-phase2", var workspace2]) return RunWpf(workspace2, Phase2Smoke.Run);
         if (args is ["--ux-heat-map", var heatOutput, var heatStudy])
             return RunWpf(heatOutput, output => Phase2Smoke.VerifyHeatMap(output, heatStudy));

@@ -106,24 +106,21 @@ public static class Stage13Checks
         check("1.3 entrainment: quasi-dimensional burn, phases and turbulence effect", () =>
         {
             var options = new TwoStrokeEntrainmentCombustion(1.5);
-            var estimate = EntrainmentBurn2T.Estimate(G54, 8000, 340, 880, 1.8e6, 1.05, .18, 3.2e-4, 287, 1.33, options);
-            Assert(double.IsFinite(estimate.Ca10Deg + estimate.Ca50Deg + estimate.Ca90Deg), "fases finitas");
-            Assert(estimate.Ca10Deg < estimate.Ca50Deg && estimate.Ca50Deg < estimate.Ca90Deg, "CA10<CA50<CA90");
-            Assert(estimate.Ca90Deg - estimate.Ca10Deg is > 5 and < 200 &&
-                   double.IsFinite(estimate.EquivalentWiebeDurationDeg) && estimate.EquivalentWiebeDurationDeg > 0,
-                $"duración plausible (CA10 {estimate.Ca10Deg:0.0}, CA50 {estimate.Ca50Deg:0.0}, CA90 {estimate.Ca90Deg:0.0})");
-            Assert(estimate.EquivalentWiebeExponent is >= .3 and <= 5, "exponente equivalente en rango");
-            Assert(estimate.BurnedFractionByAngle.Zip(estimate.BurnedFractionByAngle.Skip(1)).All(p => p.Second >= p.First - 1e-15),
+            var estimate = EntrainmentBurn2T.Estimate(G54, 8000, 330, 580, 1.1e6, 1, .08, 3.2e-4, 287, 1.33,
+                options, endAngleDeg: 440);
+            Assert(estimate.BurnedFractionByAngle.Count > 2, "trayectoria en el dominio");
+            Assert(estimate.BurnedFractionByAngle.Zip(estimate.BurnedFractionByAngle.Skip(1)).All(p => p.Second >= p.First),
                 "fracción quemada monótona");
-            Assert(estimate.BurnedFractionByAngle[^1] > .9, "quema completa en la integración");
-            var laminar = EntrainmentBurn2T.Estimate(G54, 8000, 340, 880, 1.8e6, 1.05, .18, 3.2e-4, 287, 1.33,
-                new TwoStrokeEntrainmentCombustion(0));
-            Assert(!double.IsFinite(laminar.Ca50Deg) || laminar.Ca50Deg > estimate.Ca50Deg,
-                "sin turbulencia la combustión es más lenta (CA50 mayor o no alcanzado en 300°)");
-            Assert(estimate.TurbulentSpeedMPerS > estimate.LaminarSpeedAtSocMPerS,
-                "la velocidad turbulenta supera a la laminar con C_turb>0");
-            var rich = EntrainmentBurn2T.Estimate(G54, 8000, 340, 880, 1.8e6, 1.35, .18, 3.2e-4, 287, 1.33, options);
-            Assert(double.IsFinite(rich.Ca50Deg), "mezcla rica computa con aviso de dominio");
+            Assert(estimate.BurnedFractionByAngle.Zip(estimate.EntrainedFractionByAngle).All(
+                p => p.First >= 0 && p.First <= p.Second && p.Second <= 1), "0 ≤ Mb ≤ Me ≤ M");
+            Assert(estimate.BurnedFractionAtLastAngle > 0 && estimate.BurnedFractionAtLastAngle < 1 &&
+                double.IsNaN(estimate.EquivalentWiebeDurationDeg) && estimate.LastAngleDeg <= 440,
+                "fracción remanente representada y sin conversión a Wiebe");
+            var laminar = EntrainmentBurn2T.Estimate(G54, 8000, 330, 580, 1.1e6, 1, .08, 3.2e-4, 287, 1.33,
+                new TwoStrokeEntrainmentCombustion(0), endAngleDeg: 440);
+            Assert(estimate.BurnedFractionByAngle[2] > laminar.BurnedFractionByAngle[2], "efecto de turbulencia a igual instante");
+            var outside = EntrainmentBurn2T.Estimate(G54, 8000, 340, 880, 1.8e6, 1.05, .18, 3.2e-4, 287, 1.33, options);
+            Assert(!outside.WithinPracticalRange && outside.BurnedFractionAtLastAngle == 0, "correlación fuera de dominio sin extrapolar");
         });
 
         check("1.3 knock: Douaud-Eyzat delay anchors and Livengood-Wu integral", () =>
@@ -261,13 +258,9 @@ public static class Stage13Checks
             Assert(knock95.KnockIntegral is >= 0 and < 10, $"integral de knock finita ({knock95.KnockIntegral})");
             var knock90 = TwoStrokeSimulator.Simulate(FastBase() with { Knock = new TwoStrokeKnockOptions(90) }, 5000);
             Assert(knock90.KnockIntegral > knock95.KnockIntegral, "ON 90 arriesga más que ON 95 en la correlación");
-            var entrained = TwoStrokeSimulator.Simulate(FastBase() with
-            { EntrainmentCombustion = new TwoStrokeEntrainmentCombustion(1.5) }, 5000);
-            Assert(entrained.CombustionPhases is not null, "fases de combustión con entrainment");
-            Assert(entrained.CombustionPhases!.Ca10DegAtdc < entrained.CombustionPhases.Ca50DegAtdc &&
-                   entrained.CombustionPhases.Ca50DegAtdc < entrained.CombustionPhases.Ca90DegAtdc,
-                "CA10<CA50<CA90 con entrainment");
-            Near(entrained.Balance.EnergyJ, 0, 1e-5, "cierre de energía con entrainment");
+            Reject(() => TwoStrokeSimulator.Simulate(FastBase() with
+            { EntrainmentCombustion = new TwoStrokeEntrainmentCombustion(1.5) }, 5000),
+                "el proyecto entrainment se conserva pero no predice un ciclo");
         });
     }
 

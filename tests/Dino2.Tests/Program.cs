@@ -8,6 +8,14 @@ using Dino2.Core.Thermochemistry;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
+if (args is ["--stage13-final", var finalOutDir]) { Stage13Evidence.FinalRuns(finalOutDir); return 0; }
+if (args is ["--stage13-geometry", var geometryOutDir])
+{
+    Directory.CreateDirectory(geometryOutDir);
+    Stage13Evidence.ScavengingSolver(geometryOutDir);
+    Stage13Evidence.X30Comparative(geometryOutDir);
+    return 0;
+}
 if (args is ["--stage13-evidence", var stage13OutDir]) { Stage13Evidence.Run(stage13OutDir); return 0; }
 
 var checks = new List<(string Name, Action Check)>();

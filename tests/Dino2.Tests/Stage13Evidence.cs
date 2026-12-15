@@ -15,6 +15,7 @@ public static class Stage13Evidence
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private static string F(double v) => v.ToString("R", Inv);
+    private static string Csv(string? value) => "\"" + value?.Replace("\"", "\"\"") + "\"";
     private static string F(double? v) => v is null ? "" : F(v.Value);
 
     private static void WriteCsv(string path, string header, IEnumerable<string> rows)
@@ -51,6 +52,86 @@ public static class Stage13Evidence
         HighSpeedRuns(outDir);
         ArchitectureTable(outDir);
         X30Comparative(outDir);
+    }
+
+    public static void FinalRuns(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var cfg = FastBase() with { Blair1990Scavenging = Blair1990ScavengingProfile.Yamaha6 };
+        var port = new PistonPort(.034, .016, .020, .0003, .72);
+        var duct = new DuctGeometry(.12, .030, .030, 12);
+        var auxiliary = new AuxiliaryExhaustPort("aux-rama", port, duct);
+        var direct = new AuxiliaryExhaustPort("aux-directo", port with { WidthM = .010 });
+        var boost = new BoostPortDefinition("boost", new PistonPort(.048, .004, .030, .0002, .70));
+        var transfers = new TransferDuctSet([
+            new(new DuctGeometry(.15, .08, .08, 10), .5) { Jet = new TransferJetGeometry("A", 320, 35, 15) },
+            new(new DuctGeometry(.19, .07, .07, 12), .5) { Jet = new TransferJetGeometry("B", 40, 35, -15) }]);
+        var valve = new Powervalve(4000, 8000, .3) { AppliesToAuxiliary = true };
+        var complete = cfg with
+        {
+            AdvancedExhaust = new(.0012, [auxiliary, direct], duct),
+            BoostPorts = [boost], IndependentTransfers = transfers,
+            Powervalve = valve, BlairExtraction = new(ByVolume: true)
+        };
+        var variants = new (string Name, TwoStrokeConfiguration Config)[]
+        {
+            ("principal", cfg),
+            ("aux-directo", cfg with { AdvancedExhaust = new(.0012, [direct]) }),
+            ("aux-rama", cfg with { AdvancedExhaust = new(.0012, [auxiliary]) }),
+            ("boost", cfg with { BoostPorts = [boost] }),
+            ("powervalve", cfg with { Powervalve = valve with { AppliesToAuxiliary = false } }),
+            ("jetreach", cfg with { IndependentTransfers = transfers, BlairExtraction = new(false, new(.09, 40, 3)) }),
+            ("completa", complete),
+            ("orden-invertido", complete with { AdvancedExhaust = complete.AdvancedExhaust! with { Auxiliary = [direct, auxiliary] },
+                IndependentTransfers = new(transfers.Paths.Reverse().ToArray()) }),
+            ("paso-mitad", complete with { Numerics = complete.Numerics with {
+                MaximumStepDeg = complete.Numerics.MaximumStepDeg / 2, Courant = complete.Numerics.Courant / 2 } })
+        };
+        var rows = new List<string>();
+        foreach (var (name, model) in variants)
+        {
+            var file = Path.Combine(dir, "blair-" + name + ".json");
+            Save(dir, Path.GetFileName(file), model);
+            var timer = Stopwatch.StartNew();
+            try
+            {
+                var point = TwoStrokeSimulator.Simulate(TwoStrokeFiles.Load(file).Current, 5000);
+                var b = point.Balance;
+                rows.Add($"{name},periodic,{F(point.ShaftPowerW)},{F(point.PeriodicError)},{F(b.MassKg)},{F(b.EnergyJ)},{F(b.FreshMarkerKg)},{F(b.CarbonKg)},{F(b.HydrogenKg)},{F(b.OxygenKg)},{F(b.NitrogenKg)},{timer.ElapsedMilliseconds},{F(point.BoostFreshMassKg)}");
+                if (name is "completa" or "jetreach")
+                    WriteCsv(Path.Combine(dir, "blair-" + name + "-caras.csv"), "angulo_deg,cara,masa_kg_s",
+                        point.Trace.SelectMany(sample =>
+                        {
+                            var faces = new List<(string Id, double Flow)> { ("boost", sample.BoostKgPerS ?? 0) };
+                            if (sample.ExhaustBranches is { } exhaust) faces.AddRange(exhaust.Select(face => (face.Id, face.MassKgPerS)));
+                            if (sample.TransferJets is { } jets) faces.AddRange(jets.Select(face => (face.Geometry.Id, face.MassKgPerS)));
+                            return faces.Select(face => $"{F(sample.AngleDeg)},{face.Id},{F(face.Flow)}");
+                        }));
+            }
+            catch (Exception ex)
+            {
+                rows.Add($"{name},{Csv($"{ex.GetType().Name}: {ex.Message}")}");
+            }
+            WriteCsv(Path.Combine(dir, "blair-combinations.csv"),
+                "caso,estado,potencia_w,error_periodico,masa_kg,energia_j,trazador_kg,C_kg,H_kg,O_kg,N_kg,ms,boost_fresco_kg", rows);
+        }
+        var multi = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir) with
+        {
+            Cylinder = cfg
+        };
+        var run = TwoStrokeSimulator.Sweep(multi, trace: false).Runs.Single();
+        WriteCsv(Path.Combine(dir, "blair-multicylinder.csv"), "rpm,estado,potencia_w,masa_kg,energia_j,trazador_kg,detalle",
+            [$"5000,{run.Status},{F(run.Point?.ShaftPowerW)},{F(run.Point?.Balance.MassKg)},{F(run.Point?.Balance.EnergyJ)},{F(run.Point?.Balance.FreshMarkerKg)},{Csv(run.Failure)}"]);
+        var entrainment = new[]
+        {
+            ("dominio-MK", EntrainmentBurn2T.Estimate(cfg.Geometry, 8000, 330, 580, 1.1e6, 1, .08, 3.2e-4, 287, 1.33, new(1.5), endAngleDeg: 440)),
+            ("fuera-MK", EntrainmentBurn2T.Estimate(cfg.Geometry, 8000, 340, 880, 1.8e6, 1.05, .18, 3.2e-4, 287, 1.33, new(1.5), endAngleDeg: 440))
+        };
+        WriteCsv(Path.Combine(dir, "entrainment-banco.csv"), "caso,angulo_deg,Me_M,Mb_M",
+            entrainment.SelectMany(item => item.Item2.BurnedFractionByAngle.Select((burned, i) =>
+                $"{item.Item1},{F(item.Item2.FirstAngleDeg + i * item.Item2.AngleStepDeg)},{F(item.Item2.EntrainedFractionByAngle[i])},{F(burned)}")));
+        WriteCsv(Path.Combine(dir, "entrainment-estado.csv"), "caso,angulo_final,CA10,CA50,CA90,fraccion_quemada,avisos",
+            entrainment.Select(item => $"{item.Item1},{F(item.Item2.LastAngleDeg)},{F(item.Item2.Ca10Deg)},{F(item.Item2.Ca50Deg)},{F(item.Item2.Ca90Deg)},{F(item.Item2.BurnedFractionAtLastAngle)},{Csv(string.Join(" | ", item.Item2.Avisos))}"));
     }
 
     private static void PowervalveRuns(string dir)
@@ -196,7 +277,7 @@ public static class Stage13Evidence
         Console.WriteLine($"Geometric access={F(access)} direct={F(direct)}");
     }
 
-    private static void ScavengingSolver(string dir)
+    public static void ScavengingSolver(string dir)
     {
         var geometry = FastBase().Geometry;
         var exhaust = FastBase().Exhaust;
@@ -210,6 +291,7 @@ public static class Stage13Evidence
         var variants = new (string Name, TwoStrokeConfiguration Config)[]
         {
             ("scre", FastBase() with { Blair1990Scavenging = Blair1990ScavengingProfile.Scre }),
+            ("geometrico-original", FastBase() with { CustomBlairProfile = geometric with { GeometricRouting = null, Source = geometric.Source with { Reference = "Reproducción del operador tabulado inicial" } } }),
             ("geometrico", FastBase() with { CustomBlairProfile = geometric })
         };
         var rows = new List<string>();
@@ -327,7 +409,7 @@ public static class Stage13Evidence
             "candidato,primaria_max_n_por_kg,primaria_x_un_cilindro,secundaria_max_n_por_kg,secundaria_x_un_cilindro,cuarta_max_n_por_kg,total_max_n_por_kg,momento_vuelco_max_nm,intervalos_encendido_deg", rows);
     }
 
-    private static void X30Comparative(string dir)
+    public static void X30Comparative(string dir)
     {
         string configPath = @"E:\V4-2T-viabilidad\biblioteca-validacion\auditoria-focalizada-20261209\Senior-1D-zones-original-port.json";
         var rows = new List<string>();
@@ -402,6 +484,6 @@ public static class Stage13Evidence
             }
         }
         WriteCsv(Path.Combine(dir, "x30-comparative.csv"),
-            "variante,rpm,potencia_eje_w,delivery_ratio,ef_barrido,ef_atrapamiento,error_vs_banco_w_o_estado", rows);
+            "variante,rpm,potencia_eje_w,delivery_ratio,ef_barrido,ef_atrapamiento,error_vs_banco_w,estado", rows);
     }
 }

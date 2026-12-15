@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Dino2.Core.GasDynamics;
+using Dino2.Core.TwoStroke;
 using Dino2.Desktop;
 using Dino2.Storage;
 
@@ -46,10 +48,14 @@ internal static class DesignToolsSmoke
         valveButtons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Idle(window);
         Assert(two.CurrentConfiguration().Powervalve is not null, "La powervalve aplicada no llegó al proyecto 2T");
-        // Escape avanzado: requiere sin barrido zonal en 1.3; se retira Blair y se aplica.
         two.RestoreProject(two.WorkspaceSnapshot() with
         {
-            Current = two.CurrentConfiguration() with { Blair1990Scavenging = null, CustomBlairProfile = null }
+            Current = two.CurrentConfiguration() with
+            {
+                IndependentTransfers = new([
+                    new(new DuctGeometry(.15, .08, .08, 10), .5) { Jet = new("A", 320, 35, 15) },
+                    new(new DuctGeometry(.19, .07, .07, 12), .5) { Jet = new("B", 40, 35, -15) }])
+            }
         });
         await Idle(window);
         var addAux = FindAll<Button>(window).Where(b => b.Content?.ToString() == "Añadir/actualizar auxiliar").ToList();
@@ -61,6 +67,29 @@ internal static class DesignToolsSmoke
         applyAdv[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Idle(window);
         Assert(two.CurrentConfiguration().AdvancedExhaust is not null, "El escape avanzado aplicado no llegó al proyecto 2T");
+        Button ButtonNamed(string label) => FindAll<Button>(window).Single(b => b.Content?.ToString() == label);
+        void Click(string label) => ButtonNamed(label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Click("Añadir/actualizar boost");
+        Click("Aplicar boosts");
+        Click("Activar indicador knock");
+        string geometricLabel = "Generar perfil desde transfers con geometría de chorro";
+        Click(geometricLabel);
+        await Idle(window);
+        var edited = two.CurrentConfiguration();
+        Assert(edited.AdvancedExhaust is not null && edited.Powervalve is not null &&
+            edited.BoostPorts is { Count: 1 } && edited.Knock is not null &&
+            edited.CustomBlairProfile?.GeometricRouting is not null, "Configuración conjunta en el editor Desktop");
+        string projectPath = Path.Combine(output, "desktop-blair-avanzado.json");
+        TwoStrokeFiles.Save(projectPath, two.WorkspaceSnapshot());
+        var reopened = TwoStrokeFiles.Load(projectPath);
+        two.RestoreProject(reopened);
+        Assert(two.CurrentConfiguration().CustomBlairProfile?.GeometricRouting == edited.CustomBlairProfile?.GeometricRouting &&
+            two.CurrentConfiguration().AdvancedExhaust?.Auxiliary.Count == 1 &&
+            two.CurrentConfiguration().IndependentTransfers?.Paths.Count == 2,
+            "La reapertura conserva el perfil geométrico y las caras avanzadas");
+        ButtonNamed(geometricLabel).BringIntoView();
+        await Idle(window);
+        await Capture(window, output, "herramientas-blair-geometrico.png");
         // Integración con el proyecto abierto: aplicar escape principal y cámara
         tabs.SelectedIndex = 0; await Idle(window);
         var applyButtons = FindAll<Button>(window).Where(b => b.Content?.ToString() == "Aplicar escape principal").ToList();
@@ -69,9 +98,40 @@ internal static class DesignToolsSmoke
         await Idle(window);
         var after = two.CurrentConfiguration();
         Assert(Math.Abs(after.Exhaust.WidthM - 0.046) < 1e-12, "La lumbrera aplicada no llegó al proyecto 2T");
-        Assert(after.Exhaust.RoofM == before.Exhaust.RoofM || true, "config legible");
+        Assert(after.Geometry == before.Geometry, "La edición de lumbrera preserva la geometría del cilindro");
         window.Close(); shell.Close();
-        Console.WriteLine("PASS design-tools smoke (3 capturas + aplicación al proyecto)");
+        Console.WriteLine("PASS design-tools smoke con capturas, guardado y reapertura");
+    }
+
+    internal static async Task SimulatePortable(string output)
+    {
+        var window = new TwoStrokeWindow();
+        window.Show();
+        try
+        {
+            await window.LoadProjectAsync(Path.Combine(AppContext.BaseDirectory, "examples", "blair-aux-directo.json"));
+            var calculate = (Button)window.FindName("CalculateButton");
+            if (!calculate.IsEnabled) throw new InvalidOperationException("El caso Blair del portable no admite cálculo.");
+            calculate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var deadline = DateTime.UtcNow.AddMinutes(4);
+            while (window.WorkspaceSnapshot().CurrentResult is null && DateTime.UtcNow < deadline)
+                await Task.Delay(200);
+            var snapshot = window.WorkspaceSnapshot();
+            var run = snapshot.CurrentResult?.Runs.SingleOrDefault();
+            if (run is not { Status: TwoStrokeRunStatus.Periodic, Point: { } point })
+                throw new InvalidOperationException($"No se obtuvo el ciclo periódico: {run?.Failure}");
+            string saved = Path.Combine(output, "portable-resultado-blair.json");
+            TwoStrokeFiles.Save(saved, snapshot);
+            var reopened = TwoStrokeFiles.Load(saved).CurrentResult?.Runs.Single().Point;
+            if (reopened?.ShaftPowerW != point.ShaftPowerW)
+                throw new InvalidOperationException("El resultado periódico guardado no se recuperó.");
+            Console.WriteLine($"PASS portable Blair 5000 rpm · {point.ShaftPowerW:R} W · {point.Balance.EnergyJ:R} J residuo");
+            await Capture(window, output, "portable-resultado-blair.png");
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static async Task Idle(Window w) =>

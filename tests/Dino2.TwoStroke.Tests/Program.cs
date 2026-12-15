@@ -11,6 +11,11 @@ using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--2t-port-maps"])
+{
+    TwoStrokeMapPortsChecks();
+    return;
+}
 if (args is ["--final-stage-02-contracts", var root, var templatePath])
 {
     FinalStage02Checks.Run(root, templatePath);
@@ -1614,6 +1619,23 @@ static void TwoStrokeMapPortsChecks()
         out _, out _, out var prescribedTrace, mappedPort: prescribedPort, pistonTravelM: travel);
     Check(prescribedTrace is { MapUniquenessCertified: true },
         "certified Cd policy accepts the prescribed-area certificate with a public uniqueness flag");
+
+    var scalarPort = prescribedPort with { DischargeMap = null, Cd = .5 };
+    var constantArea = new DischargeMap(prescribed.Metadata,
+        [new(0, .1, .5), new(0, 1, .5), new(1, .1, .5), new(1, 1, .5)]);
+    foreach (double pressure in new[] { 75000.0, 160000.0 })
+    {
+        var scalarDonor = new double[gas.Size];
+        var pressureState = gas.EncodeFace(scalarDonor, fractions, pressure, chamber.Temperature, 0, .27);
+        var scalarFlux = new double[gas.Size];
+        certifiedDuct.Rates(tube, rate, pressureState, scalarDonor, scalarPort.Area(travel), null, outer, scalarFlux,
+            out _, out _, out _);
+        var constantPort = scalarPort with { DischargeMap = constantArea };
+        certifiedDuct.Rates(tube, rate, pressureState, scalarDonor, constantPort.GeometricArea(travel), null, outer, inner,
+            out _, out _, out _, mappedPort: constantPort, pistonTravelM: travel);
+        Check(scalarFlux.Zip(inner).All(pair => Math.Abs(pair.First - pair.Second) <= 1e-10 * Math.Max(1, Math.Abs(pair.First))),
+            "constant prescribed area reproduces the scalar species, energy, momentum and tag flux");
+    }
 
     var mappedRunConfiguration = c with
     {
