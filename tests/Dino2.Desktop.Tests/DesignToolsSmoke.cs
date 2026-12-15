@@ -122,7 +122,8 @@ internal static class DesignToolsSmoke
                 throw new InvalidOperationException($"No se obtuvo el ciclo periódico: {run?.Failure}");
             string saved = Path.Combine(output, "portable-resultado-blair.json");
             TwoStrokeFiles.Save(saved, snapshot);
-            var reopened = TwoStrokeFiles.Load(saved).CurrentResult?.Runs.Single().Point;
+            await window.LoadProjectAsync(saved);
+            var reopened = window.WorkspaceSnapshot().CurrentResult?.Runs.Single().Point;
             if (reopened?.ShaftPowerW != point.ShaftPowerW)
                 throw new InvalidOperationException("El resultado periódico guardado no se recuperó.");
             Console.WriteLine($"PASS portable Blair 5000 rpm · {point.ShaftPowerW:R} W · {point.Balance.EnergyJ:R} J residuo");
@@ -130,6 +131,7 @@ internal static class DesignToolsSmoke
         }
         finally
         {
+            window.RestoreProject(new(window.CurrentConfiguration(), null));
             window.Close();
         }
     }
