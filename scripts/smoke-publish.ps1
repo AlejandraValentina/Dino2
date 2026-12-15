@@ -159,7 +159,7 @@ try {
             throw 'Published 4T export did not create the sweep and the trace.'
         }
         Choose-File (Find-Control 'SaveButton') $project 'Proyecto guardado'
-        Choose-File (Find-Control 'OpenButton') $project 'Proyecto recuperado'
+        Choose-File (Find-Control 'OpenButton') $project 'Proyecto 4T recuperado'
         (Find-Control 'AdvancedModelTab').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $selection = (Find-Control 'ModelFamily').GetCurrentPattern(
             [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
