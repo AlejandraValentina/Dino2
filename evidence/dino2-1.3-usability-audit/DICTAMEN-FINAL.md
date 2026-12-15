@@ -1,0 +1,35 @@
+# Dictamen final — Dino2 1.3
+
+Auditoría ejecutada sobre el portable 1.3 (extracción independiente, perfil limpio), escenarios A–G completados por la interfaz real, 48 capturas en `capturas/`, medición de tiempos de solver declarados por la propia aplicación y sondeos de pared. Sin usuarios humanos; sin simuladores comerciales ejecutados (comparación solo documental pública, ver `COMPARACION-COMERCIAL-UX.md`). Main, solver y proyecto V4 intactos; esta carpeta de evidencia es la única adición al árbol de trabajo.
+
+## Respuestas a las ocho preguntas
+
+**1. ¿Resulta fácil aprender a utilizar Dino2?**
+No en el primer uso. La aplicación abre directamente en Motor 4T con un modelo avanzado (v4 MUSCL, Wiebe escalada), sin elección de motor, sin asistente, sin galería de ejemplos en la UI y sin ayuda dentro de la app. Un usuario nuevo debe inferir a la vez el modelo mental (7 documentos, tres sistemas de navegación, dos sistemas de variantes) y el dominio (contornos, barrido, Cd, periodicidad). Superada esa primera barrera —plantillas que simulan limpio, Esquema técnico navegable, diagramas enlazados a campos, A/B maduro— el trabajo experto es fluido y repetible (plantilla 2T: 24,95 s y 24,19 s en dos corridas). «Difícil de aprender, cómodo una vez aprendido» es el resumen justo.
+
+**2. ¿Qué partes de la interfaz generan confusión?**
+La navegación triple sin jerarquía (árbol del proyecto, grupos con gesto distinto por documento —tabs laterales en 4T, combo «Básico/Avanzado» en 2T— y cuatro botones superiores equivalentes); los dos sistemas de variantes (A/B del documento frente a «Proyecto y variantes» con botones como «Integrar editor»); los banners permanentes con jerga y texto truncado; los campos deshabilitados sin motivo (FMEP, tolerancia local); los combos con identificadores internos (`Muscl`, `PrescribedWiebe`); y, sobre todo, los diagnósticos enterrados: un «Fuera de dominio» se explica en la última de 38 columnas de una tabla.
+
+**3. ¿Qué tareas requieren demasiados pasos?**
+Configurar un 2T completo (seis grupos × dos acciones de combo, con el resumen geométrico al final del scroll); encontrar escapes auxiliares, boost, powervalve o el barrido Blair —inexistentes en el editor principal: viven en un modal de Herramientas o en un JSON crudo—; y recuperarse de un error de dominio, que hoy exige adivinar qué edición lo causó, abrir Resultados y desplazarse hasta la columna Diagnóstico. En el primer intento del escenario A, una edición plausible (AFR más rica) vació todas las curvas sin señalar el parámetro.
+
+**4. ¿Qué herramientas faltan realmente?**
+Solo seis, todas de presentación antes que de capacidad: pantalla inicial con plantillas, galería de ejemplos en la UI, resumen permanente de subsistemas activos, verificación previa a simular (área-tiempo/eventos/dominio reutilizando cálculos existentes), buscador de parámetros siempre visible y validación explicada junto a Simular. El optimizador automático, el lienzo de componentes tipo GT/WAVE y la importación CAD se rechazan por ahora con motivo en `FUNCIONALIDADES-FALTANTES.md`: cubrirían trabajo no observado y desviarían el esfuerzo de lo que sí bloquea.
+
+**5. ¿Qué está mejor o peor frente a los comerciales?**
+Peor (frente a la documentación pública): arranque guiado (GT-POWER declara un Engine Model Builder; Dino2 abre en seco), chequeos de diseño previos a simular (EngMod2T documenta STA, lumbreras y generador de escapes afinados como utilidades explícitas; Dino2 solo descubre el problema tras simular), y descubribilidad de ejemplos/ayuda (sin galería ni ayuda en la app). Mejor: comparación A/B directa con verificación de malla integrada, preview de costo e inadmisibles antes de un estudio, cancelación clara con conservación de datos, y honestidad de dominio y procedencia por punto —el «0/5 Fuera de dominio» es científicamente correcto; lo mejorable es dónde se dice. Ningún tiempo ni clic comercial se afirma: no hay trial público verificable en lo leído.
+
+**6. ¿Qué funcionalidades actuales deberían reorganizarse?**
+No sobra ninguna capacidad; sobra protagonismo simultáneo. Deben reorganizarse: los grupos «Básico/Avanzado» en un interruptor real (no un prefijo en un combo plano); Herramientas de diseño de modal desconectado a panel del editor 2T (con «Escape avanzado» integrado); el Esquema técnico y el buscador de parámetros de escondidos a protagonistas; Calibración/Validación fuera del rail de motores diarios; y los dos lenguajes de variantes en uno solo con nombres («Base · difusor 270») en vez de A/B genéricos.
+
+**7. ¿Qué cambios concretos producirían la mayor mejora?**
+En orden: (a) mensaje de validación junto a Simular y aviso de dominio en la propia Curva con salto al campo (resuelve el único U0); (b) pantalla inicial con plantillas rotuladas; (c) interruptor Básico/Avanzado con resumen y «activos» siempre visibles; (d) verificación previa con «Ir al campo»; (e) formateo numérico de ingeniería y arreglos puntuales (Otto duplicado, pie «Dino2 1.2», paneles de 430 px de Herramientas, ejes en Áreas-tiempo). Todo Desktop; el conjunto mínimo está tasado en `PLAN-MEJORAS-PRIORIZADO.md` (niveles 0 y 1).
+
+**8. ¿Es necesario rediseñar la aplicación o bastan correcciones focalizadas?**
+Bastan correcciones focalizadas. El rediseño completo destruiría activos reales y verificados: el Esquema navegable, los diagramas enlazados a campos, la validación inmediata que bloquea Simular, la cancelación que conserva el trabajo, el A/B con contraste de malla, los Estudios con preview de costo y candidatos ordenados, y una honestidad de dominio/procedencia que la comparación pública no muestra en los comerciales. El problema de Dino2 1.3 no es de potencia ni de honestidad: es de **orden de entrada**. Con la misma superficie completa pero revelada en el orden en que un ingeniero trabaja —elegir, geometría, subsistemas, diseñar, verificar, simular, analizar, comparar— la aplicación pasaría de «potente pero intimidante» a «potente y aprendible» sin sacrificar una sola capacidad técnica.
+
+## Riesgos residuales declarados
+
+Las capturas provienen de sesión RDP al 125 % (`PrintWindow`; el volcado de pantalla completa no estaba disponible): el recorte de paneles de Herramientas a 1240 px y del pie de botones debe confirmarse en hardware a 100 %/150 % antes de cerrarse como defecto. No se aisló qué edición exacta disparó el «Fuera de dominio» del escenario A (se restauró la plantilla; el hallazgo U-03 es sobre la presentación del diagnóstico, no sobre el solver). Ningún escenario exigió editar JSON salvo la localización de opciones avanzadas documentada en B. La identidad «1.2» del pie y el «Guardar como…» duplicado de Otto son defectos menores confirmados visualmente, útiles como termómetro de revisión final, no como argumento central.
+
+**Dictamen:** Dino2 1.3 es una herramienta de ingeniería seria y honesta, con una interfaz que todavía cobra peaje de aprendizaje a quien entra por primera vez. El plan de mínimos (niveles 0–1 del plan) es ejecutable en Desktop sin riesgo para el solver y debería acometerse antes que cualquier funcionalidad nueva.
