@@ -535,7 +535,7 @@ public partial class FourStrokeWindow : EngineDocument
             CurrentResult = await Task.Run(() => EngineSimulation.Run(config, token, progress, observeDuctPressure: true), token);
             MarkModified();
             RenderResults();
-            Status.Text = $"{CurrentResult.Points.Count}/{config.Speeds.Values().Count()} RPM · {CurrentResult.ElapsedMilliseconds:F0} ms · {ModelFamily.SelectedItem}. Ver diagnósticos.";
+            Status.Text = $"{CurrentResult.Points.Count}/{config.Speeds.Values().Count()} RPM · {CurrentResult.ElapsedMilliseconds:F0} ms · {SelectedComboText(ModelFamily)}. Ver diagnósticos.";
             if (config.Ducts is { } path)
                 Status.Text += $" CFL {path.Courant:G3} · paso máximo {config.Solver.MaximumStepDeg:G3}° · tolerancia periódica {config.Solver.PeriodicTolerance:G3}.";
             if (config.Ducts?.BoundaryNotice() is { } notice) Status.Text += " " + notice;
@@ -1047,6 +1047,9 @@ public partial class FourStrokeWindow : EngineDocument
         ClearRecovery(explicitSave: true);
         Status.Text = "Proyecto guardado: " + path;
     }
+    private static string SelectedComboText(ComboBox combo) =>
+        (combo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? combo.SelectedItem?.ToString() ?? "";
+
     internal override void ApplyDisplayMode(bool advanced)
     {
         foreach (TabItem tab in ParameterTabs.Items.OfType<TabItem>())
@@ -1067,7 +1070,7 @@ public partial class FourStrokeWindow : EngineDocument
         {
             var c = ReadConfiguration(false);
             string ducts = c.Ducts is null ? "sin conductos 1D" : "conductos 1D";
-            return $"{c.Geometry.DisplacementM3 * 1e6:F1} cm³ · {ModelFamily.SelectedItem} · {BurnLawChoice.SelectedItem} · válvulas {c.IntakeValve.Count}×Ø{c.IntakeValve.DiameterM * 1000:F0} / {c.ExhaustValve.Count}×Ø{c.ExhaustValve.DiameterM * 1000:F0} · {ducts}";
+            return $"{c.Geometry.DisplacementM3 * 1e6:F1} cm³ · {SelectedComboText(ModelFamily)} · {SelectedComboText(BurnLawChoice)} · válvulas {c.IntakeValve.Count}×Ø{c.IntakeValve.DiameterM * 1000:F0} / {c.ExhaustValve.Count}×Ø{c.ExhaustValve.DiameterM * 1000:F0} · {ducts}";
         }
         catch (ArgumentException) { return ""; }
     }
@@ -1122,7 +1125,7 @@ public partial class FourStrokeWindow : EngineDocument
                 : new("Correcta", "Conductos 1D", config.Ducts.BoundaryNotice() ?? "Contornos y pared según la pestaña Conductos.", () => Go("Courant")));
             rows.Add(config.Thermochemistry?.BurnLaw == BurnLaw.ConditionScaledWiebe
                 ? new("Advertencia", "Ley de combustión escalada (estimada)", "Wiebe escalada con correlación extrapolada en los regímenes fuera de su rango; ver Diagnósticos tras simular.", () => Go("ReferenceT"))
-                : new("Correcta", "Combustión", $"Modelo: {BurnLawChoice.SelectedItem}.", () => Go("Spark")));
+                : new("Correcta", "Combustión", $"Modelo: {SelectedComboText(BurnLawChoice)}.", () => Go("Spark")));
             rows.Add(new("Requiere simulación", "Dominio y periodicidad por régimen",
                 "La extrapolación química y la convergencia periódica solo se conocen con el estado calculado en cada RPM.", null));
         }
