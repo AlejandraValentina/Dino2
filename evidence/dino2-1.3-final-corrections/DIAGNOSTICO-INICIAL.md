@@ -1,0 +1,9 @@
+# Diagnóstico inicial · Dino2 1.3
+
+El commit local `f6452ea022e8686dd206543b964d046987dd3ced` preserva la implementación de desarrollo y su evidencia. La base 1.2 en main es `eea464d`. El portable de desarrollo conserva su ubicación y sus sumas originales. Las mediciones, hipótesis y resultados de la auditoría inicial se conservan en [la campaña de prioridades](../dino2-1.3-priority-limitations/).
+
+El operador genérico de curvas tabuladas interpretaba todos los incrementos como desplazamiento protegido después del bypass (1-dSEv/dSR). El banco geométrico prescribía, en cambio, una capacidad finita desplazada y el cortocircuito directo por separado. El error deja demasiado poco suministro en la zona de mezcla mientras el escape sigue extrayendo de ella. A 5.000 rpm y 238,8515° (ciclo 3), el bulk tiene (2,8321×10^{-16}) kg frente a (9,5893×10^{-5}) kg de la zona desplazada. A 7.000 rpm el fallo se reproduce a 266,3529° (ciclo 4). La cota positiva del donante (m/|ṁ|) cae por debajo de (10^{-10}) grados en la etapa Heun. Los inventarios, presión, volumen, temperaturas, trazador y caudales del último estado accesible figuran en [scavenging-solver.csv](raw/scavenging-solver.csv). Las energías internas de la tabla usan el datum de formación de las especies.
+
+La situación a 7.000 rpm se reproduce con transfer instantáneo cerrado. Eso descarta que una cara 1D, la activación instantánea del chorro o una normalización JetReach sean requisitos para el colapso. El perfil por sí solo induce la pérdida de inventario. El refinamiento temporal retrasa el umbral o aumenta rechazos y deja vigente la misma demanda de extracción.
+
+El corte por escape avanzado era explícito. Las fronteras mezclaban contribuciones por signo en una suma neta. En combustión también se detectó un error de definición de masa, una temperatura laminar congelada y una duración de reserva para una fase no alcanzada.

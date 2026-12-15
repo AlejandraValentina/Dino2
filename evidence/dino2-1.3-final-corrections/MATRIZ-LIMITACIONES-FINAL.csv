@@ -1,0 +1,11 @@
+problema,clasificacion,alcance,observable_faltante
+Blair con auxiliares ramas colector boost powervalve,RESUELTO PARCIALMENTE,combinaciones con extracción protegida o por volumen,azimut relativo de cada escape y geometría de chorro boost para JetReach conjunto
+Blair multicara JetReach,EXPERIMENTAL ESTABLE,escape principal y runners con orientación,caudal momento y composición medidos por cara
+Geometría estabilidad y balance,EXPERIMENTAL ESTABLE,casos representativos y tres regímenes X30,medidas de barrido por cara para comprobar transferencia al motor real
+Geometría precisión X30,REQUIERE DATOS EXPERIMENTALES,error de potencia aumenta en dos puntos,presión angular y trazador por cara con geometría medida
+Entrainment en solver,EXPERIMENTAL NO APTO PARA SIMULACIÓN,banco MK con conservación de masas y restricciones de dominio,presión angular masa quemada turbulencia y geometría de pared
+Detonación,EXPERIMENTAL ESTABLE,indicador de historia aproximada de gas no quemado,presión por ciclo e inicio con PRF o RON y MON conocidos
+Cd contratos de frontera,RESUELTO,área prescrita y capacidad equivalente tienen contratos diferenciados,—
+Cd específico,REQUIERE DATOS EXPERIMENTALES,presets asumidos con dominio matemático,grillas medidas por cara en directa e inversa
+Rendimiento y reinicio,RESUELTO PARCIALMENTE,divergencia solo tras cerrar bypass y malla independiente,perfilado aislado y evaluación de reinicio entre regímenes
+Arquitectura V y bóxer,RESUELTO,verificación cinemática y persistencia Desktop,fuerzas estructurales fuera del alcance

@@ -1,0 +1,3 @@
+caso,angulo_final,CA10,CA50,CA90,fraccion_quemada,avisos
+dominio-MK,344.5,NaN,NaN,NaN,0.0006573776411719245,"Frente en la primera pared a 344,5°. La propagación posterior requiere geometría y cierre de pared. | CA90 no alcanzado en la parte admisible de la ventana. Se conserva la fracción realmente calculada."
+fuera-MK,340,NaN,NaN,NaN,0,"FUERA DE DOMINIO laminar a 340° (T=880 K, p=1,8E+06 Pa, φ=1,05, residuo=0,18). | CA90 no alcanzado en la parte admisible de la ventana. Se conserva la fracción realmente calculada."

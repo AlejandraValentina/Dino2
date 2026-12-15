@@ -1,0 +1,7 @@
+# Corrección de barrido geométrico
+
+El perfil guarda los parámetros que originan su tabla SEv(SR). Para el intervalo tabulado ([s_i,s_{i+1}]), la contribución de bypass es (BDelta SR). De la parte disponible ((1-B)Delta SR) se desplaza, como máximo, la capacidad geométrica restante ([C-(1-B)s_i]_+). El caudal sobrante vuelve a la mezcla. La interpolación de SEv permanece como un observable del banco. Cada tramo usa su fracción media de desplazamiento y el mismo bypass geométrico. El banco isotermo reconstruye el volumen desplazado y la composición de mezcla de cada intervalo. En el solver térmico la capacidad disponible en la cara limita el bypass y puede haber reflujo, cambios de densidad y almacenamiento por rama. Se conserva la cota de agotamiento del donante.
+
+Los perfiles geométricos de desarrollo guardados requieren regeneración desde las condiciones de su banco antes de simular. Su curva derivada por sí sola no identifica ambos mecanismos. Los perfiles tabulados no geométricos conservan su contrato.
+
+El primer barrido corregido completó los casos representativos a 5.000 y 7.000 rpm. El X30 completó los tres puntos. El error frente al banco mejoró a 7.000 rpm y aumentó a 8.500 y 10.000 rpm. Las orientaciones de transfer del X30 son hipótesis simétricas declaradas. La amplitud y la fase de presión, la entrega y la composición por cara faltan para atribuir las diferencias a barrido, escape o combustión. [Resultados de referencia](raw/scavenging-solver.csv), [comparación del X30](raw/x30-comparative.csv).
