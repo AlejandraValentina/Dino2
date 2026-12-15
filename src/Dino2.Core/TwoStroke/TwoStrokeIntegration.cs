@@ -172,6 +172,15 @@ public sealed partial class TwoStrokeSimulator
                                     periodicState ?? initialBoundary));
                         if (!double.IsFinite(h) || h <= 0 || (h < 1e-10 && h < end - angle))
                         {
+                            if (customBlairProfile is { } profile)
+                            {
+                                var zones = ReadScavengingState(state, first.CylinderVolumeM3);
+                                double sr = state[BlairProgressIndex];
+                                var (displacement, bypass) = profile.Route(sr);
+                                string Describe(ScavengingZoneState z, double volume, double temperature) =>
+                                    $"m={z.MassKg:G17}; U={z.InternalEnergyJ:G17}; V={volume:G17}; T={temperature:G17}; tag={z.FreshTracerKg:G17}; especies=[{string.Join("|", z.SpeciesKg.Select(x => x.ToString("G17", System.Globalization.CultureInfo.InvariantCulture)))}]";
+                                cause += $" h={h:G17}° límite inicial={limit:G17}° SR={sr:G17} D={displacement:G17} solicitudBypass={bypass:G17}; Jet({Describe(zones.Jet, zones.Closure.JetVolumeM3, zones.Closure.JetTemperatureK)}); Bulk({Describe(zones.Bulk, zones.Closure.BulkVolumeM3, zones.Closure.BulkTemperatureK)})";
+                            }
                             if (interfaceDomain is not null) throw new ModelDomainException($"{rpm} RPM, ciclo {cycle}, {angle:G7}°: {interfaceDomain.Message}");
                             throw new NumericalStateException($"Paso 2T insuficiente ciclo {cycle} a {angle:G7}°: {cause} [pc={first.CylinderPressurePa:G5},tc={first.CylinderTemperatureK:G5},pk={first.CrankcasePressurePa:G5},tk={first.CrankcaseTemperatureK:G5},e={first.ExhaustOutKgPerS:G6},t={first.TransferKgPerS:G6},work={state[Wc]:G6},q={state[Q]:G6}]");
                         }
@@ -183,6 +192,7 @@ public sealed partial class TwoStrokeSimulator
                                 double stageLimit = Evaluate(angle + h, predictor, k2, out last);
                                 if (h > stageLimit)
                                 {
+                                    cause = $"límite de la etapa Heun={stageLimit:G17}° frente a h={h:G17}°";
                                     h = Math.Min(h / 2, .98 * stageLimit);
                                     rejected++;
                                     continue;
@@ -325,37 +335,13 @@ public sealed partial class TwoStrokeSimulator
                         duration = TurbulentBurn2T.Estimate(c.Geometry, rpm, tempSoc, pressSoc,
                             phiTrap, residualEst, turb).DurationDeg;
                     }
-                    var entrainmentOpts = c.EntrainmentCombustion;
-                    if (entrainmentOpts is not null || c.Knock is not null)
+                    if (c.Knock is not null)
                     {
-                        // Estado al encendido para knock (gas no quemado) y entrainment 1.3.
                         var trappedNow = state.AsSpan(Old, N);
-                        double trappedNowMass = SpeciesThermodynamics.TotalMass(trappedNow);
-                        double tempNow = SpeciesThermodynamics.Temperature(trappedNow, state[Uc]);
-                        double volNow = SliderCrank.At(c.Geometry, soc).VolumeM3;
-                        double pressNow = trappedNowMass * SpeciesThermodynamics.GasConstant(trappedNow) * tempNow / volNow;
-                        if (c.Knock is not null)
-                        {
-                            knockSocP = pressNow;
-                            knockSocT = tempNow;
-                            knockGammaU = SpeciesThermodynamics.Gamma(trappedNow, tempNow);
-                        }
-                        if (entrainmentOpts is not null)
-                        {
-                            double phiNow = state[Old] > 0
-                                ? SpeciesThermodynamics.StoichiometricAfr / Math.Max(1e-12, (state[Old + 1] / 0.2314) / state[Old])
-                                : 1.0;
-                            double residualNow = trappedNowMass > 0
-                                ? Math.Clamp(1 - removedMarker / trappedNowMass, 0, 1) : 0;
-                            var estimate = EntrainmentBurn2T.Estimate(c.Geometry, rpm, soc, tempNow, pressNow, phiNow,
-                                residualNow, trappedNowMass, SpeciesThermodynamics.GasConstant(trappedNow),
-                                SpeciesThermodynamics.Gamma(trappedNow, tempNow), entrainmentOpts);
-                            if (double.IsFinite(estimate.EquivalentWiebeDurationDeg) && estimate.EquivalentWiebeDurationDeg > 0)
-                            {
-                                duration = estimate.EquivalentWiebeDurationDeg;
-                                activeWiebeExponent = estimate.EquivalentWiebeExponent;
-                            }
-                        }
+                        knockSocT = SpeciesThermodynamics.Temperature(trappedNow, state[Uc]);
+                        knockSocP = SpeciesThermodynamics.TotalMass(trappedNow) * SpeciesThermodynamics.GasConstant(trappedNow) *
+                            knockSocT / SliderCrank.At(c.Geometry, soc).VolumeM3;
+                        knockGammaU = SpeciesThermodynamics.Gamma(trappedNow, knockSocT);
                     }
                     burning = burnFuel > 0;
                 }

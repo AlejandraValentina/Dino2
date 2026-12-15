@@ -7,33 +7,25 @@ namespace Dino2.Core.TwoStroke;
 public enum LaminarCorrelation { MetghalchiKeckIsoOctane, RhodesKeckGasoline }
 
 /// <summary>
-/// Resultado cuasidemensional: fracción quemada frente a ángulo y equivalencia
-/// Wiebe (duración y exponente) que reproduce CA10/CA50/CA90, para acoplar con
-/// la maquinaria Wiebe existente sin afirmar que la ley de quemado sea Wiebe.
+/// Resultado del banco con historia de masa incorporada y quemada.
+/// La equivalencia histórica a Wiebe se conserva en la API como valor no disponible.
 /// </summary>
 public sealed record EntrainmentBurnEstimate(double Ca10Deg, double Ca50Deg, double Ca90Deg,
     double EquivalentWiebeDurationDeg, double EquivalentWiebeExponent, double LaminarSpeedAtSocMPerS,
     double TurbulentSpeedMPerS, bool WithinPracticalRange, IReadOnlyList<string> Avisos,
-    IReadOnlyList<double> BurnedFractionByAngle, double FirstAngleDeg, double AngleStepDeg);
+    IReadOnlyList<double> BurnedFractionByAngle, double FirstAngleDeg, double AngleStepDeg)
+{
+    public required IReadOnlyList<double> EntrainedFractionByAngle { get; init; }
+    public double LastAngleDeg => FirstAngleDeg + (BurnedFractionByAngle.Count - 1) * AngleStepDeg;
+    public double BurnedFractionAtLastAngle => BurnedFractionByAngle[^1];
+}
 
 /// <summary>
-/// Modelo reducido de entrainment turbulento (Blizard–Keck, forma simplificada):
-/// masa incorporada al frente `dm_e/dt = ρ_u·A_f·S_T` con llama hemisférica en
-/// cámara de disco, y masa quemada `dm_b/dt = m_e/τ_b` con
-/// `τ_b = λ/S_L` (quemado laminar de los remolinos incorporados).
-/// `S_T = S_L + u'`, `u' = C_turb·c_m`. El gas no quemado sigue compresión
-/// isentrópica sobre V(θ) para su densidad, pero `S_L` se evalúa a la
-/// temperatura no quemada al encendido: la sobrepresión de la combustión
-/// mantiene `T_u` alta en el motor real y aquí no se resuelve ese acoplamiento
-/// de presión (limitación declarada; sin ella `S_L` colapsaría al descender el
-/// pistón). EXPERIMENTAL: no predeterminado;
-/// Wiebe sigue siendo la referencia. La velocidad laminar usa Metghalchi–Keck
-/// (iso-octano, ya auditada) o Rhodes–Keck (gasolina: S_L0 = 30,5 −
-/// 54,9(φ−1,21)² cm/s; α = 2,4 − 0,271·φ^3,51; β = −0,357 + 0,14·φ^2,77;
-/// Rhodes &amp; Keck 1985, según ANSYS Forte Theory §7.4.2). Fuera del dominio
-/// práctico (T 350–700 K en MK) se marca FUERA DE DOMINIO y se satura φ/residuo
-/// solo para computar: en un 2T de competición el estado al encendido suele
-/// quedar fuera y el resultado no es una predicción certificable.
+/// Banco desacoplado de Blizard–Keck. La masa incorporada crece con el
+/// flujo del frente y la masa pendiente se consume en el tiempo λ/S_L.
+/// El estado no quemado sigue una trayectoria motorizada isentrópica.
+/// La llama hemisférica se evalúa hasta tocar la primera pared de una
+/// cámara de disco equivalente, o hasta salir del dominio de la correlación.
 /// </summary>
 public static class EntrainmentBurn2T
 {
@@ -66,95 +58,82 @@ public static class EntrainmentBurn2T
     public static EntrainmentBurnEstimate Estimate(CylinderGeometry geometry, int rpm, double socAngleDeg,
         double temperatureAtSocK, double pressureAtSocPa, double phi, double residualFraction,
         double trappedMassKg, double gasConstantUnburned, double gammaUnburned, TwoStrokeEntrainmentCombustion options,
-        LaminarCorrelation correlation = LaminarCorrelation.RhodesKeckGasoline)
+        LaminarCorrelation correlation = LaminarCorrelation.MetghalchiKeckIsoOctane, double? endAngleDeg = null)
     {
         options.Validate();
+        if (rpm <= 0 || !(trappedMassKg > 0 && gasConstantUnburned > 0 && gammaUnburned > 1) ||
+            !double.IsFinite(trappedMassKg + gasConstantUnburned + gammaUnburned + socAngleDeg))
+            throw new ArgumentException("El banco entrainment requiere masa, régimen y estado no quemado admisibles.");
+        double end = endAngleDeg ?? 180 + 360 * (Math.Floor((socAngleDeg - 180) / 360) + 1);
+        if (!double.IsFinite(end) || end <= socAngleDeg || end - socAngleDeg > 360)
+            throw new ArgumentException("La ventana entrainment debe terminar dentro de la revolución posterior a SOC.");
+        // Rhodes–Keck se conserva como correlación algebraica histórica. Para
+        // este banco solo se habilita el dominio de iso-octano ya auditado.
         var avisos = new List<string>();
-        double phiCalc = Math.Clamp(phi, correlation == LaminarCorrelation.RhodesKeckGasoline ? .5 : .8,
-            correlation == LaminarCorrelation.RhodesKeckGasoline ? 1.8 : 1.5);
-        double residualCalc = Math.Clamp(residualFraction, 0, correlation == LaminarCorrelation.RhodesKeckGasoline ? .4 : .2);
-        bool inDomain = correlation == LaminarCorrelation.MetghalchiKeckIsoOctane
-            ? ConditionedBurn.IsWithinPracticalRange(temperatureAtSocK, pressureAtSocPa, phi, residualFraction)
-            : temperatureAtSocK is >= 350 and <= 900 && pressureAtSocPa is >= 101325 and <= 60 * 101325 &&
-              phi is >= .6 and <= 1.5 && residualFraction is >= 0 and <= .3;
-        if (!inDomain)
-            avisos.Add($"FUERA DE DOMINIO de la correlación laminar (T={temperatureAtSocK:0} K, p={pressureAtSocPa/1e5:0.0} bar, φ={phi:0.00}, residuo={residualFraction:0.00}); entrainment experimental con φ/residuo saturados al borde.");
-        double slSoc;
-        try { slSoc = LaminarSpeed(correlation, temperatureAtSocK, pressureAtSocPa, phiCalc, residualCalc); }
-        catch (ArgumentException)
-        {
-            slSoc = LaminarSpeed(correlation, Math.Clamp(temperatureAtSocK, 350, 900),
-                Math.Clamp(pressureAtSocPa, 101325, 60 * 101325), phiCalc, residualCalc);
-            avisos.Add("Estado fuera del dominio algebraico: S_L evaluada en el borde del dominio declarado.");
-        }
-        if (!(slSoc > 0)) throw new ArgumentException("Velocidad laminar no positiva.");
+        int steps = (int)Math.Ceiling((end - socAngleDeg) / .25);
+        double stepDeg = (end - socAngleDeg) / steps;
+        double dt = stepDeg / (6.0 * rpm);
         double meanSpeed = 2 * geometry.StrokeM * rpm / 60.0;
         double uPrime = options.TurbulenceCoefficient * meanSpeed;
-        double turbulentSpeed = slSoc + uPrime;
         double lambda = options.IntegralScaleFractionOfBore * geometry.BoreM;
         double volumeSoc = SliderCrank.At(geometry, socAngleDeg).VolumeM3;
-        const double stepDeg = .25;
+        double pistonArea = Math.PI * geometry.BoreM * geometry.BoreM / 4;
+        var incorporated = new List<double>();
         var fractions = new List<double>();
-        double entrained = 0, burned = 0;
-        double AngleOf(double fraction)
-        {
-            for (int i = 0; i < fractions.Count; i++)
-            {
-                if (fractions[i] < fraction) continue;
-                if (i == 0) return socAngleDeg;
-                double f0 = fractions[i - 1], f1 = fractions[i];
-                double w = f1 > f0 ? (fraction - f0) / (f1 - f0) : 0;
-                return socAngleDeg + (i - 1 + w) * stepDeg;
-            }
-            return double.NaN;
-        }
-        for (int step = 0; step <= 1200; step++)
+        double entrained = 0, burned = 0, slSoc = double.NaN;
+        bool inDomain = true;
+        for (int step = 0; step <= steps; step++)
         {
             double angle = socAngleDeg + step * stepDeg;
-            fractions.Add(Math.Clamp(burned / trappedMassKg, 0, 1));
-            if (fractions[^1] >= .999) break;
-            // Gas no quemado: compresión isentrópica sobre el volumen instantáneo.
             double volume = SliderCrank.At(geometry, angle).VolumeM3;
-            double pressureU = pressureAtSocPa * Math.Pow(volumeSoc / volume, gammaUnburned);
-            double temperatureU = temperatureAtSocK * Math.Pow(volumeSoc / volume, gammaUnburned - 1);
-            double rhoU = pressureU / (gasConstantUnburned * temperatureU);
-            double sl;
-            try { sl = LaminarSpeed(correlation, temperatureAtSocK, pressureU, phiCalc, residualCalc); }
-            catch (ArgumentException) { sl = slSoc; }
-            if (!(sl > 0)) sl = slSoc;
-            double sT = sl + uPrime;
-            double entrainedVolume = rhoU > 0 ? entrained / rhoU : 0;
-            double flameRadius = Math.Cbrt(3 * entrainedVolume / (2 * Math.PI));
-            double flameArea = entrained > 0 ? 2 * Math.PI * flameRadius * flameRadius : Math.PI * flameRadius * flameRadius + 1e-9;
-            double dt = stepDeg / (6.0 * rpm);
-            double dEntrained = rhoU * flameArea * sT * dt;
-            // Siembra del núcleo: primer paso con área semilla (radio de chispa ~1 mm).
-            if (step == 0) dEntrained = rhoU * Math.PI * 1e-6 * sT * dt;
-            double tauBurn = Math.Max(lambda / sl, 1e-6);
-            double dBurned = entrained / tauBurn * dt;
-            entrained = Math.Min(trappedMassKg, entrained + dEntrained);
-            burned = Math.Min(entrained, burned + dBurned);
-        }
-        double ca10 = AngleOf(.1), ca50 = AngleOf(.5), ca90 = AngleOf(.9);
-        if (!double.IsFinite(ca10 + ca50 + ca90))
-            avisos.Add("El entrainment no alcanza CA90 en 300° tras el encendido; equivalencia Wiebe no disponible (se devuelve duración al último ángulo).");
-        // Equivalencia Wiebe: exponente que reproduce CA50 dado CA10–CA90.
-        double bestExponent = 2, bestError = double.PositiveInfinity, bestDuration = double.IsFinite(ca90 - ca10) ? ca90 - ca10 : 60;
-        var law = new TwoStrokeWiebe(6.908, true);
-        if (double.IsFinite(ca10 + ca50 + ca90) && ca90 > ca10)
-        {
-            for (double m = .3; m <= 5; m += .01)
+            double pressure = pressureAtSocPa * Math.Pow(volumeSoc / volume, gammaUnburned);
+            double temperature = temperatureAtSocK * Math.Pow(volumeSoc / volume, gammaUnburned - 1);
+            if (correlation != LaminarCorrelation.MetghalchiKeckIsoOctane ||
+                !ConditionedBurn.IsWithinPracticalRange(temperature, pressure, phi, residualFraction))
             {
-                double span = law.Phase(.9, m) - law.Phase(.1, m);
-                double duration = (ca90 - ca10) / span;
-                double predicted50 = ca10 + duration * (law.Phase(.5, m) - law.Phase(.1, m));
-                double error = Math.Abs(predicted50 - ca50);
-                if (error < bestError) { (bestError, bestExponent, bestDuration) = (error, m, duration); }
+                if (step == 0) { incorporated.Add(0); fractions.Add(0); }
+                avisos.Add($"FUERA DE DOMINIO laminar a {angle:G6}° (T={temperature:G6} K, p={pressure:G6} Pa, φ={phi:G6}, residuo={residualFraction:G6}).");
+                inDomain = false;
+                break;
             }
-            if (bestError > 3)
-                avisos.Add($"La equivalencia Wiebe reproduce CA50 con error {bestError:0.0}° (>3°): la forma entrainment no es una Wiebe.");
+            double rho = pressure / (gasConstantUnburned * temperature);
+            double sl = LaminarSpeed(correlation, temperature, pressure, phi, residualFraction);
+            if (step == 0) slSoc = sl;
+            incorporated.Add(entrained / trappedMassKg);
+            fractions.Add(burned / trappedMassKg);
+            if (step == steps) break;
+
+            // El núcleo geométrico tiene radio de 1 mm. No se precarga masa quemada.
+            double radius = Math.Max(.001, Math.Cbrt(3 * (entrained / rho) / (2 * Math.PI)));
+            if (radius >= Math.Min(geometry.BoreM / 2, volume / pistonArea))
+            {
+                avisos.Add($"Frente en la primera pared a {angle:G6}°. La propagación posterior requiere geometría y cierre de pared.");
+                inDomain = false;
+                break;
+            }
+            double area = 2 * Math.PI * radius * radius;
+            double nextEntrained = Math.Min(trappedMassKg, entrained + rho * area * (sl + uPrime) * dt);
+            // Integración exacta de dMb/dt=(Me-Mb)/τ con Me lineal en este paso.
+            double x = sl * dt / lambda;
+            double consumed = x < 1e-4 ? x * (1 - x * (.5 - x / 6)) : 1 - Math.Exp(-x);
+            double newlyConsumed = x < 1e-4 ? x * (.5 - x * (1.0 / 6 - x / 24)) : 1 - consumed / x;
+            burned += (entrained - burned) * consumed + (nextEntrained - entrained) * newlyConsumed;
+            entrained = nextEntrained;
         }
-        return new(ca10, ca50, ca90, bestDuration, bestExponent, slSoc, turbulentSpeed, inDomain, avisos,
-            fractions, socAngleDeg, stepDeg);
+
+        double AngleOf(double fraction)
+        {
+            for (int i = 1; i < fractions.Count; i++)
+                if (fractions[i] >= fraction)
+                    return socAngleDeg + (i - 1 + (fraction - fractions[i - 1]) /
+                        (fractions[i] - fractions[i - 1])) * stepDeg;
+            return double.NaN;
+        }
+
+        double ca10 = AngleOf(.1), ca50 = AngleOf(.5), ca90 = AngleOf(.9);
+        if (!double.IsFinite(ca90))
+            avisos.Add("CA90 no alcanzado en la parte admisible de la ventana. Se conserva la fracción realmente calculada.");
+        return new(ca10, ca50, ca90, double.NaN, double.NaN, slSoc, slSoc + uPrime, inDomain, avisos,
+            fractions, socAngleDeg, stepDeg) { EntrainedFractionByAngle = incorporated };
     }
 }

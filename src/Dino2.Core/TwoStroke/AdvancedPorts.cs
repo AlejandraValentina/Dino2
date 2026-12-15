@@ -147,7 +147,7 @@ public sealed record TwoStrokeKnockOptions(double OctaneNumber = 95)
     public void Validate()
     {
         if (!double.IsFinite(OctaneNumber) || OctaneNumber is < 70 or > 110)
-            throw new ArgumentException("Número de octano declarado fuera de [70,110] para la correlación de Douaud–Eyzat.");
+            throw new ArgumentException("ON fuera del intervalo de entrada [70,110]. Los valores fuera de PRF 80–100 son extrapolación.");
     }
 }
 

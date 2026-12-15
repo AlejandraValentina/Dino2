@@ -479,6 +479,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (CustomBlairProfile is not null || Blair1990Scavenging == Blair1990ScavengingProfile.Yamaha14 ? "-profile-v1" : "") +
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
         (BlairExtraction is null ? "" : "-blair-extraction-v1") +
+        (CustomBlairProfile?.GeometricRouting is null ? "" : "-geometric-routing-v2") +
+        (UsesBlairScavenging && IndependentTransfers is not null ? "-blair-runner-bypass-v2" : "") +
         (ReedWorkLengthM > 0 ? "-reed-distributed-work-v1" : "") +
         (DryMotoring ? "-dry-motoring-v1" : "") +
         (ChamberWalls is null ? "" : "-measured-chamber-walls-v1") +
@@ -487,10 +489,10 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (PistonIntake is null ? "" : "-piston-intake-v1") +
         (TurbulentCombustion is null ? "" : "-turbulent-burn-v1-experimental") +
         (Powervalve is null ? "" : "-powervalve-v1") +
-        (AdvancedExhaust is null ? "" : "-advanced-exhaust-v1") +
-        (BoostPorts is null ? "" : "-boost-ports-v1") +
+        (AdvancedExhaust is null ? "" : "-advanced-exhaust-v2") +
+        (BoostPorts is null ? "" : "-boost-ports-v2") +
         (Knock is null ? "" : "-knock-livengoodwu-v1-experimental") +
-        (EntrainmentCombustion is null ? "" : "-entrainment-burn-v1-experimental") +
+        (EntrainmentCombustion is null ? "" : "-entrainment-bench-only-v2") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
         (Expansion.DiffuserSegments is null && Expansion.ConeSegments is null ? "" : "-expansion-segments-v1") +
         (IntakeDuct.InteriorSections is not null ||
@@ -516,7 +518,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
 
     /// <summary>CR atrapada con la powervalve en la posición que corresponde a `rpm`.</summary>
     public double TrappedCompressionRatioAt(int rpm) =>
-        SliderCrank.At(Geometry, 360 - EffectiveExhaustPort(rpm).Opening(Geometry)).VolumeM3 / TwoStrokeGeometry.Clearance(Geometry);
+        SliderCrank.At(Geometry, 360 - FirstExhaustOpening(rpm)).VolumeM3 / TwoStrokeGeometry.Clearance(Geometry);
     public double PrimaryCompressionRatio => 1 + Geometry.DisplacementM3 / CrankcaseMinimumM3;
 
     public static TwoStrokeConfiguration Example => new(
@@ -598,11 +600,12 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         if (AdvancedExhaust is not null)
             yield return "Escape avanzado 1.3: auxiliares y colector bien mezclado; los conductos propios se simulan en 1D y las descargas directas son caras 0D al colector.";
         if (BoostPorts is { Count: > 0 })
-            yield return "Boost ports 1.3: caras 0D cárter→cilindro en paralelo a los transfers; sin zonas de barrido (combinación no soportada).";
+            yield return "Boost ports 1.3: caras 0D cárter→cilindro en paralelo a los transfers; compatibles con Blair protegido o por volumen.";
         if (Knock is not null)
-            yield return $"Detonación 1.3: indicador experimental Livengood–Wu/Douaud–Eyzat con ON declarado {Knock.OctaneNumber:0}; no declara seguridad de CR ni de avance.";
+            yield return $"Indicador experimental Livengood–Wu/Douaud–Eyzat. ON declarado {Knock.OctaneNumber:0}, independiente del grado comercial." +
+                (Knock.OctaneNumber is < 80 or > 100 ? " Extrapolación fuera de PRF 80–100." : "");
         if (EntrainmentCombustion is not null)
-            yield return "Combustión por entrainment 1.3 EXPERIMENTAL: equivalencia Wiebe desde el modelo cuasidemensional; fuera de dominio laminar típico en 2T de competición.";
+            yield return "Entrainment disponible en banco de investigación. Seleccione Wiebe o MK para simular el proyecto.";
         if (UsesBlairScavenging && BlairExtraction?.JetReach is not null && IndependentTransfers is not null)
             yield return "Extracción JetReach multicara 1.3 EXPERIMENTAL: acceso por chorro con la ley de penetración de Blair (C declarado); sin rig del cilindro.";
 
@@ -678,8 +681,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         {
             advanced.Validate();
             if (Numerics.Exterior != ExteriorBoundary.PressureReservoir || Numerics.RadiatingExhaust ||
-                UsesBlairScavenging || Scavenging is not null)
-                throw new ArgumentException("El escape avanzado 1.3 requiere ports-v4, sin escape radiativo y sin barrido zonal (Blair/jet-bulk) en esta versión.");
+                Scavenging is not null || BlairExtraction?.JetReach is not null)
+                throw new ArgumentException("El escape avanzado requiere ports-v4. Con Blair se admite extracción protegida o por volumen. JetReach requiere geometría relativa de cada escape.");
             if (Exhaust.BlairCdaMap is not null || Exhaust.BlairCdaReverseMap is not null)
                 throw new ArgumentException("El escape avanzado no admite mapas Cda de Blair en el escape principal (la cara al colector usa Cd/DischargeMap de lumbrera); retire el Cda o el avance.");
             foreach (var aux in advanced.Auxiliary)
@@ -703,8 +706,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         if (BoostPorts is { } boosts)
         {
             if (boosts.Count is < 1 or > 8) throw new ArgumentException("Se requieren de 1 a 8 boost ports.");
-            if (UsesBlairScavenging || Scavenging is not null)
-                throw new ArgumentException("Los boost ports 1.3 no se combinan con barrido zonal (Blair/jet-bulk) en esta versión.");
+            if (Scavenging is not null || BlairExtraction?.JetReach is not null)
+                throw new ArgumentException("El boost con Blair admite extracción protegida o por volumen. JetReach requiere la dirección del chorro boost.");
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var boost in boosts)
             {
@@ -968,11 +971,34 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             throw new ArgumentException($"El mapa Cd del transfer agregado no declara el sentido {expected}.");
     }
 
+    internal static void ValidateScavengingOperatingProfile(TwoStrokeBlairProfile? profile)
+    {
+        if (profile is { GeometricRouting: null } &&
+            profile.Source.Reference.StartsWith("GeometricScavenging2T (", StringComparison.Ordinal))
+            throw new ModelDomainException("Perfil geométrico de desarrollo sin ruta de desplazamiento. Regénere el perfil con la geometría y las condiciones del banco.");
+    }
+
+    internal double FirstExhaustOpening(int rpm)
+    {
+        double first = EffectiveExhaustPort(rpm).Opening(Geometry);
+        if (AdvancedExhaust is { } advanced)
+            foreach (var aux in advanced.Auxiliary)
+            {
+                var port = Powervalve is { AppliesToAuxiliary: true } valve ? valve.ApplyTo(aux.Port, rpm) : aux.Port;
+                first = Math.Min(first, port.Opening(Geometry));
+            }
+        return first;
+    }
+
     internal void ValidateOperatingPoint(int rpm)
     {
+        if (EntrainmentCombustion is not null)
+            throw new ModelDomainException("Entrainment experimental disponible en banco desacoplado. Para simular el proyecto, seleccione Wiebe o MK.");
+        ValidateScavengingOperatingProfile(CustomBlairProfile);
+
         if (Combustion.PartialOxidation is null && Combustion.AirFuelRatio < SpeciesThermodynamics.StoichiometricAfr * (1 - 1e-10))
             throw new ModelDomainException($"{rpm} RPM: la oxidación parcial de mezclas ricas está fuera de dominio del modelo 2T.");
-        double opening = EffectiveExhaustPort(rpm).Opening(Geometry);
+        double opening = FirstExhaustOpening(rpm);
         double start = 360 - Combustion.AdvanceDeg + 6 * rpm * Combustion.DelayS;
         double end = start + Combustion.CrankDuration(rpm);
         if (start <= 360 - opening || end >= 360 + opening)

@@ -249,17 +249,20 @@ internal sealed class DesignToolsWindow : Window
         return new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
-    private void ApplyAdmission(Func<TwoStrokeConfiguration, TwoStrokeConfiguration> cambio)
+    private void ApplyAdmission(Func<TwoStrokeConfiguration, TwoStrokeConfiguration> cambio, TextBlock? feedback = null)
     {
+        feedback ??= admInfo;
         var cfg = getConfig?.Invoke();
-        if (cfg is null || applyConfig is null) { admInfo.Text = "Sin proyecto 2T abierto: abra un documento 2T para aplicar la selección."; return; }
+        if (cfg is null || applyConfig is null) { feedback.Text = "Abra un proyecto 2T para aplicar los cambios."; return; }
         try
         {
-            var nuevo = cambio(cfg); nuevo.Validate(); applyConfig(nuevo);
-            admInfo.Text = "Aplicado al proyecto 2T abierto.";
+            var updated = cambio(cfg);
+            updated.Validate();
+            applyConfig(updated);
+            RefreshAdmission();
+            RefreshAdvancedInfo();
         }
-        catch (Exception ex) { admInfo.Text = "Rechazado: " + ex.Message; }
-        RefreshAdmission();
+        catch (Exception ex) { feedback.Text = "Rechazado. " + ex.Message; }
     }
 
     private void ApplyPiston() => ApplyAdmission(c => c with
@@ -398,15 +401,18 @@ internal sealed class DesignToolsWindow : Window
         bBtns.Children.Add(Btn("Aplicar boosts", () => ApplyAdmission(c => c with { BoostPorts = boostDefs.Count > 0 ? boostDefs.ToList() : null })));
         bBtns.Children.Add(Btn("Quitar boosts", () => ApplyAdmission(c => c with { BoostPorts = null })));
         panel.Children.Add(bBtns);
-        panel.Children.Add(Head("Detonación (indicador experimental) y entrainment:"));
-        panel.Children.Add(Field("knock_on", "ON declarado (95 RON = 95)", "95", 84));
-        panel.Children.Add(Field("ent_c", "Entrainment C_turb", "1.5", 84));
-        panel.Children.Add(Field("ent_lam", "Entrainment λ/B", "0.03", 84));
+        panel.Children.Add(Head("Barrido geométrico experimental"));
+        panel.Children.Add(Field("geo_t", "Tiempo de penetración (ms)", "1.2", 84));
+        panel.Children.Add(Field("geo_speed", "Velocidad del chorro (m/s)", "30", 84));
+        panel.Children.Add(Field("geo_momentum", "Flujo de impulso de referencia (N)", "2", 84));
+        panel.Children.Add(Field("geo_rho", "Densidad del entorno (kg/m³)", "1.1", 84));
+        panel.Children.Add(Btn("Generar perfil desde transfers con geometría de chorro", ApplyGeometricProfile));
+        panel.Children.Add(Head("Detonación (indicador experimental)"));
+        panel.Children.Add(Field("knock_on", "ON de la correlación (PRF 80–100)", "95", 84));
         var kBtns = new WrapPanel();
         kBtns.Children.Add(Btn("Activar indicador knock", () => ApplyAdmission(c => c with { Knock = new TwoStrokeKnockOptions(Parse("knock_on", 95)) })));
         kBtns.Children.Add(Btn("Quitar knock", () => ApplyAdmission(c => c with { Knock = null })));
-        kBtns.Children.Add(Btn("Usar entrainment experimental", () => ApplyAdmission(c => c with { EntrainmentCombustion = new TwoStrokeEntrainmentCombustion(Parse("ent_c", 1.5), Parse("ent_lam", .03)) })));
-        kBtns.Children.Add(Btn("Volver a Wiebe", () => ApplyAdmission(c => c with { EntrainmentCombustion = null })));
+        kBtns.Children.Add(Btn("Volver a Wiebe", () => ApplyAdmission(c => c with { EntrainmentCombustion = null, TurbulentCombustion = null })));
         panel.Children.Add(kBtns);
         panel.Children.Add(Btn("Cargar estado del proyecto abierto", LoadAdvanced));
         panel.Children.Add(advInfo);
@@ -424,6 +430,23 @@ internal sealed class DesignToolsWindow : Window
             len > 0 ? new DuctGeometry(len / 1000, Parse("br_diam", 30) / 1000, Parse("br_diam", 30) / 1000,
                 Math.Max(3, (int)Parse("br_cells", 12))) : null);
     }
+
+    private void ApplyGeometricProfile() => ApplyAdmission(c =>
+    {
+        if (c.IndependentTransfers is not { } transfers || transfers.Paths.Any(path => path.Jet is null))
+            throw new ArgumentException("Declare TransferJet en cada transfer independiente desde el editor de Configuración avanzada.");
+        var jets = transfers.Paths.Select(path =>
+        {
+            var face = path.CylinderFace ?? c.Transfer;
+            var jet = path.Jet!;
+            double azimuth = ((jet.AzimuthDeg + 180) % 360 + 360) % 360 - 180;
+            return new ScavengingJetInput(azimuth, face.RoofM + face.HeightM / 2,
+                path.AreaFraction, jet.ElevationDeg, jet.YawDeg);
+        }).ToArray();
+        var profile = GeometricScavenging2T.BuildProfile("geometrico", c.Geometry, c.EffectiveExhaustPort(c.Speeds.Start),
+            jets, Parse("geo_t", 1.2) / 1000, Parse("geo_speed", 30), Parse("geo_momentum", 2), Parse("geo_rho", 1.1));
+        return c with { CustomBlairProfile = profile, Blair1990Scavenging = null, Scavenging = null, FreshExtractionRatio = 1 };
+    }, advInfo);
 
     private void ApplyPowervalve() => ApplyAdmission(c => c with
     {
@@ -459,7 +482,6 @@ internal sealed class DesignToolsWindow : Window
             SetT("pv_aux", valve.AppliesToAuxiliary ? 1 : 0);
         }
         if (cfg?.Knock is { } knock) SetT("knock_on", knock.OctaneNumber);
-        if (cfg?.EntrainmentCombustion is { } ent) { SetT("ent_c", ent.TurbulenceCoefficient); SetT("ent_lam", ent.IntegralScaleFractionOfBore); }
         RefreshAdvancedInfo();
     }
 
@@ -469,8 +491,8 @@ internal sealed class DesignToolsWindow : Window
         if (cfg is null) { advInfo.Text = "Sin proyecto 2T abierto: abra un documento 2T para aplicar las opciones 1.3."; return; }
         advInfo.Text =
             $"Proyecto abierto — Powervalve: {(cfg.Powervalve is null ? "no" : "sí")}; escapes auxiliares: {cfg.AdvancedExhaust?.Auxiliary.Count ?? 0}; " +
-            $"boosts: {cfg.BoostPorts?.Count ?? 0}; knock: {(cfg.Knock is null ? "no" : $"ON {cfg.Knock.OctaneNumber:0} (experimental)")};" +
-            $" combustión: {(cfg.EntrainmentCombustion is not null ? "entrainment EXPERIMENTAL" : cfg.TurbulentCombustion is not null ? "turbulenta MK experimental" : "Wiebe (predeterminada)")}.\n" +
+            $"boosts: {cfg.BoostPorts?.Count ?? 0}; knock: {(cfg.Knock is null ? "no" : $"ON {cfg.Knock.OctaneNumber:0} ({(cfg.Knock.OctaneNumber is < 80 or > 100 ? "extrapolado" : "experimental")})")};" +
+            $" combustión: {(cfg.EntrainmentCombustion is not null ? "entrainment de investigación (simulación bloqueada)" : cfg.TurbulentCombustion is not null ? "turbulenta MK experimental" : "Wiebe (predeterminada)")}.\n" +
             "Lista en edición — auxiliares: " + (auxPorts.Count == 0 ? "ninguno" : string.Join(", ", auxPorts.Select(a => a.Id))) +
             "; boosts: " + (boostDefs.Count == 0 ? "ninguno" : string.Join(", ", boostDefs.Select(b => b.Id))) + ".";
     }

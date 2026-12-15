@@ -98,7 +98,7 @@ public sealed partial class TwoStrokeSimulator
         clearance = TwoStrokeGeometry.Clearance(c.Geometry);
         pistonArea = c.Geometry.DisplacementM3 / c.Geometry.StrokeM;
         exhaustPort = c.EffectiveExhaustPort(rpm);
-        open = exhaustPort.Opening(c.Geometry);
+        open = c.FirstExhaustOpening(rpm);
         close = 360 - open;
         soc = 360 - c.Combustion.AdvanceDeg + dps * c.Combustion.DelayS;
         nominalDuration = c.Combustion.CrankDuration(rpm);
@@ -129,7 +129,7 @@ public sealed partial class TwoStrokeSimulator
                 branchIndex[0] = 0;
                 branchDefs.Add(("principal", exhaustPort, mainDuct));
             }
-            foreach (var aux in advanced.Auxiliary)
+            foreach (var aux in advanced.Auxiliary.OrderBy(aux => aux.Id, StringComparer.Ordinal))
             {
                 var port = c.Powervalve is { AppliesToAuxiliary: true } valve ? valve.ApplyTo(aux.Port, rpm) : aux.Port;
                 ids.Add(aux.Id);
@@ -467,39 +467,39 @@ public sealed partial class TwoStrokeSimulator
         }
         // Boost ports 1.3: cara 0D cárter→cilindro en paralelo (paquete conservado).
         double boostMass = 0, boostH = 0, boostTag = 0;
+        bool boostEnabled = c.BoostPorts is { Count: > 0 };
         Span<double> boostSpecies = stackalloc double[N];
         boostSpecies.Clear();
         if (c.BoostPorts is { Count: > 0 } boosts)
         {
             double boostArea = 0;
             foreach (var boost in boosts) boostArea += boost.Port.Area(travel, pk, pc, pk >= pc);
-            boostMass = ReactiveCylinder.Nozzle(boostArea, pk, tk, rk, k.Gamma, pc, tc, rc,
-                SpeciesThermodynamics.Gamma(masses, tc));
+            boostMass = ReactiveCylinder.Nozzle(boostArea, pk, tk, rk, k.Gamma, pc, tc,
+                blair ? transferCylinder.GasConstant : rc,
+                blair ? transferCylinder.Gamma : SpeciesThermodynamics.Gamma(masses, tc));
             for (int i = 0; i < N; i++)
-                boostSpecies[i] = boostMass * (boostMass >= 0 ? fractions[i] : (mc > 0 ? masses[i] / mc : 0));
+                boostSpecies[i] = boostMass * (boostMass >= 0 ? fractions[i] :
+                    blair ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg : masses[i] / mc);
             boostH = boostMass * (boostMass >= 0
                 ? SpeciesThermodynamics.Enthalpy(crankcase, tk)
+                : blair ? SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, tc)
                 : SpeciesThermodynamics.Enthalpy(masses, tc));
-            boostTag = boostMass * (boostMass >= 0 ? fk : fc);
+            boostTag = boostMass * (boostMass >= 0 ? fk : blair ? zones.Closure.BulkFreshFraction : fc);
         }
         double progressRate = 0, displacementFraction = 0, requestedBypass = 0;
         double displacementIn = 0, signedTransferOut = 0, blairBypassEnthalpy = 0, blairBypassFresh = 0;
         if (blair)
         {
             double sr = y[BlairProgressIndex];
+            double shortCircuitFraction;
             if (customBlairProfile is { } custom)
-            {
-                var (displacement, _) = custom.Route(sr);
-                displacementFraction = displacement;
-            }
+                (displacementFraction, shortCircuitFraction) = custom.Route(sr);
             else
             {
                 var mechanism = Blair1990Scavenging.PlanIncrement(blairParameters!.Value, sr, 1);
                 displacementFraction = mechanism.DisplacementFraction;
+                shortCircuitFraction = mechanism.ShortCircuitFraction;
             }
-            double shortCircuitFraction;
-            if (customBlairProfile is { } customAgain) shortCircuitFraction = customAgain.Route(sr).Bypass;
-            else shortCircuitFraction = Blair1990Scavenging.PlanIncrement(blairParameters!.Value, sr, 1).ShortCircuitFraction;
             if (transferDucts is null)
             {
                 if (transfer > 0)
@@ -543,6 +543,23 @@ public sealed partial class TwoStrokeSimulator
                     double gasConstant = SpeciesThermodynamics.GasConstant(flux[..N]);
                     progressRate += packetMass * gasConstant * temperature / (pc * c.Geometry.DisplacementM3);
                 }
+            }
+            if (boostMass > 0)
+            {
+                double displacementShare = displacementFraction * (1 - shortCircuitFraction);
+                progressRate += boostMass * rk * tk / (pc * c.Geometry.DisplacementM3);
+                requestedBypass += shortCircuitFraction * boostMass;
+                displacementIn += displacementShare * boostMass;
+                for (int i = 0; i < N; i++)
+                {
+                    blairDisplacementPacket[i] += boostSpecies[i] * displacementShare;
+                    blairBypassSpecies[i] += boostSpecies[i] * shortCircuitFraction;
+                    blairBypassFreshSpecies[i] += boostSpecies[i] * shortCircuitFraction * fk;
+                }
+                blairDisplacementPacket[gas.Energy] += boostH * displacementShare;
+                blairDisplacementPacket[gas.Tag] += boostTag * displacementShare;
+                blairBypassEnthalpy += boostH * shortCircuitFraction;
+                blairBypassFresh += boostTag * shortCircuitFraction;
             }
         }
 
@@ -626,6 +643,9 @@ public sealed partial class TwoStrokeSimulator
         exhaustInFlux.Clear();
         double junctionPressure = pc;
         double branchWallHeat = 0;
+        double grossExhaustOut = 0, grossExhaustOutTag = 0, grossExhaustReturnTag = 0;
+        Span<double> exhaustReturnFresh = stackalloc double[N];
+        exhaustReturnFresh.Clear();
         if (c.AdvancedExhaust is { } advancedExhaust)
         {
             var headerMasses = y.Slice(headerOffset, N);
@@ -639,44 +659,74 @@ public sealed partial class TwoStrokeSimulator
             for (int i = 0; i < N; i++) junctionFractions[i] = headerMasses[i] / headerMass;
             var junctionState = gas.EncodeFace(junctionFace, junctionFractions, junctionPressure, headerTemperature, 0, headerTagFraction);
             double dtBranches = double.PositiveInfinity;
-            double[] branchLeftMass = [];
-            Span<double> cylinderOutflow = stackalloc double[Width];
-            cylinderOutflow.Clear();
-            if (exhaustBranches is not null)
-            {
-                branchLeftMass = new double[exhaustBranches.Count];
-                dtBranches = exhaustBranches.Rates(y.Slice(exhaustBranchOffset, exhaustBranches.Size),
-                    rate.Slice(exhaustBranchOffset, exhaustBranches.Size), travel, cylinderDonor, e,
-                    junctionFace, junctionState, junctionInflow, cylinderOutflow, branchLeftMass, out branchWallHeat);
-                for (int i = 0; i < Width; i++) portFlux[i] += cylinderOutflow[i];
-            }
             Span<double> directFlux = stackalloc double[Width];
-            for (int path = 0; path < exhaustPathPorts.Count; path++)
+            double zoneEnthalpy = SpeciesThermodynamics.Enthalpy(exhaustZoneFractions, exhaustTemperature);
+            double bypassEnthalpy = requestedBypass > 0
+                ? SpeciesThermodynamics.Enthalpy(bypassFractions, bypassTemperature) : 0;
+            for (int iteration = 0; ; iteration++)
             {
-                if (exhaustPathBranchIndex[path] >= 0)
+                junctionInflow.Clear();
+                portFlux.Clear();
+                exhaustReturnFresh.Clear();
+                grossExhaustOut = grossExhaustOutTag = grossExhaustReturnTag = 0;
+                exhaustBranches?.CylinderFaces(y[exhaustBranchOffset..], travel, cylinderDonor, e);
+                for (int path = 0; path < exhaustPathPorts.Count; path++)
                 {
-                    exhaustPathMassScratch[path] = branchLeftMass[exhaustPathBranchIndex[path]];
-                    continue;
+                    int branch = exhaustPathBranchIndex[path];
+                    double mass;
+                    scoped ReadOnlySpan<double> face;
+                    if (branch >= 0)
+                    {
+                        mass = exhaustBranches!.CylinderMassFlow(branch);
+                        face = exhaustBranches!.CylinderFlux(branch);
+                    }
+                    else
+                    {
+                        var port = exhaustPathPorts[path];
+                        double area = port.Area(travel, pc, junctionPressure, pc >= junctionPressure);
+                        mass = ReactiveCylinder.Nozzle(area, pc, e.Temperature, e.GasConstant, e.Gamma,
+                            junctionPressure, headerTemperature, junctionState.GasConstant, junctionState.Gamma);
+                        directFlux.Clear();
+                        for (int i = 0; i < N; i++)
+                            directFlux[i] = mass * (mass >= 0 ? outFractions[i] : junctionFractions[i]);
+                        directFlux[gas.Energy] = mass * (mass >= 0 ? SpeciesThermodynamics.Enthalpy(outFractions, e.Temperature)
+                            : SpeciesThermodynamics.Enthalpy(junctionFractions, headerTemperature));
+                        directFlux[gas.Tag] = mass * (mass >= 0 ? cylinderDonor[gas.Tag] / e.Density : headerTagFraction);
+                        for (int i = 0; i < Width; i++) junctionInflow[i] += directFlux[i];
+                        face = directFlux;
+                    }
+                    exhaustPathMassScratch[path] = mass;
+                    for (int i = 0; i < Width; i++) portFlux[i] += face[i];
+                    if (mass > 0)
+                    {
+                        grossExhaustOut += mass;
+                        grossExhaustOutTag += face[gas.Tag];
+                    }
+                    else if (mass < 0)
+                    {
+                        grossExhaustReturnTag -= face[gas.Tag];
+                        double marker = Fraction(face[gas.Tag], mass);
+                        for (int i = 0; i < N; i++) exhaustReturnFresh[i] -= face[i] * marker;
+                    }
                 }
-                var port = exhaustPathPorts[path];
-                double area = port.Area(travel, pc, junctionPressure, pc >= junctionPressure);
-                double mass = ReactiveCylinder.Nozzle(area, pc, tc, rc, SpeciesThermodynamics.Gamma(masses, tc),
-                    junctionPressure, headerTemperature, junctionState.GasConstant, junctionState.Gamma);
-                directFlux.Clear();
-                bool forwardFlow = mass >= 0;
+                if (requestedBypass <= 0 || (iteration == 0 && grossExhaustOut <= 0)) break;
+                double residual = bypassShare * grossExhaustOut - requestedBypass;
+                if (Math.Abs(residual) <= Math.Max(1e-12, requestedBypass * 1e-8) ||
+                    (bypassShare == 1 && residual < 0)) break;
+                if (iteration >= 40)
+                    throw new ModelDomainException("Las caras de escape Blair no cerraron el reparto de cortocircuito.");
+                if (residual < 0 && grossExhaustOut > 0) lo = bypassShare; else hi = bypassShare;
+                bypassShare = iteration == 0 ? 1 : .5 * (lo + hi);
                 for (int i = 0; i < N; i++)
-                    directFlux[i] = mass * (forwardFlow ? outFractions[i] : junctionFractions[i]);
-                directFlux[gas.Energy] = mass * (forwardFlow
-                    ? SpeciesThermodynamics.Enthalpy(outFractions, exhaustTemperature)
-                    : SpeciesThermodynamics.Enthalpy(junctionFractions, headerTemperature));
-                directFlux[gas.Tag] = mass * (forwardFlow ? extracted : headerTagFraction);
-                exhaustPathMassScratch[path] = mass;
-                for (int i = 0; i < Width; i++)
-                {
-                    junctionInflow[i] += directFlux[i];
-                    portFlux[i] += directFlux[i];
-                }
+                    outFractions[i] = (1 - bypassShare) * exhaustZoneFractions[i] + bypassShare * bypassFractions[i];
+                double temperature = MixedDonorTemperature(outFractions, exhaustTemperature, bypassTemperature,
+                    zoneEnthalpy, bypassEnthalpy, bypassShare);
+                e = gas.EncodeFace(cylinderDonor, outFractions, pc, temperature, 0,
+                    (1 - bypassShare) * extracted + bypassShare * bypassFreshFraction);
             }
+            if (exhaustBranches is not null)
+                dtBranches = exhaustBranches.Rates(y.Slice(exhaustBranchOffset, exhaustBranches.Size),
+                    rate.Slice(exhaustBranchOffset, exhaustBranches.Size), junctionFace, junctionState, junctionInflow, out branchWallHeat);
             dtE = outlet.Rates(y[outletOffset..], rate[outletOffset..], junctionState, junctionFace,
                 double.MaxValue, null, outerExhaust, exhaustFlux, out pExhaust, out exhaustHeat, out exhaustSupportReaction,
                 0, out radiationStateRate, out radiatedPower, out acousticPowerOut,
@@ -710,26 +760,15 @@ public sealed partial class TwoStrokeSimulator
                     (1 - bypassShare) * extracted + bypassShare * fk);
                 continue;
             }
-            if (iteration == 0)
-            {
-                bypassShare = 1;
-                continue;
-            }
-            if (exhaustMass >= 0)
-            {
-                hi = bypassShare;
-                bypassShare = .5 * (lo + hi);
-                continue;
-            }
-            double achievedBypass = bypassShare * -exhaustMass;
+            double achievedBypass = bypassShare * Math.Max(0, -exhaustMass);
             double residualBypass = achievedBypass - requestedBypass;
             if (Math.Abs(residualBypass) <= Math.Max(1e-10, requestedBypass * 1e-8)) break;
-            if (bypassShare == 1 && residualBypass < 0) break; // Exhaust capacity limits the requested short circuit.
-            if (iteration == 32)
+            if (bypassShare == 1 && exhaustMass < 0 && residualBypass < 0) break;
+            if (iteration >= 40)
                 throw new ModelDomainException($"La cara de escape Blair no cerró el reparto: solicitado={requestedBypass:G6} kg/s, alcanzado={achievedBypass:G6} kg/s, share={bypassShare:G6}.");
-            if (residualBypass < 0) lo = bypassShare;
+            if (residualBypass < 0 && exhaustMass < 0) lo = bypassShare;
             else hi = bypassShare;
-            bypassShare = .5 * (lo + hi);
+            bypassShare = iteration == 0 ? 1 : .5 * (lo + hi);
             for (int i = 0; i < N; i++)
                 outFractions[i] = (1 - bypassShare) * exhaustZoneFractions[i] + bypassShare * bypassFractions[i];
             if (Math.Abs(SumFractions(outFractions) - 1) > 1e-9)
@@ -740,10 +779,16 @@ public sealed partial class TwoStrokeSimulator
             e = gas.EncodeFace(cylinderDonor, outFractions, pc, temperature, 0,
                 (1 - bypassShare) * extracted + bypassShare * bypassFreshFraction);
         }
-        if (c.AdvancedExhaust is null) exhaustFlux.CopyTo(exhaustInFlux);
+        if (c.AdvancedExhaust is null)
+        {
+            exhaustFlux.CopyTo(exhaustInFlux);
+            grossExhaustOut = Math.Max(0, -exhaustMass);
+            grossExhaustOutTag = Math.Max(0, -exhaustInFlux[gas.Tag]);
+            grossExhaustReturnTag = Math.Max(0, exhaustInFlux[gas.Tag]);
+        }
         for (int i = 0; i < intakeRate.Length; i++) intakeRate[i] = outerIntake[i] / dps;
         for (int i = 0; i < exhaustRate.Length; i++) exhaustRate[i] = outerExhaust[i] / dps;
-        double bypassMass = bypassShare * Math.Max(0, -exhaustMass);
+        double bypassMass = bypassShare * grossExhaustOut;
         if (blair && requestedBypass > 0)
         {
             double bypassCoverage = Math.Clamp(bypassMass / requestedBypass, 0, 1);
@@ -783,14 +828,14 @@ public sealed partial class TwoStrokeSimulator
         }
         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
         double signedBulkOut = blair
-            ? ((transferDucts is null ? Math.Min(0, transfer) : signedTransferOut) +
-                (1 - bypassShare) * (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) / zones.Bulk.MassKg
+            ? ((transferDucts is null ? Math.Min(0, transfer) : signedTransferOut) + Math.Min(0, boostMass) -
+                (1 - bypassShare) * (1 - jetExhaustShare) * grossExhaustOut) / zones.Bulk.MassKg
             : zoned
             ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) +
                 (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) /
                 zones.Bulk.MassKg
             : 0;
-        double signedJetOut = jetExhaustShare > 0 ? (1 - bypassShare) * jetExhaustShare * Math.Min(0, exhaustMass) / zones.Jet.MassKg : 0;
+        double signedJetOut = jetExhaustShare > 0 ? (1 - bypassShare) * jetExhaustShare * -grossExhaustOut / zones.Jet.MassKg : 0;
         for (int i = 0; i < N; i++)
         {
             double fromTransfer = transferDucts is null
@@ -800,19 +845,20 @@ public sealed partial class TwoStrokeSimulator
             double taggedTransfer = transferDucts is null
                 ? transfer >= 0 ? fromTransfer * fk : transfer * y[i] / mc
                 : deliveredFreshSpecies[i] - (fresh > 0 ? returnedFresh * y[i] / fresh : 0);
-            double taggedExhaust = exhaustMass >= 0 ? exhaustInFlux[i] * enteringTag
-                : fresh > 0 ? exhaustTag * y[i] / fresh : 0;
+            double taggedReturn = c.AdvancedExhaust is null
+                ? exhaustInFlux[i] * enteringTag : exhaustReturnFresh[i];
+            double taggedExhaust = taggedReturn - (fresh > 0 ? grossExhaustOutTag * y[i] / fresh : 0);
             double taggedTransferIn = transferDucts is null ? Math.Max(0, transfer) * fk * fractions[i] : deliveredFreshSpecies[i];
             double boostTagged = boostMass >= 0 ? boostSpecies[i] * fk : (mc > 0 ? boostMass * y[i] / mc : 0);
-            double tagged = blair ? (transferDucts is null
+            double tagged = blair ? (transferDucts is null && !boostEnabled
                 ? (Math.Max(0, transfer) - bypassMass) * fk * fractions[i]
-                : taggedTransferIn - blairBypassFreshSpecies[i]) +
-                exhaustInFlux[i] * enteringTag + signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i]
-                : zoned ? deliveredFreshSpecies[i] + exhaustInFlux[i] * enteringTag +
+                : taggedTransferIn + Math.Max(0, boostMass) * fk * fractions[i] - blairBypassFreshSpecies[i]) + taggedReturn +
+                signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i]
+                : zoned ? deliveredFreshSpecies[i] + taggedReturn +
                 signedBulkOut * (y[i] - y[JetOffset + i]) + signedJetOut * y[JetOffset + i]
                 : taggedTransfer + taggedExhaust + boostTagged;
             rate[i] = tagged / dps;
-            rate[Old + i] = (zoned ? fromTransfer + exhaustInFlux[i] - tagged :
+            rate[Old + i] = (zoned ? fromTransfer + exhaustInFlux[i] + boostSpecies[i] - tagged :
                 fromTransfer - taggedTransfer + exhaustInFlux[i] - taggedExhaust + boostSpecies[i] - boostTagged) / dps;
             rate[Case + i] = transferDucts is null
                 ? (reedFlux[i] - fromTransfer - boostSpecies[i]) / dps
@@ -836,7 +882,7 @@ public sealed partial class TwoStrokeSimulator
         double dtZone = double.PositiveInfinity;
         if (blair)
         {
-            dtZone = transferDucts is null
+            dtZone = transferDucts is null && !boostEnabled
                 ? ApplyBlairScavengingRates(y, rate, zones, fractions, fk, tk,
                     displacementFraction * (Math.Max(0, transfer) - bypassMass), vc,
                     piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut, displacementHeat * dps)
@@ -868,8 +914,8 @@ public sealed partial class TwoStrokeSimulator
         rate[Delivered] = (deliveredFresh + Math.Max(0, boostTag)) / dps;
         rate[TransferReturn] = (returnedFresh + Math.Max(0, -boostTag)) / dps;
         if (boostAccumulatorIndex >= 0) rate[boostAccumulatorIndex] = Math.Max(0, boostTag);
-        rate[ExhaustReturn] = Math.Max(0, exhaustTag) / dps;
-        rate[Short] = Math.Max(0, -exhaustTag) / dps;
+        rate[ExhaustReturn] = grossExhaustReturnTag / dps;
+        rate[Short] = grossExhaustOutTag / dps;
         rate[OuterH] = (outerIntake[gas.Energy] + outerExhaust[gas.Energy]) / dps;
         rate[OuterTag] = (outerIntake[gas.Tag] + outerExhaust[gas.Tag]) / dps;
         rate[DuctHeat] = (intakeHeat + exhaustHeat + transferWallHeat + branchWallHeat) / dps;
@@ -922,23 +968,23 @@ public sealed partial class TwoStrokeSimulator
         if (observeCycleEnergy)
         {
             double freshFuelOut = 0;
-            if (exhaustMass < 0 && fresh > 0)
+            if (grossExhaustOut > 0 && fresh > 0)
                 freshFuelOut = blair
-                    ? bypassMass * fk * fractions[0] - exhaustMass * (1 - bypassShare) * (1 - jetExhaustShare) *
+                    ? blairBypassFreshSpecies[0] + grossExhaustOut * (1 - bypassShare) * (1 - jetExhaustShare) *
                         (y[0] - y[JetOffset]) / zones.Bulk.MassKg - signedJetOut * y[JetOffset]
                     : zoned
-                    ? -exhaustMass * (1 - jetExhaustShare) * (y[0] - y[JetOffset]) / zones.Bulk.MassKg
+                    ? grossExhaustOut * (1 - jetExhaustShare) * (y[0] - y[JetOffset]) / zones.Bulk.MassKg
                         - signedJetOut * y[JetOffset]
-                    : -exhaustTag * y[0] / fresh;
+                    : grossExhaustOutTag * y[0] / fresh;
             energyRates = new(Math.Max(0, reedFlux[0]), Math.Max(0, -reedFlux[0]),
-                freshFuelOut, exhaustFlux[0] * enteringTag,
+                freshFuelOut, c.AdvancedExhaust is null ? exhaustFlux[0] * enteringTag : exhaustReturnFresh[0],
                 ProjectSpecies(exhaustInFlux, FormationDatum) - exhaustInFlux[gas.Energy],
                 outerIntake[gas.Energy] - ProjectSpecies(outerIntake, FormationDatum),
                 ProjectSpecies(outerExhaust, FormationDatum) - outerExhaust[gas.Energy],
                 ProjectSpecies(outerIntake, OxidationPotential), -ProjectSpecies(outerExhaust, OxidationPotential),
                 outerIntake[gas.Tag], reedFlux[gas.Tag],
-                transferDucts is null ? Math.Max(0, transfer) * rk * tk / pc : 0,
-                Math.Max(0, -exhaustMass), Math.Max(0, -exhaustMass) * e.Temperature);
+                ((transferDucts is null ? Math.Max(0, transfer) : 0) + Math.Max(0, boostMass)) * rk * tk / pc,
+                grossExhaustOut, grossExhaustOut * e.Temperature);
         }
         IReadOnlyList<ExhaustBranchSample>? branchSamples = null;
         if (c.AdvancedExhaust is not null)

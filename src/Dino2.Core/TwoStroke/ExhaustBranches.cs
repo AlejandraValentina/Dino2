@@ -14,6 +14,8 @@ namespace Dino2.Core.TwoStroke;
 /// </summary>
 internal sealed class ExhaustBranchMeshSet
 {
+    internal ReadOnlySpan<double> CylinderFlux(int index) => branches[index].LeftFlux;
+
     private sealed record Branch(string Id, PistonPort Port, DuctMesh Mesh, int Offset,
         double[] LeftFlux, double[] RightFlux)
     {
@@ -58,29 +60,19 @@ internal sealed class ExhaustBranchMeshSet
     }
 
     /// <summary>
-    /// Flujos por rama. `junctionInflow` acumula los flujos que entran al colector
-    /// (especies, energía y trazador); `leftMassKgPerS` devuelve el flujo másico
-    /// que abandona el cilindro en cada rama (positivo fuera del cilindro).
+    /// Evalúa las caras cilindro–rama para el donante de un intento de bypass.
+    /// La divergencia de la malla se evalúa una vez, con los flujos aceptados.
     /// </summary>
-    internal double Rates(ReadOnlySpan<double> state, Span<double> rates, double pistonTravelM,
-        ReadOnlySpan<double> cylinderFractions, GasState cylinder,
-        ReadOnlySpan<double> junctionFractions, GasState junction,
-        Span<double> junctionInflow, Span<double> cylinderOutflow, double[] leftMassKgPerS, out double wallHeat)
+    internal void CylinderFaces(ReadOnlySpan<double> state, double pistonTravelM,
+        ReadOnlySpan<double> cylinderFractions, GasState cylinder)
     {
-        junctionInflow.Clear();
-        cylinderOutflow.Clear();
-        wallHeat = 0;
-        double stableTime = double.PositiveInfinity;
         Span<double> leftEdge = stackalloc double[gas.Size];
-        Span<double> rightEdge = stackalloc double[gas.Size];
         for (int i = 0; i < branches.Length; i++)
         {
             var branch = branches[i];
             var tube = state.Slice(branch.Offset, branch.Mesh.Size);
-            var rate = rates.Slice(branch.Offset, branch.Mesh.Size);
             branch.Mesh.Prepare(tube);
             var leftPipe = branch.Mesh.BoundaryState(tube, false, leftEdge);
-            var rightPipe = branch.Mesh.BoundaryState(tube, true, rightEdge);
             double geometric = branch.Port.GeometricArea(pistonTravelM);
             if (branch.Port.PortsV4DischargeMap is not null || branch.Port.PortsV4ReverseDischargeMap is not null)
             {
@@ -100,20 +92,29 @@ internal sealed class ExhaustBranchMeshSet
                 PortBoundary.FluxAtLeft(gas, branch.Mesh.ReservoirArea, openArea, cylinderFractions, cylinder,
                     leftEdge, leftPipe, branch.LeftFlux, out _);
             }
+            branch.LeftMassKgPerS = SpeciesThermodynamics.TotalMass(branch.LeftFlux.AsSpan(0, gas.SpeciesCount));
+        }
+    }
+
+    internal double CylinderMassFlow(int index) => branches[index].LeftMassKgPerS;
+
+    internal double Rates(ReadOnlySpan<double> state, Span<double> rates,
+        ReadOnlySpan<double> junctionFractions, GasState junction, Span<double> junctionInflow, out double wallHeat)
+    {
+        wallHeat = 0;
+        double stableTime = double.PositiveInfinity;
+        Span<double> rightEdge = stackalloc double[gas.Size];
+        foreach (var branch in branches)
+        {
+            var tube = state.Slice(branch.Offset, branch.Mesh.Size);
+            var rate = rates.Slice(branch.Offset, branch.Mesh.Size);
+            var rightPipe = branch.Mesh.BoundaryState(tube, true, rightEdge);
             PortBoundary.Flux(gas, branch.Mesh.ValveArea, branch.Mesh.ValveArea, junctionFractions, junction,
                 rightEdge, rightPipe, branch.RightFlux, out _);
             stableTime = Math.Min(stableTime,
                 branch.Mesh.Rates(tube, rate, branch.LeftFlux, branch.RightFlux, out _, out double branchWallHeat));
             wallHeat += branchWallHeat;
-            double mass = 0;
-            for (int k = 0; k < gas.SpeciesCount; k++) mass += branch.LeftFlux[k];
-            branch.LeftMassKgPerS = mass;
-            leftMassKgPerS[i] = mass;
-            for (int k = 0; k < gas.Size; k++)
-            {
-                junctionInflow[k] += branch.RightFlux[k];
-                cylinderOutflow[k] += branch.LeftFlux[k];
-            }
+            for (int k = 0; k < gas.Size; k++) junctionInflow[k] += branch.RightFlux[k];
         }
         return stableTime;
     }

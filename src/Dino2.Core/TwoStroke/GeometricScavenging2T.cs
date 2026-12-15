@@ -126,7 +126,7 @@ public static class GeometricScavenging2T
             new($"GeometricScavenging2T (acceso={access:0.000}, directo={direct:0.000}, C={penetrationCoefficient:0.0})",
                 ScavengingEvidence.Derived, standardUncertaintySe,
                 "Penetración de chorro de Blair + banco isotermo; hipótesis declarada, sin datos de rig del cilindro"),
-            curve[^1].Sr, Curve: curve);
+            curve[^1].Sr, Curve: curve) { GeometricRouting = new(access, direct) };
         profile.Validate();
         return profile;
     }

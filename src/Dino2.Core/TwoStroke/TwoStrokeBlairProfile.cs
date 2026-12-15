@@ -11,6 +11,9 @@ public sealed record ScavengingProfileSource(string Reference, ScavengingEvidenc
 
 public sealed record ScavengingCurvePoint(double Sr, double Se);
 
+/// <summary>Routing used to generate a geometric bench curve at equal volumes.</summary>
+public sealed record GeometricBlairRouting(double DisplacementCapacity, double DirectBypass);
+
 /// <summary>Auxiliary CFD observables and provenance retained alongside the directly tabulated SEv curve.</summary>
 public sealed record CfdScavengingCharacterization(
     IReadOnlyList<ScavengingCurvePoint>? ExhaustPurity = null,
@@ -27,6 +30,8 @@ public sealed record TwoStrokeBlairProfile(string Id, ScavengingProfileSource So
     Blair1990Scavenging.Parameters? Incremental = null, IReadOnlyList<ScavengingCurvePoint>? Curve = null,
     CfdScavengingCharacterization? Cfd = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GeometricBlairRouting? GeometricRouting { get; init; }
     public static TwoStrokeBlairProfile Yamaha14 => new("yamaha14-muse",
         new("Blair 1996 Fig. 3.16 and Muse profile_db.py", ScavengingEvidence.Derived, .02,
             "Constrained Blair 1990 reconstruction; rounded SRM and SCPD from the profile bank"), 1.8,
@@ -40,6 +45,10 @@ public sealed record TwoStrokeBlairProfile(string Id, ScavengingProfileSource So
             throw new ArgumentException("El perfil de barrido requiere procedencia, incertidumbre, dominio y una representación.");
         if (Source.Sha256 is { } digest && (digest.Length != 64 || !digest.All(Uri.IsHexDigit)))
             throw new ArgumentException("SHA-256 del perfil de barrido inválido.");
+        if (GeometricRouting is { } route && (Curve is null ||
+            !(route.DisplacementCapacity is >= 0 and <= 1 && route.DirectBypass is >= 0 and < 1 &&
+              route.DirectBypass <= route.DisplacementCapacity)))
+            throw new ArgumentException("La ruta geométrica requiere una curva y accesos válidos.");
         if (Incremental is { } parameters)
         {
             // S is piecewise affine, so its maximum is attained at an endpoint of one of its segments.
@@ -101,7 +110,14 @@ public sealed record TwoStrokeBlairProfile(string Id, ScavengingProfileSource So
             int mid = (hi + lo) / 2;
             if (curve[mid].Sr <= sr) lo = mid; else hi = mid;
         }
-        return (1, 1 - (curve[hi].Se - curve[lo].Se) / (curve[hi].Sr - curve[lo].Sr));
+        double interval = curve[hi].Sr - curve[lo].Sr;
+        if (GeometricRouting is { } routing)
+        {
+            double fraction = 1 - routing.DirectBypass;
+            double remaining = routing.DisplacementCapacity - fraction * curve[lo].Sr;
+            return (Math.Clamp(remaining / (fraction * interval), 0, 1), routing.DirectBypass);
+        }
+        return (1, 1 - (curve[hi].Se - curve[lo].Se) / interval);
     }
 
     /// <summary>Fits the same two-parameter family as Muse on a declared, admissible B96 interval.</summary>

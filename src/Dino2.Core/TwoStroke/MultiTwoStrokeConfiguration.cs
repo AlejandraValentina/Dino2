@@ -72,7 +72,11 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
         {
             if (!Cylinder.UsesBlairScavenging || profiles.Count != Phases.Count)
                 throw new ArgumentException("Se requiere un perfil Blair por cilindro y el barrido debe estar habilitado.");
-            foreach (var profile in profiles) profile.Validate();
+            foreach (var profile in profiles)
+            {
+                profile.Validate();
+                TwoStrokeConfiguration.ValidateScavengingOperatingProfile(profile);
+            }
         }
         if (Cylinder.Numerics.IntakeRadialMouth is not null || Cylinder.Numerics.ExhaustRadialMouth is not null)
             throw new ArgumentException("El exterior radial se admite actualmente en el simulador monocilíndrico.");
@@ -82,8 +86,6 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
             throw new ArgumentException("La red 2T usa el integrador conjunto Heun.");
         if (Cylinder.AdvancedExhaust is not null)
             throw new ArgumentException("El escape avanzado 1.3 (auxiliares+colector) está soportado en monocilíndrico; la red multicilíndrica usa escapes individuales/colectores existentes.");
-        if (Cylinder.EntrainmentCombustion is not null)
-            throw new ArgumentException("El entrainment 1.3 se acopla en el acoplamiento monocilíndrico; la red multicilíndrica conserva Wiebe/MK por cilindro en esta versión.");
         if (PeriodicVerificationCycles != 0 &&
             (PeriodicVerificationCycles < 2 || PeriodicVerificationCycles > Cylinder.Numerics.MaximumCycles))
             throw new ArgumentException("La verificación periódica requiere entre dos ciclos y el presupuesto total.");
