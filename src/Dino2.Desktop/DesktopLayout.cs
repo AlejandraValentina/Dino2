@@ -76,7 +76,7 @@ internal static class DesktopLayout
         grid.AutoGeneratingColumn += (_, e) =>
         {
             string[] words = e.PropertyName.Split('_');
-            string unit = words[^1] switch { "W" => "W", "kW" => "kW", "Nm" => "N·m", "K" => "K", "mg" => "mg", "bar" => "bar", "J" => "J", _ => "" };
+            string unit = words[^1] switch { "W" => "W", "kW" => "kW", "Nm" => "N·m", "K" => "K", "mg" => "mg", "bar" => "bar", "J" => "J", "pct" => "%", _ => "" };
             e.Column.Header = e.PropertyName == "BSFC_g_kWh" ? "Consumo específico [g/kWh]" : unit.Length == 0
                 ? string.Join(" ", words) : $"{string.Join(" ", words[..^1])} [{unit}]";
             if ((Nullable.GetUnderlyingType(e.PropertyType) ?? e.PropertyType) == typeof(double) &&
