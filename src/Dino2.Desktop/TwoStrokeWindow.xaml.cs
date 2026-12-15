@@ -214,7 +214,7 @@ public partial class TwoStrokeWindow : EngineDocument
         template = configuration;
         foreach (var (field, input) in inputs)
         {
-            input.Text = EngineeringFormat.Format(field.Read(configuration));
+            input.Text = field.Read(configuration).ToString("R", CultureInfo.CurrentCulture);
             input.IsEnabled = field.Label switch
             {
                 "Cd de transfers" => configuration.Transfer.DischargeMap is null && configuration.Transfer.ReverseDischargeMap is null,
@@ -247,7 +247,7 @@ public partial class TwoStrokeWindow : EngineDocument
             ["Tope de alzada [mm]"] = leaf.LimitM * 1000,
             ["Área efectiva de presión [mm²]"] = leaf.EffectivePressureAreaM2 * 1e6
         };
-        foreach (var (label, input) in reedLeafInputs) input.Text = EngineeringFormat.Format(leafValues[label]);
+        foreach (var (label, input) in reedLeafInputs) input.Text = leafValues[label].ToString("R", CultureInfo.CurrentCulture);
         scheme.SelectedItem = configuration.Numerics.Scheme;
         string Contour(PistonPort port) => port.WidthProfile is null
             ? "rectangular constante"

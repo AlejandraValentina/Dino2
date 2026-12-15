@@ -413,7 +413,7 @@ public partial class FourStrokeWindow : EngineDocument
             var units = ParameterUnits.For(parameter, workshop?.Display);
             ((TextBlock)((Label)FindName("Label_" + parameter.Key)).Content).Text = units.Label;
             System.Windows.Automation.AutomationProperties.SetName(fields[parameter.Key], units.Label);
-            fields[parameter.Key].Text = EngineeringFormat.Format(units.ToDisplay(parameter.Get(configuration) * parameter.Scale));
+            fields[parameter.Key].Text = units.ToDisplay(parameter.Get(configuration) * parameter.Scale).ToString("R", CultureInfo.CurrentCulture);
         }
         foreach(var parameter in EngineParameter.All.Where(p=>p.Group=="Comb. v2")) fields[parameter.Key].IsEnabled=configuration.Thermochemistry?.BurnLaw==BurnLaw.ConditionScaledWiebe;
         foreach (var parameter in EngineParameter.All.Where(p => p.Group == "Conductos"))
@@ -794,7 +794,7 @@ public partial class FourStrokeWindow : EngineDocument
             ResolveMeshButton.IsEnabled = eligible && !busy;
             ResolutionText.Text = meshFailure ?? (Resolution is { } check ? FormatResolution(check) : eligible
                 ? "Resolución A/B sin comprobar. El contraste usa mallas base, ×2 y ×4 en el régimen elegido."
-                : "Resolución A/B sin comprobar. Para el contraste automático igualá modelos y ajustes, con hasta 64 celdas por conducto.");
+                : "Resolución A/B sin comprobar. " + ResolutionIneligibleReason(OriginalResult!, r!));
         }
         int? inspected = TraceRpm.SelectedItem as int?;
         int[] traceSpeeds = r?.Points.Select(p => p.Rpm).ToArray() ?? [];
@@ -928,6 +928,29 @@ public partial class FourStrokeWindow : EngineDocument
             CycleMotion.Show(null, 720);
             DuctPressure.Show(null, 720, "Corregí los parámetros para calcular el campo de presión.");
         }
+    }
+
+    private static string ResolutionIneligibleReason(FourStrokeResult a, FourStrokeResult b)
+    {
+        if (a.Configuration.Ducts is not { } left || b.Configuration.Ducts is not { } right)
+            return "Falta conductos 1D en A o en B.";
+        if (left.Scheme != right.Scheme) return $"El esquema de conductos difiere (A: {left.Scheme}; B: {right.Scheme}).";
+        if (left.Courant != right.Courant) return $"El número de Courant difiere (A: {left.Courant:G6}; B: {right.Courant:G6}).";
+        if (left.IntakeBoundary != right.IntakeBoundary || left.ExhaustBoundary != right.ExhaustBoundary)
+            return "Los contornos de boca de admisión/escape difieren entre A y B.";
+        if (left.Intake.Cells > 64 || left.Exhaust.Cells > 64 || right.Intake.Cells > 64 || right.Exhaust.Cells > 64)
+            return "El contraste automático admite hasta 64 celdas por conducto en A y en B.";
+        var mapped = a.Configuration with { Ducts = right, Speeds = b.Configuration.Speeds };
+        if (mapped == b.Configuration) return "Revisá modelos y ajustes (ver Diagnósticos).";
+        var names = new List<string>();
+        foreach (var property in typeof(FourStrokeConfiguration).GetProperties())
+        {
+            if (property.Name is "Ducts" or "Speeds") continue;
+            object? va = property.GetValue(mapped), vb = property.GetValue(b.Configuration);
+            if (!Equals(va, vb)) names.Add(property.Name);
+        }
+        return names.Count == 0 ? "Revisá modelos y ajustes (ver Diagnósticos)." :
+            $"Las configuraciones difieren en: {string.Join(", ", names)}. El contraste requiere la misma configuración salvo malla y régimen.";
     }
 
     private static bool DifferentSpacing(DuctGeometry a, DuctGeometry b)

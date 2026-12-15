@@ -201,7 +201,7 @@ burnLaw.ItemTemplate = new DataTemplate(typeof(ComboBoxItem)) { VisualTree = new
         }
     }
 
-    private static string Format(double value) => EngineeringFormat.Format(value);
+    private static string Format(double value) => value.ToString("R", CultureInfo.CurrentCulture);
     private static double Value(TextBox box, string label, bool whole = false)
     {
         if ((!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double d) &&
