@@ -1,33 +1,39 @@
-# Regresión y verificación inicial
+# Regresión y verificación integral
 
-Fecha: 2026-12-16. Rama `feature/dino2-1.4-multicylinder`; commit de partida `88045daabcc7d9463c19ccef5436521a079a4505`; árbol con modificaciones sin commit.
+Fecha: 2026-12-16. Rama `feature/dino2-1.4-multicylinder`. Comparación contra el commit base `53c433d` y el árbol 1.4 consolidado `82671b8` con los cambios finales de benchmark/verificación presentes.
 
-## Ejecución
+## Investigación del grupo lento
 
-Se ejecutó `pwsh -File scripts/verify.ps1` sobre el árbol de trabajo modificado. El build Release de la solución acabó con **0 advertencias y 0 errores**. El script terminó recorriendo las suites históricas y las reproducciones CLI finales; el proceso concluyó después de producir salidas de Otto, 4T y 2T. El script genera capturas y salidas reproducibles bajo `artifacts/verification/`.
+La prueba señalada como prolongada era `Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver`. `Network wall heat comes from integrated cylinder traces`, que aparecía justo antes durante la salida parcial, sí pasa rápidamente. La calibración larga ejecuta simulaciones periódicas y ajuste sobre modelos físicos.
 
-Resumen visible de la salida:
+Se construyó `tests/Dino2.Tests` en Release por separado en ambos árboles con .NET SDK 10.0.100, y se ejecutó el mismo comando `dotnet run --project tests/Dino2.Tests -c Release --no-build`. Los 61 grupos pasaron en ambos casos:
 
-- `Dino2.Tests`: 61/61 grupos aprobados; incluye balances V4 corregidos, boxer vs V180, encendidos 2T y escapes avanzados.
-- `Dino2.FourStroke.Tests`: 25/25 grupos aprobados; incluye ductos, conservación y convergencia.
-- `Dino2.Reactive.Tests`: 17/17 grupos aprobados.
-- `Dino2.Studies.Tests`: 7/7 grupos aprobados.
-- `Dino2.TwoStroke.Tests`: checks físicos y los casos multicilíndricos 2T de etapa 10 finalizaron con resultados periódicos para configuraciones de 1–4 cilindros y balances de volumen común. Los residuos registrados en consola para los casos informados fueron del orden de 1e-18 kg y 1e-12 J.
-- Desktop: smoke checks concluyeron con `Desktop smoke checks passed`; se recorrieron documentos 4T/2T/multicilíndricos y capturas de shell.
-- CLI: se emitieron salidas Otto, 4T y 2T desde ejemplos históricos.
+| Árbol | Build Release | Prueba Dino2.Tests | Resultado |
+|---|---:|---:|---|
+| Baseline `53c433d` | 5.62 s | 372.39 s | 61/61, exit 0 |
+| Actual `82671b8` + cambios finales | 5.49 s | 372.52 s | 61/61, exit 0 |
 
-La suite **no constituye por sí sola** aceptación de la nueva arquitectura generalizada 1.4. No se probó guardado y reapertura V12/W12 en Desktop.
+La diferencia medida de ejecución es 0.13 s (0.035%). La demora de alrededor de 6 min es costo histórico reproducible de la calibración; no se observó una regresión atribuible a 1.4. Los archivos `runs/regression-baseline-Dino2.Tests.log` y `runs/regression-current-Dino2.Tests.log` conservan salidas y tiempos.
 
-## Pruebas focalizadas 1.4
+## Verificación integral final
 
-Después de la pasada general se ejecutó `pwsh -File evidence/dino2-1.4-multicylinder/run-acceptance-smoke.ps1`. Los casos focalizados finalizaron según el resultado esperado: catálogos mecánicos, L4/L6, V8, B4, geometría distinta por cilindro, encendidos simultáneos 4T, V12/W12/V16/W16 4T, V4 2T simultáneo, escape auxiliar, colectores 2T por bancada, invariancia al invertir cilindros L6 y rechazo explícito de cárter compartido 2T no implementado. Salidas crudas: `runs/*.log`; matriz de códigos: `ACCEPTANCE-SMOKE.csv`.
+Se ejecutó `pwsh -NoLogo -NoProfile -File scripts/verify.ps1` sin omitir Desktop. El script ahora registra la duración de cada etapa con `VERIFY_STAGE_SECONDS` y mantiene las mismas suites, orden y condiciones de error. Log completo: `runs/verify-final.log`.
 
-El primer test de cárter compartido falló por una fórmula oráculo que invertía PMS/PMI. Corregido el oráculo, el solver experimental no convergió. El código ahora rechaza esa opción antes de simular por falta de un inventario termodinámico común. El test V4 auxiliar encontró que el resumen generalizado descartaba las masas de ramas; se preservó `ExhaustBranchMassKg` y el caso focalizado pasó.
+| Etapa | Tiempo (s) | Resultado |
+|---|---:|---|
+| Build Release de solución | 19.30 | 0 advertencias, 0 errores |
+| `Dino2.Tests` | 370.88 | 61/61 |
+| `Dino2.FourStroke.Tests` | 17.24 | 25/25 |
+| `Dino2.Reactive.Tests` | 108.99 | 17/17 |
+| `Dino2.Studies.Tests` | 12.01 | 7/7 |
+| `Dino2.TwoStroke.Tests` | 67.26 | Aprobado |
+| `Dino2.TwoStroke.Tests --stage10` | 72.10 | Periódicos 1–4 cilindros y balances aprobados |
+| `Dino2.Multicylinder.Tests` | 40.68 | Aprobado |
+| `Dino2.Desktop.Tests` | 231.39 | Desktop smoke, 4T, 2T, multi y shell aprobados |
+| Reproducción CLI Otto | 1.00 | Aprobada |
+| Reproducción CLI 4T | 1.45 | Aprobada |
+| Reproducción CLI 2T | 13.93 | Aprobada |
 
-## Regresión histórica
+Duración total observada: 956.66 s; exit code 0. Además de la regresión histórica, la aceptación específica 1.4, los benchmarks 1/2/4/6/8/12/16 y la usabilidad V12/W12 están en los logs, CSV, proyectos guardados y capturas referenciados por este directorio.
 
-La salida mantiene los dictámenes históricos de incertidumbre: los ejemplos muestran mensajes de contorno ausente y “sin validación experimental”. No se encontró evidencia experimental nueva en esta ronda. La ejecución verifica compatibilidad de software en casos históricos, no accuracy/predicción absoluta.
-
-## Reproducción
-
-Desde la raíz: `pwsh -File scripts/verify.ps1`; para casos nuevos: `pwsh -File evidence/dino2-1.4-multicylinder/run-acceptance-smoke.ps1`. La suite general corrió antes de las últimas correcciones focalizadas; estas se compilaron al correr el arnés y los casos nuevos se repitieron con la configuración más reciente. No se repitió la suite histórica completa únicamente para duplicar su ejecución de varios minutos.
+La regresión verifica compatibilidad numérica y funcional del software; no constituye validación experimental de predicción absoluta. No se desactivó ni eliminó ninguna prueba lenta.

@@ -1,0 +1,64 @@
+PASS Independent numerical reference (80 x 80 mm, r=10)
+PASS Energy conservation over 150 deterministic configurations
+PASS Net work equals independent numerical integral of p dV
+PASS Four-stroke cycle frequency and torque-power identity at every RPM
+PASS RPM sweep endpoints, non-divisible interval and single point
+PASS Zero heat yields zero work, power and torque
+PASS Geometry, heat and pressure scaling
+PASS Invalid physical inputs and nonfinite numbers rejected
+PASS Invalid and excessive RPM sweeps rejected without looping
+PASS Engineering envelope corner cases remain finite
+PASS Configuration persistence and deterministic recalculation
+PASS Malformed, incomplete, incompatible and unknown JSON rejected
+PASS CSV round trip numbers and traceability across decimal cultures
+PASS Experimental covariance blocks whiten correlated residuals and preserve diagonal weighting
+PASS Singular covariance projects residuals onto an independently checked resolvable subspace
+PASS Physical observation contracts reject unsupported planes and never alias transfer pressure
+PASS Experimental chamber pressure observer applies the registered sensor plane and transient response
+PASS Mono 2T phase observers wrap an EVO-origin trace to the requested PMS angle
+PASS Network wall heat comes from integrated cylinder traces
+PASS Physical 4T combustion observes phased heat and separates the work balance
+PASS Cd propagation follows covariance modes and conditions correlated held coefficients
+PASS Scaled simplex fits correlated bounded parameters and resumes its pending transition
+PASS Likelihood profile counts competing minima and preserves inadmissible grid points
+PASS Mouth reflections recover complex Fourier components and reject out-of-band harmonics
+PASS Cd refinement gates global numerical inference independently of absolute agreement
+PASS Integrated reed and local duct cycle ledgers distinguish absent hardware from zero impulse
+PASS Transfer branch operators preserve the selected face, signed flux and missing wall limits
+PASS Checkpoint refuses changed measurement uncertainty before resuming
+PASS Checkpoint continuation preserves sequence and solver counts, with exact replay still available
+PASS Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver
+PASS Directional Cd maps preserve face/direction, uncertainty, coverage and closed area
+PASS Instrument transfer response deconvolves amplitude and phase
+PASS Geometry covariance agrees between linearization and seeded Monte Carlo
+PASS Measured geometry is propagated through the physical solver into joint campaign covariance
+PASS Lumped thermal bank closes energy and exposes stationary rank deficiency
+PASS Acoustic single-pole operator obeys reflection identity, passivity and certified band
+PASS Likelihood profiles reoptimize nuisance parameters and expose open intervals
+PASS Parameter-dependent covariance contributes Gaussian log determinant
+PASS Archived Eindhoven auxiliary bank reproduces independent acoustic estimate
+PASS Cd map calibrator recovers a directional 2x2 experimental grid and node uncertainty
+PASS Lumped thermal calibrator recovers conductances and heat capacity from heating/cooling
+PASS Refinement budget keeps numerical error separate from measurement uncertainty
+PASS Reed modal bank reports structural frequency, damping and contact guard
+PASS DesignTools kinematics: TDC/BDC and opening symmetry
+PASS DesignTools areas: throat cap, developed vs chord width, overlap detection
+PASS DesignTools area-time: rpm scaling, step convergence, Blair order of magnitude
+PASS DesignTools expansion: wave-timing lengths, volume, cone development
+PASS DesignTools rotary disk: trapezoidal law, wrap through 0 deg, validation
+PASS DesignTools reed dynamics: cantilever frequency and damped free decay
+PASS DesignTools turbulent burn: MK laminar speed, domain flags, Ct scaling
+PASS DesignTools persistence and exports: JSON round-trip, SVG/CSV ports
+PASS 1.3 powervalve: ley por régimen, ventana efectiva y CR atrapada
+PASS 1.3 architecture: V4 candidates reproduce the independent balance script (corrected normalization)
+PASS 1.3 entrainment: quasi-dimensional burn, phases and turbulence effect
+PASS 1.3 knock: Douaud-Eyzat delay anchors and Livengood-Wu integral
+PASS 1.3 geometric scavenging: jet access bounds and SEv curve
+PASS 1.3 Cd library: declared domains, no silent extrapolation
+PASS 1.3 solver powervalve: closed valve changes the cycle, fully open reproduces baseline
+PASS 1.3 solver advanced exhaust: direct auxiliary and 1D branch conserve and deliver
+PASS 1.3 solver JetReach multicara: extracción orientada por chorro con transfers 1D
+PASS 1.3 solver boost + knock + entrainment: periodic, conservative, diagnostic
+61/61 test groups passed.
+TEST_SECONDS=372.39
+TEST_EXIT=0

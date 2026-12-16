@@ -617,6 +617,84 @@ static double SliderCrankVolume(CylinderGeometry geometry, double angleDeg)
     return clearance + geometry.DisplacementM3 / geometry.StrokeM * travel;
 }
 
+static void BenchmarkGeneralizedCase(int count)
+{
+    int rpm = 4000;
+    var prototype = At(2, false).Cylinder with { Speeds = new(rpm, rpm, 1) };
+    string architectureName;
+    int cycles, states, cells;
+    long accepted, rejected;
+    long cellEvaluations;
+    double periodicity, massResidual, speciesResidual, energyResidual, solverElapsedMs;
+    string status;
+    long allocatedBefore = GC.GetTotalAllocatedBytes(true);
+    var process = System.Diagnostics.Process.GetCurrentProcess();
+    if (count == 1)
+    {
+        architectureName = "L1";
+        var point = ReactiveSimulator.Simulate(prototype, rpm);
+        cycles = point.Cycles; states = point.Trace.Count;
+        cells = prototype.Ducts!.Intake.Cells + prototype.Ducts.Exhaust.Cells;
+        accepted = point.AcceptedSteps; rejected = point.RejectedSteps;
+        cellEvaluations = point.GasDynamics?.CellEvaluations ?? 0;
+        periodicity = point.PeriodicError; massResidual = point.MassResidualKg;
+        speciesResidual = point.GasDynamics?.MaximumSpeciesResidualKg ?? 0;
+        energyResidual = point.EnergyResidualJ; solverElapsedMs = point.ElapsedMilliseconds; status = "Converged";
+    }
+    else
+    {
+        GeneralizedArchitecture architecture = count switch
+        {
+            2 => GeneralizedTemplates.Inline(2),
+            4 => GeneralizedTemplates.Inline(4),
+            6 => GeneralizedTemplates.Vee(6, 60),
+            8 => GeneralizedTemplates.Vee(8, 90),
+            12 => GeneralizedTemplates.W12(),
+            16 => GeneralizedTemplates.W16(),
+            _ => throw new ArgumentOutOfRangeException(nameof(count))
+        };
+        architectureName = architecture.Layout switch
+        {
+            GeneralizedLayout.Vee => $"V{count}",
+            GeneralizedLayout.W => $"W{count}-4row",
+            _ => $"L{count}"
+        };
+        var config = GeneralizedFourStrokeConfiguration.Template(architecture, prototype,
+            GasGrouping.ByBank, GasGrouping.ByBank);
+        var point = MultiSimulator.Run(config).Points.Single();
+        if (point.Status != MultiStatus.Converged || point.Metrics is null)
+            throw new InvalidOperationException($"Benchmark {architectureName} failed to converge: {point.Detail}");
+        cycles = point.Cycles;
+        states = point.Cycle.Count + point.Cylinders.Sum(c => c.Trace.Count);
+        cells = config.Cylinders.Sum(c => c.Ducts!.Intake.Cells + c.Ducts.Exhaust.Cells) +
+            config.IntakeGroups.Sum(g => g.Side.Trunk.Cells) + config.ExhaustGroups.Sum(g => g.Side.Trunk.Cells);
+        accepted = point.AcceptedSteps; rejected = point.RejectedSteps;
+        cellEvaluations = point.CellEvaluations; periodicity = point.PeriodicError;
+        massResidual = point.Balance?.MassKg ?? double.NaN;
+        speciesResidual = point.Balance is { } b ? Math.Max(b.MaximumElementKg, b.MaximumInterfaceSpeciesResidualKg) : double.NaN;
+        energyResidual = point.Balance?.TotalEnergyJ ?? double.NaN;
+        solverElapsedMs = point.ElapsedMilliseconds; status = point.Status.ToString();
+    }
+    process.Refresh();
+    long allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
+    var row = new
+    {
+        cylinders = count, architecture = architectureName, rpm, trial = Environment.GetEnvironmentVariable("DINO2_BENCHMARK_TRIAL") ?? "1",
+        cycles, elapsedMs = solverElapsedMs, peakWorkingSetBytes = process.PeakWorkingSet64,
+        allocatedBytes = allocated, sampleStates = states, oneDCells = cells, acceptedSteps = accepted,
+        rejectedSteps = rejected, cellEvaluations, periodicityError = periodicity,
+        massResidualKg = massResidual, speciesResidualKg = speciesResidual, energyResidualJ = energyResidual, status
+    };
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(row));
+}
+
+if (args is ["--benchmark-generalized-case", var benchmarkCountText] &&
+    int.TryParse(benchmarkCountText, out int benchmarkCount) && benchmarkCount is 1 or 2 or 4 or 6 or 8 or 12 or 16)
+{
+    BenchmarkGeneralizedCase(benchmarkCount);
+    return;
+}
+
 Require(FiringPhases.Inline(4).FiringOrder().SequenceEqual([1, 3, 4, 2]), "Orden 4 en línea");
 Require(new FiringPhases(270).FiringOrder().SequenceEqual([1, 2]), "Encendido irregular");
 Require(MultiSimulator.Wrap(-360) == 360 && MultiSimulator.Wrap(720) == 0, "Fase modular");

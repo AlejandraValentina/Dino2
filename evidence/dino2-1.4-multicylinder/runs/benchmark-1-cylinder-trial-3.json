@@ -1,0 +1,20 @@
+{
+  "cylinders": 1,
+  "architecture": "L1",
+  "rpm": 4000,
+  "trial": "3",
+  "cycles": 5,
+  "elapsedMs": 531.9833,
+  "peakWorkingSetBytes": 30818304,
+  "allocatedBytes": 1292256,
+  "sampleStates": 1443,
+  "oneDCells": 16,
+  "acceptedSteps": 7210,
+  "rejectedSteps": 0,
+  "cellEvaluations": 230720,
+  "periodicityError": 1.9317357161341154E-06,
+  "massResidualKg": -4.2856899620620063E-20,
+  "speciesResidualKg": 1.0842021724855044E-18,
+  "energyResidualJ": -1.4210854715202004E-12,
+  "status": "Converged"
+}
