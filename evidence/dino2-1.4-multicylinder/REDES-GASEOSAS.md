@@ -20,7 +20,7 @@ La aceptación focalizada `--generalized-gas graph` está guardada en `runs/netw
 - La red persistible nueva expresa la pertenencia de puertos de cilindro a colectores mixtos por ID. La simulación existente resuelve ese subgrafo con estados conservativos compartidos.
 - Todavía no hay topología ejecutable de componente a componente, ductos entre uniones, fronteras como nodos explícitos ni validador gráfico. El grafo actual declara el grupo de colector y sus lados, y su frontera exterior queda contenida en el contrato físico de `ManifoldSide`.
 - Las configuraciones 4T distintas por cilindro son posibles si comparten barrido/solver, aunque el helper de plantilla empieza replicando la configuración gaseosa del primer cilindro.
-- 2T requiere contratos adicionales para cárter, admisión, transfer, cilindro y escapes principales/auxiliares. El archivo generalizado de configuración 2T no prueba por sí mismo que sus topologías sean aceptadas por simulador, ni que el cárter compartido se resuelva como un volumen común con contribución de varios pistones.
+- En 2T, el volumen común ya aporta un estado único (especies, energía, tracer) al solver conjunto; reeds, transfers y boost de todos los miembros intercambian masa/entalpía con ese mismo estado. El resultado del motor y su balance global se verificaron. Sigue pendiente la matriz de casos de sentidos de flujo simultáneos, fases diversas, ramas auxiliares y checkpoints.
 
 ## Balances por cara
 

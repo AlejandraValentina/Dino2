@@ -1,5 +1,7 @@
 using Dino2.Core.FourStroke;
 
+using Dino2.Core.Thermochemistry;
+
 namespace Dino2.Core.TwoStroke;
 
 public sealed partial class TwoStrokeSimulator
@@ -148,6 +150,15 @@ public sealed partial class TwoStrokeSimulator
             }
             for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].ShootingScales(Intake(scales, g));
             for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].ShootingScales(Exhaust(scales, g));
+            if (sharedCrankcase)
+            {
+                var common = SharedCase(y);
+                var commonScale = SharedCase(scales);
+                for (int i = 0; i < N; i++) commonScale[i] = Math.Max(1e-7, Math.Abs(common[i]));
+                commonScale[gas.Momentum] = 1;
+                commonScale[gas.Energy] = Math.Max(1, Math.Abs(common[gas.Energy]));
+                commonScale[gas.Tag] = Math.Max(1e-7, Math.Abs(common[gas.Tag]));
+            }
             return scales;
         }
 
@@ -161,6 +172,7 @@ public sealed partial class TwoStrokeSimulator
                 try
                 {
                     if (ValidMembers(trial, endpoint) &&
+                        (!sharedCrankcase || ValidSharedCaseSeed(trial)) &&
                         intakeVolumes.Select((v, g) => v.IsAdmissibleSeed(Intake(trial, g))).All(ok => ok) &&
                         exhaustVolumes.Select((v, g) => v.IsAdmissibleSeed(Exhaust(trial, g))).All(ok => ok))
                         return trial;
@@ -200,6 +212,22 @@ public sealed partial class TwoStrokeSimulator
                 }
             }
             return true;
+        }
+
+        private bool ValidSharedCaseSeed(double[] trial)
+        {
+            var common = SharedCase(trial);
+            bool invalidSpecies = false;
+            for (int i = 0; i < N; i++) invalidSpecies |= !double.IsFinite(common[i]) || common[i] < 0;
+            if (invalidSpecies || !double.IsFinite(common[gas.Energy]) ||
+                !double.IsFinite(common[gas.Tag]) || common[gas.Tag] < 0)
+                return false;
+            try
+            {
+                _ = SpeciesThermodynamics.Temperature(common[..N], common[gas.Energy], c.Intake.TemperatureK);
+                return SharedCrankcaseVolumeAt(segmentGlobalStart) > 0;
+            }
+            catch (Exception ex) when (ex is NumericalStateException or ModelDomainException) { return false; }
         }
     }
 }

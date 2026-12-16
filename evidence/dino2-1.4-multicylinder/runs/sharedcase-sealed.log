@@ -1,0 +1,13 @@
+UNION dx=24.265/24.965 Pa; dt=24.965/25.012 Pa; retorno=24.795 Pa; c=344.55 m/s; arribo=1.2761E-003 s; reversión=7.10330049608067E-05; balances=5.98E-019 kg/7.46E-013 J
+PASS manifold momentum support radiation=False; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+PASS manifold momentum support radiation=True; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+CRANKCASE shared phase180 status=NonConverged cycles= residual=0.00788817 power= mass= energy= detail=2T conjunto a 5000 RPM: residual 7.888E-003; cilindro 1 · escape · celda 25 · energía.
+CRANKCASE independent phase180 status=Periodic residual=0.000111651 detail=
+CRANKCASE shared phase180 accelerated status=NonConverged residual=0.00962371 shooting=PeriodicShootingDiagnostic { Evaluations = 160, AcceptedRestarts = 0, RejectedRestarts = 5, InvalidProposals = 0, AlternatingResponse = False } detail=2T conjunto a 5000 RPM: residual 9.624E-003; cilindro 1 · escape · celda 26 · energía.
+CRANKCASE shared phase180 maxcycles400 status=NonConverged residual=0.00462778 cycles=400 detail=2T conjunto a 5000 RPM: residual 4.628E-003; cilindro 1 · escape · celda 19 · energía.
+CRANKCASE shared phase180 pressure-boundary status=NonConverged residual=0.00632922 cycles=160 detail=2T conjunto a 5000 RPM: residual 6.329E-003; cilindro 2 · escape · celda 8 · energía.
+CRANKCASE sealed two-piston phase180-range=1.5705E-005 phase0-range=2.4963E-004 m3; Wcomp=43.5782974 Wexp=43.5782973 Wnet=-1.41132649E-07 J; energyResidual=-1.411E-007 J
+L2 2T cárter común, pistones en fase: n=2 intakeGroups=0 exhaustGroups=0 sharedCase=True status=Periodic cycles=48 Pshaft=5177.53789 PbakeTorque=9.88836898 bsfc=649.641504 mass=9.972E-019 U=5.684E-014 marker=-1.924E-018 iface=0.000E+000/0.000E+000 convergence=0.000127977 ms=6088 fail=
+L2 2T control con cárteres independientes: n=2 intakeGroups=0 exhaustGroups=0 sharedCase=False status=Periodic cycles=53 Pshaft=5217.6574 PbakeTorque=9.9649916 bsfc=581.531938 mass=2.733E-019 U=-6.821E-013 marker=-1.247E-018 iface=0.000E+000/0.000E+000 convergence=0.000125314 ms=6693 fail=
+PASS cárter común activo: estado 0D único, trabajo común y balances periódicos.
+PASS red gaseosa generalizada 2T (casos solicitados).

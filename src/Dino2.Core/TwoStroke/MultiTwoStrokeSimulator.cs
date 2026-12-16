@@ -319,6 +319,7 @@ public sealed partial class TwoStrokeSimulator
         private readonly Member[] members;
         private readonly ManifoldVolume[] intakeVolumes, exhaustVolumes;
         private readonly int[] intakeOffsets, exhaustOffsets;
+        private readonly int sharedCaseOffset;
         private readonly string[] intakeGroupIds, exhaustGroupIds;
         private readonly GasEquation gas = new(N);
         private readonly SortedDictionary<double, List<(Member Member, double Local)>> events = new() { [360] = [] };
@@ -402,6 +403,8 @@ public sealed partial class TwoStrokeSimulator
                     mouthBoundary: firstConfig.Numerics.ExhaustMouth, entranceAreaRatio: firstConfig.Numerics.ExhaustEntranceAreaRatio);
                 size += exhaustVolumes[g].Dimension;
             }
+            sharedCaseOffset = sharedCrankcase ? size : -1;
+            if (sharedCrankcase) size += Width;
             y = new double[size]; candidate = new double[size]; before = new double[size];
             twoCyclesAgo = new double[size]; k1 = new double[size];
             k2 = new double[size]; stage = new double[size];
@@ -419,6 +422,8 @@ public sealed partial class TwoStrokeSimulator
             if (initialThermalFactor != 1)
                 foreach (var member in members)
                     member.Cylinder.ScaleInitialGasTemperature(member.State(y), initialThermalFactor);
+            if (sharedCrankcase)
+                CopyMemberCaseToShared(members[0].State(y), SharedCase(y));
             if (restart is not null)
             {
                 if (restart.State.Length != y.Length + members.Length)
@@ -455,6 +460,14 @@ public sealed partial class TwoStrokeSimulator
 
         private Span<double> Intake(double[] vector, int group) => vector.AsSpan(intakeOffsets[group], intakeVolumes[group].Dimension);
         private Span<double> Exhaust(double[] vector, int group) => vector.AsSpan(exhaustOffsets[group], exhaustVolumes[group].Dimension);
+        private Span<double> SharedCase(double[] vector) => vector.AsSpan(sharedCaseOffset, Width);
+        private static void CopyMemberCaseToShared(ReadOnlySpan<double> member, Span<double> common)
+        {
+            member.Slice(TwoStrokeSimulator.Case, N).CopyTo(common);
+            common[N] = 0;
+            common[N + 1] = member[TwoStrokeSimulator.Uk];
+            common[N + 2] = member[TwoStrokeSimulator.CaseTag];
+        }
 
         internal void InitializeFromConventionalExhaust(JointCycle control)
         {
@@ -670,6 +683,7 @@ public sealed partial class TwoStrokeSimulator
                                     member.Cylinder.ValidateAccepted(member.SegmentStart + angle + step - start, member.State(candidate));
                                 for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].Validate(Intake(candidate, g));
                                 for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].Validate(Exhaust(candidate, g));
+                                if (sharedCrankcase) ValidateSharedCase(SharedCase(candidate), ratesGlobalAngle);
                                 for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)
                                     members[memberIndex].SupportReactionImpulse += step / (12.0 * rpm) *
                                         (first[memberIndex].SupportReactionForceN + second[memberIndex].SupportReactionForceN);
@@ -713,6 +727,7 @@ public sealed partial class TwoStrokeSimulator
             double limit = double.PositiveInfinity;
             double angularCfl = c.Numerics.Courant * 6 * rpm;
             ratesGlobalAngle = segmentGlobalStart + elapsed;
+            if (sharedCrankcase) SharedCase(rate).Clear();
             for (int g = 0; g < intakeVolumes.Length; g++)
                 limit = Math.Min(limit, angularCfl * intakeVolumes[g].Evaluate(Intake(values, g), Intake(rate, g)));
             for (int g = 0; g < exhaustVolumes.Length; g++)
@@ -726,12 +741,26 @@ public sealed partial class TwoStrokeSimulator
                 limit = Math.Min(limit, m.Cylinder.Evaluate(m.SegmentStart + elapsed, m.State(values), m.State(rate),
                     out samples[i],
                     m.IntakeGroup >= 0 ? intakeVolumes[m.IntakeGroup].Junction : null,
-                    m.ExhaustGroup >= 0 ? exhaustVolumes[m.ExhaustGroup].Junction : null, ir, er));
+                    m.ExhaustGroup >= 0 ? exhaustVolumes[m.ExhaustGroup].Junction : null, ir, er,
+                    sharedCrankcase ? SharedCase(values) : default,
+                    sharedCrankcase ? SharedCase(rate) : default));
                 if (m.IntakeGroup >= 0) intakeVolumes[m.IntakeGroup].ExchangeWithRunner(ir, Intake(rate, m.IntakeGroup));
                 if (m.ExhaustGroup >= 0) exhaustVolumes[m.ExhaustGroup].ExchangeWithRunner(er, Exhaust(rate, m.ExhaustGroup));
                 cellEvaluations += m.Cylinder.inlet.Cells + m.Cylinder.outlet.Cells;
             }
             return limit;
+        }
+
+        private void ValidateSharedCase(ReadOnlySpan<double> common, double globalAngleDeg)
+        {
+            double mass = SpeciesThermodynamics.TotalMass(common[..N]);
+            bool invalidSpecies = false;
+            for (int i = 0; i < N; i++) invalidSpecies |= !double.IsFinite(common[i]) || common[i] < -1e-13;
+            if (!(mass > 0) || invalidSpecies || !double.IsFinite(common[gas.Energy]) || !double.IsFinite(common[gas.Tag]))
+                throw new NumericalStateException("Inventario de masa/especies/trazador no físico en el cárter común.");
+            _ = SpeciesThermodynamics.Temperature(common[..N], common[gas.Energy], c.Intake.TemperatureK);
+            double volume = SharedCrankcaseVolumeAt(globalAngleDeg);
+            if (!double.IsFinite(volume) || volume <= 0) throw new ModelDomainException("El volumen del cárter compartido dejó de ser positivo.");
         }
 
         private void Record(double angle, TwoStrokeSample[] states)
@@ -849,12 +878,16 @@ public sealed partial class TwoStrokeSimulator
                 Worst(intakeVolumes[g].PeriodicError(Intake(before, g), Intake(y, g)), "colector y tronco de admisión");
             for (int g = 0; g < exhaustVolumes.Length; g++)
                 Worst(exhaustVolumes[g].PeriodicError(Exhaust(before, g), Exhaust(y, g)), "colector y expansión común");
+            if (sharedCrankcase)
+                Worst(SharedCasePeriodicError(SharedCase(before), SharedCase(y)), "inventario termodinámico del cárter común");
             if (compareTwo)
             {
                 for (int g = 0; g < intakeVolumes.Length; g++)
                     WorstTwo(intakeVolumes[g].PeriodicError(Intake(twoCyclesAgo, g), Intake(y, g)), "colector y tronco de admisión");
                 for (int g = 0; g < exhaustVolumes.Length; g++)
                     WorstTwo(exhaustVolumes[g].PeriodicError(Exhaust(twoCyclesAgo, g), Exhaust(y, g)), "colector y expansión común");
+                if (sharedCrankcase)
+                    WorstTwo(SharedCasePeriodicError(SharedCase(twoCyclesAgo), SharedCase(y)), "inventario termodinámico del cárter común");
             }
             return (error, dominant, compareTwo ? periodTwo : null, compareTwo ? periodTwoDominant : null);
             void Worst(double residual, string label)
@@ -870,6 +903,19 @@ public sealed partial class TwoStrokeSimulator
                     ? Math.Abs(fuel - member.Cylinder.burnFuel) / (1e-7 + Math.Abs(member.Cylinder.burnFuel)) : 0;
         }
 
+        private double SharedCasePeriodicError(ReadOnlySpan<double> a, ReadOnlySpan<double> b)
+        {
+            double referenceMass = Math.Max(1e-7, members.Sum(m => m.Cylinder.c.Geometry.DisplacementM3) *
+                c.Intake.PressurePa / (287 * c.Intake.TemperatureK));
+            double error = 0;
+            for (int i = 0; i < Width; i++)
+            {
+                double floor = i == gas.Energy ? referenceMass * 1e6 : i == gas.Momentum ? 1 : referenceMass;
+                error = Math.Max(error, Math.Abs(b[i] - a[i]) / Math.Max(floor, Math.Max(Math.Abs(a[i]), Math.Abs(b[i]))));
+            }
+            return error;
+        }
+
         private GeneralizedTwoStrokePoint Finish()
         {
             var results = new MultiTwoStrokeCylinder[members.Length];
@@ -882,6 +928,14 @@ public sealed partial class TwoStrokeSimulator
                 for (int j = 0; j < Width; j++) total[j] += delta[j];
                 for (int j = 0; j < N; j++) chemistry[j] += m.Chemistry[j];
                 results[i] = new(i + 1, m.Phase, Summarize(m, balance));
+            }
+            if (sharedCrankcase)
+            {
+                var a = SharedCase(before);
+                var b = SharedCase(y);
+                for (int i = 0; i < N; i++) total[i] += b[i] - a[i];
+                total[gas.Energy] += b[gas.Energy] - a[gas.Energy];
+                total[gas.Tag] += b[gas.Tag] - a[gas.Tag];
             }
 
             var intakeError = defaultValue();

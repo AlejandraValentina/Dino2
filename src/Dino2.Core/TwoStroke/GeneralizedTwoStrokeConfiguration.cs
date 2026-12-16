@@ -51,13 +51,47 @@ public sealed record GeneralizedTwoStrokeConfiguration(
     internal (double Minimum, double Maximum) SharedVolumeExtremes()
     {
         double minimum = double.PositiveInfinity, maximum = double.NegativeInfinity;
-        for (int step = 0; step < 720; step++)
+        const int samples = 720;
+        const double stepDeg = 360.0 / samples;
+        var volumes = new double[samples];
+        for (int step = 0; step < samples; step++)
         {
-            double volume = SharedCrankcaseVolumeAt(step * .5);
-            minimum = Math.Min(minimum, volume);
-            maximum = Math.Max(maximum, volume);
+            volumes[step] = SharedCrankcaseVolumeAt(step * stepDeg);
+            minimum = Math.Min(minimum, volumes[step]);
+            maximum = Math.Max(maximum, volumes[step]);
+        }
+        for (int i = 0; i < samples; i++)
+        {
+            int previous = (i + samples - 1) % samples, next = (i + 1) % samples;
+            double angle = i * stepDeg;
+            if (volumes[i] <= volumes[previous] && volumes[i] <= volumes[next])
+                minimum = Math.Min(minimum, Refine(angle - stepDeg, angle + stepDeg, minimum: true));
+            if (volumes[i] >= volumes[previous] && volumes[i] >= volumes[next])
+                maximum = Math.Max(maximum, Refine(angle - stepDeg, angle + stepDeg, minimum: false));
         }
         return (minimum, maximum);
+
+        double Refine(double lo, double hi, bool minimum)
+        {
+            const double ratio = .6180339887498949;
+            double x1 = hi - ratio * (hi - lo), x2 = lo + ratio * (hi - lo);
+            double y1 = SharedCrankcaseVolumeAt(x1), y2 = SharedCrankcaseVolumeAt(x2);
+            for (int iteration = 0; iteration < 48; iteration++)
+            {
+                bool keepLeft = minimum ? y1 <= y2 : y1 >= y2;
+                if (keepLeft)
+                {
+                    hi = x2; x2 = x1; y2 = y1;
+                    x1 = hi - ratio * (hi - lo); y1 = SharedCrankcaseVolumeAt(x1);
+                }
+                else
+                {
+                    lo = x1; x1 = x2; y1 = y2;
+                    x2 = lo + ratio * (hi - lo); y2 = SharedCrankcaseVolumeAt(x2);
+                }
+            }
+            return SharedCrankcaseVolumeAt(.5 * (lo + hi));
+        }
     }
 
     /// <summary>
@@ -79,6 +113,21 @@ public sealed record GeneralizedTwoStrokeConfiguration(
         return volume;
     }
 
+    /// <summary>Analytic common-volume derivative with respect to global crank angle, m³/degree.</summary>
+    public double SharedCrankcaseVolumeDerivativeAt(double globalAngleDeg)
+    {
+        if (!double.IsFinite(globalAngleDeg)) throw new ArgumentOutOfRangeException(nameof(globalAngleDeg));
+        double derivative = 0;
+        for (int i = 0; i < Count; i++)
+        {
+            var mech = Architecture.Cylinders[i];
+            var geometry = Cylinders[i].Geometry;
+            double psi = MulticylinderArchitecture.Wrap180(globalAngleDeg + mech.CrankPhaseDeg - mech.AxisFromVerticalDeg);
+            derivative -= SliderCrank.At(geometry, psi).VolumeDerivativeM3PerDeg;
+        }
+        return derivative;
+    }
+
     public static string RestartFingerprint(GeneralizedTwoStrokeConfiguration configuration)
     {
         var normalized = configuration with
@@ -91,7 +140,7 @@ public sealed record GeneralizedTwoStrokeConfiguration(
             PeriodicVerificationCycles = 2
         };
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
-        { Configuration = normalized, LayoutVersion = 1 })));
+        { Configuration = normalized, LayoutVersion = configuration.SharedCrankcase ? 2 : 1 })));
     }
 
     /// <summary>Template from one cylinder configuration replicated, with grouping applied.</summary>
@@ -159,13 +208,22 @@ public sealed record GeneralizedTwoStrokeConfiguration(
         Architecture.Validate();
         if (Architecture.CyclePeriodDeg != 360)
             throw new ArgumentException("La red gaseosa 2T generalizada requiere una arquitectura de ciclo 360°.");
-        if (SharedCrankcase)
-            throw new ArgumentException(
-                "Cárter compartido 2T no implementado: el inventario termodinámico común aún no está acoplado; use cárteres individuales.");
         if (Cylinders is null || Cylinders.Count != Count || Assignments is null || Assignments.Count != Count ||
             IntakeGroups is null || ExhaustGroups is null)
             throw new ArgumentException("Se requieren una configuración 2T por cilindro físico y su asignación gaseosa.");
-        var template = Cylinders[0];
+        if (Cylinders.Any(c => c is null)) throw new ArgumentException("Falta la configuración 2T de uno o más cilindros.");
+        if (SharedCrankcase)
+        {
+            if (!double.IsFinite(SharedCrankcaseMinimumM3) || SharedCrankcaseMinimumM3 <= 0)
+                throw new ArgumentException("El cárter compartido requiere un volumen muerto mínimo positivo y finito.");
+            var extremes = SharedVolumeExtremes();
+            if (!double.IsFinite(extremes.Minimum + extremes.Maximum) || extremes.Minimum <= 0)
+                throw new ArgumentException("El volumen geométrico común no permanece positivo durante todo el ciclo.");
+        }
+        var template = Cylinders[0] ?? throw new ArgumentException("Falta la configuración del primer cilindro 2T.");
+        if (SharedCrankcase && Cylinders.Any(c => c is null || c.Intake != template.Intake ||
+                c.Combustion.AirFuelRatio != template.Combustion.AirFuelRatio))
+            throw new ArgumentException("El cárter compartido requiere una condición inicial común de presión, temperatura y mezcla fresca.");
         for (int i = 0; i < Cylinders.Count; i++)
         {
             var c = Cylinders[i] ?? throw new ArgumentException($"Falta la configuración del cilindro {i + 1}.");

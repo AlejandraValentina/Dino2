@@ -346,9 +346,13 @@ public sealed partial class TwoStrokeSimulator
     private double Evaluate(double angle, ReadOnlySpan<double> y, Span<double> rate, out TwoStrokeSample sample)
         => Evaluate(angle, y, rate, out sample, null, null, default, default);
 
-    private double Evaluate(double angle, ReadOnlySpan<double> y, Span<double> rate, out TwoStrokeSample sample,
-        DuctBoundary? intakeBoundary, DuctBoundary? exhaustBoundary, Span<double> intakeRate, Span<double> exhaustRate)
+    internal double Evaluate(double angle, ReadOnlySpan<double> y, Span<double> rate, out TwoStrokeSample sample,
+        DuctBoundary? intakeBoundary, DuctBoundary? exhaustBoundary, Span<double> intakeRate, Span<double> exhaustRate,
+        ReadOnlySpan<double> sharedCase = default, Span<double> sharedCaseRate = default)
     {
+        bool commonCase = !sharedCase.IsEmpty;
+        if (commonCase && (sharedCase.Length != Width || sharedCaseRate.Length != Width))
+            throw new ArgumentException("El estado y las tasas del cárter común deben contener especies, energía y trazador.");
         if (captureNumericalAudit) numericalEvaluateCalls++;
         rate[..IntakeOffset].Clear();
         var piston = SliderCrank.At(c.Geometry, angle);
@@ -364,13 +368,15 @@ public sealed partial class TwoStrokeSimulator
             profile.Evaluations++;
             start = now;
         }
-        var crankcase = y.Slice(Case, N);
+        var crankcase = commonCase ? sharedCase[..N] : y.Slice(Case, N);
         double mc = SpeciesThermodynamics.TotalMass(masses), mk = SpeciesThermodynamics.TotalMass(crankcase);
-        double tk = SpeciesThermodynamics.Temperature(crankcase, y[Uk], c.Intake.TemperatureK);
+        double crankcaseEnergy = commonCase ? sharedCase[gas.Energy] : y[Uk];
+        double crankcaseTag = commonCase ? sharedCase[gas.Tag] : y[CaseTag];
+        double tk = SpeciesThermodynamics.Temperature(crankcase, crankcaseEnergy, c.Intake.TemperatureK);
         if (profile is not null) profile.CrankcaseThermo += TwoStrokeProfile.Timestamp() - start;
         double rc = SpeciesThermodynamics.GasConstant(masses), rk = SpeciesThermodynamics.GasConstant(crankcase);
         double pc = mc * rc * tc / vc, pk = mk * rk * tk / vk;
-        double fresh = SpeciesThermodynamics.TotalMass(y[..N]), fc = Fraction(fresh, mc), fk = Fraction(y[CaseTag], mk);
+        double fresh = SpeciesThermodynamics.TotalMass(y[..N]), fc = Fraction(fresh, mc), fk = Fraction(crankcaseTag, mk);
         bool zoned = HasScavengingZones && !burning && angle <= soc;
         bool blair = zoned && c.UsesBlairScavenging;
         EngineScavengingState zones = default;
@@ -873,9 +879,11 @@ public sealed partial class TwoStrokeSimulator
             rate[i] = tagged / dps;
             rate[Old + i] = (zoned ? fromTransfer + exhaustInFlux[i] + boostSpecies[i] - tagged :
                 fromTransfer - taggedTransfer + exhaustInFlux[i] - taggedExhaust + boostSpecies[i] - boostTagged) / dps;
-            rate[Case + i] = transferDucts is null
+            double caseSpeciesRate = transferDucts is null
                 ? (reedFlux[i] - fromTransfer - boostSpecies[i]) / dps
                 : (reedFlux[i] + transferCaseSource[i] - boostSpecies[i]) / dps;
+            if (commonCase) sharedCaseRate[i] += caseSpeciesRate;
+            else rate[Case + i] = caseSpeciesRate;
             rate[Outer + i] = (outerIntake[i] + outerExhaust[i]) / dps;
             if (c.AdvancedExhaust is not null)
                 rate[headerOffset + i] = junctionInflow[i] + exhaustFlux[i];
@@ -908,10 +916,14 @@ public sealed partial class TwoStrokeSimulator
                 vc, piston.VolumeDerivativeM3PerDeg * dps, signedBulkOut, signedJetOut, displacementHeat * dps);
         else if (HasScavengingZones)
             rate.Slice(JetOffset, RadiationStateIndex - JetOffset).Clear();
-        rate[Uk] = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - boostH / dps - workK +
+        double caseEnergyRate = (reedFlux[gas.Energy] + (transferDucts is null ? -transferH : transferCaseSource[gas.Energy])) / dps - boostH / dps - workK +
             (c.Reed.DynamicLeaf is { } activeLeaf
                 ? pk * activeLeaf.TotalPressureAreaM2 * y[ReedVelocityIndex] / dps : 0);
-        rate[CaseTag] = (reedFlux[gas.Tag] + (transferDucts is null ? -transferTag : transferCaseSource[gas.Tag]) - boostTag) / dps;
+        if (commonCase) sharedCaseRate[gas.Energy] += caseEnergyRate;
+        else rate[Uk] = caseEnergyRate;
+        double caseTagRate = (reedFlux[gas.Tag] + (transferDucts is null ? -transferTag : transferCaseSource[gas.Tag]) - boostTag) / dps;
+        if (commonCase) sharedCaseRate[gas.Tag] += caseTagRate;
+        else rate[CaseTag] = caseTagRate;
         if (c.AdvancedExhaust is not null)
         {
             rate[headerOffset + gas.Energy] = junctionInflow[gas.Energy] + exhaustFlux[gas.Energy];

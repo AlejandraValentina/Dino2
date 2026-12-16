@@ -10,7 +10,7 @@ mecánica,balances V4 A/B,pendiente,"requisito histórico registrado","probar no
 gases,red multicilíndrica 4T por grupos,parcialmente implementada,"grafo persistible de puertos de cilindro a colectores mixtos; L4 asimétrica convergida, orden-invariante y con balances","topología limitada a ramales→colector mixto→frontera; faltan uniones seriales/grafo componente a componente y aceptación amplia"
 gases,grafo arbitrario con IDs/puertos,no implementada,"no localizada en auditoría inicial","nodos/aristas/conectores tipados y UI"
 gases,red 2T generalizada,experimental,"configuración generalizada local presente","casos de aceptación y balances"
-gases,cárter compartido 2T,no implementada,"solo se comparte la ley geométrica y los estados termodinámicos siguen por cilindro; el caso de aceptación no converge","inventario termodinámico único con suma de volúmenes y flujos de todos los pistones"
+gases,cárter compartido 2T,parcialmente implementada,"estado 0D común, trabajo agregado y motor L2 en fase periódico con balance global; comparación independiente, sealed p-dV y efecto de 180° vs 0° verificados","faltan sentidos de flujo opuestos en un paso, motor desfasado completo, auxiliares/checkpoint y aceptación multi-geometría; ver CARTERES-Y-COLECTORES.md"
 gases,V12/W12 4T en red agrupada,experimental,"un punto sintético convergido por arquitectura, colectores por macro-bancada","proyecto reproducible guardado/reabierto desde Desktop; conductos por fila y colectores asimétricos"
 desktop,plantillas multicilíndricas, no implementada,"no auditado en interfaz","UX V12/W12"
 desktop,editor gráfico de red,no implementada,"no auditado en interfaz","plantillas y diagnóstico navegable"

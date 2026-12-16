@@ -362,7 +362,7 @@ static GeneralizedTwoStrokeRun Run2T(GeneralizedTwoStrokeConfiguration config, s
     clock.Stop();
     var run = sweep.Runs.Single();
     var point = run.Point;
-    Console.WriteLine(FormattableString.Invariant($"{label}: n={config.Count} intakeGroups={config.IntakeGroups.Count} exhaustGroups={config.ExhaustGroups.Count} sharedCase={config.SharedCrankcase} status={run.Status} Pshaft={point?.ShaftPowerW:G9} PbakeTorque={point?.ShaftTorqueNm:G9} bsfc={point?.BsfcGPerKwh:G9} mass={point?.Balance.MassKg:E3} U={point?.Balance.EnergyJ:E3} marker={point?.Balance.FreshMarkerKg:E3} iface={point?.MaximumInterfaceSpeciesKg:E3}/{point?.MaximumInterfaceEnergyJ:E3} convergence={run.Convergence?.Residual:G6} ms={clock.Elapsed.TotalMilliseconds:F0} fail={run.Failure}"));
+    Console.WriteLine(FormattableString.Invariant($"{label}: n={config.Count} intakeGroups={config.IntakeGroups.Count} exhaustGroups={config.ExhaustGroups.Count} sharedCase={config.SharedCrankcase} status={run.Status} cycles={point?.Cylinders.FirstOrDefault()?.Point.Cycles} Pshaft={point?.ShaftPowerW:G9} PbakeTorque={point?.ShaftTorqueNm:G9} bsfc={point?.BsfcGPerKwh:G9} mass={point?.Balance.MassKg:E3} U={point?.Balance.EnergyJ:E3} marker={point?.Balance.FreshMarkerKg:E3} iface={point?.MaximumInterfaceSpeciesKg:E3}/{point?.MaximumInterfaceEnergyJ:E3} convergence={run.Convergence?.Residual:G6} ms={clock.Elapsed.TotalMilliseconds:F0} fail={run.Failure}"));
     Require(run.Status == TwoStrokeRunStatus.Periodic, $"{label}: periodicidad ({run.Failure})");
     var balance = point!.Balance;
     Require(Math.Abs(balance.MassKg) < 5e-12 && Math.Abs(balance.EnergyJ) < 1e-6 &&
@@ -431,16 +431,97 @@ static void Generalized2T(string requested)
         Require(Math.Abs(declaredMin - analyticMin) < 1e-9,
             $"volumen mínimo del cárter compartido analítico ({analyticMin:G9} vs {declaredMin:G9})");
         Require(declaredMin > 0, "volumen común mínimo positivo");
-        try
+        var inPhaseArchitecture = arch.WithCylinder(1, c => c with
         {
-            shared.Validate();
-        }
-        catch (ArgumentException exception) when (exception.Message.Contains("no implementado", StringComparison.OrdinalIgnoreCase))
+            CrankPhaseDeg = arch.Cylinders[0].CrankPhaseDeg,
+            CyclePhaseDeg = arch.Cylinders[0].CyclePhaseDeg
+        });
+        inPhaseArchitecture.Validate();
+        var inPhase = shared with { Architecture = inPhaseArchitecture };
+        double[] volumeSamples = Enumerable.Range(0, 720).Select(step => shared.SharedCrankcaseVolumeAt(step * .5)).ToArray();
+        double[] inPhaseSamples = Enumerable.Range(0, 720).Select(step => inPhase.SharedCrankcaseVolumeAt(step * .5)).ToArray();
+        double opposedRange = volumeSamples.Max() - volumeSamples.Min();
+        double inPhaseRange = inPhaseSamples.Max() - inPhaseSamples.Min();
+        Require(opposedRange < .1 * inPhaseRange && inPhaseRange > 10 * opposedRange,
+            $"las fases 180° reducen el bombeo geométrico con biela finita ({opposedRange:E3}/{inPhaseRange:E3} m³)");
+        const double finiteDifferenceDeg = .0001;
+        double derivative = inPhase.SharedCrankcaseVolumeDerivativeAt(71.3);
+        double derivativeOracle = (inPhase.SharedCrankcaseVolumeAt(71.3 + finiteDifferenceDeg) -
+            inPhase.SharedCrankcaseVolumeAt(71.3 - finiteDifferenceDeg)) / (2 * finiteDifferenceDeg);
+        Require(Math.Abs(derivative - derivativeOracle) < 1e-9 * Math.Max(1e-9, Math.Abs(derivativeOracle)),
+            "derivada geométrica del volumen común contra diferencias finitas");
+
+        var opposedRun = TwoStrokeSimulator.Sweep(shared).Runs.Single();
+        Console.WriteLine(FormattableString.Invariant($"CRANKCASE shared phase180 status={opposedRun.Status} cycles={opposedRun.Point?.Cylinders.FirstOrDefault()?.Point.Cycles} residual={opposedRun.Convergence?.Residual:G6} power={opposedRun.Point?.ShaftPowerW:G9} mass={opposedRun.Point?.Balance.MassKg:E3} energy={opposedRun.Point?.Balance.EnergyJ:E3} detail={opposedRun.Failure}"));
+        if (opposedRun.Status == TwoStrokeRunStatus.Periodic)
+            Require(Math.Abs(opposedRun.Point!.Balance.MassKg) < 5e-12 && Math.Abs(opposedRun.Point.Balance.EnergyJ) < 1e-6,
+                "el motor compartido a 180° conserva masa y energía si alcanza periodicidad");
+        var independentOpposed = TwoStrokeSimulator.Sweep(shared with
+            { SharedCrankcase = false, SharedCrankcaseMinimumM3 = 0 }).Runs.Single();
+        Console.WriteLine(FormattableString.Invariant($"CRANKCASE independent phase180 status={independentOpposed.Status} residual={independentOpposed.Convergence?.Residual:G6} detail={independentOpposed.Failure}"));
+        var acceleratedOpposed = TwoStrokeSimulator.Sweep(shared with { AcceleratePeriodicity = true }).Runs.Single();
+        Console.WriteLine(FormattableString.Invariant($"CRANKCASE shared phase180 accelerated status={acceleratedOpposed.Status} residual={acceleratedOpposed.Convergence?.Residual:G6} shooting={acceleratedOpposed.Convergence?.Shooting} detail={acceleratedOpposed.Failure}"));
+        var extendedOpposed = shared with
         {
-            Console.WriteLine("PASS cárter compartido 2T rechazado explícitamente hasta compartir inventario termodinámico.");
-            return;
+            Cylinders = shared.Cylinders.Select(c => c with
+                { Numerics = c.Numerics with { MaximumCycles = 400 } }).ToArray()
+        };
+        var extendedOpposedRun = TwoStrokeSimulator.Sweep(extendedOpposed).Runs.Single();
+        Console.WriteLine(FormattableString.Invariant($"CRANKCASE shared phase180 maxcycles400 status={extendedOpposedRun.Status} residual={extendedOpposedRun.Convergence?.Residual:G6} cycles={extendedOpposedRun.Convergence?.Cycles} detail={extendedOpposedRun.Failure}"));
+        var pressureBoundaryOpposed = shared with
+        {
+            Cylinders = shared.Cylinders.Select(c => c with
+                { Numerics = c.Numerics with { Exterior = ExteriorBoundary.PressureReservoir } }).ToArray()
+        };
+        var pressureBoundaryRun = TwoStrokeSimulator.Sweep(pressureBoundaryOpposed).Runs.Single();
+        Console.WriteLine(FormattableString.Invariant($"CRANKCASE shared phase180 pressure-boundary status={pressureBoundaryRun.Status} residual={pressureBoundaryRun.Convergence?.Residual:G6} cycles={pressureBoundaryRun.Convergence?.Cycles} detail={pressureBoundaryRun.Failure}"));
+
+        var fractions = SpeciesThermodynamics.FreshMixture(template.Combustion.AirFuelRatio);
+        double[] extendedFractions = [.. fractions, 0, 0];
+        const double crankSpeedDegPerSecond = 18000;
+        var sealedCase = SharedCrankcaseControlVolume.Initialize(extendedFractions, template.Intake.PressurePa,
+            template.Intake.TemperatureK, inPhase.SharedCrankcaseVolumeAt(0), 1);
+        var initialSealed = sealedCase.At(inPhase.SharedCrankcaseVolumeAt(0));
+        double[] noCaseFlow = new double[SpeciesThermodynamics.ExtendedCount];
+        double internalEnergy = initialSealed.InternalEnergyJ, pressureWork = 0, compressionInput = 0, expansionOutput = 0;
+        double dUPerDeg(double theta, double energy) => sealedCase.Rate(inPhase.SharedCrankcaseVolumeAt(theta),
+            inPhase.SharedCrankcaseVolumeDerivativeAt(theta) * crankSpeedDegPerSecond,
+            noCaseFlow, 0, 0, energy).InternalEnergyW / crankSpeedDegPerSecond;
+        const double sealedStep = .5;
+        for (double theta = 0; theta < 360; theta += sealedStep)
+        {
+            double u0 = internalEnergy;
+            double k1 = dUPerDeg(theta, u0);
+            double k2 = dUPerDeg(theta + sealedStep / 2, u0 + sealedStep * k1 / 2);
+            double k3 = dUPerDeg(theta + sealedStep / 2, u0 + sealedStep * k2 / 2);
+            double k4 = dUPerDeg(theta + sealedStep, u0 + sealedStep * k3);
+            double midpointU = u0 + sealedStep * k2 / 2;
+            double midpointAngle = theta + sealedStep / 2;
+            double midpointPressure = sealedCase.At(inPhase.SharedCrankcaseVolumeAt(midpointAngle), midpointU).PressurePa;
+            double volumeChange = inPhase.SharedCrankcaseVolumeAt(theta + sealedStep) -
+                inPhase.SharedCrankcaseVolumeAt(theta);
+            pressureWork += midpointPressure * volumeChange;
+            if (volumeChange < 0) compressionInput -= midpointPressure * volumeChange;
+            else expansionOutput += midpointPressure * volumeChange;
+            internalEnergy += sealedStep * (k1 + 2 * k2 + 2 * k3 + k4) / 6;
         }
-        throw new Exception("El cárter compartido no debe simularse con estados termodinámicos independientes por cilindro.");
+        double sealedEnergyResidual = internalEnergy - initialSealed.InternalEnergyJ + pressureWork;
+        Require(compressionInput > 0 && expansionOutput > 0 &&
+            Math.Abs(compressionInput - expansionOutput) < 2e-5 * Math.Max(compressionInput, expansionOutput) &&
+            Math.Abs(sealedEnergyResidual) < 2e-5 * Math.Max(compressionInput, expansionOutput),
+            "cárter sellado: ΔU + integral independiente de p dV conserva energía");
+        Console.WriteLine(FormattableString.Invariant($"CRANKCASE sealed two-piston phase180-range={opposedRange:E4} phase0-range={inPhaseRange:E4} m3; Wcomp={compressionInput:G9} Wexp={expansionOutput:G9} Wnet={pressureWork:G9} J; energyResidual={sealedEnergyResidual:E3} J"));
+        var sealedMotor = shared with { Architecture = inPhaseArchitecture };
+        var sharedPoint = Run2T(sealedMotor, "L2 2T cárter común, pistones en fase").Point!;
+        var casePressures = sharedPoint.Cylinders.Select(c => c.Point.Trace.Select(s => s.CrankcasePressurePa).ToArray()).ToArray();
+        Require(casePressures.All(p => p.Length == casePressures[0].Length && p.Any(value => value > 1000)) &&
+            casePressures.Skip(1).All(p => p.Zip(casePressures[0]).All(pair => Math.Abs(pair.First - pair.Second) < 1e-8)),
+            "ambos cilindros consultan el mismo inventario termodinámico compartido");
+        var independentMotor = sealedMotor with { SharedCrankcase = false, SharedCrankcaseMinimumM3 = 0 };
+        var independentPoint = Run2T(independentMotor, "L2 2T control con cárteres independientes").Point!;
+        Require(Math.Abs(sharedPoint.ShaftPowerW - independentPoint.ShaftPowerW) > 1,
+            "la presión y trabajo comunes difieren del control de cárteres independientes");
+        Console.WriteLine("PASS cárter común activo: estado 0D único, trabajo común y balances periódicos.");
     }
     Console.WriteLine("PASS red gaseosa generalizada 2T (casos solicitados).");
 }
