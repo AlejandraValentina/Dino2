@@ -112,7 +112,7 @@ public partial class ShellWindow : MetroWindow
         EngineNav.ItemsSource = Entries;
         welcome = new WelcomeView(
             index => { EngineNav.SelectedIndex = index; },
-            () => InvokeDocumentButton("Abrir"),
+            () => MenuOpen_Click(this, new RoutedEventArgs()),
             index => { EngineNav.SelectedIndex = index; });
         welcome.TemplateRequested += async (path, _) =>
         {
