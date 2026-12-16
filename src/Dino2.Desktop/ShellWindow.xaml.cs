@@ -114,7 +114,7 @@ public partial class ShellWindow : MetroWindow
         welcome = new WelcomeView(
             index => { EngineNav.SelectedIndex = index; },
             () => MenuOpen_Click(this, new RoutedEventArgs()),
-            index => { EngineNav.SelectedIndex = index; });
+            index => { EngineNav.SelectedIndex = index; }, ShowGeneralizedMulticylinder);
         welcome.TemplateRequested += async (path, _) =>
         {
             if (Active is not { } document) return;
@@ -237,16 +237,30 @@ public partial class ShellWindow : MetroWindow
         window.ShowDialog();
     }
 
-    private void GeneralizedMulticylinder_Click(object sender, RoutedEventArgs e)
+    private void GeneralizedMulticylinder_Click(object sender, RoutedEventArgs e) => ShowGeneralizedMulticylinder(null);
+
+    private void GeneralizedTwoStroke_Click(object sender, RoutedEventArgs e)
+    {
+        if (OwnedWindows.OfType<SharedCrankcaseWindow>().FirstOrDefault() is { } existing)
+        {
+            existing.Activate();
+            return;
+        }
+        new SharedCrankcaseWindow { Owner = this }.Show();
+    }
+
+    private void ShowGeneralizedMulticylinder(string? path)
     {
         if (generalizedMulticylinderWindow is { IsLoaded: true })
         {
             generalizedMulticylinderWindow.Activate();
+            if (path is not null) generalizedMulticylinderWindow.OpenProjectFromPath(path);
             return;
         }
         generalizedMulticylinderWindow = new GeneralizedMulticylinderWindow { Owner = this };
         generalizedMulticylinderWindow.Closed += (_, _) => generalizedMulticylinderWindow = null;
         generalizedMulticylinderWindow.Show();
+        if (path is not null) generalizedMulticylinderWindow.OpenProjectFromPath(path);
     }
 
     private void EngineNav_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -290,6 +304,7 @@ public partial class ShellWindow : MetroWindow
         ShowTreeButton.IsEnabled = ShowTopologyButton.IsEnabled = ShowVerifyButton.IsEnabled =
             ShowProjectButton.IsEnabled = false;
         EngineNav.SelectedIndex = -1;
+        welcome.RefreshRecent();
         Workspace.Content = welcome;
         IntegratedWorkspace.Visibility = Visibility.Collapsed;
         Workspace.Visibility = Visibility.Visible;
@@ -402,7 +417,7 @@ public partial class ShellWindow : MetroWindow
     private void MenuDocs_Click(object sender, RoutedEventArgs e) => WelcomeView.OpenDocsFolder();
 
     private void MenuAbout_Click(object sender, RoutedEventArgs e) =>
-        MessageBox.Show(this, "Dino2 1.3.1 · Revisión de interfaz sobre Dino2 1.3\n" +
+        MessageBox.Show(this, "Dino2 1.4 · Arquitecturas multicilíndricas y red gaseosa\n" +
             "Motores 2T/4T monocilíndricos y multicilíndricos, Otto ideal, calibración y validación experimental.\n" +
             "La predicción absoluta de motores reales sigue sin validación experimental; la aplicaci\u00f3n lo indica en cada motor.",
             "Acerca de Dino2", MessageBoxButton.OK, MessageBoxImage.Information);

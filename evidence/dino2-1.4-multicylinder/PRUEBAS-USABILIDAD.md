@@ -1,5 +1,11 @@
 # Pruebas de usabilidad Desktop 1.4
 
+## Continuación definitiva
+
+El arnés WPF recorrió V12 con barrido, W12 con una red física por fila, W12 split-pin editado, V16 y W16. En W12 abrió el esquema, gráficas de presión y caudal y gráficas de fuerza y momento. Los 4T se simularon, guardaron y reabrieron desde la ventana. Las capturas están en `desktop-final/`. La navegación se probó también mediante Windows UI Automation sobre el ejecutable Release, con entrada desde Inicio y recuperación de resultados.
+
+La revisión visual usó la ventana compacta y la ancha en el escritorio disponible. Los nombres de captura identifican la configuración solicitada, con la altura capturada limitada por el área de trabajo en la ventana ancha. Las capturas no certifican una sesión independiente de escritorio al 125 %. Los controles de zoom y exportación pertenecen al mismo componente de gráfica que los módulos históricos.
+
 ## Sesión automatizada sobre WPF real
 
 Comando: `dotnet run --project tests/Dino2.Desktop.Tests -c Release -- --generalized-multicylinder <directorio>`. La sesión abrió la ventana, usó controles reales, ejecutó el simulador, guardó/reabrió proyectos y capturó el árbol visual.
@@ -18,4 +24,4 @@ La prueba adicional del shell confirmó el acceso desde el menú Herramientas y 
 
 Los diseños W grandes caben en el diagrama; las tablas usan desplazamiento horizontal y permiten inspeccionar cada cilindro sin abrir doce formularios. El modo Avanzado sigue ligado a la preferencia Básico/Avanzado existente. El panel básico resume dimensiones y topología.
 
-La edición gaseosa se limita a los grupos ejecutables actuales; no prueba un grafo arbitrario de ductos y uniones. No se presentan todavía curvas de presión angular, flujo, fuerzas ni momentos en esta ventana. La captura evalúa el renderizado WPF a los tamaños solicitados, no la interacción manual con distintos DPI/teclado ni el tiempo de usuarios. Por ello no se declara aceptación UX completa de 1.4.
+Las observaciones de esta sección corresponden al editor de grupos de la ronda inicial. La continuación amplió la sesión automatizada a la red física y a sus gráficas.

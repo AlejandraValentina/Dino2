@@ -36,12 +36,15 @@ internal sealed class WelcomeView : UserControl
     private readonly Action<int> openEngine;
     private readonly Action openProject;
     private readonly Action<int> openResearch;
+    private readonly Action<string?> openGeneralized;
+    private readonly StackPanel recentPanel = new();
 
-    internal WelcomeView(Action<int> openEngine, Action openProject, Action<int> openResearch)
+    internal WelcomeView(Action<int> openEngine, Action openProject, Action<int> openResearch, Action<string?> openGeneralized)
     {
         this.openEngine = openEngine;
         this.openProject = openProject;
         this.openResearch = openResearch;
+        this.openGeneralized = openGeneralized;
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var body = new StackPanel { Margin = new Thickness(22) };
         scroll.Content = body;
@@ -73,19 +76,12 @@ internal sealed class WelcomeView : UserControl
             ("Otto ideal", "Ciclo de referencia", 4),
         ]));
 
-        var recent = UxPreferences.Current.RecentProjects.Where(File.Exists).ToList();
-        if (recent.Count > 0)
-        {
-            body.Children.Add(Section("Proyectos recientes"));
-            foreach (string path in recent)
-            {
-                var b = new Button { Content = Path.GetFileName(path), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 2) };
-                b.ToolTip = path;
-                string captured = path;
-                b.Click += (_, _) => OpenRecent(captured);
-                body.Children.Add(b);
-            }
-        }
+        var generalized = new Button { Content = "Multicilíndrico 4T generalizado · V, W y bóxer",
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 8) };
+        generalized.Click += (_, _) => openGeneralized(null);
+        body.Children.Add(generalized);
+        body.Children.Add(recentPanel);
+        RefreshRecent();
 
         body.Children.Add(Section("Plantillas para empezar (copias editables)"));
         body.Children.Add(new TextBlock
@@ -156,10 +152,30 @@ internal sealed class WelcomeView : UserControl
 
     private async void OpenRecent(string path)
     {
+        if (Path.GetExtension(path).Equals(".d4m", StringComparison.OrdinalIgnoreCase))
+        {
+            openGeneralized(path);
+            return;
+        }
         int engine = EngineForProject(path);
         openEngine(engine);
         TemplateRequested?.Invoke(path, engine);
         await Task.CompletedTask;
+    }
+
+    internal void RefreshRecent()
+    {
+        recentPanel.Children.Clear();
+        var recent = UxPreferences.Current.RecentProjects.Where(File.Exists).ToArray();
+        if (recent.Length == 0) return;
+        recentPanel.Children.Add(Section("Proyectos recientes"));
+        foreach (string path in recent)
+        {
+            var button = new Button { Content = Path.GetFileName(path), ToolTip = path,
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 2) };
+            button.Click += (_, _) => OpenRecent(path);
+            recentPanel.Children.Add(button);
+        }
     }
 
     internal event Action<string, int>? TemplateRequested;

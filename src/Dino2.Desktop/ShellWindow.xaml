@@ -13,6 +13,8 @@
       <MenuItem Header="Archivo" AutomationProperties.Name="Archivo">
         <MenuItem Header="Pantalla inicial" Click="Home_Click" AutomationProperties.Name="Pantalla inicial"/>
         <MenuItem Header="Abrir proyecto del motor activo…" Click="MenuOpen_Click" AutomationProperties.Name="Abrir proyecto"/>
+        <MenuItem Header="Motor multicilíndrico 4T generalizado…" Click="GeneralizedMulticylinder_Click"/>
+        <MenuItem Header="Motor multicilíndrico 2T generalizado…" Click="GeneralizedTwoStroke_Click"/>
         <Separator/>
         <MenuItem Header="Guardar" Click="MenuSave_Click" AutomationProperties.Name="Guardar"/>
         <MenuItem Header="Guardar como…" Click="MenuSaveAs_Click" AutomationProperties.Name="Guardar como"/>
@@ -60,7 +62,7 @@
           </StackPanel>
         </Button>
         <TextBlock x:Name="NavFooter" DockPanel.Dock="Bottom" Style="{StaticResource Dino2.NavFooter}"
-                   Text="Dino2 1.3.1 · Predicción absoluta sin validación experimental."/>
+                   Text="Dino2 1.4 · Predicción absoluta sin validación experimental."/>
         <Button x:Name="SettingsButton" DockPanel.Dock="Bottom" Click="Settings_Click"
                 Style="{StaticResource Dino2.NavButton}"
                 ToolTip="Configuración" AutomationProperties.Name="Configuración" HorizontalContentAlignment="Stretch"

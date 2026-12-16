@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Threading;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Multicylinder;
 using Dino2.Storage;
@@ -19,13 +20,19 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
     private string? projectPath;
     private bool populating;
     private Task? runTask;
+    private CancellationTokenSource? runCancellation;
 
     public GeneralizedMulticylinderWindow()
     {
         InitializeComponent();
+        InitializePlots();
         ApplyMode(UxPreferences.Current.AdvancedMode);
         UxPreferences.Current.Changed += PreferencesChanged;
-        Closed += (_, _) => UxPreferences.Current.Changed -= PreferencesChanged;
+        Closed += (_, _) =>
+        {
+            UxPreferences.Current.Changed -= PreferencesChanged;
+            runCancellation?.Cancel();
+        };
         TemplateBox.SelectedIndex = 4;
     }
 
@@ -118,9 +125,27 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
 
     private void Scope_Changed(object sender, SelectionChangedEventArgs e) => UpdateTargets();
 
+    private void EditNetwork_Click(object sender, RoutedEventArgs e)
+    {
+        if (configuration is null || !RunButton.IsEnabled) return;
+        try
+        {
+            var editor = new PhysicalGasEditor(configuration) { Owner = this };
+            if (editor.ShowDialog() != true || editor.Result is null) return;
+            configuration = editor.Result;
+            lastResult = null;
+            Populate();
+            StatusText.Text = $"Red física verificada · {configuration.PhysicalNetwork!.Nodes.Count} componentes.";
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
+        {
+            StatusText.Text = error.Message;
+        }
+    }
+
     private void Grouping_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (populating || configuration is null) return;
+        if (populating || configuration is null || configuration.PhysicalNetwork is not null) return;
         try
         {
             var oldIn = configuration.IntakeGroups.FirstOrDefault()?.Side;
@@ -166,6 +191,11 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
             configuration.Assignments[i].IntakeGroupId ?? "(rama independiente)",
             configuration.Assignments[i].ExhaustGroupId ?? "(rama independiente)" )).ToArray();
         RpmBox.Text = Fmt(configuration.TemplateCylinder.Speeds.Values().First());
+        var speeds = configuration.TemplateCylinder.Speeds;
+        FinalRpmBox.Text = speeds.End != speeds.Start ? Fmt(speeds.End) : "";
+        RpmStepBox.Text = speeds.End != speeds.Start ? Fmt(speeds.Step) : "500";
+        IntakeGroupingBox.IsEnabled = ExhaustGroupingBox.IsEnabled = ApplyConnectionsButton.IsEnabled =
+            configuration.PhysicalNetwork is null;
         CylinderSelector.ItemsSource = configuration.Architecture.Cylinders.Select(x => x.Id).ToArray();
         CylinderSelector.SelectedIndex = 0;
         CrankPinGrid.ItemsSource = configuration.Architecture.CrankPins.Select(p => new CrankPinRow(p.Id,
@@ -183,6 +213,7 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
         ResultGrid.ItemsSource = lastResult?.Points.LastOrDefault()?.Cylinders.Select(x => new ResultRow(
             x.CylinderNumber, x.FiringOffsetDeg, x.NetWorkJ, x.IndicatedPowerW, x.BrakePowerW,
             x.PeakPressurePa / 1e5, x.PeriodicError)).ToArray();
+        PopulatePlotSelectors();
     }
 
     private void RefreshSummary()
@@ -345,8 +376,12 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
         if (configuration is null) { CreateTemplate_Click(sender, e); if (configuration is null) return; }
         try
         {
-            var config = WithRequestedRpm(configuration, Number(RpmBox));
-            config.Validate(); RunButton.IsEnabled = false;
+            double start = Number(RpmBox);
+            bool single = string.IsNullOrWhiteSpace(FinalRpmBox.Text);
+            var config = WithRequestedRpm(configuration, start, single ? start : Number(FinalRpmBox),
+                single ? 1 : Number(RpmStepBox));
+            config.Validate();
+            EditorRoot.IsEnabled = false;
             StatusText.Text = "Simulación multicilíndrica en curso…";
             runTask = RunAsync(config);
         }
@@ -356,24 +391,31 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
 
     private async Task RunAsync(GeneralizedFourStrokeConfiguration config)
     {
+        using var cancellation = new CancellationTokenSource();
+        runCancellation = cancellation;
         try
         {
-            var result = await Task.Run(() => MultiSimulator.Run(config));
+            var result = await Task.Run(() => MultiSimulator.Run(config, cancellation.Token), cancellation.Token);
             configuration = config; lastResult = result;
             Populate();
-            var point = result.Points.Single();
-            StatusText.Text = point.Status == MultiStatus.Converged
-                ? $"Simulación convergida · {point.Cycles} ciclos · residuo {point.PeriodicError:G4}."
-                : $"Simulación {point.Status}: {point.Detail}";
+            int converged = result.Points.Count(p => p.Status == MultiStatus.Converged);
+            StatusText.Text = result.Points.Count == 1
+                ? ResultSummary(result)
+                : $"Regímenes convergidos: {converged}/{result.Points.Count}. Elegí un régimen en Gráficas.";
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error) { StatusText.Text = "Simulación fallida: " + error.Message; }
-        finally { RunButton.IsEnabled = true; }
+        finally { runCancellation = null; EditorRoot.IsEnabled = true; }
     }
 
-    private static GeneralizedFourStrokeConfiguration WithRequestedRpm(GeneralizedFourStrokeConfiguration config, double rpm)
+    private static GeneralizedFourStrokeConfiguration WithRequestedRpm(GeneralizedFourStrokeConfiguration config,
+        double start, double end, double step)
     {
-        if (rpm < 100 || rpm > 30000 || rpm != Math.Truncate(rpm)) throw new ArgumentException("RPM debe ser entero entre 100 y 30000.");
-        var cylinders = config.Cylinders.Select(c => c with { Speeds = new((int)rpm, (int)rpm, 1) }).ToArray();
+        if (new[] { start, end, step }.Any(value => value != Math.Truncate(value) || value < 1 || value > 10000))
+            throw new ArgumentException("El régimen y el paso deben expresarse en RPM enteras.");
+        var speeds = new RpmRange((int)start, (int)end, (int)step);
+        speeds.Validate();
+        var cylinders = config.Cylinders.Select(c => c with { Speeds = speeds }).ToArray();
         return config with { Cylinders = cylinders };
     }
 
@@ -381,6 +423,23 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
     {
         if (projectPath is null) { SaveAs_Click(sender, e); return; }
         SaveProject(projectPath);
+    }
+
+    private void ExportGeneralized_Click(object sender, RoutedEventArgs e)
+    {
+        if (lastResult is not { } result) { StatusText.Text = "Simulá el motor antes de exportar."; return; }
+        var dialog = new SaveFileDialog { Filter = "Archivo de datos CSV (*.zip)|*.zip",
+            DefaultExt = ".zip", FileName = "trazas-multicilindricas.zip" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            GeneralizedTraceCsv.Save(dialog.FileName, result);
+            StatusText.Text = $"Datos exportados: {dialog.FileName}";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            StatusText.Text = error.Message;
+        }
     }
 
     private void SaveAs_Click(object sender, RoutedEventArgs e)
@@ -396,8 +455,10 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
         if (configuration is null) return;
         try
         {
-            GeneralizedFourStrokeFiles.Save(path, new(configuration) { LastResult = lastResult });
+            GeneralizedFourStrokeFiles.Save(path, new(configuration) { LastResult = lastResult,
+                PlotSelection = CapturePlotSelection() });
             projectPath = path; StatusText.Text = $"Proyecto guardado: {path}";
+            UxPreferences.Current.AddRecent(path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
         { StatusText.Text = "No se pudo guardar: " + error.Message; }
@@ -411,12 +472,16 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
 
     private void OpenProject(string path)
     {
+        if (runCancellation is not null) { StatusText.Text = "Esperá a que termine el cálculo antes de abrir otro proyecto."; return; }
         try
         {
             var project = GeneralizedFourStrokeFiles.Load(path);
             configuration = project.Current; lastResult = project.LastResult; projectPath = path;
             SelectTemplate(configuration.Architecture);
-            Populate(); StatusText.Text = $"Proyecto reabierto: {path}";
+            Populate();
+            RestorePlotSelection(project.PlotSelection);
+            StatusText.Text = $"Proyecto reabierto: {path}";
+            UxPreferences.Current.AddRecent(path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
         { StatusText.Text = "No se pudo abrir: " + error.Message; }

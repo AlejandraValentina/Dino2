@@ -1,5 +1,7 @@
 # Desktop multicilíndrico 4T generalizado
 
+La continuación añadió editor de red física, gráficas, barridos y acceso por Inicio y Archivo. Este documento registra el editor de la ronda anterior. El flujo y la aceptación actuales están en [DESKTOP-FINAL.md](DESKTOP-FINAL.md).
+
 Se añadió una ventana de edición accesible desde **Herramientas → Motor multicilíndrico generalizado 4T (1.4)**. La ventana conserva el modo Básico/Avanzado de preferencias de Dino2: lo habitual queda en Arquitectura y Avanzado expone asignaciones gaseosas por cilindro y datos de tiros split-pin.
 
 ## Funcionalidad disponible
@@ -21,6 +23,4 @@ Salidas crudas: `runs/desktop-generalized-acceptance.log`. Proyectos guardados: 
 
 ## Límites
 
-El editor gaseoso ofrece asignaciones de grupo y geometría de colector derivada de las plantillas actuales; no es un editor libre del grafo componente-a-componente, ni permite construir ductos en serie o fronteras explícitas. El modo de resultados muestra tablas y totales; todavía no incorpora gráficas propias de presión angular, caudal, fuerzas y momentos en esta ventana. Fuerzas de equilibrio se consultan en el módulo mecánico, no junto a los resultados termodinámicos. Los casos V12/W12 son sintéticos y no validación experimental.
-
-Esta ventana no reemplaza ni modifica el flujo multicilíndrico histórico de 1.3.1; se abre como una herramienta 1.4 independiente desde el menú del shell.
+La interfaz de la primera ronda ofrecía grupos, tablas y totales. Los casos V12 y W12 de ese registro son referencias sintéticas de verificación de software.

@@ -1,5 +1,13 @@
 # Persistencia multicilíndrica generalizada
 
+## Versión 3 para red física
+
+El lector acepta las versiones 1 y 2 y conserva sus configuraciones y resultados. Guardar un proyecto agrupado mantiene la versión 2. Al aplicar la conversión guiada a red física, la versión 3 guarda nodos, puertos, enlaces, condiciones de frontera y ramales. También guarda arquitectura, configuraciones de cilindros, mallas y parámetros numéricos. La selección de magnitud, elemento y RPM se guarda como campo opcional. Los proyectos anteriores que no incluyen esa selección cargan con los valores de interfaz por defecto.
+
+Los proyectos con red física conservan estado de convergencia, resultados, trazas por cilindro, presión y temperatura por nodo y caudal axial en los conductos. Se escribe primero un temporal del mismo directorio, se asegura el contenido y se sustituye el destino completo. El archivo conserva el resumen criptográfico de integridad y se rechaza un resultado cuya configuración no coincida con la actual. Las configuraciones precedentes conservan su huella porque se omiten los nuevos campos opcionales sin valor.
+
+El proyecto reproducible L4 con serie y ramas es `L4-physical-network.d4m`. Los proyectos guardados desde WPF están en `desktop-final/`. `--physical-network` y `--generalized-multicylinder` comprueban la reapertura con trazas.
+
 La herramienta 4T multicilíndrica guarda proyectos `.d4m` mediante `GeneralizedFourStrokeFiles`. El esquema versión 2 persiste la arquitectura mecánica completa, geometrías por cilindro, filas, bancadas, estaciones, fases, grupos de muñequillas/ojos, colectores, asignaciones de puertos, configuraciones numéricas y el último resultado. El resultado guarda métricas, ciclo de colectores y trazas individuales. Los documentos se escriben a un temporal, se sincronizan a disco y se reemplazan atómicamente; una huella SHA-256 detecta cambios. El cargador mantiene lectura de archivos versión 1 anteriores sin resultados guardados.
 
 ## Prueba con proyectos reales de la aplicación
