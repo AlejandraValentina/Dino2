@@ -4,7 +4,9 @@
 
 Para cada cilindro, el modelo usa el ángulo de eje `δ`, fase mecánica de muñequilla `φ` y ángulo global de cigüeñal `θ`. Su ángulo relativo es `ψ = θ + φ − δ`; el TDC propio ocurre cuando `ψ = 0`, por lo que `TDC = δ − φ (mod 360°)`. El TDC de encendido es un evento de ciclo (360°/720°) cuyo residuo debe coincidir con ese TDC mecánico. No son magnitudes intercambiables: en 4T dos combustiones de un mismo cilindro están separadas 720° aunque su geometría repita cada 360°.
 
-VW SSP 248 describe el W12 de cuatro filas con ángulo de bancada principal Γ=72°, ángulo interno γ=15°, muñequillas de biela desplazada ±12,5 mm y orden de encendido `1-12-5-8-3-10-6-7-2-11-4-9`. Su derivación del split es `Γ − 720°/12 = 72° − 60° = +12°`. Para W8, `72° − 90° = −18°`. El signo/magnitud se refiere al desplazamiento de las muñequillas en el esquema de cigüeñal de SSP; el intervalo de encendido de 60° es un resultado separado. Fuente primaria: [Volkswagen SSP 248](https://www.vaglinks.com/Docs/SSP/VWUSA.COM_SSP_248_The_W_Engine_Concept.pdf).
+VW SSP 248 describe el W12 de cuatro filas con ángulo de bancada principal Γ=72°, ángulo interno γ=15°, muñequillas de biela desplazada ±12,5 mm y orden de encendido `1-12-5-8-3-10-6-7-2-11-4-9`. Su derivación del split es `Γ − 720°/12 = 72° − 60° = +12°`. Para W8, `72° − 90° = −18°`. El signo/magnitud se refiere al desplazamiento angular de muñequillas emparejadas en el esquema de cigüeñal; el intervalo de encendido de 60° es un resultado separado. [Volkswagen SSP 248](https://www.vaglinks.com/Docs/SSP/VWUSA.COM_SSP_248_The_W_Engine_Concept.pdf).
+
+La descripción de servicio [Audi SSP 267](https://www.vdveer-engineering.nl/documents/ssp-267-the-6-0l-w12-engine-in-the-audi-a8-part-1/) precisa que en ese W12 los seis pines quedan desplazados 12° con respecto a sus cilindros opuestos para obtener 60° entre encendidos. Esto da un vínculo físico verificable entre **pares opuestos**, offset y secuencia; no implica que cada pin del grupo de estación reciba una misma suma de +12°.
 
 ## Auditoría del código
 
