@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
@@ -31,6 +32,62 @@ public partial class TwoStrokeWindow : EngineDocument
     private CheckBox dynamicReed = null!;
     private readonly Dictionary<string, TextBox> reedLeafInputs = [];
     private ComboBox scheme = null!;
+    private ComboBox scavengingModel = null!;
+    private ComboBox scavengingExtraction = null!;
+    private TextBlock scavengingHelp = null!;
+    internal static readonly string[] ScavengingCodes = ["historico", "scre", "yamaha6", "yamaha14", "jetmasa", "custom", "geometrico"];
+    internal static readonly string[] ScavengingLabels =
+    [
+        "Histórico (sin modelo Blair)", "Blair SCRE · prior genérico", "Blair Yamaha6 · prior de familia",
+        "Blair Yamaha14 · experimental", "Jet–masa por zonas · experimental",
+        "Perfil personalizado (cargado)", "Perfil geométrico experimental (cargado)"
+    ];
+    internal static readonly string[] ExtractionCodes = ["zona", "volumen", "jetreach"];
+
+    internal static string ScavengingCodeFor(TwoStrokeConfiguration c) =>
+        c.CustomBlairProfile is { } profile ? (profile.Id == "geometrico" ? "geometrico" : "custom")
+        : c.Blair1990Scavenging switch
+        {
+            Blair1990ScavengingProfile.Scre => "scre",
+            Blair1990ScavengingProfile.Yamaha6 => "yamaha6",
+            Blair1990ScavengingProfile.Yamaha14 => "yamaha14",
+            _ => c.Scavenging is not null ? "jetmasa" : "historico"
+        };
+
+    internal void UpdateScavengingHelp()
+    {
+        if (scavengingHelp is null) return;
+        string code = ScavengingCodes[Math.Clamp(scavengingModel.SelectedIndex, 0, ScavengingCodes.Length - 1)];
+        string ex = ExtractionCodes[Math.Clamp(scavengingExtraction.SelectedIndex, 0, ExtractionCodes.Length - 1)];
+        string model = code switch
+        {
+            "historico" => "Histórico · Predeterminado histórico: barrido por zonas sin modelo Blair. Compatible con escape avanzado y boost sin restricción Blair.",
+            "scre" => "Blair SCRE · Predeterminado en la plantilla 2T. Prior genérico ajeno al cilindro: requiere caracterización propia. Exige ports-v4 si hay CFD/escapes avanzados.",
+            "yamaha6" => "Blair Yamaha6 · Alternativo. Prior de familia Yamaha; requiere caracterización del cilindro objetivo. Con acoplamiento ports-v4 por caras; si la configuración no lo cumple, la validación lo indica al instante junto a Simular.",
+            "yamaha14" => "Blair Yamaha14 · Experimental. Perfil derivado; dominio SR de 0 a 1,8. Misma restricción ports-v4 que Yamaha6.",
+            "jetmasa" => "Jet–masa · Experimental: zonas con tiempo de mezcla (campo en Combustión y pérdidas). No combina con Blair ni con perfil personalizado.",
+            "custom" => "Perfil personalizado cargado: definilo con datos propios en Opciones científicas/Herramientas. Su evidencia y dominio se muestran en el resumen.",
+            _ => "Geométrico · Experimental: acceso por chorros (JetReach) con geometría de transfers; requiere TransferJet en cada runner (editor de transfers 1D)."
+        };
+        string extraction = ex switch
+        {
+            "volumen" => "Extracción por volumen.",
+            "jetreach" => ex == "jetreach" ? "Extracción JetReach · Experimental multicara: requiere TransferJet por runner y escape con geometría relativa; si falta, Verificar lo marca bloqueante." : "",
+            _ => "Extracción homogénea por zona (predeterminada)."
+        };
+        scavengingHelp.Text = model + " " + extraction;
+    }
+
+    private void OpenDesignTools(int section)
+    {
+        var window = new DesignToolsWindow(() => CurrentConfiguration(),
+            cfg => RestoreProject(WorkspaceSnapshot() with { Current = cfg }))
+        { Owner = DialogOwner };
+        window.SelectSection(section);
+        window.ShowDialog();
+        ValidateInputs();
+        Render();
+    }
     private readonly TwoStrokeStudyPanel studies;
     private static readonly Brush Blue = Brushes.SteelBlue, Orange = Brushes.DarkOrange, Green = Brushes.SeaGreen;
 
@@ -45,6 +102,7 @@ public partial class TwoStrokeWindow : EngineDocument
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.E, System.Windows.Input.ModifierKeys.Control, ExportButton);
         DesktopLayout.Shortcut(this, System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None, CancelButton);
         DesktopLayout.FormatGrid(ResultGrid);
+        StyleResultRows(ResultGrid);
         ResultGrid.AutoGeneratingColumn += (_, e) =>
         {
             if (e.PropertyName == "Diagnóstico") e.Column.DisplayIndex = Math.Min(7, ResultGrid.Columns.Count);
@@ -172,6 +230,33 @@ public partial class TwoStrokeWindow : EngineDocument
             Numerics = configuration.Numerics with { Scheme = (Core.GasDynamics.DuctScheme)scheme.SelectedItem },
             Reed = configuration.Reed with { DynamicLeaf = dynamicReed.IsChecked == true ? ReadReedLeaf() : null }
         };
+        {
+            string code = ScavengingCodes[Math.Clamp(scavengingModel.SelectedIndex, 0, ScavengingCodes.Length - 1)];
+            configuration = code switch
+            {
+                "historico" => configuration with { Blair1990Scavenging = null, CustomBlairProfile = null, Scavenging = null, BlairExtraction = null },
+                "scre" => configuration with { Blair1990Scavenging = Blair1990ScavengingProfile.Scre, CustomBlairProfile = null, Scavenging = null },
+                "yamaha6" => configuration with { Blair1990Scavenging = Blair1990ScavengingProfile.Yamaha6, CustomBlairProfile = null, Scavenging = null },
+                "yamaha14" => configuration with { Blair1990Scavenging = Blair1990ScavengingProfile.Yamaha14, CustomBlairProfile = null, Scavenging = null },
+                "jetmasa" => configuration with
+                {
+                    Blair1990Scavenging = null, CustomBlairProfile = null,
+                    Scavenging = configuration.Scavenging ?? new TwoStrokeScavenging(0.001)
+                },
+                _ => configuration with { Blair1990Scavenging = null, Scavenging = null }
+            };
+            string ex = ExtractionCodes[Math.Clamp(scavengingExtraction.SelectedIndex, 0, ExtractionCodes.Length - 1)];
+            configuration = ex switch
+            {
+                "volumen" => configuration with { BlairExtraction = new BlairZoneExtraction(ByVolume: true) },
+                "jetreach" => configuration with
+                {
+                    BlairExtraction = new BlairZoneExtraction(false,
+                        configuration.BlairExtraction?.JetReach ?? new BlairJetReach(0.12, 0, 3))
+                },
+                _ => configuration with { BlairExtraction = null }
+            };
+        }
         configuration.Validate();
         return configuration;
     }
@@ -249,6 +334,14 @@ public partial class TwoStrokeWindow : EngineDocument
         };
         foreach (var (label, input) in reedLeafInputs) input.Text = leafValues[label].ToString("R", CultureInfo.CurrentCulture);
         scheme.SelectedItem = configuration.Numerics.Scheme;
+        scavengingModel.SelectedIndex = Array.IndexOf(ScavengingCodes, ScavengingCodeFor(configuration));
+        scavengingExtraction.SelectedIndex = configuration.BlairExtraction switch
+        {
+            { JetReach: not null } => 2,
+            { ByVolume: true } => 1,
+            _ => 0
+        };
+        UpdateScavengingHelp();
         string Contour(PistonPort port) => port.WidthProfile is null
             ? "rectangular constante"
             : $"CSV {port.WidthProfileSource} · {port.WidthProfile.Count} puntos · SHA-256 {port.WidthProfileSha256}";
@@ -842,6 +935,7 @@ public partial class TwoStrokeWindow : EngineDocument
         UndoOriginalButton.IsEnabled = original is null && removedReference.HasValue;
         RenderCurves(PowerPlot, TorquePlot, baseline, curve);
         ResultGrid.ItemsSource = curve?.Runs.Select(r => Describe(r)).ToArray();
+        ApplyResultLevel();
         UpdateDomainNotice();
         ResultProvenance.Visibility = curve is null ? Visibility.Collapsed : Visibility.Visible;
         ResultSource.Text = curve is null ? "" :
@@ -886,6 +980,40 @@ public partial class TwoStrokeWindow : EngineDocument
         GeometrySummary.Text = FormattableString.CurrentCulture($"{cfg.Geometry.DisplacementM3 * 1e6:F1} cm³ · Compresión atrapada {cfg.TrappedCompressionRatio:F2} · Primaria {cfg.PrimaryCompressionRatio:F2}");
         RefreshParameterReference(cfg, alreadyValidated: true);
         RenderTrace();
+    }
+
+    private void ResultLevel_Changed(object sender, RoutedEventArgs e) => ApplyResultLevel();
+
+    private void ApplyResultLevel()
+    {
+        if (ResultGrid?.Columns is null) return;
+        bool main = MainResultsView?.IsChecked == true;
+        foreach (DataGridColumn column in ResultGrid.Columns)
+        {
+            string header = column.Header?.ToString() ?? "";
+            bool isMain = header == "RPM" || header == "Estado" || header.Contains("Indicada neta") ||
+                header.Contains("Cigüeñal") || header.StartsWith("Par [") || header.Contains("BMEP") ||
+                header.Contains("Consumo") || header == "Diagnóstico";
+            column.Visibility = !main || isMain ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private static void StyleResultRows(DataGrid grid)
+    {
+        var style = new Style(typeof(DataGridRow));
+        var bad = new DataTrigger { Binding = new Binding("Estado"), Value = "Fuera de dominio" };
+        bad.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFD, 0xEC, 0xEA))));
+        style.Triggers.Add(bad);
+        var bad2 = new DataTrigger { Binding = new Binding("Estado"), Value = "Fallo numérico" };
+        bad2.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFD, 0xEC, 0xEA))));
+        style.Triggers.Add(bad2);
+        var warn = new DataTrigger { Binding = new Binding("Estado"), Value = "No convergió" };
+        warn.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFF, 0xF3, 0xD6))));
+        style.Triggers.Add(warn);
+        var warn2 = new DataTrigger { Binding = new Binding("Estado"), Value = "Sin periodicidad" };
+        warn2.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFF, 0xF3, 0xD6))));
+        style.Triggers.Add(warn2);
+        grid.RowStyle = style;
     }
 
     private void DomainGo_Click(object sender, RoutedEventArgs e) => SelectTab(Analysis, "Resultados");

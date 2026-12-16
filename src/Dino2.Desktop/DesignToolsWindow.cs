@@ -34,6 +34,14 @@ internal sealed class DesignToolsWindow : Window
     private readonly TextBlock areaInfo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock escapeInfo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Dictionary<string, FrameworkElement> f = new();
+    private TabControl? designTabs;
+
+    internal void SelectSection(int index)
+    {
+        if (designTabs is not null && index >= 0 && index < designTabs.Items.Count)
+            designTabs.SelectedIndex = index;
+        RefreshAll();
+    }
     private CylinderGeometry Geom() => new(
         Parse("bore", 54) / 1000, Parse("stroke", 54.5) / 1000, Parse("rod", 110) / 1000, Parse("cr", 14));
     private double Parse(string k, double def)
@@ -82,6 +90,7 @@ internal sealed class DesignToolsWindow : Window
         portList.SelectionChanged += (_, _) => { LoadEditor(); RefreshAll(); };
 
         var tabs = new TabControl();
+        designTabs = tabs;
         tabs.Items.Add(new TabItem { Header = "Lumbreras", Content = BuildPortsTab() });
         tabs.Items.Add(new TabItem { Header = "Áreas-tiempo", Content = BuildAreaTab() });
         tabs.Items.Add(new TabItem { Header = "Cámaras de expansión", Content = BuildEscapeTab() });
@@ -104,6 +113,8 @@ internal sealed class DesignToolsWindow : Window
     private UIElement BuildPortsTab()
     {
         var editor = new StackPanel();
+        editor.Children.Add(new TextBlock { Text = "Geometría de demostración (54 × 54,5 mm): ajustala y aplicala al proyecto 2T abierto con los botones de abajo.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 2, 6, 6), FontWeight = FontWeights.SemiBold });
         editor.Children.Add(Field("bore", "Ø mm", "54")); editor.Children.Add(Field("stroke", "Carrera mm", "54.5"));
         editor.Children.Add(Field("rod", "Biela mm", "110")); editor.Children.Add(Field("cr", "CR geom.", "14"));
         editor.Children.Add(portList);
@@ -562,8 +573,12 @@ internal sealed class DesignToolsWindow : Window
             portCanvas.Children.Add(tb);
         }
         double pistY = Y(DesignKinematics.TravelFromTdc(g, pistonSlider.Value));
-        var line = new Line { X1 = 0, X2 = W, Y1 = pistY, Y2 = pistY, Stroke = Brushes.Red, StrokeThickness = 2 };
+        var line = new Line { X1 = 0, X2 = W, Y1 = pistY, Y2 = pistY, Stroke = Brushes.DarkSlateGray, StrokeThickness = 1.5,
+            StrokeDashArray = new DoubleCollection { 7, 3 } };
         portCanvas.Children.Add(line);
+        var pistonLabel = new TextBlock { Text = $"Pistón ({pistonSlider.Value:0}°)", FontSize = 11, Foreground = Brushes.DarkSlateGray };
+        Canvas.SetLeft(pistonLabel, Math.Max(0, W - 130)); Canvas.SetTop(pistonLabel, Math.Max(0, pistY - 18));
+        portCanvas.Children.Add(pistonLabel);
         var sb = new System.Text.StringBuilder();
         foreach (var p in ports)
         {

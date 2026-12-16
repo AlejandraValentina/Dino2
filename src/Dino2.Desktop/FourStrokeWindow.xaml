@@ -125,7 +125,12 @@
           </Grid></ScrollViewer>
         </TabItem>
         <TabItem Header="Resultados">
-          <DataGrid x:Name="ResultGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" MinColumnWidth="105" ColumnHeaderHeight="35" RowHeight="30"/>
+          <DockPanel>
+            <CheckBox x:Name="MainResultsView" DockPanel.Dock="Top" Content="Vista principal (recomendada): régimen, potencia, par, BMEP y diagnóstico"
+                      IsChecked="True" Checked="ResultLevel_Changed" Unchecked="ResultLevel_Changed" Margin="8,6"
+                      AutomationProperties.Name="Vista principal de resultados"/>
+            <DataGrid x:Name="ResultGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" MinColumnWidth="105" ColumnHeaderHeight="35" RowHeight="30"/>
+          </DockPanel>
         </TabItem>
         <TabItem Header="A / B">
           <DockPanel Background="White">

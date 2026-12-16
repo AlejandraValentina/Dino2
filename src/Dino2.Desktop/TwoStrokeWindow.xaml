@@ -114,6 +114,9 @@
         </TabItem>
         <TabItem Header="Resultados">
           <DockPanel>
+            <CheckBox x:Name="MainResultsView" DockPanel.Dock="Top" Content="Vista principal (recomendada): régimen, potencia, par, BMEP, consumo y diagnóstico"
+                      IsChecked="True" Checked="ResultLevel_Changed" Unchecked="ResultLevel_Changed" Margin="8,6"
+                      AutomationProperties.Name="Vista principal de resultados"/>
             <Expander x:Name="ResultProvenance" DockPanel.Dock="Top" Header="Procedencia y resolución" Visibility="Collapsed" Margin="8,5">
               <TextBlock x:Name="ResultSource" TextWrapping="Wrap" Margin="4,4,4,8"/>
             </Expander>

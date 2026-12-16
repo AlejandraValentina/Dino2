@@ -35,6 +35,9 @@ public partial class MultiTwoStrokeWindow : EngineDocument
     private readonly CheckBox sharedExhaust = new() { Content = "Escape compartido", Name = "M2SharedExhaust" };
     private readonly CheckBox periodicShooting = new() { Content = "Acelerar búsqueda periódica de la red", Name = "M2PeriodicShooting" };
     private readonly TextBox[] phases = [new(), new(), new()];
+    private readonly ComboBox scavengingModel = new() { Name = "M2ScavengingModel" };
+    private readonly TextBlock scavengingHelp = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 8) };
+    private static readonly string[] M2ScavengingCodes = ["percylinder", "historico", "scre", "yamaha6", "yamaha14", "jetmasa", "custom", "geometrico"];
     private readonly ComboBox architecture = new() { Name = "M2Architecture",
         ItemsSource = new[] { "En línea uniforme 2T", "En línea plano (0-180-180-0)", "V90 · pines independientes", "V90 · pines compartidos (cinemática)", "Bóxer" } };
     private readonly TextBlock architectureInfo = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
@@ -124,6 +127,34 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             Label(general, $"Cilindro {i + 2} · desfase [°]", phases[i]);
             phases[i].TextChanged += (_, _) => Edited();
         }
+        scavengingModel.ItemsSource = new[]
+        {
+            "Por cilindro (perfiles Blair individuales)", "Histórico (sin modelo Blair)", "Blair SCRE · prior genérico",
+            "Blair Yamaha6 · prior de familia", "Blair Yamaha14 · experimental", "Jet–masa por zonas · experimental",
+            "Perfil personalizado del cilindro (cargado)", "Perfil geométrico experimental (cargado)"
+        };
+        AutomationProperties.SetName(scavengingModel, "Modelo de barrido multicilíndrico");
+        Label(general, "Modelo de barrido", scavengingModel);
+        scavengingModel.SelectionChanged += (_, _) =>
+        {
+            if (populating) return;
+            string code = M2ScavengingCodes[Math.Clamp(scavengingModel.SelectedIndex, 0, M2ScavengingCodes.Length - 1)];
+            if (code == "percylinder" && template.BlairProfilesByCylinder is null)
+            {
+                scavengingModel.SelectedIndex = 1;
+                scavengingHelp.Text = "No hay perfiles por cilindro cargados: definilos en Opciones científicas o elegí un modelo común.";
+                return;
+            }
+            if ((code == "custom" || code == "geometrico") && template.Cylinder.CustomBlairProfile is null)
+            {
+                scavengingModel.SelectedIndex = 1;
+                scavengingHelp.Text = "Todavía no hay un perfil " + (code == "custom" ? "personalizado" : "geométrico") + " en el cilindro plantilla.";
+                return;
+            }
+            UpdateM2ScavengingHelp();
+            Edited();
+        };
+        general.Children.Add(scavengingHelp);
         RegisterName(architecture.Name, architecture);
         Label(general, "Arquitectura (aplica las fases de encendido)", architecture);
         architecture.SelectionChanged += (_, _) => ApplyArchitecture();
@@ -137,6 +168,9 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             toggle.Unchecked += (_, _) => Edited();
         }
         general.Children.Add(diagram);
+        var transfersButton = new Button { Content = "Editar transfers 1D por cara…", Margin = new Thickness(0, 8, 0, 2), HorizontalAlignment = HorizontalAlignment.Stretch };
+        transfersButton.Click += (_, _) => TransferFaces_Click(transfersButton, new RoutedEventArgs());
+        general.Children.Add(transfersButton);
         foreach (var (key, caption) in new (string, string)[]
         {
             ("AVolume", "Unión de admisión · volumen [L]"),
@@ -282,6 +316,22 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             MapViewer.ShowMaps(DischargeMapView.TwoStrokeMaps(template.Cylinder));
     }
 
+    private void UpdateM2ScavengingHelp()
+    {
+        string code = M2ScavengingCodes[Math.Clamp(scavengingModel.SelectedIndex, 0, M2ScavengingCodes.Length - 1)];
+        scavengingHelp.Text = code switch
+        {
+            "percylinder" => "Perfiles Blair individuales por cilindro (Opciones científicas). El selector común queda en espera mientras existan.",
+            "historico" => "Histórico · Sin modelo Blair en el cilindro plantilla.",
+            "scre" => "Blair SCRE · Prior genérico ajeno al cilindro.",
+            "yamaha6" => "Blair Yamaha6 · Prior de familia.",
+            "yamaha14" => "Blair Yamaha14 · Experimental, SR 0–1,8.",
+            "jetmasa" => "Jet–masa · Experimental por zonas; requiere el campo de mezcla en Combustión.",
+            "custom" => "Perfil personalizado del cilindro plantilla, ya cargado.",
+            _ => "Geométrico · Experimental; requiere jets en los transfers de cada cilindro."
+        };
+    }
+
     private MultiTwoStrokeConfiguration ReadEditor()
     {
         var c = template.Cylinder;
@@ -293,6 +343,22 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         c = c with { Combustion = c.Combustion with { ProductEquilibrium = equilibrium.IsChecked == true },
             Numerics = c.Numerics with { Scheme = (DuctScheme)scheme.SelectedItem },
             Reed = c.Reed with { DynamicLeaf = dynamicReed.IsChecked == true ? ReadReedLeaf() : null } };
+        {
+            string code = M2ScavengingCodes[Math.Clamp(scavengingModel.SelectedIndex, 0, M2ScavengingCodes.Length - 1)];
+            c = code switch
+            {
+                "historico" => c with { Blair1990Scavenging = null, CustomBlairProfile = null, Scavenging = null, BlairExtraction = null },
+                "scre" => c with { Blair1990Scavenging = Blair1990ScavengingProfile.Scre, CustomBlairProfile = null, Scavenging = null },
+                "yamaha6" => c with { Blair1990Scavenging = Blair1990ScavengingProfile.Yamaha6, CustomBlairProfile = null, Scavenging = null },
+                "yamaha14" => c with { Blair1990Scavenging = Blair1990ScavengingProfile.Yamaha14, CustomBlairProfile = null, Scavenging = null },
+                "jetmasa" => c with
+                {
+                    Blair1990Scavenging = null, CustomBlairProfile = null,
+                    Scavenging = c.Scavenging ?? new TwoStrokeScavenging(0.001)
+                },
+                _ => c with { Blair1990Scavenging = null, Scavenging = null }
+            };
+        }
         var sample = MultiTwoStrokeConfiguration.Example();
         var a = template.SharedIntake ?? sample.SharedIntake!;
         var e = template.SharedExhaust ?? sample.SharedExhaust!;
@@ -313,7 +379,9 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             SharedIntake = sharedIntake.IsChecked == true ? a with { Trunk = Geometry("A", a.Trunk), VolumeM3 = Si("AVolume", a.VolumeM3) } : null,
             SharedExhaust = sharedExhaust.IsChecked == true
                 ? e with { Primary = Geometry("E", e.Primary), JunctionVolumeM3 = Si("EVolume", e.JunctionVolumeM3) } : null,
-            AcceleratePeriodicity = periodicShooting.IsChecked == true
+            AcceleratePeriodicity = periodicShooting.IsChecked == true,
+            BlairProfilesByCylinder = M2ScavengingCodes[Math.Clamp(scavengingModel.SelectedIndex, 0, M2ScavengingCodes.Length - 1)] == "percylinder"
+                ? template.BlairProfilesByCylinder : null
         };
         config.Validate();
         return config;
@@ -337,6 +405,9 @@ public partial class MultiTwoStrokeWindow : EngineDocument
         };
         foreach (var (label, box) in reedLeafInputs) box.Text = Text(leafValues[label]);
         scheme.SelectedItem = config.Cylinder.Numerics.Scheme;
+        scavengingModel.SelectedIndex = config.BlairProfilesByCylinder is not null ? 0 :
+            Array.IndexOf(M2ScavengingCodes, TwoStrokeWindow.ScavengingCodeFor(config.Cylinder));
+        UpdateM2ScavengingHelp();
         sharedIntake.IsChecked = config.SharedIntake is not null;
         sharedExhaust.IsChecked = config.SharedExhaust is not null;
         periodicShooting.IsChecked = config.AcceleratePeriodicity;

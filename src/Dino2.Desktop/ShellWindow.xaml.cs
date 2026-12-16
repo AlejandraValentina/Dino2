@@ -242,7 +242,7 @@ public partial class ShellWindow : MetroWindow
         var document = entry.Open(this);
         Workspace.Content = document.HostedRoot;
         ShowEditor_Click(this, new RoutedEventArgs());
-        ShowTopologyButton.IsEnabled = ShowProjectButton.IsEnabled = ShowVerifyButton.IsEnabled =
+        ShowTopologyButton.IsEnabled = ShowProjectButton.IsEnabled = ShowVerifyButton.IsEnabled = ShowTreeButton.IsEnabled =
             document is FourStrokeWindow or TwoStrokeWindow or MulticylinderWindow or MultiTwoStrokeWindow;
         UxPreferences.Current.SetLastEngine(Entries.ToList().IndexOf(entry));
         RebuildProjectTree();
@@ -274,6 +274,8 @@ public partial class ShellWindow : MetroWindow
 
     private void ShowWelcomeView()
     {
+        ShowTreeButton.IsEnabled = ShowTopologyButton.IsEnabled = ShowVerifyButton.IsEnabled =
+            ShowProjectButton.IsEnabled = false;
         EngineNav.SelectedIndex = -1;
         Workspace.Content = welcome;
         IntegratedWorkspace.Visibility = Visibility.Collapsed;

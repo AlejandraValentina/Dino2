@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Data;
 using System.Windows.Media;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
@@ -189,6 +190,8 @@ public partial class FourStrokeWindow : EngineDocument
             ("Eficiencia_cigüeñal", "Rendimiento al cigüeñal", "P2"), ("Ciclos", "Ciclos", null),
             ("Combustión_extrapolada", "Extrapolación de combustión", null), ("Masa", "Balance de masa [kg]", "E2"),
             ("Energía", "Balance de energía [J]", "E2"));
+        StyleResultRows(ResultGrid);
+        ApplyResultLevel();
         ResultPresentation.SetColumns(ComparisonGrid,
             ("Rpm", "RPM", null), ("A_kW", "A [kW]", "G6"), ("B_kW", "B [kW]", "G6"), ("Delta_kW", "B − A [kW]", "G6"),
             ("Percent", "B − A [% de |A|]", null), ("Band", "Variación de malla [kW]", "G6"), ("Verdict", "Veredicto de malla", null),
@@ -480,6 +483,40 @@ public partial class FourStrokeWindow : EngineDocument
             "No se puede simular: " + inputIssue + (inputIssueField is null ? "" : "  (pulsá para ir al campo)");
         InputProblem.Visibility = inputIssue is null ? Visibility.Collapsed : Visibility.Visible;
         CalculateButton.IsEnabled = inputIssue is null;
+    }
+
+    private void ResultLevel_Changed(object sender, RoutedEventArgs e) => ApplyResultLevel();
+
+    private void ApplyResultLevel()
+    {
+        if (ResultGrid?.Columns is null) return;
+        bool main = MainResultsView?.IsChecked == true;
+        foreach (DataGridColumn column in ResultGrid.Columns)
+        {
+            string header = column.Header?.ToString() ?? "";
+            bool isMain = header == "RPM" || header == "Periodicidad y dominio" || header == "Detalle" ||
+                header.Contains("Indicada neta") || header.Contains("Cigüeñal") ||
+                header.Contains("Par al cigüeñal") || header.Contains("BMEP");
+            column.Visibility = !main || isMain ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private static void StyleResultRows(DataGrid grid)
+    {
+        var style = new Style(typeof(DataGridRow));
+        var bad = new DataTrigger { Binding = new Binding("Estado"), Value = "Fuera de dominio" };
+        bad.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFD, 0xEC, 0xEA))));
+        style.Triggers.Add(bad);
+        var bad2 = new DataTrigger { Binding = new Binding("Estado"), Value = "Fallo numérico" };
+        bad2.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFD, 0xEC, 0xEA))));
+        style.Triggers.Add(bad2);
+        var warn = new DataTrigger { Binding = new Binding("Estado"), Value = "No convergió" };
+        warn.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFF, 0xF3, 0xD6))));
+        style.Triggers.Add(warn);
+        var warn2 = new DataTrigger { Binding = new Binding("Estado"), Value = "Sin periodicidad" };
+        warn2.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xFF, 0xF3, 0xD6))));
+        style.Triggers.Add(warn2);
+        grid.RowStyle = style;
     }
 
     private void InputProblem_Click(object sender, RoutedEventArgs e)

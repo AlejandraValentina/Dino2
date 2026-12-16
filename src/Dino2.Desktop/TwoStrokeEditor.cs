@@ -75,6 +75,41 @@ public partial class TwoStrokeWindow
         }
 
         var controls = new Dictionary<string, Control>();
+        {
+            var panel = Group("Lumbreras y transfers");
+            scavengingModel = new ComboBox { ItemsSource = ScavengingLabels, Margin = new Thickness(0, 2, 0, 2) };
+            AutomationProperties.SetName(scavengingModel, "Modelo de barrido");
+            panel.Children.Add(new Label { Content = "Modelo de barrido", Target = scavengingModel, Padding = new Thickness(0, 6, 0, 3) });
+            panel.Children.Add(scavengingModel);
+            scavengingModel.SelectionChanged += (_, _) =>
+            {
+                if (populating) return;
+                string code = ScavengingCodes[Math.Clamp(scavengingModel.SelectedIndex, 0, ScavengingCodes.Length - 1)];
+                if ((code == "custom" || code == "geometrico") && template.CustomBlairProfile is null)
+                {
+                    scavengingModel.SelectedIndex = Array.IndexOf(ScavengingCodes, ScavengingCodeFor(template));
+                    scavengingHelp.Text = "Todavía no hay un perfil " + (code == "custom" ? "personalizado" : "geométrico") +
+                        " cargado: definilo en Herramientas de diseño u Opciones científicas y volvé a elegirlo.";
+                    return;
+                }
+                UpdateScavengingHelp();
+                Edited();
+            };
+            scavengingExtraction = new ComboBox
+            {
+                ItemsSource = new[] { "Homogénea por zona (predeterminada)", "Por volumen", "JetReach multicara · experimental" },
+                Margin = new Thickness(0, 2, 0, 2)
+            };
+            AutomationProperties.SetName(scavengingExtraction, "Extracción Blair");
+            panel.Children.Add(new Label { Content = "Extracción Blair", Target = scavengingExtraction, Padding = new Thickness(0, 6, 0, 3) });
+            panel.Children.Add(scavengingExtraction);
+            scavengingExtraction.SelectionChanged += (_, _) => { if (!populating) { UpdateScavengingHelp(); Edited(); } };
+            scavengingHelp = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Dino2.Muted"), Margin = new Thickness(0, 2, 0, 8) };
+            AutomationProperties.SetName(scavengingHelp, "Ayuda del modelo de barrido");
+            panel.Children.Add(scavengingHelp);
+            controls.Add("Modelo de barrido", scavengingModel);
+            controls.Add("Extracción Blair", scavengingExtraction);
+        }
         foreach (var field in DefineFields())
         {
             string label = field.Label;
@@ -130,6 +165,18 @@ public partial class TwoStrokeWindow
         Group("Resolución numérica").Children.Add(new Label { Content = "Esquema de conductos", Target = scheme });
         Group("Resolución numérica").Children.Add(scheme);
         scheme.SelectionChanged += (_, _) => Edited();
+
+        void SectionButton(string group, string text, Action action)
+        {
+            var button = new Button { Content = text, Margin = new Thickness(0, 8, 0, 2), HorizontalAlignment = HorizontalAlignment.Stretch };
+            button.Click += (_, _) => action();
+            Group(group).Children.Add(button);
+        }
+        SectionButton("Lumbreras y transfers", "Editar transfers independientes 1D…", () => EditTransferFaces_Click(this, new RoutedEventArgs()));
+        SectionButton("Lumbreras y transfers", "Diseñar lumbreras en Herramientas…", () => OpenDesignTools(0));
+        SectionButton("Escape de expansión", "Escape avanzado: auxiliares, boost y válvula…", () => OpenDesignTools(4));
+        SectionButton("Combustión y pérdidas", "Indicador de detonación y barrido avanzado…", () => OpenDesignTools(4));
+        SectionButton("Cárter, láminas y admisión", "Diseñar admisión (láminas, disco, pistón)…", () => OpenDesignTools(3));
 
         foreach (var (label, field) in reedLeafInputs) controls.Add(label, field);
         const string modal = "Lámina modal";

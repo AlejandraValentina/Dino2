@@ -42,6 +42,7 @@ internal static class Program
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);
         if (args is ["--historical-stage13", var fixtures]) return HistoricalStage13.Run(fixtures);
         if (args is ["--ux131-captures", var ux131Output]) return RunWpf(ux131Output, Ux131Captures.Run);
+        if (args is ["--ux131-accept", var uxAccOutput]) return RunWpf(uxAccOutput, Ux131Captures.Acceptance);
         string output = Path.GetFullPath(args.Length > 0 ? args[0] : "artifacts/verification");
         Directory.CreateDirectory(output);
         int exit = 1;
