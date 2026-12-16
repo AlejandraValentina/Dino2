@@ -80,8 +80,90 @@ static void GeneralizedMechanics()
         "W12: cuatro filas distintas (no es un V12)");
     var w12Split = GeneralizedTemplates.W12(PinMode.SplitPin);
     EvenIntervals(w12Split, "W12 split-pin (rodajas angularmente divididas)");
-    Require(w12Split.Cylinders.GroupBy(c => c.PinGroupId).All(g => g.Count() == 4),
-        "W12 split-pin: 4 rodajas por muñequilla de estación");
+    int[] ssp248Order = [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9];
+    Require(w12Split.CrankPins.Count == 6 && w12Split.CrankPins.All(p => p.Journals.Count == 2) &&
+        w12Split.Cylinders.GroupBy(c => c.PinGroupId).All(g => g.Count() == 2),
+        "W12 split-pin: seis muñequillas explícitas, dos ojos por muñequilla");
+    Require(w12Split.FiringOrder().SequenceEqual(ssp248Order), "W12 genérico: secuencia SSP 248 exacta");
+    foreach (var pin in w12Split.CrankPins)
+    {
+        var j0 = pin.Journals[0]; var j1 = pin.Journals[1];
+        Require(Math.Abs(Math.Abs(MulticylinderArchitecture.Wrap180(j1.AngularOffsetDeg - j0.AngularOffsetDeg)) - 12) < 1e-10 &&
+            Math.Abs(Math.Abs(j1.AxialOffsetM - j0.AxialOffsetM) - .025) < 1e-12,
+            $"{pin.Id}: pares de muñequillas a 12° y ojos desplazados axialmente 25 mm");
+    }
+    bool badJournalRejected = false;
+    try
+    {
+        var firstPin = w12Split.CrankPins[0];
+        var badPins = w12Split.CrankPins.ToArray();
+        badPins[0] = firstPin with { Journals = [firstPin.Journals[0] with { AngularOffsetDeg = -5 }, firstPin.Journals[1]] };
+        (w12Split with { CrankPins = badPins }).Validate();
+    }
+    catch (ArgumentException) { badJournalRejected = true; }
+    Require(badJournalRejected, "W12 split-pin: fase de ojo alterada rechazada por validador");
+    bool unsupportedW8SplitRejected = false;
+    try { _ = GeneralizedTemplates.W8(PinMode.SplitPin); }
+    catch (NotSupportedException) { unsupportedW8SplitRejected = true; }
+    Require(unsupportedW8SplitRejected, "W8 split-pin sin mapa verificable permanece rechazado");
+    // Independent vector closure: project the crankpin onto each cylinder axis,
+    // then close the connecting-rod triangle. This does not call SliderCrank.
+    for (double theta = 0; theta <= 720; theta += 30)
+        foreach (var (cylinder, index) in w12Split.Cylinders.Select((c, i) => (c, i)))
+        {
+            double psi = (theta + cylinder.CrankPhaseDeg - cylinder.AxisFromVerticalDeg) * Math.PI / 180;
+            double crankRadius = cylinder.StrokeM / 2;
+            double projectedPin = crankRadius * Math.Cos(psi);
+            double rodProjection = Math.Sqrt(cylinder.RodLengthM * cylinder.RodLengthM -
+                crankRadius * crankRadius * Math.Sin(psi) * Math.Sin(psi));
+            double independentTravel = crankRadius + cylinder.RodLengthM - projectedPin - rodProjection;
+            double modelTravel = w12Split.At(theta, 3000)[index].TravelFromTdcM;
+            Require(Math.Abs(modelTravel - independentTravel) < 2e-14,
+                $"W12 split-pin vector closure cylinder {cylinder.Id}, theta={theta}");
+        }
+    double omegaW = 3000 * 2 * Math.PI / 60;
+    for (double theta = 0; theta <= 720; theta += 10)
+    {
+        var states = w12Split.At(theta, 3000);
+        double totalFx = 0, totalFy = 0, totalMx = 0, totalMy = 0, totalMz = 0, totalTorque = 0;
+        double scaleFx = 0, scaleFy = 0, scaleMx = 0, scaleMy = 0, scaleMz = 0, scaleTorque = 0;
+        foreach (var (cylinder, index) in w12Split.Cylinders.Select((c, i) => (c, i)))
+        {
+            double psi = (theta + cylinder.CrankPhaseDeg - cylinder.AxisFromVerticalDeg) * Math.PI / 180;
+            double radius = cylinder.StrokeM / 2, h = 1e-4;
+            double TravelAt(double angle) => radius * (1 - Math.Cos(angle)) + cylinder.RodLengthM -
+                Math.Sqrt(cylinder.RodLengthM * cylinder.RodLengthM - radius * radius * Math.Sin(angle) * Math.Sin(angle));
+            double ds = (TravelAt(psi + h) - TravelAt(psi - h)) / (2 * h);
+            double acceleration = omegaW * omegaW *
+                (TravelAt(psi + h) - 2 * TravelAt(psi) + TravelAt(psi - h)) / (h * h);
+            double force = -cylinder.ReciprocatingMassKg * acceleration;
+            double axis = cylinder.AxisFromVerticalDeg * Math.PI / 180;
+            double fx = force * Math.Sin(axis), fy = force * Math.Cos(axis);
+            Require(Math.Abs(states[index].AxisAccelerationMPerS2 - acceleration) < 2e-5 * Math.Max(1, Math.Abs(acceleration)) &&
+                Math.Abs(states[index].InertiaForceAlongAxisN - force) < 2e-5 * Math.Max(1, Math.Abs(force)) &&
+                Math.Abs(states[index].InertiaTorqueNm - force * ds) < 2e-5 * Math.Max(1, Math.Abs(force * ds)),
+                $"W12 split-pin independent acceleration/force/torque {cylinder.Id} θ={theta}");
+            double pinAngle = (theta + cylinder.CrankPhaseDeg) * Math.PI / 180;
+            double px = radius * Math.Sin(pinAngle), py = radius * Math.Cos(pinAngle), z = cylinder.AxialStationM;
+            double mx = -z * fy, my = z * fx, mz = px * fy - py * fx;
+            Require(Math.Abs(states[index].MomentX_Nm - mx) < 2e-5 * Math.Max(1, Math.Abs(mx)) &&
+                Math.Abs(states[index].MomentY_Nm - my) < 2e-5 * Math.Max(1, Math.Abs(my)) &&
+                Math.Abs(states[index].MomentZ_Nm - mz) < 2e-5 * Math.Max(1, Math.Abs(mz)),
+                $"W12 split-pin independent crank-origin moment {cylinder.Id} θ={theta}");
+            totalFx += fx; totalFy += fy; totalMx += mx; totalMy += my; totalMz += mz; totalTorque += force * ds;
+            scaleFx += Math.Abs(fx); scaleFy += Math.Abs(fy); scaleMx += Math.Abs(mx); scaleMy += Math.Abs(my);
+            scaleMz += Math.Abs(mz); scaleTorque += Math.Abs(force * ds);
+        }
+        Require(Math.Abs(states.Sum(s => s.ForceX_N) - totalFx) < 2e-5 * Math.Max(1, scaleFx) &&
+            Math.Abs(states.Sum(s => s.ForceY_N) - totalFy) < 2e-5 * Math.Max(1, scaleFy) &&
+            Math.Abs(states.Sum(s => s.MomentX_Nm) - totalMx) < 2e-5 * Math.Max(1, scaleMx) &&
+            Math.Abs(states.Sum(s => s.MomentY_Nm) - totalMy) < 2e-5 * Math.Max(1, scaleMy) &&
+            Math.Abs(states.Sum(s => s.MomentZ_Nm) - totalMz) < 2e-5 * Math.Max(1, scaleMz) &&
+            Math.Abs(states.Sum(s => s.InertiaTorqueNm) - totalTorque) < 2e-5 * Math.Max(1, scaleTorque),
+            $"W12 split-pin independent total force/moment/torque θ={theta}");
+    }
+    var splitBalance = w12Split.Sweep(3000, 720);
+    Console.WriteLine(FormattableString.Invariant($"W12 split-pin rigid-body sweep 3000 rpm: F1={splitBalance.PrimaryMaxN:G9} N; F2={splitBalance.SecondaryMaxN:G9} N; F4={splitBalance.FourthMaxN:G9} N; Ftotal={splitBalance.TotalMaxN:G9} N; Mrock={splitBalance.RockingMomentMaxNm:G9} N·m; Tinertia=[{splitBalance.InertiaTorqueMinNm:G9},{splitBalance.InertiaTorqueMaxNm:G9}] N·m"));
     var v4Shared2T = GeneralizedTemplates.Vee(4, 90, PinMode.Shared, 360);
     EvenIntervals(v4Shared2T, "V4 2T pin compartido (secuencia por defecto, par)");
     // The 1.3 V4 study case A uses pin phases [0, 90]: big-bang simultaneity.

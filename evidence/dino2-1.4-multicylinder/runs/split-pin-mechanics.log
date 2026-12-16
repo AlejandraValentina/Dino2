@@ -1,0 +1,34 @@
+UNION dx=24.265/24.965 Pa; dt=24.965/25.012 Pa; retorno=24.795 Pa; c=344.55 m/s; arribo=1.2761E-003 s; reversión=7.10330049608067E-05; balances=5.98E-019 kg/7.46E-013 J
+PASS manifold momentum support radiation=False; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+PASS manifold momentum support radiation=True; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+L2 4T: n=2 orden=[1-2] intervalos=[360,360]
+L3 4T: n=3 orden=[1-2-3] intervalos=[240,240,240]
+L4 4T: n=4 orden=[1-3-4-2] intervalos=[180,180,180,180]
+L5 4T: n=5 orden=[1-2-4-5-3] intervalos=[144,144,144,144,144]
+L6 4T: n=6 orden=[1-5-3-6-2-4] intervalos=[120,120,120,120,120,120]
+L8 4T: n=8 orden=[1-5-4-8-6-3-7-2] intervalos=[90,90,90,90,90,90,90,90]
+L12 4T: n=12 orden=[1-5-3-6-2-4-7-11-9-12-8-10] intervalos=[60,60,60,60,60,60,60,60,60,60,60,60]
+L16 4T: n=16 orden=[1-5-4-8-6-3-7-2-9-13-12-16-14-11-15-10] intervalos=[45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45]
+L6 2T: n=6 orden=[1-5-3-6-2-4] intervalos=[60,60,60,60,60,60]
+V2 independiente 4T: n=2 orden=[1-2] intervalos=[360,360]
+V4 independiente 4T: n=4 orden=[1-2-3-4] intervalos=[180,180,180,180]
+V6 independiente 4T: n=6 orden=[1-2-3-4-5-6] intervalos=[120,120,120,120,120,120]
+V8 independiente 4T: n=8 orden=[1-2-5-6-7-8-3-4] intervalos=[90,90,90,90,90,90,90,90]
+V10 independiente 4T: n=10 orden=[1-2-3-4-7-8-9-10-5-6] intervalos=[72,72,72,72,72,72,72,72,72,72]
+V12 independiente 4T: n=12 orden=[1-2-9-10-5-6-11-12-3-4-7-8] intervalos=[60,60,60,60,60,60,60,60,60,60,60,60]
+V16 independiente 4T: n=16 orden=[1-2-9-10-7-8-15-16-11-12-5-6-13-14-3-4] intervalos=[45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45]
+B2 4T: n=2 orden=[1-2] intervalos=[360,360]
+B4 4T: n=4 orden=[3-1-4-2] intervalos=[180,180,180,180]
+B6 4T: n=6 orden=[3-5-1-4-6-2] intervalos=[120,120,120,120,120,120]
+B8 4T: n=8 orden=[3-5-7-1-4-6-8-2] intervalos=[90,90,90,90,90,90,90,90]
+B12 4T: n=12 orden=[5-7-9-11-1-3-6-8-10-12-2-4] intervalos=[60,60,60,60,60,60,60,60,60,60,60,60]
+W8 independiente: n=8 orden=[1-2-3-4-5-6-7-8] intervalos=[90,90,90,90,90,90,90,90]
+W12 independiente: n=12 orden=[1-2-3-4-5-6-7-8-9-10-11-12] intervalos=[60,60,60,60,60,60,60,60,60,60,60,60]
+W16 independiente: n=16 orden=[1-2-3-4-9-10-11-12-13-14-15-16-5-6-7-8] intervalos=[45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45]
+W12 tres bancadas: n=12 orden=[1-2-3-7-8-9-10-11-12-4-5-6] intervalos=[60,60,60,60,60,60,60,60,60,60,60,60]
+V8 crossplane pines compartidos: n=8 orden=[2-4-6-1-3-5-7-8] intervalos=[90,90,90,90,90,90,90,90]
+W12 split-pin (rodajas angularmente divididas): n=12 orden=[1-12-5-8-3-10-6-7-2-11-4-9] intervalos=[60,60,60,60,60,60,60,60,60,60,60,60]
+W12 split-pin rigid-body sweep 3000 rpm: F1=6.20947683E-12 N; F2=3.44125757E-12 N; F4=1.52603941E-13 N; Ftotal=2.05020301 N; Mrock=192.430394 N·m; Tinertia=[-0.449590174,0.449590174] N·m
+V4 2T pin compartido (secuencia por defecto, par): n=4 orden=[2-3-4-1] intervalos=[90,90,90,90]
+V4-B generalizado independiente: primaria×=2.000000 (legacy B ≈2)
+PASS mecánica generalizada: catálogo L/V/B/W, crossplane, W12 4 filas, simultáneos, bóxer≠V180, geometrías por cilindro.

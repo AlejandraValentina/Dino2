@@ -11,8 +11,8 @@ namespace Dino2.Core.Multicylinder;
 ///
 /// Firing-order defaults are generic even-firing orders derived from the
 /// corresponding inline pattern (not manufacturer claims), except the
-/// documented VW W split-pin magnitudes (main bank angle minus firing
-/// interval) used by the W8/W12 split-pin helpers.
+/// SSP-248 W12 sequence used by its explicit split-pin example. Other W
+/// templates do not infer split-pin geometry from a firing lattice.
 /// </summary>
 public static class GeneralizedTemplates
 {
@@ -218,7 +218,8 @@ public static class GeneralizedTemplates
     /// two VR macro-banks (main angle Γ, inner row angle γ). Rows in δ order:
     /// −Γ/2−γ/2, −Γ/2+γ/2, +Γ/2−γ/2, +Γ/2+γ/2. This is not a plain V12: four
     /// distinct rows, tandem axial offsets between rows, and pin groups per
-    /// station (independent by default; shared/split available).
+    /// station (independent by default; shared available; explicit split pins
+    /// are supported only by the dedicated W12 reference template).
     /// </summary>
     public static GeneralizedArchitecture W(int cylindersPerRow, double mainBankAngleDeg = 72,
         double innerRowAngleDeg = 15, PinMode pinMode = PinMode.Independent, int cyclePeriodDeg = 720,
@@ -229,6 +230,15 @@ public static class GeneralizedTemplates
     {
         if (cylindersPerRow is < 2 or > 4)
             throw new ArgumentOutOfRangeException(nameof(cylindersPerRow), "W en catálogo: W8 (2/fila), W12 (3/fila) o W16 (4/fila).");
+        if (pinMode == PinMode.SplitPin)
+        {
+            if (cylindersPerRow != 3 || cyclePeriodDeg != 720 || Math.Abs(mainBankAngleDeg - 72) > 1e-9 ||
+                Math.Abs(innerRowAngleDeg - 15) > 1e-9 || Math.Abs(splitPinOffsetDeg - 12) > 1e-9 ||
+                Math.Abs(rowAxialOffsetM - .0125) > 1e-9 ||
+                firingOrder is not null || pinPhasesDeg is not null)
+                throw new NotSupportedException("Split-pin explícito disponible solo para W12 4T genérico Γ=72°, γ=15°, split 12°, offset axial por fila 12.5 mm y orden SSP 248.");
+            return W12SplitPin(boreM, strokeM, rodM, reciprocatingMassKg, stationPitchM, rowAxialOffsetM);
+        }
         double[] axes = [-mainBankAngleDeg / 2 - innerRowAngleDeg / 2, -mainBankAngleDeg / 2 + innerRowAngleDeg / 2,
             mainBankAngleDeg / 2 - innerRowAngleDeg / 2, mainBankAngleDeg / 2 + innerRowAngleDeg / 2];
         var draft = new List<(string Bank, string Row, string Station, string Pin, double Axis, double Z)>();
@@ -241,15 +251,62 @@ public static class GeneralizedTemplates
             firingOrder, pinPhasesDeg, cylindersPerRow);
     }
 
-    /// <summary>W8 representative template (VW-derived magnitudes: Γ=72°, γ=15°, split −18° in split-pin mode).</summary>
+    /// <summary>W8 representative template (Γ=72°, γ=15°); split-pin geometry is not inferred here.</summary>
     public static GeneralizedArchitecture W8(PinMode pinMode = PinMode.Independent, int cyclePeriodDeg = 720) =>
         W(2, 72, 15, pinMode, cyclePeriodDeg, splitPinOffsetDeg: -18);
 
     /// <summary>W12 representative template (Γ=72°, γ=15°, split +12° in split-pin mode).</summary>
     public static GeneralizedArchitecture W12(PinMode pinMode = PinMode.Independent, int cyclePeriodDeg = 720) =>
-        W(3, 72, 15, pinMode, cyclePeriodDeg, splitPinOffsetDeg: 12);
+        cyclePeriodDeg == 720 && pinMode == PinMode.SplitPin
+            ? W12SplitPin()
+            : W(3, 72, 15, pinMode, cyclePeriodDeg, splitPinOffsetDeg: 12);
 
-    /// <summary>W16 representative template (Γ=90°, γ=15°; split Γ−720/16 in split-pin mode). Representative, not a manufacturer claim.</summary>
+    /// <summary>
+    /// Generic, SSP-248-geometry W12 crankshaft example. Each of six throws
+    /// connects two rod journals at a 12° phase split and ±12.5 mm axial offset.
+    /// The cylinder-to-journal allocation is inferred from the documented SSP
+    /// firing sequence; this is a coherent reference model, not a production
+    /// crankshaft drawing or a dimensional reconstruction of an Audi engine.
+    /// </summary>
+    private static GeneralizedArchitecture W12SplitPin(double bore = .08, double stroke = .08,
+        double rod = .135, double mass = .3, double stationPitch = .06, double axialOffset = .0125)
+    {
+        const double gamma = 72, inner = 15, split = 12;
+        int[] order = [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9];
+        var pairRows = new (int LowRow, int HighRow)[] { (0, 2), (1, 3), (0, 2), (1, 3), (0, 2), (1, 3) };
+        double[] axes = [-43.5, -28.5, 28.5, 43.5];
+        var cylinders = new GeneralizedCylinder[12];
+        var pins = new List<CrankPinAssembly>(6);
+        for (int p = 0; p < 6; p++)
+        {
+            int station = p / 2;
+            var (lowRow, highRow) = pairRows[p];
+            int firstId = order[2 * p], secondId = order[2 * p + 1];
+            double firstEvent = 60.0 * (2 * p), secondEvent = firstEvent + 60;
+            double firstPhase = Wrap360(axes[lowRow] - firstEvent);
+            double secondPhase = Wrap360(axes[highRow] - secondEvent);
+            double zLow = station * stationPitch + lowRow * axialOffset;
+            double zHigh = station * stationPitch + highRow * axialOffset;
+            string pinId = $"throw-{p + 1}";
+            cylinders[firstId - 1] = Cylinder(firstId, lowRow < 2 ? "B1" : "B2", $"R{lowRow + 1}",
+                $"S{station + 1}", pinId, axes[lowRow], firstPhase, zLow, bore, stroke, rod, mass, 0, firstEvent);
+            cylinders[secondId - 1] = Cylinder(secondId, highRow < 2 ? "B1" : "B2", $"R{highRow + 1}",
+                $"S{station + 1}", pinId, axes[highRow], secondPhase, zHigh, bore, stroke, rod, mass, 0, secondEvent);
+            double centerPhase = Wrap360(firstPhase + split / 2);
+            double centerZ = .5 * (zLow + zHigh);
+            pins.Add(new(pinId, centerPhase, centerZ,
+            [
+                new($"C{firstId:00}", -split / 2, -axialOffset),
+                new($"C{secondId:00}", split / 2, axialOffset)
+            ]));
+        }
+        var architecture = new GeneralizedArchitecture(GeneralizedLayout.W, gamma, inner, PinMode.SplitPin,
+            720, split, cylinders) { CrankPins = pins };
+        architecture.Validate();
+        return architecture;
+    }
+
+    /// <summary>W16 representative template (Γ=90°, γ=15°), not a manufacturer claim; split-pin geometry is not inferred.</summary>
     public static GeneralizedArchitecture W16(PinMode pinMode = PinMode.Independent, int cyclePeriodDeg = 720) =>
         W(4, 90, 15, pinMode, cyclePeriodDeg, splitPinOffsetDeg: 90 - 720.0 / 16);
 

@@ -13,6 +13,13 @@ public enum GeneralizedLayout { Inline, Vee, Boxer, W }
 /// </summary>
 public enum PinMode { Independent, Shared, SplitPin }
 
+/// <summary>A connecting-rod journal belonging to one explicit crankpin throw.</summary>
+public sealed record CrankPinJournal(string CylinderId, double AngularOffsetDeg, double AxialOffsetM);
+
+/// <summary>Physical crankpin throw: master phase/axial center plus its rod journals.</summary>
+public sealed record CrankPinAssembly(string Id, double MainPhaseDeg, double AxialCenterM,
+    IReadOnlyList<CrankPinJournal> Journals);
+
 /// <summary>
 /// One cylinder of the generalized multicylinder model (Dino2 1.4 §5).
 /// Coordinates follow the legacy convention: crank axis = Z (axial stations),
@@ -87,6 +94,8 @@ public sealed record GeneralizedArchitecture(
     GeneralizedLayout Layout, double BankAngleDeg, double InnerRowAngleDeg, PinMode PinMode,
     int CyclePeriodDeg, double SplitPinOffsetDeg, IReadOnlyList<GeneralizedCylinder> Cylinders)
 {
+    /// <summary>Explicit master throw and per-rod split offsets when the template has a defined crankshaft.</summary>
+    public IReadOnlyList<CrankPinAssembly> CrankPins { get; init; } = [];
     public int Count => Cylinders.Count;
 
     public void Validate()
@@ -123,6 +132,38 @@ public sealed record GeneralizedArchitecture(
                 if (group.Any(c => Math.Abs(MulticylinderArchitecture.Wrap180(c.CrankPhaseDeg -
                         group.First().CrankPhaseDeg)) > 1e-9))
                     throw new ArgumentException($"Pin compartido {group.Key}: todos los cilindros deben tener la misma fase de muñequilla.");
+        if (PinMode == PinMode.SplitPin)
+        {
+            if (CrankPins is null || CrankPins.Count == 0)
+                throw new ArgumentException("Split-pin requiere ensambles explícitos de muñequilla y ojos de biela.");
+            var cylinderById = Cylinders.ToDictionary(c => c.Id, StringComparer.Ordinal);
+            var covered = new HashSet<string>(StringComparer.Ordinal);
+            var pinIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var pin in CrankPins)
+            {
+                if (pin is null || string.IsNullOrWhiteSpace(pin.Id) || !pinIds.Add(pin.Id) ||
+                    !double.IsFinite(pin.MainPhaseDeg) || !double.IsFinite(pin.AxialCenterM) ||
+                    pin.Journals is null || pin.Journals.Count != 2)
+                    throw new ArgumentException("Cada split-pin requiere ID único, centro finito y dos ojos de biela explícitos.");
+                foreach (var journal in pin.Journals)
+                {
+                    if (journal is null || !cylinderById.TryGetValue(journal.CylinderId, out var cylinder) ||
+                        !covered.Add(journal.CylinderId) || !double.IsFinite(journal.AngularOffsetDeg) ||
+                        !double.IsFinite(journal.AxialOffsetM) || cylinder.PinGroupId != pin.Id ||
+                        Math.Abs(MulticylinderArchitecture.Wrap180(cylinder.CrankPhaseDeg -
+                            (pin.MainPhaseDeg + journal.AngularOffsetDeg))) > 1e-8 ||
+                        Math.Abs(cylinder.AxialStationM - (pin.AxialCenterM + journal.AxialOffsetM)) > 1e-9)
+                        throw new ArgumentException($"Split-pin {pin.Id}: cilindro, fase o estación axial no coincide con el ojo de biela declarado.");
+                }
+                double angularSplit = Math.Abs(MulticylinderArchitecture.Wrap180(
+                    pin.Journals[1].AngularOffsetDeg - pin.Journals[0].AngularOffsetDeg));
+                if (Math.Abs(angularSplit - Math.Abs(SplitPinOffsetDeg)) > 1e-8 ||
+                    Math.Abs(pin.Journals[0].AxialOffsetM + pin.Journals[1].AxialOffsetM) > 1e-9)
+                    throw new ArgumentException($"Split-pin {pin.Id}: separación angular y simetría axial deben coincidir con el contrato de muñequilla.");
+            }
+            if (covered.Count != Count)
+                throw new ArgumentException("Split-pin: todos los cilindros deben estar asociados exactamente a una muñequilla.");
+        }
         switch (Layout)
         {
             case GeneralizedLayout.Inline:
