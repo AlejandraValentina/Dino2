@@ -1,0 +1,10 @@
+PASS SHA-256 116DD4332E061BFB11ADD78196FF7E8AC08D0B74AAE9ACD457561EFB22D7B7DF, 516 archivos internos, commit f44eda2418aa6de43005e572203a1555fbb7c14d, versión 1.4.0.0
+PASS plantilla V12 60°
+PASS plantilla W12 4 filas
+PASS W12 calculado | Convergido · 4000 RPM · 14 ciclos · error de periodicidad 0,0001397
+Potencia al eje 83,32 kW · par 198,92 N·m · BMEP 5,18 bar · consumo 0,00021451 kg/ciclo
+PASS gráfico Potencia al eje [HP]
+PASS plantilla V12 60°
+PASS guardado y reabierto con resultados persistidos | C:\Users\ageribon.MIDES\AppData\Local\Temp\dino2-1.4-verify-a37721de661c41418938077399a73fbf\prueba\W12-portable.d4m
+RUNTIME=C:\Users\ageribon.MIDES\AppData\Local\Temp\dino2-1.4-verify-a37721de661c41418938077399a73fbf\coreclr.dll
+PASS portable extraído fuera del repositorio | C:\Users\ageribon.MIDES\AppData\Local\Temp\dino2-1.4-verify-a37721de661c41418938077399a73fbf

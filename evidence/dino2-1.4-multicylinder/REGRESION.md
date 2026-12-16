@@ -62,3 +62,14 @@ El código de red física y cárter está en `cddc0c7` y el editor y las gráfic
 | CLI 2T | 14,33 |
 
 La calibración histórica coincidió en resultados con la ronda previa. Hubo mediciones focalizadas en procesos independientes durante parte de la ejecución. Las duraciones de etapas describen esta sesión y no una comparación bajo aislamiento. Log completo: [verify-1.4-final.log](runs/verify-1.4-final.log).
+
+## Portable Windows x64
+
+El commit de compilación fue `f44eda2418aa6de43005e572203a1555fbb7c14d`. El binario tiene versión 1.4.0.0 y se publicó con runtime 10.0.15 autocontenido. La verificación revisó 516 archivos del manifiesto y comprobó el arranque desde un directorio temporal externo al repositorio. El W12 salió periódico en 14 ciclos a 4000 RPM con 83,32 kW al eje. Se comprobó también la creación de V12, la gráfica de W12 y el guardado y reapertura con resultados. El proyecto de esa sesión está en `desktop-final/W12-portable.d4m`.
+
+- Paquete en `artifacts/dino2-1.4-final/distribucion/Dino2-1.4-win-x64.zip`.
+- SHA-256 externo `116DD4332E061BFB11ADD78196FF7E8AC08D0B74AAE9ACD457561EFB22D7B7DF`.
+- Log de la aplicación publicada en [portable-verification.log](runs/portable-verification.log).
+- Metadatos verificados en [portable-release.json](portable-release.json).
+
+Para verificar el ZIP con el repositorio ya avanzado al commit de evidencia, ejecutar `pwsh -File scripts/verify-dino2-1.4-portable.ps1 -ExpectedCommit f44eda2418aa6de43005e572203a1555fbb7c14d`.
