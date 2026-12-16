@@ -12,6 +12,8 @@ Comando: `dotnet run --project tests/Dino2.Desktop.Tests -c Release -- --general
 
 El smoke pasó: plantilla, aplicación de geometría por bancada, cambio de asignación de gas por cilindro, validación, simulación convergida, persistencia de configuración y trazas, reapertura y edición split-pin. Resultados crudos en `runs/desktop-generalized-acceptance.log`.
 
+La prueba adicional del shell confirmó el acceso desde el menú Herramientas y preservó la navegación histórica; su log es `runs/desktop-shell-smoke.log`, con capturas en `desktop-shell-smoke/`.
+
 ## Observaciones y aceptación limitada
 
 Los diseños W grandes caben en el diagrama; las tablas usan desplazamiento horizontal y permiten inspeccionar cada cilindro sin abrir doce formularios. El modo Avanzado sigue ligado a la preferencia Básico/Avanzado existente. El panel básico resume dimensiones y topología.
