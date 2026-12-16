@@ -1,17 +1,11 @@
 # Dictamen de Dino2 1.4
 
-Rama `feature/dino2-1.4-multicylinder`, baseline revisado `53c433d`. Los bloques implementados están registrados en commits locales; el árbol todavía requiere el commit del bloque benchmark/regresión documentado en esta ronda.
+La red física 4T ejecuta estados de ductos sucesivos, uniones, plenums, colectores y fronteras en el integrador de los cilindros. Se verificaron conservación, flujo inverso e invariancia al permutar la topología en un escape L4 4‑2‑1. Los dispositivos de sobrealimentación permanecen como extensiones con contratos de estados y flujos documentados. Véase [VALIDACION-TOPOLOGIAS.md](VALIDACION-TOPOLOGIAS.md).
 
-La red 4T ejecuta y persiste conexiones de cilindros a colectores mixtos. El caso L4 asimétrico conserva balances y es invariante al orden de entrada. El alcance actual no es un grafo libre: componentes en serie, uniones y ductos arbitrarios todavía no son representables. Los compresores, intercoolers y turbinas permanecen como puntos de extensión.
+El cárter común 2T mostró flujos opuestos simultáneos, reinicio reproducible y funcionamiento periódico con geometrías desiguales, escape auxiliar y boost. El barrido conserva la clasificación no convergida a 60° y 180°. El caso a 150° alcanzó periodicidad con potencia al eje negativa. Véase [CARTER-COMPARTIDO-FINAL.md](CARTER-COMPARTIDO-FINAL.md).
 
-El cárter compartido 2T usa un único inventario termodinámico y geometría agregada por pistones. Pasaron el volumen sellado y un motor L2 periódico en fase con balances y comparación de control. La configuración desfasada a 180° no convergió en el límite probado; tampoco se cerró la matriz de flujos opuestos simultáneos. Se conservan guardas en configuraciones no aceptadas.
+Desktop creó, simuló, guardó y reabrió V12, W12, W12 split-pin, V16 y W16. La red física tiene editor guiado y formato de persistencia versión 3. La versión 2 conserva el contrato de proyectos agrupados. Las vistas incluyen barridos, curvas termodinámicas y de red e inercia mecánica. Véase [DESKTOP-FINAL.md](DESKTOP-FINAL.md).
 
-El W12 split-pin genérico declara seis tiros, muñequillas principales/submuñequillas, offset de 12°, posiciones axiales y fases; comprobaciones geométricas independientes cubren 720°. Es una plantilla coherente genérica, no un cigüeñal comercial reconstruido. La ventana Desktop creó, editó, verificó, simuló, guardó y reabrió V12 y W12 de cuatro filas a 4000 RPM, preservando resultados y trazas. Hay capturas para 1366×768 y 1920×1080.
+La comparación de rendimiento conserva ciclos, pasos y trabajo de la representación agrupada al expandir una topología equivalente. La matriz documenta los límites de los ensayos y de la geometría genérica W12. La capacidad de predicción absoluta sigue sin validación experimental.
 
-El benchmark sintético 4T de 1/2/4/6/8/12/16 cilindros convergió en tres repeticiones por tamaño, sin pasos rechazados. Registra tiempos, memoria, muestras de salida, celdas, pasos y balances; véase `BENCHMARK-RESULTADOS.md` y el CSV. No se optimizó el solver ni se hizo profiling de funciones.
-
-La comparación `Dino2.Tests` baseline/actual dio 61/61 en 372.39 s y 372.52 s, respectivamente. La demora corresponde al costo histórico reproducible de una calibración física. `scripts/verify.ps1` integral pasó con exit 0 en 956.66 s, con cada etapa cronometrada; el log y tabla están en `REGRESION.md` y `runs/verify-final.log`.
-
-**Dictamen: no generar portable ni declarar Dino2 1.4 cerrado.** Siguen pendientes el grafo gaseoso arbitrario solicitado, flujos simultáneos/desfasados del cárter y su aceptación más amplia, además de curvas de presión/caudal/fuerzas en la nueva ventana y simulación Desktop de la matriz V16/W16. Los benchmarks prueban una configuración sintética concreta; no demuestran desempeño general ni validación experimental. No se declara validación experimental. La matriz completa de capacidades y límites está en `MATRIZ-LIMITACIONES.csv`.
-
-Se conserva la rama de trabajo; no se modificó `main`, no se hizo push y no se generó portable.
+La regresión integral aprobó todas las etapas Release en 1265,24 s, incluidas la red física, el cárter compartido y Desktop generalizado. Esta ejecución cumple la condición de compilación de la distribución de Dino2 1.4. El archivo distribuido se verifica aparte con SHA-256, manifiesto completo y una sesión desde el ejecutable extraído. Las duraciones por etapa se registran en [REGRESION.md](REGRESION.md).

@@ -22,4 +22,4 @@ La prueba abrió ambos proyectos dentro del editor y comprobó que reaparecieran
 
 El proyecto de red gaseosa L4 persiste IDs de componentes y conexiones en `runs/network-graph.log` y se verifica independientemente en la prueba `--generalized-gas graph`.
 
-No se incluyen proyectos binarios de una aplicación publicada ni portable; la generación portable sigue bloqueada hasta cerrar regresión, benchmarks y limitaciones UX/documentadas.
+Los proyectos de la ronda agrupada se conservan como referencia de compatibilidad. Las pruebas de distribución se registran aparte en [REGRESION.md](REGRESION.md).

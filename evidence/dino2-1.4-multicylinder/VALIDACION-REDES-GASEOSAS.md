@@ -1,5 +1,7 @@
 # Validación inicial de redes gaseosas
 
+La aceptación de componentes y ramificaciones de la continuación está en [VALIDACION-TOPOLOGIAS.md](VALIDACION-TOPOLOGIAS.md). La aceptación complementaria 2T está en [CARTER-COMPARTIDO-FINAL.md](CARTER-COMPARTIDO-FINAL.md).
+
 ## Continuación: grafo persistible del solver 4T
 
 Ejecución: `dotnet run --project tests/Dino2.Multicylinder.Tests -c Release -- --generalized-gas graph` (SDK 10.0.100). Log crudo: [`runs/network-graph.log`](runs/network-graph.log).
@@ -8,7 +10,7 @@ Caso L4 4000 RPM: un colector de admisión común; escape asignado a dos colecto
 
 Resultado: el tercer cilindro de admisión permanece conectado al plenum y el cuarto conserva su ramal individual; escapes asimétricos en cilindros 1/3 y 2/4. Ambos órdenes convergen en 21 ciclos, periodicidad `2.26348e-4`, trabajo neto `1279.45703 J`, 30 407 pasos aceptados, 0 rechazados y 5 351 632 evaluaciones de celda. Residuo total de masa `9.214e-18 kg`, energía `2.274e-12 J`, residual máximo interfaz especies `8.430e-18 kg` y energía `2.956e-12 J`. La rama registró flujo inverso. Con esta topología el reordenamiento conserva exactamente métricas y conteos informados.
 
-Alcance demostrado: grafo estable de puertos de cilindro hacia colectores mixtos, con exterior integrado en la frontera del colector. No acepta componentes seriales/arbitrarios ni afirma física de compresor/intercooler/turbina.
+Este ensayo probó el grafo por grupos de la etapa previa. La red física posterior se verifica por separado, con los componentes seriales incluidos.
 
 ## Casos 4T ejecutados
 
@@ -33,10 +35,10 @@ La continuación incorporó la caja termodinámica común al vector de integraci
 
 Salida cruda: [`runs/sharedcase-sealed.log`](runs/sharedcase-sealed.log). Resumen: volumen geométrico pico-a-pico `1.5705e-5 m³` a 180° vs `2.4963e-4 m³` en fase; trabajo sellado de compresión/expansión `43.5782974/43.5782973 J`, residuo `−1.4113e-7 J`. Motor compartido `Periodic`, 48 ciclos, residuo `1.27977e-4`, balance global masa `9.972e-19 kg`, energía `5.684e-14 J`, marcador `−1.924e-18 kg`, potencia de eje `5177.54 W`. Control independiente `Periodic` en 53 ciclos, potencia `5217.66 W`. Valores sintéticos, sin atribución experimental.
 
-La prueba demuestra un estado compartido real para este L2 en fase. En el mismo L2 a 180°, el control independiente fue `Periodic` (residual `1.11651e-4`), mientras que el caso compartido no convergió a 160 ciclos (`7.88817e-3`); con 400 ciclos bajó a `4.62778e-3` y siguió sin periodicidad. La frontera de presión alcanzó `6.32922e-3` a 160 ciclos. Anderson intentó 5 reinicios sin aceptar una propuesta. La amplitud geométrica a 180° es solo 6.3% de la fase 0° con biela finita, consistente con bombeo común muy reducido, aunque el residual dominante se ubica en energía de celda de escape y no prueba por sí solo una imposibilidad termodinámica. No publicar resultados de potencia para este punto. Todavía no cierra flujos opuestos simultáneos, escape auxiliar ni checkpoints; el modo compartido no se declara aceptación general para toda combinación de hardware.
+La prueba demostró un estado compartido para el L2 en fase. A 180°, el control independiente fue `Periodic` (residuo `1.11651e-4`) y el caso compartido siguió sin periodicidad a 160 ciclos (`7.88817e-3`) y a 400 (`4.62778e-3`). La frontera de presión alcanzó `6.32922e-3` a 160 ciclos. Anderson intentó cinco reinicios sin aceptar una propuesta. La amplitud geométrica a 180° es el 6,3 % de la de 0° con biela finita, con residuo dominante en el escape.
 
 Histórico de la implementación anterior a esta continuación: el oráculo independiente de volumen se corrigió tras encontrar que invertía PMS/PMI. El primer ensayo del modo compartido terminó `NonConverged` (residual 4.09043e-4; energía de escape del cilindro 1 dominante). La auditoría encontró una ley geométrica común conectada a cada cilindro, pero inventarios separados, por lo que entonces se rechazaba antes de simular. Ese rechazo fue reemplazado por el inventario común descrito arriba; no representa el estado actual.
 
-## Pendiente
+## Pruebas reproducibles de la continuación
 
-Los proyectos V12/W12 de la aceptación Desktop y resultados guardados están en `desktop-captures/`; el proyecto L4 de red explícita está cubierto arriba. Siguen faltando aceptación 4T focalizada de geometría distinta por cilindro más grupos asimétricos en la interfaz, presión de reflujo en varias fronteras y topologías agrupadas 4-1/4-2-1/6-1. `scripts/verify.ps1` no activa por sí mismo `--generalized-gas` ni `--generalized-2t`.
+`scripts/verify.ps1` incorpora las pruebas de red física, las topologías 4‑1, 4‑2‑1 y 6‑1, el cárter compartido y los proyectos Desktop. Los proyectos anteriores de Desktop se conservan en `desktop-captures/`.

@@ -4,7 +4,7 @@
 
 El arnés WPF recorrió V12 con barrido, W12 con una red física por fila, W12 split-pin editado, V16 y W16. En W12 abrió el esquema, gráficas de presión y caudal y gráficas de fuerza y momento. Los 4T se simularon, guardaron y reabrieron desde la ventana. Las capturas están en `desktop-final/`. La navegación se probó también mediante Windows UI Automation sobre el ejecutable Release, con entrada desde Inicio y recuperación de resultados.
 
-La revisión visual usó la ventana compacta y la ancha en el escritorio disponible. Los nombres de captura identifican la configuración solicitada, con la altura capturada limitada por el área de trabajo en la ventana ancha. Las capturas no certifican una sesión independiente de escritorio al 125 %. Los controles de zoom y exportación pertenecen al mismo componente de gráfica que los módulos históricos.
+La revisión visual usó el V12 en 1366×768 y el W12 en una ventana de 1920×920 limitada por el área de trabajo, ambos a 96 DPI. El nombre del archivo W12 conserva la resolución solicitada de 1920×1080. La suite histórica también renderizó el shell a 144 DPI. La sesión del editor generalizado se realizó al 100 %. Los controles de zoom y exportación pertenecen al mismo componente de gráfica que los módulos históricos.
 
 ## Sesión automatizada sobre WPF real
 

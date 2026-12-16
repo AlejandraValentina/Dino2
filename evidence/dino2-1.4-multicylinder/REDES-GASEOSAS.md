@@ -1,5 +1,7 @@
 # Redes gaseosas multicilíndricas — auditoría y contrato
 
+La red ejecutable con conductos sucesivos, uniones, plenums, colectores y fronteras explícitas está documentada en [GRAFO-GASEOSO-DEFINITIVO.md](GRAFO-GASEOSO-DEFINITIVO.md). Las secciones siguientes preservan la auditoría y el contrato de la etapa de grupos.
+
 ## Forma objetivo
 
 Un grafo persistible usa IDs estables independientes del orden de serialización. Los nodos describen volúmenes 0D, condiciones de frontera y conectores; las aristas describen ductos 1D y elementos de paso. Cilindros, válvulas, lumbreras, compresor futuro, intercooler futuro y turbina futura presentan puertos tipados con unidades, convención de signo, especies y energía transportadas. Cada conexión explícita tiene un origen y destino válidos y sus puertos no pueden conectarse dos veces salvo contrato que permita ramificación.
@@ -18,9 +20,9 @@ La aceptación focalizada `--generalized-gas graph` está guardada en `runs/netw
 
 - El modelo 4T existente y su extensión generalizada usan cilindros con ramales 1D, uniones como volumen 0D mezclado y un ducto troncal. Los grupos se declaran común, por banco, por fila o individual.
 - La red persistible nueva expresa la pertenencia de puertos de cilindro a colectores mixtos por ID. La simulación existente resuelve ese subgrafo con estados conservativos compartidos.
-- Todavía no hay topología ejecutable de componente a componente, ductos entre uniones, fronteras como nodos explícitos ni validador gráfico. El grafo actual declara el grupo de colector y sus lados, y su frontera exterior queda contenida en el contrato físico de `ManifoldSide`.
+- En la etapa de grupos el grafo declaraba el colector y sus lados con la frontera contenida en `ManifoldSide`. La red física amplió esa representación a componentes y enlaces.
 - Las configuraciones 4T distintas por cilindro son posibles si comparten barrido/solver, aunque el helper de plantilla empieza replicando la configuración gaseosa del primer cilindro.
-- En 2T, el volumen común ya aporta un estado único (especies, energía, tracer) al solver conjunto; reeds, transfers y boost de todos los miembros intercambian masa/entalpía con ese mismo estado. El resultado del motor y su balance global se verificaron. Sigue pendiente la matriz de casos de sentidos de flujo simultáneos, fases diversas, ramas auxiliares y checkpoints.
+- En 2T, el volumen común aporta el estado de especies, energía y trazador al solver conjunto. Láminas, transfers y boost intercambian masa y entalpía con ese estado. La matriz complementaria está en [CARTER-COMPARTIDO-FINAL.md](CARTER-COMPARTIDO-FINAL.md).
 
 ## Balances por cara
 

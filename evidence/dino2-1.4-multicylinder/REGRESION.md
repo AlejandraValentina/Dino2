@@ -15,7 +15,7 @@ Se construyó `tests/Dino2.Tests` en Release por separado en ambos árboles con 
 
 La diferencia medida de ejecución es 0.13 s (0.035%). La demora de alrededor de 6 min es costo histórico reproducible de la calibración; no se observó una regresión atribuible a 1.4. Los archivos `runs/regression-baseline-Dino2.Tests.log` y `runs/regression-current-Dino2.Tests.log` conservan salidas y tiempos.
 
-## Verificación integral final
+## Verificación integral de la ronda por grupos
 
 Se ejecutó `pwsh -NoLogo -NoProfile -File scripts/verify.ps1` sin omitir Desktop. El script ahora registra la duración de cada etapa con `VERIFY_STAGE_SECONDS` y mantiene las mismas suites, orden y condiciones de error. Log completo: `runs/verify-final.log`.
 
@@ -37,3 +37,28 @@ Se ejecutó `pwsh -NoLogo -NoProfile -File scripts/verify.ps1` sin omitir Deskto
 Duración total observada: 956.66 s; exit code 0. Además de la regresión histórica, la aceptación específica 1.4, los benchmarks 1/2/4/6/8/12/16 y la usabilidad V12/W12 están en los logs, CSV, proyectos guardados y capturas referenciados por este directorio.
 
 La regresión verifica compatibilidad numérica y funcional del software; no constituye validación experimental de predicción absoluta. No se desactivó ni eliminó ninguna prueba lenta.
+
+## Verificación integral de cierre
+
+El código de red física y cárter está en `cddc0c7` y el editor y las gráficas están en `beb5ead`. La ejecución completa de `scripts/verify.ps1` terminó con código 0 en **1265,24 s**. El log conserva las suites históricas y las nuevas etapas, junto con sus resultados y duraciones en la misma sesión.
+
+| Etapa | Tiempo [s] |
+|---|---:|
+| Compilación Release, 0 advertencias y 0 errores | 7,23 |
+| Física y persistencia, 61/61 | 381,16 |
+| 4T, 25/25 | 17,45 |
+| Reactiva, 17/17 | 110,64 |
+| Estudios, 7/7 | 12,00 |
+| 2T | 68,68 |
+| 2T etapa 10 | 73,54 |
+| Multicilíndrico histórico | 42,80 |
+| Red física en serie y ramas | 31,50 |
+| Matriz de redes y refinamiento | 138,86 |
+| Cárter compartido, flujos opuestos y reinicio | 42,67 |
+| Desktop histórico | 236,60 |
+| Desktop generalizado y 2T | 84,78 |
+| CLI Otto | 0,97 |
+| CLI 4T | 1,51 |
+| CLI 2T | 14,33 |
+
+La calibración histórica coincidió en resultados con la ronda previa. Hubo mediciones focalizadas en procesos independientes durante parte de la ejecución. Las duraciones de etapas describen esta sesión y no una comparación bajo aislamiento. Log completo: [verify-1.4-final.log](runs/verify-1.4-final.log).

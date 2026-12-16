@@ -1,0 +1,23 @@
+PASS generalized multicylinder Desktop verifica la arquitectura y las conexiones antes de simular
+PASS generalized multicylinder Desktop crea y simula V12 desde la ventana con resultados individuales
+RESULT Desktop V12: status=Converged; cycles=13; periodic=0,000182912031; powerW=82828,5855; torqueNm=197,738682; cells=8525888; steps=19031/0; ms=9696
+PASS generalized multicylinder Desktop proyecto V12 guarda geometría editada, red y resultados convergidos
+PASS generalized multicylinder Desktop reabre V12 con arquitectura y resultados individuales
+PASS generalized multicylinder Desktop muestra gráfica 0 con datos
+RESULT Desktop W12: status=Converged; cycles=21; periodic=0,000209506679; powerW=95526,9081; torqueNm=228,053694; cells=15740416; steps=30743/0; ms=16378
+PASS generalized multicylinder Desktop crea, simula y guarda W12 de cuatro filas
+PASS generalized multicylinder Desktop reabre W12 con resultados individuales
+PASS generalized multicylinder Desktop muestra gráfica 10 con datos
+PASS generalized multicylinder Desktop muestra gráfica 12 con datos
+PASS generalized multicylinder Desktop muestra gráfica 14 con datos
+PASS generalized multicylinder Desktop muestra gráfica 15 con datos
+PASS generalized multicylinder Desktop presenta los seis tiros split-pin y doce cilindros asociados
+PASS generalized multicylinder Desktop edita y persiste split angular y estación axial de todos los tiros
+PASS generalized multicylinder Desktop simula W12 split-pin editado
+PASS generalized multicylinder Desktop crea, simula y reabre V16 con 16 resultados
+PASS generalized multicylinder Desktop crea, simula y reabre W16 con 16 resultados
+PASS generalized multicylinder Desktop exporta barrido y trazas completas a CSV
+PASS generalized multicylinder Desktop simula L2 con cárter compartido a 30°
+PASS generalized multicylinder Desktop simula V4 2T con encendidos simultáneos
+Capturas y proyectos reales guardados en E:\dino2-consolidated\artifacts\verification\generalized
+VERIFY_STAGE_SECONDS name=Dino2.Desktop.Tests.generalized seconds=84,78
