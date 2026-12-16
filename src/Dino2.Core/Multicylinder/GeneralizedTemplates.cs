@@ -283,12 +283,12 @@ public static class GeneralizedTemplates
         int rowsPerStation = cylinders / stations;
         double PhaseFor(int index, double axis, double slot)
         {
-            // Independent and SplitPin both derive each rod journal's phase
-            // from its even firing slot; they differ only in PinGroupId
-            // sharing (split journals share one throw/station group). A single
-            // ±offset pattern cannot reach the even lattice in a W (the row
-            // residues δ−φ would fall in distinct mod-interval classes), which
-            // is why split-pin crankshafts split each journal angularly.
+            // NOTE: SplitPinOffsetDeg is not used here. This derives crank
+            // phases from the firing lattice, then groups rods by station;
+            // it does not construct a split-pin crankshaft. Keeping this
+            // distinction explicit avoids treating a firing order as a pin
+            // drawing. A physical split-pin template needs a row-to-journal
+            // map and a validated signed pin offset before it can replace this.
             if (pinMode != PinMode.Shared) return Wrap360(axis - slot);
             int station = index / rowsPerStation;
             double pinPhase = pinPhasesDeg is not null ? pinPhasesDeg[station] : Wrap360(-station * 360.0 / stations);

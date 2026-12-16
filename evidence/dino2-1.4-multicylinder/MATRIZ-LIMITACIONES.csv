@@ -4,7 +4,7 @@ mecánica,plantillas inline/V/boxer/W,parcialmente implementada,"helpers en fuen
 mecánica,W12 cuatro filas,parcialmente implementada,"plantilla y punto sintético 4T convergido en 14 ciclos", "referencia mecánica independiente completa, UX, persistencia y otras configuraciones"
 mecánica,W16 cuatro filas,parcialmente implementada,"plantilla y punto sintético 4T convergido en 12 ciclos", "referencia mecánica independiente completa, UX y persistencia"
 mecánica,muñequilla compartida,experimental,"restricción de igualdad de fase en validador generalizado","contrastar casos reales/analíticos y permutación"
-mecánica,split-pin,experimental,"campo y grupo presentes","offset no aplicado/validado como geometría en auditoría inicial"
+mecánica,split-pin,no aceptada,"se documentó la relación δ−φ con TDC; SSP 248 consultado; comentario de plantilla corregido","offset aún es metadato y no construye fase real; falta mapa de ojos/pines/estaciones y oráculo independiente; ver VALIDACION-SPLIT-PIN.md"
 mecánica,fuerza y momento 3D,parcialmente implementada,"cinemática rígida con masas declaradas","referencias externas independientes y casos completos"
 mecánica,balances V4 A/B,pendiente,"requisito histórico registrado","probar normalizaciones sqrt(2) y 2"
 gases,red multicilíndrica 4T por grupos,parcialmente implementada,"ramales 1D, volumen/tronco agrupado","invariancias, catálogos completos y persistencia"
