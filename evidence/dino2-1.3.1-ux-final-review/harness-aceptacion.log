@@ -1,0 +1,54 @@
+CAPTURE A1-bienvenida.png 1440x900
+UX131 A elapsed=4s
+CAPTURE A2-plantilla-2t.png 1440x900
+CAPTURE A3-verificar.png 1440x900
+UX131 WAIT[0s]: Calculando curva 2T…
+UX131 STATUS-OK: Curva 2T: 3/3 regímenes periódicos · 14,35 s. LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+CAPTURE A4-curvas-2t.png 1440x900
+CAPTURE A5-resultados-principal.png 1440x900
+UX131 A done elapsed=25s
+UX131 B scavenging combo found=True items=7 selected=1
+CAPTURE B1-barrido-yamaha6.png 1440x900
+UX131 B advInfo: Proyecto abierto — Powervalve: no; escapes auxiliares: 1; boosts: 0; knock: no; combustión: Wiebe (predeterminada).
+Lista en edición — auxiliares: aux-der; boosts: ninguno.
+CAPTURE B2-tras-escape-avanzado.png 1440x900
+UX131 WAIT[0s]: Calculando curva 2T…
+UX131 WAIT[20s]: 4000 RPM · Periódico · 1/3
+UX131 WAIT[40s]: 5000 RPM · Periódico · 2/3
+UX131 STATUS-OK: Curva 2T: 3/3 regímenes periódicos · 46,75 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+CAPTURE B3-curvas-competicion.png 1440x900
+UX131 B done elapsed=91s
+UX131 WAIT[0s]: Calculando curva 2T…
+UX131 WAIT[20s]: 4000 RPM · Periódico · 1/3
+UX131 WAIT[40s]: Curva 2T: 3/3 regímenes periódicos · 41,79 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+UX131 STATUS-OK: Curva 2T: 3/3 regímenes periódicos · 41,79 s. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+CAPTURE E1-ab.png 1440x900
+CAPTURE E2-estudios-plan.png 1440x900
+UX131 WAIT[0s]: Ejecutando estudio 2T…
+UX131 WAIT[20s]: Ejecutando estudio 2T…
+UX131 WAIT[40s]: Estudio 2T: 1/3 configuraciones evaluadas.
+UX131 STATUS-OK: Estudio 2T: 1/3 configuraciones evaluadas.
+CAPTURE E3-estudio-candidatos.png 1440x900
+UX131 E done elapsed=180s
+UX131 WAIT[0s]: Simulando 3000 RPM…
+UX131 WAIT[20s]: Simulando 5000 RPM…
+UX131 STATUS-OK: 4/4 RPM · 31850 ms · v4 · conductos 1D MUSCL. Ver diagnósticos. CFL 0,2 · paso máximo 0,15° · tolerancia periódica 1E-06. Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+CAPTURE C1-4t-resultados-principal.png 1440x900
+CAPTURE C2-4t-resultados-detalle.png 1440x900
+CAPTURE C3-4t-basico.png 1440x900
+UX131 C done elapsed=216s
+CAPTURE F1-multi4t-inputproblem.png 1440x900
+CAPTURE F2-multi2t-selector.png 1440x900
+UX131 F done elapsed=224s
+UX131 WAIT[0s]: Configuración modificada. Simulá para actualizar la curva.
+UX131 WAIT[20s]: Configuración modificada. Simulá para actualizar la curva.
+UX131 WAIT[40s]: Estudio 2T terminado.
+UX131 WAIT[60s]: Estudio 2T terminado.
+UX131 WAIT[80s]: Estudio 2T terminado.
+UX131 WAIT[100s]: Estudio 2T terminado.
+UX131 G domain reproduced: False
+CAPTURE G1-dominio-curvas.png 1440x900
+UX131 WAIT[0s]: Cálculo cancelado. 0 de 3 regímenes procesados.
+UX131 STATUS-OK: Cálculo cancelado. 0 de 3 regímenes procesados.
+CAPTURE G3-cancelacion.png 1440x900
+UX131 G done elapsed=364s ACCEPTANCE DONE

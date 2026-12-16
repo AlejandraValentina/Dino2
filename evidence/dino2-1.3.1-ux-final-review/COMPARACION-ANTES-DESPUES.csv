@@ -1,0 +1,13 @@
+Metrica,Escenario,Antes_1.3.0,Despues_1.3.1_final,Notas
+Arranque,Primer uso,4T MUSCL directo,Bienvenida (titulo Inicio a los ~4 s con perfil limpio),uia-bienvenida (revision anterior) + lanzamiento final verificado
+Tiempo a motor 2T listo,A,Rail Motor 2T + explorar grupos,Tarjeta Motor 2T o plantilla 2T-125cc en 1-2 acciones desde bienvenida,"Conteo de acciones UIA/arnes, no clics humanos"
+Deteccion dominio,A/G,"0/5 vacio, causa en columna 38 (0.10 s)",0/5 con aviso en Curvas + Ir al campo (0.04 s),"harness-dominio.log (arnes, binario 348bd5b) y G1 en esta ronda"
+Recuperacion dominio,A,Restaurar plantilla a ciegas,"Ir al campo AFR, revertir, 3/3 en 24.71 s",harness-escenarios.log
+Competición sin JSON,B,Aux/boost/PV solo en Herramientas; Blair en JSON,Selector de barrido en el editor + botones de seccion a Escape avanzado/transfers/detonacion; resumen con activos,Capturas B1/B3/F2
+Simulacion competicion,B,"3/3 en 46.48 s (Scre+aux, auditoria)","3/3 en 46.75 s (Scre+aux via seccion Escape, arnes)",Core identico; diferencia = varianza de ejecucion
+4T completo,C,29.916 ms (4 RPM reducidos),"31.850 ms (4 RPM) + 109.170 ms (11 RPM por defecto, binario final)",verify.ps1 verde en ambos casos
+Resultados 2T legibles,A/E,38 columnas; diagnostico al final,Vista principal de 8 columnas por defecto; detalle conmutable sin recalcular,Capturas A5/B3/C1/C2
+Estudio 1-parametro,E,"~129 s pared, sin rotulos por caja",Terminado en arnes (log); rotulos Inicio/Fin/Paso,Captura E3 (revision anterior)
+Multi4T fases,F/G,Simular deshabilitado sin explicacion visible,Barra InputProblem con causa y foco; fases anunciadas,Captura F1
+Progreso Multi2T,F,Volcado norm=/junctionP= en estado,Texto limpio de busqueda periodica,Filtro Desktop; solver intacto
+Guardado/reapertura,A,Guardar como motor-2t.dino2 -> .json en carpeta previa,Idem + reapertura verificada en binario final ('Proyecto 2T recuperado'),Defecto Abrir-desde-bienvenida encontrado y corregido (d0ad7f4)
