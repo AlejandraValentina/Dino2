@@ -14,6 +14,7 @@ namespace Dino2.Desktop;
 /// </summary>
 public partial class ShellWindow : MetroWindow
 {
+    private GeneralizedMulticylinderWindow? generalizedMulticylinderWindow;
     private static readonly DependencyPropertyDescriptor TitleDescriptor =
         DependencyPropertyDescriptor.FromProperty(TitleProperty, typeof(Window));
 
@@ -234,6 +235,18 @@ public partial class ShellWindow : MetroWindow
             })
         { Owner = this };
         window.ShowDialog();
+    }
+
+    private void GeneralizedMulticylinder_Click(object sender, RoutedEventArgs e)
+    {
+        if (generalizedMulticylinderWindow is { IsLoaded: true })
+        {
+            generalizedMulticylinderWindow.Activate();
+            return;
+        }
+        generalizedMulticylinderWindow = new GeneralizedMulticylinderWindow { Owner = this };
+        generalizedMulticylinderWindow.Closed += (_, _) => generalizedMulticylinderWindow = null;
+        generalizedMulticylinderWindow.Show();
     }
 
     private void EngineNav_SelectionChanged(object sender, SelectionChangedEventArgs e)

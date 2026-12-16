@@ -39,4 +39,4 @@ Histórico de la implementación anterior a esta continuación: el oráculo inde
 
 ## Pendiente
 
-Faltan L4 colector común, L6, V8 colector por bancada, B4, geometría distinta por cilindro, invariancia al reordenar fronteras, presión de reflujo, colectores agrupados 4-1/4-2-1/6-1 y persistencia específica V12/W12. Ejecutar los modos del arnés explícitamente; `scripts/verify.ps1` no activa por sí mismo `--generalized-gas` ni `--generalized-2t`.
+Los proyectos V12/W12 de la aceptación Desktop y resultados guardados están en `desktop-captures/`; el proyecto L4 de red explícita está cubierto arriba. Siguen faltando aceptación 4T focalizada de geometría distinta por cilindro más grupos asimétricos en la interfaz, presión de reflujo en varias fronteras y topologías agrupadas 4-1/4-2-1/6-1. `scripts/verify.ps1` no activa por sí mismo `--generalized-gas` ni `--generalized-2t`.

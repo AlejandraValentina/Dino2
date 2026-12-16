@@ -35,4 +35,4 @@ Para cada volumen de control, registrar por paso y por especie `Δm_k - Σ(ṁ_k
 - Inventario de masa/especies/energía entre paso, ciclo y estado periódico.
 - Redes compartidas L4 4T, V8 por bancada, V12 y W12 cuatro filas; 2T V4 compartido y caso con escapes auxiliares.
 
-Estado: especificación de contrato y auditoría inicial; no es aceptación de una red general ni validación de comportamiento pulsante.
+Estado: la red por grupos y el subgrafo persistible cilindro→colector tienen pruebas ejecutables conservativas. V12/W12 se simulan y persisten desde la nueva ventana Desktop. La topología libre componente→componente y ductos/uniones seriales siguen fuera del alcance implementado; los ensayos numéricos no son validación experimental.

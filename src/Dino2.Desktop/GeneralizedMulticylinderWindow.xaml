@@ -1,0 +1,130 @@
+<mah:MetroWindow x:Class="Dino2.Desktop.GeneralizedMulticylinderWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+        Style="{StaticResource Dino2.Window}" Title="Dino2 · Arquitectura multicilíndrica 4T" Width="1440" Height="900" MinWidth="980" MinHeight="620">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{StaticResource Dino2.Brushes.Panel}" BorderBrush="{StaticResource Dino2.Brushes.Border}" BorderThickness="0,0,0,1">
+      <WrapPanel Margin="8">
+        <ComboBox x:Name="TemplateBox" Width="230" SelectedIndex="4" VerticalContentAlignment="Center" Margin="3">
+          <ComboBoxItem Content="V4 60°" Tag="V4"/><ComboBoxItem Content="V6 60°" Tag="V6"/>
+          <ComboBoxItem Content="V8 90°" Tag="V8"/><ComboBoxItem Content="V10 72°" Tag="V10"/>
+          <ComboBoxItem Content="V12 60°" Tag="V12"/><ComboBoxItem Content="V16 90°" Tag="V16"/>
+          <ComboBoxItem Content="W12 4 filas" Tag="W12"/><ComboBoxItem Content="W12 split-pin SSP 248" Tag="W12Split"/>
+          <ComboBoxItem Content="W16 4 filas" Tag="W16"/><ComboBoxItem Content="Bóxer 12" Tag="B12"/>
+        </ComboBox>
+        <Button x:Name="CreateTemplateButton" Content="Crear plantilla" Click="CreateTemplate_Click" Margin="3"/>
+        <Button Content="Abrir…" Click="Open_Click" Margin="3"/>
+        <Button Content="Guardar" Click="Save_Click" Margin="3"/>
+        <Button Content="Guardar como…" Click="SaveAs_Click" Margin="3"/>
+        <Button x:Name="VerifyButton" Content="Verificar" Click="Verify_Click" Margin="3"/>
+        <Button x:Name="RunButton" Content="Simular" Click="Run_Click" Style="{StaticResource Dino2.Button.Primary}" Margin="12,3,3,3"/>
+      </WrapPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Dino2.StatusBar}">
+      <TextBlock x:Name="StatusText" Text="Elegí una plantilla para crear el motor." TextWrapping="Wrap" Margin="10,6"/>
+    </Border>
+    <Grid Margin="10">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="340" MinWidth="290"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*" MinWidth="530"/></Grid.ColumnDefinitions>
+      <GridSplitter Grid.Column="1"/>
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="3">
+          <TextBlock Text="Edición mecánica" FontSize="18" FontWeight="SemiBold" Margin="4"/>
+          <TextBlock Text="Aplicar geometría a" Margin="4,8,4,2"/>
+          <ComboBox x:Name="ScopeBox" SelectionChanged="Scope_Changed" SelectedIndex="0" Margin="3">
+            <ComboBoxItem Content="Todos los cilindros" Tag="All"/><ComboBoxItem Content="Bancada" Tag="Bank"/>
+            <ComboBoxItem Content="Fila" Tag="Row"/><ComboBoxItem Content="Cilindro" Tag="Cylinder"/>
+          </ComboBox>
+          <ComboBox x:Name="TargetBox" Margin="3"/>
+          <TextBlock Text="Diámetro [mm]" Margin="4,6,4,1"/><TextBox x:Name="BoreBox" Margin="3" Text="80"/>
+          <TextBlock Text="Carrera [mm]" Margin="4,4,4,1"/><TextBox x:Name="StrokeBox" Margin="3" Text="80"/>
+          <TextBlock Text="Longitud de biela [mm]" Margin="4,4,4,1"/><TextBox x:Name="RodBox" Margin="3" Text="135"/>
+          <TextBlock Text="Masa alternativa [kg]" Margin="4,4,4,1"/><TextBox x:Name="MassBox" Margin="3" Text="0.3"/>
+          <Button x:Name="ApplyGeometryButton" Content="Aplicar geometría" Click="ApplyGeometry_Click" Margin="3,8"/>
+          <TextBlock Text="Régimen [RPM]" Margin="4,8,4,1"/><TextBox x:Name="RpmBox" Margin="3" Text="4000"/>
+          <TextBlock Text="Agrupación de admisión" Margin="4,8,4,1"/>
+          <ComboBox x:Name="IntakeGroupingBox" SelectionChanged="Grouping_Changed" SelectedIndex="2" Margin="3">
+            <ComboBoxItem Content="Ramas independientes" Tag="Individual"/><ComboBoxItem Content="Colector común" Tag="Common"/>
+            <ComboBoxItem Content="Por bancada" Tag="ByBank"/><ComboBoxItem Content="Por fila" Tag="ByRow"/>
+          </ComboBox>
+          <TextBlock Text="Agrupación de escape" Margin="4,8,4,1"/>
+          <ComboBox x:Name="ExhaustGroupingBox" SelectionChanged="Grouping_Changed" SelectedIndex="2" Margin="3">
+            <ComboBoxItem Content="Ramas independientes" Tag="Individual"/><ComboBoxItem Content="Colector común" Tag="Common"/>
+            <ComboBoxItem Content="Por bancada" Tag="ByBank"/><ComboBoxItem Content="Por fila" Tag="ByRow"/>
+          </ComboBox>
+          <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Margin="4,12,4,5"/>
+        </StackPanel>
+      </ScrollViewer>
+      <TabControl x:Name="Pages" Grid.Column="2">
+        <TabItem Header="Arquitectura">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="8">
+              <TextBlock x:Name="ArchitectureTitle" FontSize="19" FontWeight="SemiBold"/>
+              <TextBlock Text="Filas por orientación y posición axial; fases y muñequillas corresponden al modelo mecánico." TextWrapping="Wrap" Margin="0,3,0,6"/>
+              <Border BorderBrush="{StaticResource Dino2.Brushes.Border}" BorderThickness="1" CornerRadius="3" Padding="6" Margin="0,0,0,8">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Height="240">
+                  <Canvas x:Name="ArchitectureCanvas" Height="225"/>
+                </ScrollViewer>
+              </Border>
+              <DataGrid x:Name="CylinderGrid" Height="300" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" MinColumnWidth="72">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="N°" Binding="{Binding Number}"/><DataGridTextColumn Header="Cilindro" Binding="{Binding Id}"/>
+                  <DataGridTextColumn Header="Bancada" Binding="{Binding Bank}"/><DataGridTextColumn Header="Fila" Binding="{Binding Row}"/>
+                  <DataGridTextColumn Header="Estación" Binding="{Binding Station}"/><DataGridTextColumn Header="Eje δ [°]" Binding="{Binding AxisDeg, StringFormat=F1}"/>
+                  <DataGridTextColumn Header="Fase muñequilla φ [°]" Binding="{Binding CrankPhaseDeg, StringFormat=F2}"/>
+                  <DataGridTextColumn Header="Encendido [°]" Binding="{Binding FiringCycleDeg, StringFormat=F1}"/>
+                  <DataGridTextColumn Header="Z axial [mm]" Binding="{Binding AxialPositionMm, StringFormat=F2}"/>
+                  <DataGridTextColumn Header="Muñequilla" Binding="{Binding PinGroup}"/><DataGridTextColumn Header="Diámetro [mm]" Binding="{Binding BoreMm, StringFormat=F2}"/>
+                  <DataGridTextColumn Header="Carrera [mm]" Binding="{Binding StrokeMm, StringFormat=F2}"/>
+                  <DataGridTextColumn Header="Biela [mm]" Binding="{Binding RodMm, StringFormat=F2}"/>
+                  <DataGridTextColumn Header="Masa alt. [kg]" Binding="{Binding ReciprocatingMassKg, StringFormat=F3}"/>
+                  <DataGridTextColumn Header="Admisión" Binding="{Binding IntakeGroup}"/><DataGridTextColumn Header="Escape" Binding="{Binding ExhaustGroup}"/>
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+        <TabItem Header="Resultados">
+          <DockPanel Margin="8">
+            <TextBlock x:Name="TotalsText" DockPanel.Dock="Top" Text="Todavía no hay resultados." TextWrapping="Wrap" FontSize="15" Margin="3,3,3,8"/>
+            <DataGrid x:Name="ResultGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" MinColumnWidth="85">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Cilindro" Binding="{Binding Cylinder}"/>
+                <DataGridTextColumn Header="Encendido [°]" Binding="{Binding FiringOffsetDeg, StringFormat=F1}"/>
+                <DataGridTextColumn Header="Trabajo neto [J]" Binding="{Binding NetWorkJ, StringFormat=F2}"/>
+                <DataGridTextColumn Header="Potencia indicada [W]" Binding="{Binding IndicatedPowerW, StringFormat=F1}"/>
+                <DataGridTextColumn Header="Potencia al freno [W]" Binding="{Binding BrakePowerW, StringFormat=F1}"/>
+                <DataGridTextColumn Header="Presión pico [bar]" Binding="{Binding PeakPressureBar, StringFormat=F2}"/>
+                <DataGridTextColumn Header="Error periódico" Binding="{Binding PeriodicError, StringFormat=G4}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem x:Name="AdvancedTab" Header="Avanzado">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="10">
+              <TextBlock Text="Asignación gaseosa por cilindro" FontSize="17" FontWeight="SemiBold"/>
+              <TextBlock Text="Elegí un cilindro para consultar o cambiar sus grupos. Los grupos disponibles dependen de las plantillas de bancada o fila seleccionadas." TextWrapping="Wrap" Margin="0,4,0,8"/>
+              <ComboBox x:Name="CylinderSelector" SelectionChanged="Cylinder_Changed" Width="220" HorizontalAlignment="Left"/>
+              <TextBlock Text="Admisión" Margin="0,8,0,2"/><ComboBox x:Name="IntakeAssignmentBox" Width="260" HorizontalAlignment="Left"/>
+              <TextBlock Text="Escape" Margin="0,8,0,2"/><ComboBox x:Name="ExhaustAssignmentBox" Width="260" HorizontalAlignment="Left"/>
+              <Button x:Name="ApplyConnectionsButton" Content="Aplicar conexiones" Click="ApplyAssignment_Click" Width="190" HorizontalAlignment="Left" Margin="0,10"/>
+              <TextBlock Text="Tiros split-pin" FontSize="17" FontWeight="SemiBold" Margin="0,18,0,4"/>
+              <TextBlock Text="Separación angular entre ojos [°]" Margin="0,8,0,2"/><TextBox x:Name="SplitAngleBox" Width="140" HorizontalAlignment="Left" Text="12"/>
+              <TextBlock Text="Separación axial entre ojos [mm]" Margin="0,6,0,2"/><TextBox x:Name="SplitAxialBox" Width="140" HorizontalAlignment="Left" Text="25"/>
+              <Button x:Name="ApplyCrankGeometryButton" Content="Aplicar a los tiros split-pin" Click="ApplyCrankGeometry_Click" Width="220" HorizontalAlignment="Left" Margin="0,8,0,8"/>
+              <DataGrid x:Name="CrankPinGrid" Height="220" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" MinColumnWidth="90">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Tiro" Binding="{Binding Id}"/><DataGridTextColumn Header="Fase maestra [°]" Binding="{Binding MainPhaseDeg, StringFormat=F2}"/>
+                  <DataGridTextColumn Header="Centro axial [mm]" Binding="{Binding AxialCenterMm, StringFormat=F2}"/>
+                  <DataGridTextColumn Header="Cilindros asociados" Binding="{Binding Journals}"/>
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Text="Los tiros editados manualmente deben conservar fase, cilindro y estación axial coherentes. Las plantillas sin contrato split-pin se rechazan." TextWrapping="Wrap" Margin="2,8"/>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+      </TabControl>
+    </Grid>
+  </DockPanel>
+</mah:MetroWindow>

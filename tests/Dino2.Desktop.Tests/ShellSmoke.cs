@@ -41,6 +41,13 @@ internal static class ShellSmoke
                 "la entrada de configuración presenta los textos UTF-8 esperados");
             Check(Logical(settingsButton).OfType<PackIconMaterial>().Single().Kind == PackIconMaterialKind.CogOutline,
                 "la entrada de configuración usa el engranaje outline estándar");
+            var generalizedMenu = (MenuItem)shell.FindName("GeneralizedMulticylinderMenuItem");
+            generalizedMenu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, generalizedMenu));
+            await Idle();
+            var generalizedWindow = Application.Current.Windows.OfType<GeneralizedMulticylinderWindow>().SingleOrDefault();
+            Check(generalizedWindow is { IsVisible: true, Owner: not null } && generalizedWindow.Owner == shell,
+                "el menú Herramientas abre el editor generalizado 4T como ventana del shell");
+            generalizedWindow!.Close();
             SettingsWindow? openedSettings = null;
             _ = shell.Dispatcher.BeginInvoke(new Action(() =>
             {

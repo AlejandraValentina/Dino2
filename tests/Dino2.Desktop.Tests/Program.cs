@@ -22,6 +22,7 @@ internal static class Program
             await DesignToolsSmoke.SimulatePortable(output);
         });
         if (args is ["--ux-phase2", var workspace2]) return RunWpf(workspace2, Phase2Smoke.Run);
+        if (args is ["--generalized-multicylinder", var generalizedOutput]) return RunWpf(generalizedOutput, GeneralizedMulticylinderSmoke.Run);
         if (args is ["--ux-heat-map", var heatOutput, var heatStudy])
             return RunWpf(heatOutput, output => Phase2Smoke.VerifyHeatMap(output, heatStudy));
         if (args is ["--ux-original-study", var originalOutput, var originalStudy])

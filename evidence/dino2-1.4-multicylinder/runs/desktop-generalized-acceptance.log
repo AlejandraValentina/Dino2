@@ -1,0 +1,11 @@
+PASS generalized multicylinder Desktop verifica la arquitectura y las conexiones antes de simular
+PASS generalized multicylinder Desktop crea y simula V12 desde la ventana con resultados individuales
+RESULT Desktop V12: status=Converged; cycles=14; periodic=9,47399747E-05; powerW=82892,6762; torqueNm=197,891687; cells=9181760; steps=20495/0; ms=10158
+PASS generalized multicylinder Desktop proyecto V12 guarda geometría editada, red y resultados convergidos
+PASS generalized multicylinder Desktop reabre V12 con arquitectura y resultados individuales
+RESULT Desktop W12: status=Converged; cycles=14; periodic=0,000113917062; powerW=82342,7116; torqueNm=196,578744; cells=9181760; steps=20495/0; ms=9538
+PASS generalized multicylinder Desktop crea, simula y guarda W12 de cuatro filas
+PASS generalized multicylinder Desktop reabre W12 con resultados individuales
+PASS generalized multicylinder Desktop presenta los seis tiros split-pin y doce cilindros asociados
+PASS generalized multicylinder Desktop edita y persiste split angular y estación axial de todos los tiros
+Capturas y proyectos reales guardados en E:\dino2-consolidated\evidence\dino2-1.4-multicylinder\desktop-captures

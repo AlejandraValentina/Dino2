@@ -1,6 +1,6 @@
 UNION dx=24.265/24.965 Pa; dt=24.965/25.012 Pa; retorno=24.795 Pa; c=344.55 m/s; arribo=1.2761E-003 s; reversión=7.10330049608067E-05; balances=5.98E-019 kg/7.46E-013 J
 PASS manifold momentum support radiation=False; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
 PASS manifold momentum support radiation=True; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
-L4 red explícita asimétrica: n=4 intakeGroups=1 exhaustGroups=2 status=Converged cycles=21 W=1279.45703 P=33146.4641 torque=79.1313541 bmep=618213.704 volEff=0.6846941 periodic=0.000226348 mass=9.214E-018 energy=2.274E-012 iface=8.430E-018/2.956E-012 steps=30407/0 cells=5351632 ms=5437 detail=
-L4 red explícita permutada: n=4 intakeGroups=1 exhaustGroups=2 status=Converged cycles=21 W=1279.45703 P=33146.4641 torque=79.1313541 bmep=618213.704 volEff=0.6846941 periodic=0.000226348 mass=9.214E-018 energy=2.274E-012 iface=8.430E-018/2.956E-012 steps=30407/0 cells=5351632 ms=5286 detail=
+L4 red explícita asimétrica: n=4 intakeGroups=1 exhaustGroups=2 status=Converged cycles=21 W=1279.45703 P=33146.4641 torque=79.1313541 bmep=618213.704 volEff=0.6846941 periodic=0.000226348 mass=9.214E-018 energy=2.274E-012 iface=8.430E-018/2.956E-012 steps=30407/0 cells=5351632 ms=5363 detail=
+L4 red explícita permutada: n=4 intakeGroups=1 exhaustGroups=2 status=Converged cycles=21 W=1279.45703 P=33146.4641 torque=79.1313541 bmep=618213.704 volEff=0.6846941 periodic=0.000226348 mass=9.214E-018 energy=2.274E-012 iface=8.430E-018/2.956E-012 steps=30407/0 cells=5351632 ms=5269 detail=
 PASS red gaseosa generalizada 4T (casos solicitados).
