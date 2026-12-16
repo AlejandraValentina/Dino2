@@ -1,0 +1,5 @@
+UNION dx=24.265/24.965 Pa; dt=24.965/25.012 Pa; retorno=24.795 Pa; c=344.55 m/s; arribo=1.2761E-003 s; reversión=7.10330049608067E-05; balances=5.98E-019 kg/7.46E-013 J
+PASS manifold momentum support radiation=False; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+PASS manifold momentum support radiation=True; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+V4 2T escapes por bancada (2 grupos): n=4 intakeGroups=0 exhaustGroups=2 sharedCase=False status=Periodic Pshaft=8551.26748 PbakeTorque=16.3317179 bsfc=578.620348 mass=2.983E-020 U=6.963E-013 marker=8.436E-019 iface=5.218E-019/7.674E-013 convergence=0.000126674 ms=15018 fail=
+PASS red gaseosa generalizada 2T (casos solicitados).

@@ -30,4 +30,10 @@ public sealed record MultiTwoStrokeRestartState(string ConfigurationSha256, int 
         ConfigurationSha256 == MultiTwoStrokeConfiguration.RestartFingerprint(configuration) && Rpm == rpm &&
         PhasesDeg is not null && PhasesDeg.SequenceEqual(configuration.Phases.Values()) && CompletedCycles >= 0 &&
         StepAttempts >= 0 && AcceptedSteps >= 0 && RejectedSteps >= 0 && State is not null && State.All(double.IsFinite);
+
+    public bool IsCompatible(GeneralizedTwoStrokeConfiguration configuration, int rpm) =>
+        ConfigurationSha256 == GeneralizedTwoStrokeConfiguration.RestartFingerprint(configuration) && Rpm == rpm &&
+        PhasesDeg is not null && PhasesDeg.Length == configuration.Count && CompletedCycles >= 0 &&
+        StepAttempts >= 0 && AcceptedSteps >= 0 && RejectedSteps >= 0 && State is not null &&
+        State.All(double.IsFinite);
 }

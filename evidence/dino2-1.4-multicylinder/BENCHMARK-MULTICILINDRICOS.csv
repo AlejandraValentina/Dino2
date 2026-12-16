@@ -1,0 +1,13 @@
+cylinders,architecture,configuration,solver,cycles,elapsed_per_operating_point_s,elapsed_per_cycle_s,max_memory_mb,state_count,1d_cells,accepted_steps,rejected_steps,cell_evaluations,periodicity_error,mass_residual,species_residual,energy_residual,status
+1,monocylinder,,,,,,,,,,,,,,,pending
+2,L2,,,,,,,,,,,,,,,pending
+4,L4,synthetic 4T common manifolds at 4000 RPM,Heun,18,4.254,0.2363,,,,26063,0,4170080,0.000181217,-3.259E-018,,3.865E-012,one run; memory not captured
+4,V4,,,,,,,,,,,,,,,pending
+6,L6,synthetic 4T common manifolds at 4000 RPM,Heun,14,4.684,0.3346,,,,20327,0,4553248,0.000139037,-2.264E-018,,9.095E-013,one run; memory not captured
+6,V6,,,,,,,,,,,,,,,pending
+8,V8,synthetic 4T by bank at 4000 RPM,Heun,18,8.505,0.4725,,,,26207,0,8386240,0.000181168,-6.000E-018,, -9.095E-013,one run; memory not captured
+10,V10,,,,,,,,,,,,,,,pending
+12,V12,synthetic 4T by bank at 4000 RPM,Heun,14,9.451,0.6751,,,,20495,0,9181760,0.00013904,-1.480E-017,,-2.683E-011,one run; memory not captured
+12,W12-four-row,synthetic 4T by macro-bank at 4000 RPM,Heun,14,9.383,0.6702,,,,20495,0,9181760,0.000139682,-3.852E-018,,-3.638E-012,one run; memory not captured
+16,V16,synthetic 4T by bank at 4000 RPM,Heun,12,10.577,0.8814,,,,17663,0,10173888,0.000114787,-4.567E-018,,1.273E-011,one run; memory not captured
+16,W16-four-row,synthetic 4T by macro-bank at 4000 RPM,Heun,12,10.545,0.8788,,,,17663,0,10173888,0.000117278,9.839E-018,,1.364E-012,one run; memory not captured

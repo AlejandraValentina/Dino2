@@ -4,6 +4,7 @@ using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.Studies;
+using Dino2.Core.TwoStroke;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 static void Require(bool valid, string label)
@@ -45,6 +46,319 @@ static MultiPoint Check(MultiConfiguration configuration, bool trace = true)
     return p;
 }
 
+static void GeneralizedMechanics()
+{
+    static void EvenIntervals(GeneralizedArchitecture arch, string label)
+    {
+        double expected = arch.CyclePeriodDeg / (double)arch.Count;
+        Require(arch.FiringIntervalsDeg().All(v => Math.Abs(v - expected) < 1e-9),
+            $"{label}: intervalos pares {expected}° (obtenidos [{string.Join(",", arch.FiringIntervalsDeg())}])");
+        Console.WriteLine(FormattableString.Invariant($"{label}: n={arch.Count} orden=[{string.Join("-", arch.FiringOrder())}] intervalos=[{string.Join(",", arch.FiringIntervalsDeg().Select(v => v.ToString("0.###")))}]"));
+    }
+    foreach (int n in new[] { 2, 3, 4, 5, 6, 8, 12, 16 })
+        EvenIntervals(GeneralizedTemplates.Inline(n), $"L{n} 4T");
+    EvenIntervals(GeneralizedTemplates.Inline(6, 360), "L6 2T");
+    foreach (int n in new[] { 2, 4, 6, 8, 10, 12, 16 })
+        EvenIntervals(GeneralizedTemplates.Vee(n, n == 6 || n == 12 ? 60 : 90), $"V{n} independiente 4T");
+    foreach (int n in new[] { 2, 4, 6, 8, 12 })
+        EvenIntervals(GeneralizedTemplates.Boxer(n), $"B{n} 4T");
+    EvenIntervals(GeneralizedTemplates.W8(), "W8 independiente");
+    EvenIntervals(GeneralizedTemplates.W12(), "W12 independiente");
+    EvenIntervals(GeneralizedTemplates.W16(), "W16 independiente");
+    EvenIntervals(GeneralizedTemplates.ThreeBankW(4, 120), "W12 tres bancadas");
+    Require(GeneralizedTemplates.Inline(4).Cylinders.Select(c => c.CrankPhaseDeg).SequenceEqual(new double[] { 0, 180, 180, 0 }),
+        "L4: patrón de muñequillas 0-180-180-0");
+    var crossplane = GeneralizedTemplates.Vee(8, 90, PinMode.Shared);
+    EvenIntervals(crossplane, "V8 crossplane pines compartidos");
+    Require(crossplane.Cylinders.Where((c, i) => i % 2 == 0).Select(c => c.CrankPhaseDeg)
+        .SequenceEqual(new double[] { 0, 270, 180, 90 }), "V8 crossplane: fases de pin por pareja");
+    var w12 = GeneralizedTemplates.W12();
+    Require(w12.Cylinders.Select(c => Math.Round(c.AxisFromVerticalDeg, 9)).Distinct().Count() == 4 &&
+        w12.Cylinders.Select(c => Math.Round(c.AxisFromVerticalDeg, 9)).Distinct()
+            .SequenceEqual(new[] { -43.5, -28.5, 28.5, 43.5 }),
+        "W12: cuatro filas distintas (no es un V12)");
+    var w12Split = GeneralizedTemplates.W12(PinMode.SplitPin);
+    EvenIntervals(w12Split, "W12 split-pin (rodajas angularmente divididas)");
+    Require(w12Split.Cylinders.GroupBy(c => c.PinGroupId).All(g => g.Count() == 4),
+        "W12 split-pin: 4 rodajas por muñequilla de estación");
+    var v4Shared2T = GeneralizedTemplates.Vee(4, 90, PinMode.Shared, 360);
+    EvenIntervals(v4Shared2T, "V4 2T pin compartido (secuencia por defecto, par)");
+    // The 1.3 V4 study case A uses pin phases [0, 90]: big-bang simultaneity.
+    var v4BigBang = GeneralizedTemplates.Vee(4, 90, PinMode.Shared, 360, pinPhasesDeg: [0, 90]);
+    Require(v4BigBang.FiringEventsDeg().Order().SequenceEqual(new double[] { 45, 225, 315, 315 }),
+        "V4 2T big-bang [0,90]: encendidos simultáneos conservados");
+    // V4 normalization preserved against the legacy model (corrected 1.3 values).
+    var geometry = new CylinderGeometry(.054, .0545, .110, 14);
+    var legacyA = MulticylinderArchitecture.Vee(2, 90, [0, 90], true, 1);
+    var legacyBalanceA = legacyA.Sweep(geometry, 12000);
+    var generalizedA = GeneralizedTemplates.Vee(4, 90, PinMode.Shared, 360, .054, .0545, .110, 1, pinPhasesDeg: [0, 90]);
+    var generalizedBalanceA = generalizedA.Sweep(12000);
+    Require(Math.Abs(generalizedBalanceA.PrimaryMaxN / legacyBalanceA.PrimaryMaxN - 1) < 1e-9 &&
+        Math.Abs(generalizedBalanceA.PrimaryRelativeToSingleCylinder - Math.Sqrt(2)) < 1e-6,
+        "V4 compartido generalizado ≡ legacy (√2×)");
+    var legacyB = MulticylinderArchitecture.Vee(2, 90, [225, 45, 135, 135], false, 1);
+    var generalizedB = GeneralizedTemplates.Vee(4, 90, PinMode.Independent, 360, .054, .0545, .110, 1,
+        firingOrder: [3, 2, 4, 1]);
+    _ = legacyB;
+    var generalizedBalanceB = generalizedB.Sweep(12000);
+    Console.WriteLine(FormattableString.Invariant($"V4-B generalizado independiente: primaria×={generalizedBalanceB.PrimaryRelativeToSingleCylinder:F6} (legacy B ≈2)"));
+    // True boxer vs V180.
+    var boxer = GeneralizedTemplates.Boxer(4);
+    var boxerBalance = boxer.Sweep(6000);
+    Require(boxerBalance.PrimaryRelativeToSingleCylinder < 1e-9 && boxerBalance.SecondaryRelativeToSingleCylinder < 1e-9,
+        $"B4 verdadero: primaria/secundaria canceladas ({boxerBalance.PrimaryRelativeToSingleCylinder:E2}/{boxerBalance.SecondaryRelativeToSingleCylinder:E2})");
+    var flatV = GeneralizedTemplates.Vee(2, 180, PinMode.Shared, 720, .054, .0545, .110, 1);
+    var flatBalance = flatV.Sweep(6000);
+    Require(flatBalance.PrimaryRelativeToSingleCylinder is > 1.9 and < 2.1, "V180 compartida: primaria ≈2× (distinta del bóxer)");
+    // Per-cylinder geometry vs independent finite differences of the travel law.
+    var custom = GeneralizedTemplates.Inline(2).WithCylinder(1, c => c with
+    {
+        BoreM = .09, StrokeM = .10, RodLengthM = .16, ReciprocatingMassKg = .5
+    });
+    double Travel(double psi)
+    {
+        const double r = .05, rod = .16;
+        return r * (1 - Math.Cos(psi)) + rod - Math.Sqrt(rod * rod - r * r * Math.Sin(psi) * Math.Sin(psi));
+    }
+    foreach (double theta in new[] { 37.0, 123.0, 250.0 })
+    {
+        var state = custom.At(theta, 3000)[1];
+        double psi = state.CrankAngleRelativeToOwnTdcDeg * Math.PI / 180;
+        double omega = 3000 * 2 * Math.PI / 60;
+        const double h = 1e-6;
+        double velocityFd = omega * (Travel(psi + h) - Travel(psi - h)) / (2 * h);
+        const double h2 = 1e-4;
+        double accelFd = omega * omega * (Travel(psi + h2) - 2 * Travel(psi) + Travel(psi - h2)) / (h2 * h2);
+        Require(Math.Abs(state.TravelFromTdcM - Travel(psi)) < 1e-12, "recorrido por cilindro");
+        Require(Math.Abs(state.AxisVelocityMPerS - velocityFd) < 1e-7 * Math.Max(1, Math.Abs(velocityFd)), "velocidad (dif. finitas)");
+        Require(Math.Abs(state.AxisAccelerationMPerS2 - accelFd) < 1e-3 * Math.Max(1, Math.Abs(accelFd)), "aceleración (dif. finitas)");
+        Require(Math.Abs(state.InertiaForceAlongAxisN + .5 * state.AxisAccelerationMPerS2) < 1e-9, "fuerza de inercia = −m·a");
+    }
+    Console.WriteLine("PASS mecánica generalizada: catálogo L/V/B/W, crossplane, W12 4 filas, simultáneos, bóxer≠V180, geometrías por cilindro.");
+}
+
+static FourStrokeConfiguration TemplateCylinder(int rpm = 4000, int cells = 8) =>
+    MultiConfiguration.Example(2).Cylinder with
+    {
+        Speeds = new(rpm, rpm, 1),
+        Ducts = MultiConfiguration.Example(2).Cylinder.Ducts! with
+        {
+            Intake = MultiConfiguration.Example(2).Cylinder.Ducts!.Intake with { Cells = cells },
+            Exhaust = MultiConfiguration.Example(2).Cylinder.Ducts!.Exhaust with { Cells = cells }
+        }
+    };
+
+static GeneralizedMultiPoint RunGeneralized(GeneralizedFourStrokeConfiguration config, string label)
+{
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var result = MultiSimulator.Run(config);
+    clock.Stop();
+    var point = result.Points.Single();
+    Console.WriteLine(FormattableString.Invariant($"{label}: n={config.Count} intakeGroups={config.IntakeGroups.Count} exhaustGroups={config.ExhaustGroups.Count} status={point.Status} cycles={point.Cycles} W={point.Metrics?.NetWorkJ:G9} P={point.Metrics?.BrakePowerW:G9} torque={point.Metrics?.BrakeTorqueNm:G9} bmep={point.Metrics?.BmepPa:G9} volEff={point.Metrics?.VolumetricEfficiency:G7} periodic={point.PeriodicError:G6} mass={point.Balance?.MassKg:E3} energy={point.Balance?.TotalEnergyJ:E3} iface={point.Balance?.MaximumInterfaceSpeciesResidualKg:E3}/{point.Balance?.MaximumInterfaceEnergyResidualJ:E3} steps={point.AcceptedSteps}/{point.RejectedSteps} cells={point.CellEvaluations} ms={clock.Elapsed.TotalMilliseconds:F0} detail={point.Detail}"));
+    Require(point.Status == MultiStatus.Converged, $"{label}: periodicidad ({point.Detail})");
+    Require(point.PeriodicError < config.TemplateCylinder.Solver.PeriodicTolerance, $"{label}: tolerancia periódica");
+    var balance = point.Balance!;
+    Require(Math.Abs(balance.MassKg) < 2e-12 && balance.MaximumElementKg < 2e-12 &&
+        balance.MaximumInterfaceSpeciesResidualKg < 2e-12 &&
+        balance.MaximumInterfaceEnergyResidualJ < 2e-6 && Math.Abs(balance.TotalEnergyJ) < 2e-6 &&
+        balance.MaximumRunnerMomentumNs < 1e-10, $"{label}: balances de conservación");
+    Require(point.Cylinders.Count == config.Count, $"{label}: contribuciones por cilindro");
+    return point;
+}
+
+static GeneralizedFourStrokeConfiguration GasTemplate(GeneralizedArchitecture architecture,
+    GasGrouping intake, GasGrouping exhaust, int cells = 8, int rpm = 4000)
+{
+    var sides = MultiConfiguration.Example().Manifolds!;
+    ManifoldSide Scale(ManifoldSide side) => side with
+    {
+        Trunk = side.Trunk with { Cells = cells }
+    };
+    return GeneralizedFourStrokeConfiguration.Template(architecture, TemplateCylinder(rpm, cells),
+        intake, exhaust, Scale(sides.Intake), Scale(sides.Exhaust));
+}
+
+static void GeneralizedGas(string requested)
+{
+    bool Run(string name) => requested == "all" || requested == name;
+
+    if (Run("L4"))
+    {
+        var arch = GeneralizedTemplates.Inline(4);
+        var point = RunGeneralized(GasTemplate(arch, GasGrouping.Common, GasGrouping.Common), "L4 común");
+        Require(point.Cycle.Count > 0 && point.Cycle[0].IntakeByGroup.ContainsKey("intake-all"), "L4: muestra de colector");
+    }
+    if (Run("L6"))
+        RunGeneralized(GasTemplate(GeneralizedTemplates.Inline(6), GasGrouping.Common, GasGrouping.Common), "L6 común");
+    if (Run("V8"))
+        RunGeneralized(GasTemplate(GeneralizedTemplates.Vee(8, 90), GasGrouping.ByBank, GasGrouping.ByBank), "V8 colectores por bancada");
+    if (Run("B4"))
+        RunGeneralized(GasTemplate(GeneralizedTemplates.Boxer(4), GasGrouping.Common, GasGrouping.ByBank), "B4 mixto");
+    if (Run("diffgeom"))
+    {
+        var arch = GeneralizedTemplates.Inline(4);
+        var config = GasTemplate(arch, GasGrouping.Common, GasGrouping.Common);
+        // Cylinder 3: larger bore in mechanics AND gas geometry (contract kept in sync).
+        arch = arch.WithCylinder(2, c => c with { BoreM = .088 });
+        config = config with { Architecture = arch };
+        var bigger = config.Cylinders[2] with
+        {
+            Geometry = config.Cylinders[2].Geometry with { BoreM = .088 },
+            IntakeValve = config.Cylinders[2].IntakeValve with { DiameterM = .0352 },
+            ExhaustValve = config.Cylinders[2].ExhaustValve with { DiameterM = .0308 },
+            Ducts = config.Cylinders[2].Ducts! with
+            {
+                Intake = config.Cylinders[2].Ducts!.Intake with { ReservoirDiameterM = .044, ValveDiameterM = .0396 },
+                Exhaust = config.Cylinders[2].Ducts!.Exhaust with { ReservoirDiameterM = .0418, ValveDiameterM = .0374 }
+            }
+        };
+        config = config.WithCylinderConfig(2, bigger);
+        var point = RunGeneralized(config, "L4 geometría distinta (cil.3 Ø+10%)");
+        Require(point.Cylinders[2].NetWorkJ > point.Cylinders[0].NetWorkJ * 1.03,
+            $"cilindro mayor debe trabajar más (c3/c1 = {point.Cylinders[2].NetWorkJ / point.Cylinders[0].NetWorkJ:F4})");
+    }
+    if (Run("simultaneous"))
+    {
+        double[] slots = [0, 0, 360, 360];
+        var arch = GeneralizedTemplates.Inline(4);
+        for (int i = 0; i < 4; i++)
+        {
+            int index = i;
+            arch = arch.WithCylinder(index, c => c with
+            {
+                CyclePhaseDeg = slots[index],
+                CrankPhaseDeg = MulticylinderArchitecture.Wrap360(-slots[index])
+            });
+        }
+        RunGeneralized(GasTemplate(arch, GasGrouping.Common, GasGrouping.Common), "L4 encendido simultáneo 2+2");
+    }
+    if (Run("order"))
+    {
+        var config = GasTemplate(GeneralizedTemplates.Inline(6), GasGrouping.Common, GasGrouping.Common);
+        var forward = RunGeneralized(config, "L6 orden directo");
+        var reversed = config with
+        {
+            Architecture = config.Architecture with { Cylinders = config.Architecture.Cylinders.Reverse().ToArray() },
+            Cylinders = config.Cylinders.Reverse().ToArray(),
+            Assignments = config.Assignments.Reverse().ToArray()
+        };
+        var backward = RunGeneralized(reversed, "L6 orden invertido");
+        Require(Math.Abs(backward.Metrics!.NetWorkJ / forward.Metrics!.NetWorkJ - 1) < 1e-6,
+            "invariancia al orden de cilindros (trabajo total)");
+    }
+    if (Run("V12"))
+        RunGeneralized(GasTemplate(GeneralizedTemplates.Vee(12, 60), GasGrouping.ByBank, GasGrouping.ByBank ), "V12 por bancada ");
+    if (Run("W12"))
+        RunGeneralized(GasTemplate(GeneralizedTemplates.W12(), GasGrouping.ByBank, GasGrouping.ByBank ), "W12 4 filas por macro-bancada ");
+    if (Run("V16"))
+        RunGeneralized(GasTemplate(GeneralizedTemplates.Vee(16, 90), GasGrouping.ByBank, GasGrouping.ByBank ), "V16 por bancada ");
+    if (Run("W16"))
+        RunGeneralized(GasTemplate(GeneralizedTemplates.W16(), GasGrouping.ByBank, GasGrouping.ByBank ), "W16 ");
+    Console.WriteLine("PASS red gaseosa generalizada 4T (casos solicitados).");
+}
+
+static TwoStrokeConfiguration Template2T(int rpm = 5000) =>
+    MultiTwoStrokeConfiguration.Example(2).Cylinder with { Speeds = new(rpm, rpm, 1) };
+
+static GeneralizedTwoStrokeRun Run2T(GeneralizedTwoStrokeConfiguration config, string label)
+{
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var sweep = TwoStrokeSimulator.Sweep(config);
+    clock.Stop();
+    var run = sweep.Runs.Single();
+    var point = run.Point;
+    Console.WriteLine(FormattableString.Invariant($"{label}: n={config.Count} intakeGroups={config.IntakeGroups.Count} exhaustGroups={config.ExhaustGroups.Count} sharedCase={config.SharedCrankcase} status={run.Status} Pshaft={point?.ShaftPowerW:G9} PbakeTorque={point?.ShaftTorqueNm:G9} bsfc={point?.BsfcGPerKwh:G9} mass={point?.Balance.MassKg:E3} U={point?.Balance.EnergyJ:E3} marker={point?.Balance.FreshMarkerKg:E3} iface={point?.MaximumInterfaceSpeciesKg:E3}/{point?.MaximumInterfaceEnergyJ:E3} convergence={run.Convergence?.Residual:G6} ms={clock.Elapsed.TotalMilliseconds:F0} fail={run.Failure}"));
+    Require(run.Status == TwoStrokeRunStatus.Periodic, $"{label}: periodicidad ({run.Failure})");
+    var balance = point!.Balance;
+    Require(Math.Abs(balance.MassKg) < 5e-12 && Math.Abs(balance.EnergyJ) < 1e-6 &&
+        Math.Abs(balance.FreshMarkerKg) < 5e-12 && point.MaximumInterfaceSpeciesKg < 5e-12 &&
+        point.MaximumInterfaceEnergyJ < 1e-6, $"{label}: conservación de red");
+    Require(point.Cylinders.Count == config.Count, $"{label}: cilindros");
+    return run;
+}
+
+static void Generalized2T(string requested)
+{
+    bool Run(string name) => requested == "all" || requested == name;
+    var template = Template2T();
+    var g = template.Geometry;
+    if (Run("V4sim"))
+    {
+        var arch = GeneralizedTemplates.Vee(4, 90, PinMode.Shared, 360, g.BoreM, g.StrokeM, g.RodLengthM, .25,
+            pinPhasesDeg: [0, 90]);
+        Require(arch.FiringEventsDeg().Count(v => Math.Abs(v - 315) < 1e-9) == 2, "V4 big-bang: par simultáneo a 315°");
+        var config = GeneralizedTwoStrokeConfiguration.Template(arch, template);
+        Run2T(config, "V4 2T pines compartidos, encendidos simultáneos, escapes individuales");
+    }
+    if (Run("V4aux"))
+    {
+        var port = new PistonPort(.034, .016, .020, .0003, .72);
+        var auxTemplate = template with
+        {
+            AdvancedExhaust = new(.0012, [new AuxiliaryExhaustPort("aux-directo", port with { WidthM = .010 })]),
+            Numerics = template.Numerics with { Exterior = ExteriorBoundary.PressureReservoir }
+        };
+        var arch = GeneralizedTemplates.Vee(4, 90, PinMode.Independent, 360, g.BoreM, g.StrokeM, g.RodLengthM, .25);
+        var config = GeneralizedTwoStrokeConfiguration.Template(arch, auxTemplate);
+        var run = Run2T(config, "V4 2T con escape auxiliar por cilindro");
+        Require(run.Point!.Cylinders.All(c => c.Point.ExhaustBranchMassKg is { Count: >= 2 }),
+            "ramas de escape principal+auxiliar presentes por cilindro");
+    }
+    if (Run("V4groups"))
+    {
+        var arch = GeneralizedTemplates.Vee(4, 90, PinMode.Independent, 360, g.BoreM, g.StrokeM, g.RodLengthM, .25);
+        var exhaust = MultiTwoStrokeConfiguration.Example(2).SharedExhaust!;
+        var config = GeneralizedTwoStrokeConfiguration.Template(arch, template,
+            exhaustGrouping: GasGrouping.ByBank, exhaustGroup: exhaust);
+        var run = Run2T(config, "V4 2T escapes por bancada (2 grupos)");
+        Require(run.Point!.Cycle.Any(s => s.ExhaustByGroup.Count == 2), "muestras por grupo de escape");
+    }
+    if (Run("sharedcase"))
+    {
+        var arch = GeneralizedTemplates.Inline(2, 360, g.BoreM, g.StrokeM, g.RodLengthM, .25);
+        var shared = GeneralizedTwoStrokeConfiguration.Template(arch, template,
+            sharedCrankcase: true, sharedCrankcaseMinimumM3: template.CrankcaseMinimumM3);
+        double declaredMin = shared.SharedCrankcaseMinimumOverCycleM3;
+        // Independent analytic sweep of the shared volume law.
+        double analyticMin = double.PositiveInfinity;
+        for (int step = 0; step < 1440; step++)
+        {
+            double theta = step * .25, volume = template.CrankcaseMinimumM3;
+            foreach (var mech in arch.Cylinders)
+            {
+                double psi = ((theta + mech.CrankPhaseDeg - mech.AxisFromVerticalDeg) % 360 + 360) % 360;
+                if (psi > 180) psi -= 360;
+                double vc = SliderCrankVolume(g, psi);
+                volume += g.DisplacementM3 + g.DisplacementM3 / (g.CompressionRatio - 1) - vc;
+            }
+            analyticMin = Math.Min(analyticMin, volume);
+        }
+        Require(Math.Abs(declaredMin - analyticMin) < 1e-9,
+            $"volumen mínimo del cárter compartido analítico ({analyticMin:G9} vs {declaredMin:G9})");
+        Require(declaredMin > 0, "volumen común mínimo positivo");
+        try
+        {
+            shared.Validate();
+        }
+        catch (ArgumentException exception) when (exception.Message.Contains("no implementado", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine("PASS cárter compartido 2T rechazado explícitamente hasta compartir inventario termodinámico.");
+            return;
+        }
+        throw new Exception("El cárter compartido no debe simularse con estados termodinámicos independientes por cilindro.");
+    }
+    Console.WriteLine("PASS red gaseosa generalizada 2T (casos solicitados).");
+}
+
+static double SliderCrankVolume(CylinderGeometry geometry, double angleDeg)
+{
+    double psi = angleDeg * Math.PI / 180, r = geometry.StrokeM / 2;
+    double travel = r * (1 - Math.Cos(psi)) + geometry.RodLengthM -
+        Math.Sqrt(geometry.RodLengthM * geometry.RodLengthM - r * r * Math.Sin(psi) * Math.Sin(psi));
+    double clearance = geometry.DisplacementM3 / (geometry.CompressionRatio - 1);
+    return clearance + geometry.DisplacementM3 / geometry.StrokeM * travel;
+}
+
 Require(FiringPhases.Inline(4).FiringOrder().SequenceEqual([1, 3, 4, 2]), "Orden 4 en línea");
 Require(new FiringPhases(270).FiringOrder().SequenceEqual([1, 2]), "Encendido irregular");
 Require(MultiSimulator.Wrap(-360) == 360 && MultiSimulator.Wrap(720) == 0, "Fase modular");
@@ -68,6 +382,24 @@ if (args is ["--benchmark", var countText] && int.TryParse(countText, out int co
     var process = System.Diagnostics.Process.GetCurrentProcess();
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { count, times, bytes, process.PeakWorkingSet64,
         Environment.ProcessorCount, runtime = Environment.Version.ToString() }));
+    return;
+}
+
+if (args is ["--generalized-mechanics"])
+{
+    GeneralizedMechanics();
+    return;
+}
+
+if (args is ["--generalized-gas", ..])
+{
+    GeneralizedGas(args.Length > 1 ? args[1] : "all");
+    return;
+}
+
+if (args is ["--generalized-2t", ..])
+{
+    Generalized2T(args.Length > 1 ? args[1] : "all");
     return;
 }
 
@@ -138,8 +470,9 @@ Require(serial.ExecutedCurves == 4 && parallel.ExecutedCurves == 4 &&
     "Estudio físico factorial determinista, deduplicado y sin modificar A");
 Console.WriteLine($"ESTUDIO casos={serial.Evaluations.Count}; ms1={serial.Milliseconds:F0}; ms2={parallel.Milliseconds:F0}");
 Require(study.Run(cancellation: new CancellationToken(true)) is { Cancelled: true, ExecutedCurves: 0 }, "Cancelación de estudio");
-try { (At(3) with { Phases = new(240, 240) }).Validate(); throw new Exception("Aceptó fases duplicadas"); }
-catch (ArgumentException) { }
+// 1.4: las fases duplicadas (encendido simultáneo) son físicamente válidas y
+// se admiten; su resolución acoplada se verifica en el modo --generalized.
+(At(3) with { Phases = new(240, 240) }).Validate();
 var shortRun = At(2);
 shortRun = shortRun with { Cylinder = shortRun.Cylinder with { Solver = shortRun.Cylinder.Solver with { MaximumCycles = 3 } } };
 Require(MultiSimulator.Run(shortRun).Points.Single() is { Status: MultiStatus.NotPeriodic, Metrics: null }, "No convergencia sin potencia aparente");

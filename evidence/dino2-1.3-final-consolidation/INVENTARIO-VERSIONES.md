@@ -18,6 +18,10 @@
 | `v1.1.0` | `214b491` | Herramientas de diseño (lumbreras, áreas-tiempo, escapes) |
 | `v1.2.0` | `0ca4f7c` | Admisión por pistón, disco y láminas dinámicas, combustión turbulenta MK |
 | `v1.3.0` | `a5217b7` | Lumbreras avanzadas, powervalves, arquitectura V/bóxer, barrido geométrico/JetReach multicara, Cd con dominios, knock experimental, entrainment bloqueado a banco (5 commits sobre `eea464d`) |
+| `v1.3.1` | `d0ad7f4` | Corrección de apertura de proyecto desde bienvenida; portable definitivo y revisión UX final |
+
+La revisión UX de 1.3.1 quedó registrada en `feature/dino2-1.3-usability`.
+La rama de trabajo 1.4 parte de `88045daabcc7d9463c19ccef5436521a079a4505`, posterior al commit portable `d0ad7f4`. Al iniciar esta etapa, `main` local y `feature/dino2-1.4-multicylinder` apuntaban al mismo commit. El árbol de trabajo tenía modificaciones de solver y pruebas sin commit; se preservaron y no se ejecutó una integración ni un cambio destructivo. No se hizo push.
 
 Existen además etiquetas históricas de etapas de desarrollo
 (`dino2-stage15-certified-*`, `dino2-stage16-*`, `dino2-consolidated-20261208`,
@@ -34,6 +38,7 @@ todas preservadas.
 | 1.2 (main, definitivo) | `final-consolidation/distribucion/Dino2-1.2-win-x64.zip` | `503C7FD13709542760634D26D03AB7016FD9AF284CAC0C21575A78CD5EA851F2` | 68 468 686 |
 | 1.3 (desarrollo inicial) | `dino2-1.3/distribucion/Dino2-1.3-win-x64.zip` | `B05A332AA395ED725CACD20D77BF381D76983292B1F7695103CCBC51C56F1F42` | 68 521 018 |
 | **1.3 (definitivo)** | **`dino2-1.3-final/distribucion/Dino2-1.3-win-x64.zip`** | **`30E6DE8ABE7E165731C27D7558D67CCF0B5ED7F650DD5D21B1BACF64D38943FA`** | **68 519 197** |
+| **1.3.1 (definitivo)** | **`artifacts/dino2-1.3.1-final2/distribucion/Dino2-1.3.1-win-x64.zip`** | **`96CA24CA48836FB7301D7B0E726DEFC5231D2C611F1205504F40FC2022F8D9CC`** | **68 564 980** |
 
 El portable definitivo 1.3 se generó desde el árbol limpio `a5217b7`
 (`RELEASE.json` interno: version 1.3.0, commit `a5217b7…`, cleanTree true,

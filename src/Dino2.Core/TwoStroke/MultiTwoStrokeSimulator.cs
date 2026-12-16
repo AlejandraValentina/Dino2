@@ -24,8 +24,8 @@ public sealed partial class TwoStrokeSimulator
         JointCycle? cycle = null;
         try
         {
-            cycle = new JointCycle(configuration, restart.Rpm, 1, 1, restart);
-            var point = cycle.Run(trace, cancellation, null);
+            cycle = LegacyJointCycle(configuration, restart.Rpm, 1, 1, restart);
+            var point = ToLegacy(cycle.Run(trace, cancellation, null), configuration);
             return new(restart.Rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
         }
         catch (ArithmeticException ex)
@@ -70,7 +70,7 @@ public sealed partial class TwoStrokeSimulator
         int rpm = control.Cylinder.SpeedValues().Single();
         control.Cylinder.ValidateOperatingPoint(rpm);
         var timer = Stopwatch.StartNew();
-        var cycle = new JointCycle(control, rpm, 1, 1);
+        var cycle = LegacyJointCycle(control, rpm, 1, 1);
         var reference = Run(cycle);
         if (reference.Status != TwoStrokeRunStatus.Periodic) return (reference, null, null);
         var radiating = control with { Cylinder = control.Cylinder with
@@ -78,7 +78,7 @@ public sealed partial class TwoStrokeSimulator
             Numerics = control.Cylinder.Numerics with { RadiatingExhaust = true, RadiationFlanged = flanged }
         } };
         radiating.Validate();
-        var loaded = new JointCycle(radiating, rpm, 1, 1);
+        var loaded = LegacyJointCycle(radiating, rpm, 1, 1);
         timer.Restart();
         var response = Run(loaded, cycle);
         return (reference, response, response.Status == TwoStrokeRunStatus.Periodic ? loaded.LastCheckpoint : null);
@@ -88,7 +88,7 @@ public sealed partial class TwoStrokeSimulator
             try
             {
                 if (initial is not null) model.InitializeFromConventionalExhaust(initial);
-                var point = model.Run(true, default, activity);
+                var point = ToLegacy(model.Run(true, default, activity), control);
                 return new(rpm, TwoStrokeRunStatus.Periodic, point, null, model.Diagnostic, timer.Elapsed.TotalMilliseconds);
             }
             catch (ArithmeticException error)
@@ -133,11 +133,11 @@ public sealed partial class TwoStrokeSimulator
             try
             {
                 configuration.Cylinder.ValidateOperatingPoint(rpm);
-                cycle = new JointCycle(configuration, rpm, initialDensityFactor, initialThermalFactor);
+                cycle = LegacyJointCycle(configuration, rpm, initialDensityFactor, initialThermalFactor);
                 var point = configuration.AcceleratePeriodicity
                     ? cycle.RunAccelerated(trace, cancellation, activity)
                     : cycle.Run(trace, cancellation, activity);
-                run = new(rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+                run = new(rpm, TwoStrokeRunStatus.Periodic, ToLegacy(point, configuration), null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
             }
             catch (ArithmeticException ex)
             {
@@ -158,12 +158,142 @@ public sealed partial class TwoStrokeSimulator
             configuration.Revision) };
     }
 
+
+    private static JointCycle LegacyJointCycle(MultiTwoStrokeConfiguration configuration, int rpm,
+        double initialDensityFactor, double initialThermalFactor, MultiTwoStrokeRestartState? restart = null)
+    {
+        var phases = configuration.Phases.Values();
+        var configs = phases.Select((_, i) => configuration.BlairProfilesByCylinder is { } profiles
+            ? configuration.Cylinder with { CustomBlairProfile = profiles[i], Blair1990Scavenging = null }
+            : configuration.Cylinder).ToArray();
+        GasManifoldGroup[] intakeGroups = configuration.SharedIntake is { } a ? [new("intake-all", a)] : [];
+        TwoStrokeExhaustGroup[] exhaustGroups = configuration.SharedExhaust is { } e ? [new("exhaust-all", e)] : [];
+        var assignments = phases.Select(_ => new CylinderGasAssignment(
+            configuration.SharedIntake is null ? null : "intake-all",
+            configuration.SharedExhaust is null ? null : "exhaust-all")).ToArray();
+        return new JointCycle(configs, phases, intakeGroups, exhaustGroups, assignments, false, 0,
+            configuration.RequiredVerificationCycles, MultiTwoStrokeConfiguration.RestartFingerprint(configuration),
+            rpm, initialDensityFactor, initialThermalFactor, restart);
+    }
+
+    private static JointCycle GeneralizedJointCycle(GeneralizedTwoStrokeConfiguration configuration, int rpm,
+        double initialDensityFactor = 1, double initialThermalFactor = 1, MultiTwoStrokeRestartState? restart = null)
+    {
+        var configs = configuration.Cylinders.Select((config, i) =>
+            configuration.BlairProfilesByCylinder is { } profiles
+                ? config with { CustomBlairProfile = profiles[i], Blair1990Scavenging = null }
+                : config).ToArray();
+        double[] opens = configs.Select(config => new TwoStrokeSimulator(config, rpm).open).ToArray();
+        double[] phases = configuration.Architecture.SimulatorPhases2T(opens);
+        return new JointCycle(configs, phases, configuration.IntakeGroups, configuration.ExhaustGroups,
+            configuration.Assignments, configuration.SharedCrankcase, configuration.SharedCrankcaseMinimumM3,
+            configuration.RequiredVerificationCycles, GeneralizedTwoStrokeConfiguration.RestartFingerprint(configuration),
+            rpm, initialDensityFactor, initialThermalFactor, restart);
+    }
+
+    private static MultiTwoStrokePoint ToLegacy(GeneralizedTwoStrokePoint point, MultiTwoStrokeConfiguration legacy)
+    {
+        _ = legacy;
+        return new(point.Rpm, point.IndicatedPowerW, point.ShaftPowerW, point.IndicatedTorqueNm,
+            point.ShaftTorqueNm, point.ImepPa, point.BmepPa, point.BsfcGPerKwh, point.Cylinders,
+            point.Cycle.Select(s => new MultiTwoStrokeSample(s.AngleDeg,
+                s.IntakeByGroup.Count > 0 ? s.IntakeByGroup.Values.First().JunctionPa : null,
+                s.ExhaustByGroup.Count > 0 ? s.ExhaustByGroup.Values.First().JunctionPa : null,
+                s.IntakeByGroup.Count > 0 ? s.IntakeByGroup.Values.First().TrunkPa : null,
+                s.ExhaustByGroup.Count > 0 ? s.ExhaustByGroup.Values.First().TrunkPa : null,
+                s.GasTorqueNm)
+            {
+                RadiatedAcousticPowerW = s.RadiatedAcousticPowerW,
+                IncidentAcousticPressurePa = s.IncidentAcousticPressurePa,
+                ExhaustMouthPressurePa = s.ExhaustMouthPressurePa,
+                ExhaustMouthOutwardVelocityMps = s.ExhaustMouthOutwardVelocityMps
+            }).ToArray(),
+            point.Balance, point.MaximumInterfaceSpeciesKg, point.MaximumInterfaceEnergyJ, point.CellEvaluations);
+    }
+
+    /// <summary>Generalized 2T network sweep (1.4): per-cylinder configs, manifold groups, optional shared crankcase.</summary>
+    public static GeneralizedTwoStrokeSweep Sweep(GeneralizedTwoStrokeConfiguration configuration, bool trace = true,
+        IProgress<GeneralizedTwoStrokeRun>? progress = null, CancellationToken cancellation = default,
+        IProgress<string>? activity = null)
+    {
+        configuration.Validate();
+        var results = new List<GeneralizedTwoStrokeRun>();
+        foreach (int rpm in configuration.TemplateCylinder.SpeedValues())
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var timer = Stopwatch.StartNew();
+            JointCycle? cycle = null;
+            GeneralizedTwoStrokeRun run;
+            try
+            {
+                foreach (var memberConfig in configuration.Cylinders) memberConfig.ValidateOperatingPoint(rpm);
+                cycle = GeneralizedJointCycle(configuration, rpm);
+                var point = configuration.AcceleratePeriodicity
+                    ? cycle.RunAccelerated(trace, cancellation, activity)
+                    : cycle.Run(trace, cancellation, activity);
+                run = new(rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+            }
+            catch (ArithmeticException ex)
+            {
+                var status = ex switch
+                {
+                    CycleConvergenceException => TwoStrokeRunStatus.NonConverged,
+                    ModelDomainException => TwoStrokeRunStatus.OutsideDomain,
+                    WorkBudgetExceededException => TwoStrokeRunStatus.WorkBudgetExceeded,
+                    _ => TwoStrokeRunStatus.NumericalFailure
+                };
+                run = new(rpm, status, null, ex.Message, cycle?.Diagnostic, timer.Elapsed.TotalMilliseconds)
+                { RestartState = (ex as WorkBudgetExceededException)?.MultiRestartState };
+            }
+            results.Add(run);
+            progress?.Report(run);
+        }
+        return new(configuration, results.AsReadOnly())
+        {
+            Provenance = ResultProvenance.Capture(GeneralizedTwoStrokeConfiguration.ModelId,
+                "generalized-network-v1")
+        };
+    }
+
+    /// <summary>Resume a generalized 2T joint run from a checkpoint of the same configuration.</summary>
+    public static GeneralizedTwoStrokeRun Resume(GeneralizedTwoStrokeConfiguration configuration,
+        MultiTwoStrokeRestartState restart, bool trace = true, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(restart);
+        configuration.Validate();
+        if (!restart.IsCompatible(configuration, restart.Rpm))
+            throw new ArgumentException("El reinicio conjunto no coincide con configuración, fases o RPM.", nameof(restart));
+        foreach (var memberConfig in configuration.Cylinders) memberConfig.ValidateOperatingPoint(restart.Rpm);
+        var timer = Stopwatch.StartNew();
+        JointCycle? cycle = null;
+        try
+        {
+            cycle = GeneralizedJointCycle(configuration, restart.Rpm, 1, 1, restart);
+            var point = cycle.Run(trace, cancellation, null);
+            return new(restart.Rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+        }
+        catch (ArithmeticException ex)
+        {
+            var status = ex switch
+            {
+                CycleConvergenceException => TwoStrokeRunStatus.NonConverged,
+                ModelDomainException => TwoStrokeRunStatus.OutsideDomain,
+                WorkBudgetExceededException => TwoStrokeRunStatus.WorkBudgetExceeded,
+                _ => TwoStrokeRunStatus.NumericalFailure
+            };
+            return new(restart.Rpm, status, null, ex.Message, cycle?.Diagnostic, timer.Elapsed.TotalMilliseconds)
+            { RestartState = (ex as WorkBudgetExceededException)?.MultiRestartState };
+        }
+    }
+
     private sealed partial class JointCycle
     {
-        private sealed class Member(TwoStrokeSimulator cylinder, int offset, double phase)
+        private sealed class Member(TwoStrokeSimulator cylinder, int offset, double phase, int intakeGroup, int exhaustGroup)
         {
             internal TwoStrokeSimulator Cylinder { get; } = cylinder;
             internal double Phase { get; } = phase;
+            internal int IntakeGroup { get; } = intakeGroup;
+            internal int ExhaustGroup { get; } = exhaustGroup;
             internal Span<double> State(double[] vector) => vector.AsSpan(offset, Cylinder.dimension);
             internal Span<double> Boundary(double[] vector, bool intake) =>
                 vector.AsSpan(offset + Cylinder.dimension + (intake ? 0 : Width), Width);
@@ -178,17 +308,24 @@ public sealed partial class TwoStrokeSimulator
             internal List<TwoStrokeSample> Trace { get; } = [];
         }
 
-        private readonly MultiTwoStrokeConfiguration configuration;
         private readonly TwoStrokeConfiguration c;
-        private readonly int rpm, intakeOffset, exhaustOffset;
+        private readonly int rpm;
+        private readonly int requiredVerificationCycles;
+        private readonly string restartFingerprintValue;
+        private readonly double[] memberPhases;
+        private readonly bool sharedCrankcase;
+        private readonly double sharedCrankcaseMinimumM3;
+        private double segmentGlobalStart, ratesGlobalAngle;
         private readonly Member[] members;
-        private readonly ManifoldVolume? intake, exhaust;
+        private readonly ManifoldVolume[] intakeVolumes, exhaustVolumes;
+        private readonly int[] intakeOffsets, exhaustOffsets;
+        private readonly string[] intakeGroupIds, exhaustGroupIds;
         private readonly GasEquation gas = new(N);
         private readonly SortedDictionary<double, List<(Member Member, double Local)>> events = new() { [360] = [] };
         private double[] y, candidate;
         private readonly double[] before, twoCyclesAgo, k1, k2, stage;
         private readonly TwoStrokeSample[] first, second;
-        private readonly List<MultiTwoStrokeSample> trace = [];
+        private readonly List<GeneralizedTwoStrokeSample> trace = [];
         private int accepted, rejected, steps, cycle;
         private int periodicStreak, continuousCycles;
         private long cellEvaluations;
@@ -196,23 +333,34 @@ public sealed partial class TwoStrokeSimulator
         internal TwoStrokeConvergence? Diagnostic { get; private set; }
         internal MultiTwoStrokeRestartState? LastCheckpoint => restartCheckpoint;
 
-        internal JointCycle(MultiTwoStrokeConfiguration configuration, int rpm, double initialDensityFactor,
-            double initialThermalFactor,
+        internal JointCycle(IReadOnlyList<TwoStrokeConfiguration> memberConfigs, double[] simulatorPhases,
+            IReadOnlyList<GasManifoldGroup> intakeGroups, IReadOnlyList<TwoStrokeExhaustGroup> exhaustGroups,
+            IReadOnlyList<CylinderGasAssignment> assignments, bool sharedCrankcase, double sharedCrankcaseMinimumM3,
+            int requiredVerificationCycles, string restartFingerprint,
+            int rpm, double initialDensityFactor, double initialThermalFactor,
             MultiTwoStrokeRestartState? restart = null)
         {
-            this.configuration = configuration;
-            c = configuration.Cylinder;
+            c = memberConfigs[0];
             this.rpm = rpm;
-            double[] phases = configuration.Phases.Values();
-            members = new Member[phases.Length];
+            this.requiredVerificationCycles = requiredVerificationCycles;
+            restartFingerprintValue = restartFingerprint;
+            memberPhases = simulatorPhases;
+            this.sharedCrankcase = sharedCrankcase;
+            this.sharedCrankcaseMinimumM3 = sharedCrankcaseMinimumM3;
+            intakeGroupIds = intakeGroups.Select(g => g.Id).ToArray();
+            exhaustGroupIds = exhaustGroups.Select(g => g.Id).ToArray();
+            members = new Member[simulatorPhases.Length];
             int size = 0;
-            for (int i = 0; i < phases.Length; i++)
+            for (int i = 0; i < simulatorPhases.Length; i++)
             {
-                var cylinderConfiguration = configuration.BlairProfilesByCylinder is { } profiles
-                    ? c with { CustomBlairProfile = profiles[i], Blair1990Scavenging = null }
-                    : c;
-                var cylinder = new TwoStrokeSimulator(cylinderConfiguration, rpm, exhaustPrimary: configuration.SharedExhaust?.Primary);
-                var member = new Member(cylinder, size, phases[i]);
+                var assignment = assignments[i];
+                int intakeGroup = assignment.IntakeGroupId is null ? -1 : Array.IndexOf(intakeGroupIds, assignment.IntakeGroupId);
+                int exhaustGroup = assignment.ExhaustGroupId is null ? -1 : Array.IndexOf(exhaustGroupIds, assignment.ExhaustGroupId);
+                var cylinder = new TwoStrokeSimulator(memberConfigs[i], rpm,
+                    exhaustPrimary: exhaustGroup >= 0 ? exhaustGroups[exhaustGroup].Exhaust.Primary : null);
+                if (sharedCrankcase)
+                    cylinder.SharedCrankcaseVolumeProvider = _ => SharedCrankcaseVolumeAt(ratesGlobalAngle);
+                var member = new Member(cylinder, size, simulatorPhases[i], intakeGroup, exhaustGroup);
                 members[i] = member;
                 size += cylinder.dimension + 2 * Width;
                 foreach (double local in cylinder.events.Where(e => e > cylinder.open + 1e-9))
@@ -224,38 +372,49 @@ public sealed partial class TwoStrokeSimulator
                 }
             }
             double Area(double diameter) => Math.PI * diameter * diameter / 4;
-            intakeOffset = size;
-            if (configuration.SharedIntake is { } a)
+            intakeVolumes = new ManifoldVolume[intakeGroups.Count];
+            intakeOffsets = new int[intakeGroups.Count];
+            for (int g = 0; g < intakeGroups.Count; g++)
             {
-                intake = new(new DuctMesh(a.Trunk, gas, c.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), a.VolumeM3,
-                    gas, c.Intake, members[0].Cylinder.freshMixture, 1,
-                    Area(c.IntakeDuct.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior,
-                    mouthBoundary: c.Numerics.IntakeMouth, entranceAreaRatio: c.Numerics.IntakeEntranceAreaRatio);
-                size += intake.Dimension;
+                intakeOffsets[g] = size;
+                var groupMembers = members.Where(m => m.IntakeGroup == g).ToArray();
+                var firstConfig = groupMembers[0].Cylinder.c;
+                double runnerArea = groupMembers.Average(m => Area(m.Cylinder.c.IntakeDuct.ReservoirDiameterM));
+                var side = intakeGroups[g].Side;
+                intakeVolumes[g] = new(new DuctMesh(side.Trunk, gas, firstConfig.Numerics.Scheme, boundedPassiveTag: true, dynamicWall: true), side.VolumeM3,
+                    gas, firstConfig.Intake, groupMembers[0].Cylinder.freshMixture, 1,
+                    runnerArea, groupMembers.Length, 6.0 * rpm, firstConfig.Numerics.Exterior,
+                    mouthBoundary: firstConfig.Numerics.IntakeMouth, entranceAreaRatio: firstConfig.Numerics.IntakeEntranceAreaRatio);
+                size += intakeVolumes[g].Dimension;
             }
-            exhaustOffset = size;
-            if (configuration.SharedExhaust is { } e)
+            exhaustVolumes = new ManifoldVolume[exhaustGroups.Count];
+            exhaustOffsets = new int[exhaustGroups.Count];
+            for (int g = 0; g < exhaustGroups.Count; g++)
             {
-                exhaust = new(TwoStrokeDuct.ExpansionMesh(c.Expansion, gas, c.Numerics.Scheme, dynamicWall: true), e.JunctionVolumeM3,
-                    gas, c.Tail, TwoStrokeDuct.TailMixture(c), 0,
-                    Area(e.Primary.ReservoirDiameterM), members.Length, 6.0 * rpm, c.Numerics.Exterior,
-                    radiating: c.Numerics.RadiatingExhaust, radiationFlanged: c.Numerics.RadiationFlanged, coefficients: e.Radiation,
-                    mouthBoundary: c.Numerics.ExhaustMouth, entranceAreaRatio: c.Numerics.ExhaustEntranceAreaRatio);
-                size += exhaust.Dimension;
+                exhaustOffsets[g] = size;
+                var groupMembers = members.Where(m => m.ExhaustGroup == g).ToArray();
+                var firstConfig = groupMembers[0].Cylinder.c;
+                var e = exhaustGroups[g].Exhaust;
+                exhaustVolumes[g] = new(TwoStrokeDuct.ExpansionMesh(firstConfig.Expansion, gas, firstConfig.Numerics.Scheme, dynamicWall: true), e.JunctionVolumeM3,
+                    gas, firstConfig.Tail, TwoStrokeDuct.TailMixture(firstConfig), 0,
+                    Area(e.Primary.ReservoirDiameterM), groupMembers.Length, 6.0 * rpm, firstConfig.Numerics.Exterior,
+                    radiating: firstConfig.Numerics.RadiatingExhaust, radiationFlanged: firstConfig.Numerics.RadiationFlanged, coefficients: e.Radiation,
+                    mouthBoundary: firstConfig.Numerics.ExhaustMouth, entranceAreaRatio: firstConfig.Numerics.ExhaustEntranceAreaRatio);
+                size += exhaustVolumes[g].Dimension;
             }
             y = new double[size]; candidate = new double[size]; before = new double[size];
             twoCyclesAgo = new double[size]; k1 = new double[size];
             k2 = new double[size]; stage = new double[size];
             first = new TwoStrokeSample[members.Length]; second = new TwoStrokeSample[members.Length];
             foreach (var member in members) member.Cylinder.Initialize(member.State(y), member.Local(0));
-            intake?.Initialize(Intake(y));
-            exhaust?.Initialize(Exhaust(y));
+            for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].Initialize(Intake(y, g));
+            for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].Initialize(Exhaust(y, g));
             if (initialDensityFactor != 1)
             {
                 foreach (var member in members)
                     member.Cylinder.ScaleInitialGas(member.State(y), initialDensityFactor);
-                if (intake is not null) intake.ScaleInitialGas(Intake(y), initialDensityFactor);
-                if (exhaust is not null) exhaust.ScaleInitialGas(Exhaust(y), initialDensityFactor);
+                for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].ScaleInitialGas(Intake(y, g), initialDensityFactor);
+                for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].ScaleInitialGas(Exhaust(y, g), initialDensityFactor);
             }
             if (initialThermalFactor != 1)
                 foreach (var member in members)
@@ -274,15 +433,28 @@ public sealed partial class TwoStrokeSimulator
                     members[i].Cylinder.burning = members[i].Cylinder.burnFuel > 0;
                     members[i].Cylinder.ValidateAccepted(members[i].Local(0), members[i].State(y));
                 }
-                if (intake is not null) intake.Validate(Intake(y));
-                if (exhaust is not null) exhaust.Validate(Exhaust(y));
+                for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].Validate(Intake(y, g));
+                for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].Validate(Exhaust(y, g));
                 restartCheckpoint = restart;
             }
             else restartCheckpoint = MakeRestartCheckpoint(cycle);
         }
 
-        private Span<double> Intake(double[] vector) => vector.AsSpan(intakeOffset, intake!.Dimension);
-        private Span<double> Exhaust(double[] vector) => vector.AsSpan(exhaustOffset, exhaust!.Dimension);
+        /// <summary>Total shared crankcase volume at a global angle (sum of member contributions + declared minimum).</summary>
+        private double SharedCrankcaseVolumeAt(double globalAngleDeg)
+        {
+            double volume = sharedCrankcaseMinimumM3;
+            foreach (var member in members)
+            {
+                var geometry = member.Cylinder.c.Geometry;
+                double vc = SliderCrank.At(geometry, member.Local(globalAngleDeg)).VolumeM3;
+                volume += geometry.DisplacementM3 + member.Cylinder.clearance - vc;
+            }
+            return volume;
+        }
+
+        private Span<double> Intake(double[] vector, int group) => vector.AsSpan(intakeOffsets[group], intakeVolumes[group].Dimension);
+        private Span<double> Exhaust(double[] vector, int group) => vector.AsSpan(exhaustOffsets[group], exhaustVolumes[group].Dimension);
 
         internal void InitializeFromConventionalExhaust(JointCycle control)
         {
@@ -292,17 +464,17 @@ public sealed partial class TwoStrokeSimulator
                 members[i].Cylinder.burnFuel = control.members[i].Cylinder.burnFuel;
                 members[i].Cylinder.burning = control.members[i].Cylinder.burning;
             }
-            exhaust!.InitializeRadiationMemory(Exhaust(y));
+            exhaustVolumes[0].InitializeRadiationMemory(Exhaust(y, 0));
         }
 
-        internal MultiTwoStrokePoint Run(bool capture, CancellationToken cancellation, IProgress<string>? activity)
-            => RunBlock(Math.Max(0, c.Numerics.MaximumCycles - cycle), configuration.RequiredVerificationCycles, capture, cancellation, activity) ??
+        internal GeneralizedTwoStrokePoint Run(bool capture, CancellationToken cancellation, IProgress<string>? activity)
+            => RunBlock(Math.Max(0, c.Numerics.MaximumCycles - cycle), requiredVerificationCycles, capture, cancellation, activity) ??
                 throw NoConvergence();
 
         private CycleConvergenceException NoConvergence() =>
             new($"2T conjunto a {rpm} RPM: residual {Diagnostic?.Residual:E3}; {Diagnostic?.Dominant}.");
 
-        private MultiTwoStrokePoint? RunBlock(int budget, int verification, bool capture,
+        private GeneralizedTwoStrokePoint? RunBlock(int budget, int verification, bool capture,
             CancellationToken cancellation, IProgress<string>? activity, bool shooting = false)
         {
             double? previous = continuousCycles > 0 ? Diagnostic?.Residual : null;
@@ -323,8 +495,8 @@ public sealed partial class TwoStrokeSimulator
                 if (cycle % 10 == 0 && activity is not null)
                 {
                     activity.Report($"{rpm} RPM · ciclo {cycle} · periodicidad {error:E2} · {dominant}");
-                    if (exhaust is not null)
-                        activity.Report(exhaust.CycleDiagnostic(Exhaust(before), Exhaust(y)));
+                    for (int g = 0; g < exhaustVolumes.Length; g++)
+                        activity.Report(exhaustVolumes[g].CycleDiagnostic(Exhaust(before, g), Exhaust(y, g)));
                 }
                 previous = error;
                 periodicStreak = error <= c.Numerics.PeriodicTolerance ? periodicStreak + 1 : 0;
@@ -369,14 +541,14 @@ public sealed partial class TwoStrokeSimulator
                 Array.Clear(member.Chemistry);
                 member.Trace.Clear();
             }
-            intake?.StartCycle(Intake(y));
-            exhaust?.StartCycle(Exhaust(y));
+            for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].StartCycle(Intake(y, g));
+            for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].StartCycle(Exhaust(y, g));
             y.CopyTo(before, 0);
             restartCheckpoint = MakeRestartCheckpoint(cycle - 1);
         }
 
         private MultiTwoStrokeRestartState MakeRestartCheckpoint(int completedCycles) =>
-            new(MultiTwoStrokeConfiguration.RestartFingerprint(configuration), rpm, configuration.Phases.Values(),
+            new(restartFingerprintValue, rpm, memberPhases,
                 completedCycles, (long)accepted + rejected, accepted, rejected, CaptureShootingState());
 
         private void Integrate(bool capture, CancellationToken token)
@@ -384,6 +556,7 @@ public sealed partial class TwoStrokeSimulator
             double start = 0, nextSample = 0;
             foreach (var (end, ending) in events)
             {
+                segmentGlobalStart = start;
                 foreach (var member in members) member.SegmentStart = member.Local(start);
                 double angle = start;
                 while (angle < end - 1e-10)
@@ -401,8 +574,10 @@ public sealed partial class TwoStrokeSimulator
                         nextSample = angle + c.Numerics.EffectiveTraceSampleStepDeg;
                     }
 
-                    double mechanicalStep = c.Reed.DynamicLeaf is { } leaf
-                        ? 6.0 * rpm / (80 * leaf.NaturalFrequencyHz) : double.PositiveInfinity;
+                    double mechanicalStep = double.PositiveInfinity;
+                    foreach (var member in members)
+                        if (member.Cylinder.c.Reed.DynamicLeaf is { } leaf)
+                            mechanicalStep = Math.Min(mechanicalStep, 6.0 * rpm / (80 * leaf.NaturalFrequencyHz));
                     double step = Math.Min(end - angle, Math.Min(mechanicalStep,
                         Math.Min(c.Numerics.MaximumStepDeg, .98 * time)));
                     string? lastError = null;
@@ -464,12 +639,12 @@ public sealed partial class TwoStrokeSimulator
                                     Rates(angle + step - start, stage, k2, second);
                                     for (int i = 0; i < y.Length; i++) candidate[i] = y[i] + step * .5 * (k1[i] + k2[i]);
                                 }
-                                if (exhaust is not null) exhaust.CorrectRadiationEnergy(Exhaust(y), Exhaust(candidate));
-                                if (c.Reed.DynamicLeaf is { } energyLeaf)
+                                for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].CorrectRadiationEnergy(Exhaust(y, g), Exhaust(candidate, g));
                                 {
                                     for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)
                                     {
                                         var member = members[memberIndex];
+                                        if (member.Cylinder.c.Reed.DynamicLeaf is not { } energyLeaf) continue;
                                         var a = member.State(y);
                                         var b = member.State(candidate);
                                         int lift = member.Cylinder.ReedLiftIndex;
@@ -493,8 +668,8 @@ public sealed partial class TwoStrokeSimulator
                                 }
                                 foreach (var member in members)
                                     member.Cylinder.ValidateAccepted(member.SegmentStart + angle + step - start, member.State(candidate));
-                                intake?.Validate(Intake(candidate));
-                                exhaust?.Validate(Exhaust(candidate));
+                                for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].Validate(Intake(candidate, g));
+                                for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].Validate(Exhaust(candidate, g));
                                 for (int memberIndex = 0; memberIndex < members.Length; memberIndex++)
                                     members[memberIndex].SupportReactionImpulse += step / (12.0 * rpm) *
                                         (first[memberIndex].SupportReactionForceN + second[memberIndex].SupportReactionForceN);
@@ -519,6 +694,7 @@ public sealed partial class TwoStrokeSimulator
                 foreach (var (member, local) in ending) ApplyEvent(member, local);
                 if (capture && end == 360)
                 {
+                    segmentGlobalStart = end;
                     foreach (var member in members) member.SegmentStart = member.Local(360);
                     Rates(0, y, k1, first);
                     Record(360, first);
@@ -536,18 +712,23 @@ public sealed partial class TwoStrokeSimulator
         {
             double limit = double.PositiveInfinity;
             double angularCfl = c.Numerics.Courant * 6 * rpm;
-            if (intake is not null) limit = Math.Min(limit, angularCfl * intake.Evaluate(Intake(values), Intake(rate)));
-            if (exhaust is not null) limit = Math.Min(limit, angularCfl * exhaust.Evaluate(Exhaust(values), Exhaust(rate)));
-            cellEvaluations += (intake?.Cells ?? 0) + (exhaust?.Cells ?? 0);
+            ratesGlobalAngle = segmentGlobalStart + elapsed;
+            for (int g = 0; g < intakeVolumes.Length; g++)
+                limit = Math.Min(limit, angularCfl * intakeVolumes[g].Evaluate(Intake(values, g), Intake(rate, g)));
+            for (int g = 0; g < exhaustVolumes.Length; g++)
+                limit = Math.Min(limit, angularCfl * exhaustVolumes[g].Evaluate(Exhaust(values, g), Exhaust(rate, g)));
+            cellEvaluations += intakeVolumes.Sum(v => v.Cells) + exhaustVolumes.Sum(v => v.Cells);
             for (int i = 0; i < members.Length; i++)
             {
                 var m = members[i];
                 var ir = m.Boundary(rate, true);
                 var er = m.Boundary(rate, false);
                 limit = Math.Min(limit, m.Cylinder.Evaluate(m.SegmentStart + elapsed, m.State(values), m.State(rate),
-                    out samples[i], intake?.Junction, exhaust?.Junction, ir, er));
-                intake?.ExchangeWithRunner(ir, Intake(rate));
-                exhaust?.ExchangeWithRunner(er, Exhaust(rate));
+                    out samples[i],
+                    m.IntakeGroup >= 0 ? intakeVolumes[m.IntakeGroup].Junction : null,
+                    m.ExhaustGroup >= 0 ? exhaustVolumes[m.ExhaustGroup].Junction : null, ir, er));
+                if (m.IntakeGroup >= 0) intakeVolumes[m.IntakeGroup].ExchangeWithRunner(ir, Intake(rate, m.IntakeGroup));
+                if (m.ExhaustGroup >= 0) exhaustVolumes[m.ExhaustGroup].ExchangeWithRunner(er, Exhaust(rate, m.ExhaustGroup));
                 cellEvaluations += m.Cylinder.inlet.Cells + m.Cylinder.outlet.Cells;
             }
             return limit;
@@ -560,17 +741,27 @@ public sealed partial class TwoStrokeSimulator
             {
                 var s = states[i];
                 torque += (s.CylinderPressurePa - s.CrankcasePressurePa) *
-                    SliderCrank.At(c.Geometry, s.AngleDeg).VolumeDerivativeM3PerDeg * 180 / Math.PI;
+                    SliderCrank.At(members[i].Cylinder.c.Geometry, s.AngleDeg).VolumeDerivativeM3PerDeg * 180 / Math.PI;
                 if (c.Numerics.TraceCalibrationChannels)
                     s = members[i].Cylinder.WithPhysicalTrace(s, members[i].State(y));
                 members[i].Trace.Add(s with { AngleDeg = angle });
             }
-            var a = intake?.Pressures(Intake(y));
-            var b = exhaust?.Pressures(Exhaust(y));
-            var mouth = exhaust?.RadiationFace;
-            trace.Add(new(angle, a?.JunctionPa, b?.JunctionPa, a?.TrunkPa, b?.TrunkPa, torque)
+            var intakePressures = new Dictionary<string, ManifoldPressures>(StringComparer.Ordinal);
+            for (int g = 0; g < intakeVolumes.Length; g++)
             {
-                RadiatedAcousticPowerW = mouth?.RadiatedPowerW ?? 0,
+                var p = intakeVolumes[g].Pressures(Intake(y, g));
+                intakePressures[intakeGroupIds[g]] = new(p.JunctionPa, p.TrunkPa);
+            }
+            var exhaustPressures = new Dictionary<string, ManifoldPressures>(StringComparer.Ordinal);
+            for (int g = 0; g < exhaustVolumes.Length; g++)
+            {
+                var p = exhaustVolumes[g].Pressures(Exhaust(y, g));
+                exhaustPressures[exhaustGroupIds[g]] = new(p.JunctionPa, p.TrunkPa);
+            }
+            var mouth = exhaustVolumes.Select(v => v.RadiationFace).FirstOrDefault(face => face is not null);
+            trace.Add(new GeneralizedTwoStrokeSample(angle, torque, intakePressures, exhaustPressures)
+            {
+                RadiatedAcousticPowerW = exhaustVolumes.Sum(v => v.RadiatedPowerW),
                 IncidentAcousticPressurePa = mouth?.IncidentPressurePa,
                 ExhaustMouthPressurePa = mouth?.BoundaryPressurePa,
                 ExhaustMouthOutwardVelocityMps = mouth?.OutwardVelocityMPerS
@@ -605,7 +796,7 @@ public sealed partial class TwoStrokeSimulator
             }
             if (local != model.open + 360 || !model.burning) return;
 
-            double volume = SliderCrank.At(c.Geometry, local).VolumeM3;
+            double volume = SliderCrank.At(model.c.Geometry, local).VolumeM3;
             model.CylinderComposition(local, s, volume, composition, out _);
             double co = (composition[5] - s[5] - s[Old + 5]) / SpeciesThermodynamics.MolecularWeight(5);
             double h2 = (composition[6] - s[6] - s[Old + 6]) / SpeciesThermodynamics.MolecularWeight(6);
@@ -654,12 +845,17 @@ public sealed partial class TwoStrokeSimulator
                 m.TwoCyclesAgoWork = m.PreviousWork;
                 m.PreviousWork = work;
             }
-            if (intake is not null) Worst(intake.PeriodicError(Intake(before), Intake(y)), "colector y tronco de admisión");
-            if (exhaust is not null) Worst(exhaust.PeriodicError(Exhaust(before), Exhaust(y)), "colector y expansión común");
-            if (compareTwo && intake is not null)
-                WorstTwo(intake.PeriodicError(Intake(twoCyclesAgo), Intake(y)), "colector y tronco de admisión");
-            if (compareTwo && exhaust is not null)
-                WorstTwo(exhaust.PeriodicError(Exhaust(twoCyclesAgo), Exhaust(y)), "colector y expansión común");
+            for (int g = 0; g < intakeVolumes.Length; g++)
+                Worst(intakeVolumes[g].PeriodicError(Intake(before, g), Intake(y, g)), "colector y tronco de admisión");
+            for (int g = 0; g < exhaustVolumes.Length; g++)
+                Worst(exhaustVolumes[g].PeriodicError(Exhaust(before, g), Exhaust(y, g)), "colector y expansión común");
+            if (compareTwo)
+            {
+                for (int g = 0; g < intakeVolumes.Length; g++)
+                    WorstTwo(intakeVolumes[g].PeriodicError(Intake(twoCyclesAgo, g), Intake(y, g)), "colector y tronco de admisión");
+                for (int g = 0; g < exhaustVolumes.Length; g++)
+                    WorstTwo(exhaustVolumes[g].PeriodicError(Exhaust(twoCyclesAgo, g), Exhaust(y, g)), "colector y expansión común");
+            }
             return (error, dominant, compareTwo ? periodTwo : null, compareTwo ? periodTwoDominant : null);
             void Worst(double residual, string label)
             {
@@ -674,7 +870,7 @@ public sealed partial class TwoStrokeSimulator
                     ? Math.Abs(fuel - member.Cylinder.burnFuel) / (1e-7 + Math.Abs(member.Cylinder.burnFuel)) : 0;
         }
 
-        private MultiTwoStrokePoint Finish()
+        private GeneralizedTwoStrokePoint Finish()
         {
             var results = new MultiTwoStrokeCylinder[members.Length];
             Span<double> total = stackalloc double[Width], chemistry = stackalloc double[N], delta = stackalloc double[Width];
@@ -688,29 +884,58 @@ public sealed partial class TwoStrokeSimulator
                 results[i] = new(i + 1, m.Phase, Summarize(m, balance));
             }
 
-            var intakeError = JunctionResidual(intake, true, total);
-            var exhaustError = JunctionResidual(exhaust, false, total);
-            var intakeMomentum = intake is null ? default : intake.MomentumBalance(Intake(before), Intake(y),
-                members.Sum(member => member.Boundary(y, true)[gas.Momentum]));
-            var momentum = exhaust is null ? default : exhaust.MomentumBalance(Exhaust(before), Exhaust(y),
-                members.Sum(member => member.Boundary(y, false)[gas.Momentum]));
+            var intakeError = defaultValue();
+            var exhaustError = defaultValue();
+            for (int g = 0; g < intakeVolumes.Length; g++)
+            {
+                var error = JunctionResidual(intakeVolumes[g], Intake(before, g), Intake(y, g),
+                    members.Where(m => m.IntakeGroup == g), true, total);
+                intakeError = (Math.Max(intakeError.Species, error.Species), Math.Max(intakeError.Energy, error.Energy));
+            }
+            for (int g = 0; g < exhaustVolumes.Length; g++)
+            {
+                var error = JunctionResidual(exhaustVolumes[g], Exhaust(before, g), Exhaust(y, g),
+                    members.Where(m => m.ExhaustGroup == g), false, total);
+                exhaustError = (Math.Max(exhaustError.Species, error.Species), Math.Max(exhaustError.Energy, error.Energy));
+            }
+            static (double Species, double Energy) defaultValue() => default;
+            double intakeSupport = 0, exhaustSupport = 0;
+            double? intakeMomentumResidual = null, exhaustMomentumResidual = null;
+            for (int g = 0; g < intakeVolumes.Length; g++)
+            {
+                var momentum = intakeVolumes[g].MomentumBalance(Intake(before, g), Intake(y, g),
+                    members.Where(m => m.IntakeGroup == g).Sum(member => member.Boundary(y, true)[gas.Momentum]));
+                intakeSupport += momentum.SupportImpulse;
+                if (intakeVolumes.Length == 1) intakeMomentumResidual = momentum.Residual;
+            }
+            for (int g = 0; g < exhaustVolumes.Length; g++)
+            {
+                var momentum = exhaustVolumes[g].MomentumBalance(Exhaust(before, g), Exhaust(y, g),
+                    members.Where(m => m.ExhaustGroup == g).Sum(member => member.Boundary(y, false)[gas.Momentum]));
+                exhaustSupport += momentum.SupportImpulse;
+                if (exhaustVolumes.Length == 1) exhaustMomentumResidual = momentum.Residual;
+            }
             var global = MakeBalance(total, chemistry) with
             {
                 DuctWallHeatJ = results.Sum(r => r.Point.Balance.DuctWallHeatJ) +
-                    (intake is null ? 0 : intake.WallHeatIntegral(Intake(y))) + (exhaust is null ? 0 : exhaust.WallHeatIntegral(Exhaust(y))),
+                    intakeVolumes.Select((v, g) => v.WallHeatIntegral(Intake(y, g))).Sum() +
+                    exhaustVolumes.Select((v, g) => v.WallHeatIntegral(Exhaust(y, g))).Sum(),
                 SupportReactionImpulseNs = results.Sum(r => r.Point.Balance.SupportReactionImpulseNs) +
-                    intakeMomentum.SupportImpulse + momentum.SupportImpulse,
-                SharedIntakeMomentumResidualNs = intake is null ? null : intakeMomentum.Residual,
-                SharedExhaustMomentumResidualNs = exhaust is null ? null : momentum.Residual,
-                RadiatedAcousticEnergyJ = exhaust is null ? results.Sum(r => r.Point.Balance.RadiatedAcousticEnergyJ) : exhaust.RadiatedEnergy(Exhaust(y)),
-                AcousticEnergyQuadratureCorrectionJ = exhaust is null ? results.Sum(r => r.Point.Balance.AcousticEnergyQuadratureCorrectionJ) : exhaust.RadiationQuadratureCorrection(Exhaust(y))
+                    intakeSupport + exhaustSupport,
+                SharedIntakeMomentumResidualNs = intakeMomentumResidual,
+                SharedExhaustMomentumResidualNs = exhaustMomentumResidual,
+                RadiatedAcousticEnergyJ = exhaustVolumes.Length == 0 ? results.Sum(r => r.Point.Balance.RadiatedAcousticEnergyJ) :
+                    exhaustVolumes.Select((v, g) => v.RadiatedEnergy(Exhaust(y, g))).Sum(),
+                AcousticEnergyQuadratureCorrectionJ = exhaustVolumes.Length == 0 ? results.Sum(r => r.Point.Balance.AcousticEnergyQuadratureCorrectionJ) :
+                    exhaustVolumes.Select((v, g) => v.RadiationQuadratureCorrection(Exhaust(y, g))).Sum()
             };
+            double totalDisplacement = members.Sum(m => m.Cylinder.c.Geometry.DisplacementM3);
             double wsk = results.Sum(r => r.Point.CylinderWorkJ + r.Point.CrankcaseWorkJ);
             double shaftPower = results.Sum(r => r.Point.ShaftPowerW);
             double shaftWork = shaftPower * 60 / rpm;
             double fuel = results.Sum(r => r.Point.FuelMassKg);
             return new(rpm, wsk * rpm / 60, shaftPower, wsk / (2 * Math.PI), shaftWork / (2 * Math.PI),
-                wsk / configuration.DisplacementM3, shaftWork / configuration.DisplacementM3,
+                wsk / totalDisplacement, shaftWork / totalDisplacement,
                 shaftPower > 0 && fuel > 0 ? fuel * rpm / 60 * 3.6e9 / shaftPower : null,
                 Array.AsReadOnly(results), Array.AsReadOnly(trace.ToArray()), global,
                 Math.Max(intakeError.Species, exhaustError.Species), Math.Max(intakeError.Energy, exhaustError.Energy), cellEvaluations);
@@ -745,13 +970,13 @@ public sealed partial class TwoStrokeSimulator
             };
         }
 
-        private (double Species, double Energy) JunctionResidual(ManifoldVolume? network, bool inlet, Span<double> total)
+        private (double Species, double Energy) JunctionResidual(ManifoldVolume network, Span<double> initialSide,
+            Span<double> finalSide, IEnumerable<Member> groupMembers, bool inlet, Span<double> total)
         {
-            if (network is null) return default;
             Span<double> residual = stackalloc double[Width];
             residual.Clear();
-            network.AccumulateResidual(inlet ? Intake(before) : Exhaust(before), inlet ? Intake(y) : Exhaust(y), residual);
-            foreach (var member in members)
+            network.AccumulateResidual(initialSide, finalSide, residual);
+            foreach (var member in groupMembers)
             {
                 var outer = member.Boundary(y, inlet);
                 for (int i = 0; i < Width; i++) residual[i] += outer[i];
@@ -783,11 +1008,12 @@ public sealed partial class TwoStrokeSimulator
         private TwoStrokePoint Summarize(Member m, TwoStrokeBalance balance)
         {
             var s = m.State(y);
-            double work = s[Wc] + s[Wk], displacement = c.Geometry.DisplacementM3;
-            double shaft = work - c.FrictionMepPa(m.PeakP, m.Cylinder.meanSpeed, rpm) * displacement;
+            var memberConfig = m.Cylinder.c;
+            double work = s[Wc] + s[Wk], displacement = memberConfig.Geometry.DisplacementM3;
+            double shaft = work - memberConfig.FrictionMepPa(m.PeakP, m.Cylinder.meanSpeed, rpm) * displacement;
             double power = shaft * rpm / 60;
-            double reference = displacement * c.Intake.PressurePa /
-                (SpeciesThermodynamics.GasConstant(m.Cylinder.freshMixture) * c.Intake.TemperatureK);
+            double reference = displacement * memberConfig.Intake.PressurePa /
+                (SpeciesThermodynamics.GasConstant(m.Cylinder.freshMixture) * memberConfig.Intake.TemperatureK);
             double supplied = s[Delivered] + s[ExhaustReturn];
             return new(rpm, work * rpm / 60, power, shaft / (2 * Math.PI), work / displacement, shaft / displacement,
                 s[Wc], s[Wk], s[Q], s[FuelIn], m.Burned, power > 0 && s[FuelIn] > 0 ? s[FuelIn] * rpm / 60 * 3.6e9 / power : null,
@@ -795,7 +1021,10 @@ public sealed partial class TwoStrokeSimulator
                 supplied > 0 ? m.Trapped / supplied : null, m.Trapped / m.TrappedMass, m.Trapped / reference,
                 m.TrappedMass - m.Trapped, m.Composition, m.Residual, m.PeakP, m.PeakT, cycle, steps, accepted, rejected,
                 m.Error, balance, Array.AsReadOnly(m.Trace.ToArray()))
-            { CdExposure = m.Cylinder.BuildCdExposure(s) };
+            {
+                CdExposure = m.Cylinder.BuildCdExposure(s),
+                ExhaustBranchMassKg = m.Cylinder.ExhaustBranchMasses(s)
+            };
         }
     }
 }

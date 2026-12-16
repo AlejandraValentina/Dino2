@@ -8,10 +8,10 @@ public sealed partial class TwoStrokeSimulator
     {
         private int alternatingStreak;
 
-        internal MultiTwoStrokePoint RunAccelerated(bool capture, CancellationToken token, IProgress<string>? activity)
+        internal GeneralizedTwoStrokePoint RunAccelerated(bool capture, CancellationToken token, IProgress<string>? activity)
         {
             const int blockSize = 8;
-            int verification = configuration.RequiredVerificationCycles;
+            int verification = requiredVerificationCycles;
             var state = CaptureShootingState();
             var memory = new CycleAnderson(ShootingScales(), depth: 4);
             double[]? proposal = null;
@@ -29,7 +29,7 @@ public sealed partial class TwoStrokeSimulator
                 if (restart) RestoreShootingState(start);
                 proposal = null;
                 int budget = Math.Min(blockSize, c.Numerics.MaximumCycles - cycle);
-                MultiTwoStrokePoint? point = null;
+                GeneralizedTwoStrokePoint? point = null;
                 bool rejectedTrial = false;
                 try { point = RunBlock(budget, verification, capture, token, activity, shooting: true); }
                 catch (WorkBudgetExceededException ex) when (restart)
@@ -47,8 +47,8 @@ public sealed partial class TwoStrokeSimulator
                     memory.Clear();
                     alternatingStreak = 0;
                     var checkpoint = new MultiTwoStrokeRestartState(
-                        MultiTwoStrokeConfiguration.RestartFingerprint(configuration), rpm,
-                        configuration.Phases.Values(), startCycle, (long)accepted + rejected,
+                        restartFingerprintValue, rpm,
+                        memberPhases, startCycle, (long)accepted + rejected,
                         accepted, rejected, state);
                     throw new WorkBudgetExceededException(ex.Message, multiRestartState: checkpoint);
                 }
@@ -146,8 +146,8 @@ public sealed partial class TwoStrokeSimulator
                 m.Cylinder.AccelerationScales(m.State(y)).AsSpan().CopyTo(m.State(scales));
                 scales[y.Length + i] = Math.Max(1e-7, m.State(scales)[Old]);
             }
-            if (intake is not null) intake.ShootingScales(Intake(scales));
-            if (exhaust is not null) exhaust.ShootingScales(Exhaust(scales));
+            for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].ShootingScales(Intake(scales, g));
+            for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].ShootingScales(Exhaust(scales, g));
             return scales;
         }
 
@@ -161,8 +161,8 @@ public sealed partial class TwoStrokeSimulator
                 try
                 {
                     if (ValidMembers(trial, endpoint) &&
-                        (intake is null || intake.IsAdmissibleSeed(Intake(trial))) &&
-                        (exhaust is null || exhaust.IsAdmissibleSeed(Exhaust(trial))))
+                        intakeVolumes.Select((v, g) => v.IsAdmissibleSeed(Intake(trial, g))).All(ok => ok) &&
+                        exhaustVolumes.Select((v, g) => v.IsAdmissibleSeed(Exhaust(trial, g))).All(ok => ok))
                         return trial;
                 }
                 catch (Exception ex) when (ex is NumericalStateException or ModelDomainException) { }
@@ -178,11 +178,11 @@ public sealed partial class TwoStrokeSimulator
                 var model = member.Cylinder;
                 var state = member.State(trial);
                 double fuel = trial[y.Length + i];
-                double fuelLimit = c.Combustion.BurnFraction * Math.Min(state[Old],
+                double fuelLimit = model.c.Combustion.BurnFraction * Math.Min(state[Old],
                     state[Old + 1] / -Thermochemistry.SpeciesThermodynamics.ReactionMassRatio(1));
                 if (!(fuel >= 0 && fuel <= fuelLimit) || (fuel > 0) != (endpoint[y.Length + i] > 0) ||
                     !model.HasPhysicalInventories(state)) return false;
-                if (c.Scavenging is not null &&
+                if (model.c.Scavenging is not null &&
                     (!Nonnegative(state.Slice(model.JetOffset, 2 * N)) || !double.IsFinite(state[model.JetEnergyIndex])))
                     return false;
                 var currentFuel = model.burnFuel;

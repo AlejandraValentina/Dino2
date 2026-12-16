@@ -71,7 +71,10 @@ public static class Stage13Checks
                 $"A relativa a un cilindro debe ser ≈√2 (obtenida {balanceA.PrimaryRelativeToSingleCylinder:0.000})");
             Assert(balanceA.FiringIntervalsDeg.Order().SequenceEqual(new double[] { 0, 90, 90, 180 }),
                 "A intervalos 180-90-0-90");
-            Reject(() => candidateA.FiringPhases2T(), "encendidos simultáneos no representables en FiringPhases");
+            // 1.4: los encendidos simultáneos (intervalo 0°) ya son representables
+            // como fases duplicadas y los resuelve el integrador acoplado.
+            Assert(candidateA.FiringPhases2T().Values().SequenceEqual(new double[] { 0, 90, 270, 0 }),
+                "A fases 2T con simultaneidad conservada (1.4)");
             // Orden del constructor (bancadas alternadas -45/+45): el conjunto de pares
             // (δ,φ) {(45,45),(-45,225),(45,135),(-45,135)} del script V4 se escribe aquí
             // como fases [225,45,135,135] en ese orden.
@@ -86,11 +89,20 @@ public static class Stage13Checks
             var balanceInline = inline.Sweep(G54, 12000);
             Assert(balanceInline.PrimaryMaxN < .02 * amp, "inline-4 plano: primaria cancelada");
             Near(balanceInline.SecondaryMaxN, 42636, .08 * 42636, "inline-4 secundaria (script 42636)");
+            // 1.4 corrección documentada: el preset 1.3 "Boxer" compartía la fase
+            // entre lados enfrentados (cinemática de V180, primaria ≈2×). Un
+            // bóxer verdadero usa pines independientes desfasados 180°: la pareja
+            // se cancela en primaria y secundaria. El valor ≈2× se conserva y se
+            // verifica bajo su nombre correcto (V de 180° con pin compartido).
             var boxer = MulticylinderArchitecture.Boxer(1, [0], reciprocatingMassKg: 1);
             var balanceBoxer = boxer.Sweep(G54, 12000);
-            Assert(balanceBoxer.SecondaryRelativeToSingleCylinder < .02, "bóxer twin: secundaria cancelada");
-            Assert(balanceBoxer.PrimaryRelativeToSingleCylinder is > 1.9 and < 2.1,
-                $"bóxer twin: primaria ≈2× (obtenida {balanceBoxer.PrimaryRelativeToSingleCylinder:0.000})");
+            Assert(balanceBoxer.PrimaryRelativeToSingleCylinder < .02,
+                $"bóxer verdadero twin: primaria cancelada (obtenida {balanceBoxer.PrimaryRelativeToSingleCylinder:0.000})");
+            Assert(balanceBoxer.SecondaryRelativeToSingleCylinder < .02, "bóxer verdadero twin: secundaria cancelada");
+            var flatV = MulticylinderArchitecture.Vee(1, 180, [0], sharedPins: true, reciprocatingMassKg: 1);
+            var balanceFlatV = flatV.Sweep(G54, 12000);
+            Assert(balanceFlatV.PrimaryRelativeToSingleCylinder is > 1.9 and < 2.1,
+                $"V180 con pin compartido: primaria ≈2× (obtenida {balanceFlatV.PrimaryRelativeToSingleCylinder:0.000})");
             var even = MulticylinderArchitecture.InlineEvenFiring2T(4, .25);
             Assert(even.FiringPhases2T().Values().SequenceEqual(new double[] { 0, 270, 180, 90 }) ||
                    even.FiringEventsDeg().Order().SequenceEqual(new double[] { 0, 90, 180, 270 }),

@@ -3,7 +3,7 @@ using Dino2.Core.FourStroke;
 namespace Dino2.Core.Multicylinder;
 
 /// <summary>Disposición de cilindros representada por <see cref="MulticylinderArchitecture"/>.</summary>
-public enum CrankLayout { Inline, V, Boxer }
+public enum CrankLayout { Inline, V, Boxer, W }
 
 /// <summary>
 /// Un cilindro dentro de una arquitectura de cigüeñal. Coordenadas: eje del
@@ -72,25 +72,35 @@ public sealed record MulticylinderArchitecture(CrankLayout Layout, double BankAn
 
     public void Validate()
     {
-        if (Cylinders is null || Cylinders.Count is < 2 or > 12 || !Enum.IsDefined(Layout) ||
+        if (Cylinders is null || Cylinders.Count is < 2 or > 16 || !Enum.IsDefined(Layout) ||
             !double.IsFinite(BankAngleDeg) || BankAngleDeg < 0 || BankAngleDeg > 180)
-            throw new ArgumentException("Arquitectura: 2–12 cilindros y ángulo de bancada en [0,180]°.");
+            throw new ArgumentException("Arquitectura: 2–16 cilindros y ángulo de bancada en [0,180]°.");
         foreach (var cylinder in Cylinders) cylinder?.Validate();
         if (Layout == CrankLayout.Inline && Cylinders.Any(c => Math.Abs(Wrap180(c.AxisFromVerticalDeg)) > 1e-9))
             throw new ArgumentException("Una arquitectura en línea exige ejes verticales (δ=0).");
         if (Layout == CrankLayout.V && Cylinders.Any(c =>
-                Math.Abs(Math.Abs(c.AxisFromVerticalDeg) - BankAngleDeg / 2) > 1e-9))
+                Math.Abs(Math.Abs(Wrap180(c.AxisFromVerticalDeg)) - BankAngleDeg / 2) > 1e-9))
             throw new ArgumentException("En una V, cada eje debe estar a ±bancada/2 de la vertical.");
         if (Layout == CrankLayout.Boxer && Cylinders.Any(c =>
-                Math.Abs(Math.Abs(c.AxisFromVerticalDeg) - 90) > 1e-9))
+                Math.Abs(Math.Abs(Wrap180(c.AxisFromVerticalDeg)) - 90) > 1e-9))
             throw new ArgumentException("En un bóxer, los ejes son horizontales enfrentados (δ=±90°).");
+        if (Layout == CrankLayout.W)
+        {
+            // Legacy record carries a single angle; a W is accepted when its axes
+            // are symmetric about the vertical in 3 or 4 rows (the generalized
+            // model in GeneralizedArchitecture carries both W angles explicitly).
+            var axes = Cylinders.Select(c => Math.Round(Wrap180(c.AxisFromVerticalDeg), 9)).Distinct().Order().ToArray();
+            bool symmetric = axes.Length is 3 or 4 && axes.Zip(axes.Reverse()).All(p => Math.Abs(p.First + p.Second) < 1e-9);
+            if (!symmetric)
+                throw new ArgumentException("En una W (modelo legacy), los ejes deben ser simétricos en 3 o 4 filas.");
+        }
     }
 
     /// <summary>En línea con encendidos 2T uniformes: PMS propios separados 360/n.</summary>
     public static MulticylinderArchitecture InlineEvenFiring2T(int cylinders, double reciprocatingMassKg,
         double stationPitchM = .06)
     {
-        if (cylinders is < 2 or > 12) throw new ArgumentOutOfRangeException(nameof(cylinders));
+        if (cylinders is < 2 or > 16) throw new ArgumentOutOfRangeException(nameof(cylinders));
         var result = new List<ArchitectureCylinder>();
         for (int i = 0; i < cylinders; i++)
             result.Add(new(0, -i * 360.0 / cylinders, i * stationPitchM, reciprocatingMassKg));
@@ -138,7 +148,17 @@ public sealed record MulticylinderArchitecture(CrankLayout Layout, double BankAn
         return new(CrankLayout.V, bankAngleDeg, result);
     }
 
-    /// <summary>Bóxer (cilindros horizontales enfrentados) con fases de pin por pareja opuesta.</summary>
+    /// <summary>
+    /// Bóxer verdadero: cilindros horizontales enfrentados con pines
+    /// independientes; los pines de una pareja enfrentada difieren 180°, de modo
+    /// que ambos pistones están en PMS (o en PMI) a la vez y se mueven en
+    /// espejo. Esto lo distingue de una V de 180° con pin compartido, donde la
+    /// pareja comparte muñequilla y los pistones se mueven en la misma
+    /// dirección espacial (uno en PMS cuando el otro está en PMI). La versión
+    /// 1.3 asignaba la misma fase a ambos lados: era cinemáticamente una V180,
+    /// no un bóxer; se corrige en 1.4 (véase REGRESION.md). `pinPhasesDeg`
+    /// da la fase del pin del lado δ=−90° de cada pareja.
+    /// </summary>
     public static MulticylinderArchitecture Boxer(int opposedPairs, IReadOnlyList<double> pinPhasesDeg,
         double reciprocatingMassKg, double stationPitchM = .06)
     {
@@ -147,12 +167,12 @@ public sealed record MulticylinderArchitecture(CrankLayout Layout, double BankAn
         var result = new List<ArchitectureCylinder>();
         int station = 0;
         for (int pair = 0; pair < opposedPairs; pair++)
-            foreach (double axis in new[] { -90.0, 90.0 })
-            {
-                result.Add(new(axis, pinPhasesDeg[pair], station * stationPitchM, reciprocatingMassKg,
-                    0, $"pin-{pair + 1}"));
-                station++;
-            }
+        {
+            result.Add(new(-90.0, pinPhasesDeg[pair], station++ * stationPitchM, reciprocatingMassKg,
+                0, $"pin-{pair + 1}-a"));
+            result.Add(new(90.0, pinPhasesDeg[pair] + 180, station++ * stationPitchM, reciprocatingMassKg,
+                0, $"pin-{pair + 1}-b"));
+        }
         return new(CrankLayout.Boxer, 180, result);
     }
 
@@ -166,28 +186,18 @@ public sealed record MulticylinderArchitecture(CrankLayout Layout, double BankAn
         return Cylinders.Select(c => Wrap360(c.AxisFromVerticalDeg - c.CrankPhaseDeg)).ToArray();
     }
 
-    /// <summary>Fases <see cref="FiringPhases"/> equivalentes (≤4 cilindros) relativas al cilindro 1.</summary>
+    /// <summary>
+    /// Fases <see cref="FiringPhases"/> equivalentes, relativas al cilindro 1,
+    /// para cualquier número de cilindros (≤16). Desde 1.4 los encendidos
+    /// simultáneos (intervalo 0°, p. ej. un pin compartido de V4 2T) son
+    /// representables y se conservan como fases duplicadas.
+    /// </summary>
     public FiringPhases FiringPhases2T()
     {
         double[] events = FiringEventsDeg();
-        if (events.Length > 4)
-            throw new InvalidOperationException("FiringPhases solo representa hasta 4 cilindros; use FiringEventsDeg().");
         double[] offsets = events.Select(e => Wrap360(e - events[0])).ToArray();
-        // FiringPhases exige fases distintas: un pin compartido con encendidos
-        // simultáneos (intervalo 0°) no es representable y debe declararse.
-        var phases = events.Length switch
-        {
-            2 => new FiringPhases(offsets[1]),
-            3 => new FiringPhases(offsets[1], offsets[2]),
-            _ => new FiringPhases(offsets[1], offsets[2], offsets[3])
-        };
-        try { phases.Validate(360); }
-        catch (ArgumentException ex)
-        {
-            throw new InvalidOperationException(
-                "La arquitectura produce encendidos simultáneos o repetidos no representables por FiringPhases; " +
-                "el simulador gaseoso requiere fases distintas por cilindro.", ex);
-        }
+        var phases = FiringPhases.FromList(offsets);
+        phases.Validate(360);
         return phases;
     }
 

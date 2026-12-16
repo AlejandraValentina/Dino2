@@ -1,0 +1,5 @@
+UNION dx=24.265/24.965 Pa; dt=24.965/25.012 Pa; retorno=24.795 Pa; c=344.55 m/s; arribo=1.2761E-003 s; reversión=7.10330049608067E-05; balances=5.98E-019 kg/7.46E-013 J
+PASS manifold momentum support radiation=False; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+PASS manifold momentum support radiation=True; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+W16 : n=16 intakeGroups=2 exhaustGroups=2 status=Converged cycles=12 W=4151.82126 P=101122.843 torque=241.413005 bmep=471509.776 volEff=0.5865572 periodic=0.000117278 mass=9.839E-018 energy=1.364E-012 iface=1.166E-017/4.945E-012 steps=17663/0 cells=10173888 ms=10545 detail=
+PASS red gaseosa generalizada 4T (casos solicitados).

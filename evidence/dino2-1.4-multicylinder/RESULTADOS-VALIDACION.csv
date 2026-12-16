@@ -1,0 +1,13 @@
+case,configuration,metric,reference,result,error,units,status,evidence_file
+inline4,template-verification,equidistant-firing-intervals,"720/4 = 180 deg","180 deg each",0,deg,passed,runs/generalized-mechanics.log
+inline6,template-verification,equidistant-firing-intervals,"720/6 = 120 deg","120 deg each",0,deg,passed,runs/generalized-mechanics.log
+v4-A,analytic-independent,primary-normalization,sqrt(2),sqrt(2),0,ratio,passed,tests/Dino2.Multicylinder.Tests --generalized-mechanics
+v4-B,analytic-independent,primary-normalization,2,2,0,ratio,passed,tests/Dino2.Multicylinder.Tests --generalized-mechanics
+v4-2t-shared,gas-simulation,periodic-status,Periodic,Periodic,0,status,passed,tests/Dino2.Multicylinder.Tests --generalized-2t V4sim
+v8-4t,shared-manifold,work-and-periodicity,"cycles=18; error=1.81168e-4","W=2408.34553 J; P=61396.2479 W; T=146.572745 Nm",,mixed,passed,runs/V8.log
+v12-4t,shared-manifold,work-and-periodicity,"W=3366.30875 J; cycles=14; error=1.3904e-4","P=84070.7782 W; T=200.704199 Nm",,mixed,passed,tests/Dino2.Multicylinder.Tests --generalized-gas V12
+w12-4t-four-row,shared-network,work-and-periodicity,"W=3343.38967 J; cycles=14; error=1.39682e-4","P=83323.7231 W; T=198.920736 Nm",,mixed,passed,tests/Dino2.Multicylinder.Tests --generalized-gas W12
+w16-4t-four-row,shared-network,work-and-periodicity,"W=4151.82126 J; cycles=12; error=1.17278e-4","P=101122.843 W; T=241.413005 Nm",,mixed,passed,tests/Dino2.Multicylinder.Tests --generalized-gas W16
+boxer4,analytic-independent,force-and-moment,"primary=0; secondary=0",passed,0,N-Nm,passed,tests/Dino2.Multicylinder.Tests --generalized-mechanics
+per-cylinder-geometry,gas-simulation,larger-bore-work-response,"cylinder 3 bore +10%; net work > cylinder 1 by 3%","assertion passed",,mixed,passed,runs/diffgeom.log
+l2-2t-shared-case,configuration-validation,explicit-support-check,"unsupported until shared thermodynamic inventory","ArgumentException names missing common thermodynamic inventory",,status,blocked-explicitly,tests/Dino2.Multicylinder.Tests --generalized-2t sharedcase

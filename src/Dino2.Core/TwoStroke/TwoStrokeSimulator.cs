@@ -266,7 +266,7 @@ public sealed partial class TwoStrokeSimulator
             c.DryMotoring ? c.Tail.TemperatureK : Math.Max(500, c.Tail.TemperatureK), 0, 0);
         for (int i = 0; i < N; i++) y[Old + i] = values[i] * volume;
         y[Uc] = values[gas.Energy] * volume;
-        volume = CrankcaseVolume(volume);
+        volume = CrankcaseVolume(volume, angle);
         var charge = gas.Encode(values, freshMixture, c.Intake.PressurePa, c.Intake.TemperatureK, 0, 1);
         for (int i = 0; i < N; i++) y[Case + i] = values[i] * volume;
         y[Uk] = values[gas.Energy] * volume;
@@ -286,7 +286,20 @@ public sealed partial class TwoStrokeSimulator
         }
     }
 
-    private double CrankcaseVolume(double cylinderVolume) =>
+    /// <summary>
+    /// Optional shared-crankcase provider (1.4): receives this cylinder's local
+    /// crank angle and returns the TOTAL instantaneous volume of the crankcase
+    /// shared by several pistons, computed by the joint cycle from all piston
+    /// contributions. Null (default) keeps the single-piston volume law.
+    /// </summary>
+    internal Func<double, double>? SharedCrankcaseVolumeProvider { get; set; }
+
+    internal double[]? ExhaustBranchMasses(ReadOnlySpan<double> state) => c.AdvancedExhaust is null
+        ? null
+        : state.Slice(headerOffset + Width, exhaustPathPorts.Count).ToArray();
+
+    private double CrankcaseVolume(double cylinderVolume, double angle) =>
+        SharedCrankcaseVolumeProvider is { } provider ? provider(angle) :
         c.CrankcaseMinimumM3 + c.Geometry.DisplacementM3 + clearance - cylinderVolume;
 
     private double ReactionRatio(int species) => partialReaction?[species] ?? SpeciesThermodynamics.ReactionMassRatio(species);
@@ -339,7 +352,7 @@ public sealed partial class TwoStrokeSimulator
         if (captureNumericalAudit) numericalEvaluateCalls++;
         rate[..IntakeOffset].Clear();
         var piston = SliderCrank.At(c.Geometry, angle);
-        double vc = piston.VolumeM3, vk = CrankcaseVolume(vc);
+        double vc = piston.VolumeM3, vk = CrankcaseVolume(vc, angle);
         double travel = (vc - clearance) / pistonArea;
         Span<double> masses = stackalloc double[N], fractions = stackalloc double[N], outFractions = stackalloc double[N];
         long start = profile is null ? 0 : TwoStrokeProfile.Timestamp();
