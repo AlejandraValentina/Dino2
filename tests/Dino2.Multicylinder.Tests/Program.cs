@@ -434,6 +434,133 @@ static void GeneralizedGas(string requested)
     Console.WriteLine("PASS red gaseosa generalizada 4T (casos solicitados).");
 }
 
+static void PhysicalNetworkChecks(string? destination)
+{
+    var historical = GasTemplate(GeneralizedTemplates.Inline(4), GasGrouping.Common, GasGrouping.Common);
+    var graph = PhysicalGasNetwork.FromGroups(historical);
+    var original = RunGeneralized(historical, "L4 histórico 4-1");
+    var explicitPoint = RunGeneralized(graph.Attach(historical), "L4 red física equivalente");
+    Require(Math.Abs(original.Metrics!.NetWorkJ - explicitPoint.Metrics!.NetWorkJ) < 1e-7 &&
+        original.AcceptedSteps == explicitPoint.AcceptedSteps, "La expansión del grupo conserva la solución histórica.");
+
+    var inlet = graph.Nodes.Single(n => n is { Kind: GasNodeKind.Duct, Side: GasNetworkSide.Intake });
+    var duct = inlet.Duct! with { ValveDiameterM = inlet.Duct.ReservoirDiameterM, Cells = 16 };
+    var uniform = graph with { Nodes = graph.Nodes.Select(n => n == inlet ? n with { Duct = duct } : n).ToArray() };
+    var mouth = uniform.Links.Single(l => l.To.NodeId == inlet.Id);
+    var half = duct with { LengthM = duct.LengthM / 2, Cells = duct.Cells / 2 };
+    const string firstHalf = "inlet-first-half";
+    var divided = uniform with
+    {
+        Nodes = [.. uniform.Nodes.Select(n => n.Id == inlet.Id ? n with { Duct = half } : n),
+            new(firstHalf, GasNetworkSide.Intake, GasNodeKind.Duct, Duct: half)],
+        Links = [.. uniform.Links.Select(l => l == mouth ? l with { To = new(firstHalf, GasNodePort.Start) } : l),
+            new("inlet-serial", new(firstHalf, GasNodePort.End), new(inlet.Id, GasNodePort.Start))]
+    };
+    var unsplit = RunGeneralized(uniform.Attach(historical), "L4 conducto uniforme 16 celdas");
+    var split = RunGeneralized(divided.Attach(historical), "L4 dos tramos de 8 celdas");
+    Require(Math.Abs(split.Metrics!.NetWorkJ - unsplit.Metrics!.NetWorkJ) < .01,
+        "El corte del conducto uniforme no debe alterar el trabajo con discretización equivalente.");
+
+    var collector = divided.Nodes.Single(n => n.Kind == GasNodeKind.Collector);
+    var secondary = new DuctGeometry(.24, .044, .052, 8);
+    var branched = divided with
+    {
+        Nodes = [.. divided.Nodes,
+            new("junction-a", GasNetworkSide.Exhaust, GasNodeKind.Junction, .00032),
+            new("junction-b", GasNetworkSide.Exhaust, GasNodeKind.Junction, .00039),
+            new("secondary-a", GasNetworkSide.Exhaust, GasNodeKind.Duct, Duct: secondary),
+            new("secondary-b", GasNetworkSide.Exhaust, GasNodeKind.Duct, Duct: secondary with { LengthM = .29 })],
+        Links = [.. divided.Links,
+            new("secondary-a-start", new(collector.Id, GasNodePort.Mixed), new("secondary-a", GasNodePort.Start)),
+            new("secondary-a-end", new("secondary-a", GasNodePort.End), new("junction-a", GasNodePort.Mixed)),
+            new("secondary-b-start", new(collector.Id, GasNodePort.Mixed), new("secondary-b", GasNodePort.Start)),
+            new("secondary-b-end", new("secondary-b", GasNodePort.End), new("junction-b", GasNodePort.Mixed))],
+        Runners = divided.Runners.Select((r, i) => r.Side == GasNetworkSide.Exhaust ?
+            r with { VolumeId = i % 2 == 0 ? "junction-a" : "junction-b" } : r).ToArray()
+    };
+    var candidate = branched.Attach(historical);
+    var point = RunGeneralized(candidate, "L4 admisión con plenum y escape 4-2-1 asimétrico");
+    var reverse = branched with { Nodes = branched.Nodes.Reverse().ToArray(), Links = branched.Links.Reverse().ToArray(),
+        Runners = branched.Runners.Reverse().ToArray() };
+    var permuted = RunGeneralized(reverse.Attach(historical), "L4 4-2-1 permutado");
+    Require(point.Metrics == permuted.Metrics && point.Balance == permuted.Balance, "Orden de declaración invariante.");
+    var flows = point.Cycle.Select(p => p.NetworkNodes!["secondary-a"].MassFlowKgPerS!.Value);
+    Console.WriteLine($"Caudal firmado secondary-a: [{flows.Min():G9}, {flows.Max():G9}] kg/s (positivo hacia los cilindros)");
+    Require(flows.Min() < 0 && flows.Max() > 0, "Se requiere inversión de caudal en el secundario.");
+
+    try
+    {
+        (branched with { Links = branched.Links.SkipLast(1).ToArray() }).Attach(historical);
+        throw new InvalidOperationException("Se aceptó un conducto desconectado.");
+    }
+    catch (ArgumentException) { }
+
+    string path = destination ?? Path.Combine(Path.GetTempPath(), $"dino2-physical-{Guid.NewGuid():N}.d4m");
+    try
+    {
+        GeneralizedFourStrokeFiles.Save(path, new(candidate) { LastResult = new(candidate, [point], point.ElapsedMilliseconds) });
+        var restored = GeneralizedFourStrokeFiles.Load(path);
+        Require(restored.Current.PhysicalNetwork!.Links.SequenceEqual(branched.Links) &&
+            restored.LastResult!.Points.Single().Cycle[0].NetworkNodes!.Count == branched.Nodes.Count,
+            "Reapertura v3: puertos, enlaces y trazas.");
+    }
+    finally { if (destination is null) File.Delete(path); }
+}
+
+static void PhysicalNetworkMatrix()
+{
+    var matrix = new (string Name, GeneralizedArchitecture Architecture, GasGrouping Intake, GasGrouping Exhaust)[]
+    {
+        ("L6 escape 6-1", GeneralizedTemplates.Inline(6), GasGrouping.Common, GasGrouping.Common),
+        ("V8 por bancada", GeneralizedTemplates.Vee(8, 90), GasGrouping.ByBank, GasGrouping.ByBank),
+        ("V12 por bancada", GeneralizedTemplates.Vee(12, 60), GasGrouping.ByBank, GasGrouping.ByBank),
+        ("W12 por fila", GeneralizedTemplates.W12(), GasGrouping.ByRow, GasGrouping.ByRow),
+        ("W16 admisión por bancada y escape por fila", GeneralizedTemplates.W16(), GasGrouping.ByBank, GasGrouping.ByRow)
+    };
+    foreach (var (name, architecture, intake, exhaust) in matrix)
+    {
+        var config = GasTemplate(architecture, intake, exhaust);
+        var graph = PhysicalGasNetwork.FromGroups(config);
+        if (architecture.Count == 16)
+        {
+            var first = graph.Runners.First(r => r.Side == GasNetworkSide.Exhaust);
+            string other = graph.Runners.First(r => r.Side == first.Side && r.VolumeId != first.VolumeId).VolumeId;
+            graph = graph with { Runners = graph.Runners.Select(r => r == first ? r with { VolumeId = other } : r).ToArray() };
+        }
+        RunGeneralized(graph.Attach(config), name);
+    }
+
+    var paired = GeneralizedTemplates.Inline(4);
+    paired = paired with { Cylinders = paired.Cylinders.Select((c, i) => c with
+        { CyclePhaseDeg = i < 2 ? 0 : 360, CrankPhaseDeg = 0 }).ToArray() };
+    var simultaneous = GasTemplate(paired, GasGrouping.Common, GasGrouping.Common);
+    RunGeneralized(PhysicalGasNetwork.FromGroups(simultaneous).Attach(simultaneous), "L4 encendido simultáneo 2+2");
+
+    var resolution = new List<double>();
+    foreach (int cells in new[] { 8, 16, 32 })
+    {
+        var meshConfig = GasTemplate(GeneralizedTemplates.Inline(4), GasGrouping.Common, GasGrouping.Common, cells: cells);
+        var graph = PhysicalGasNetwork.FromGroups(meshConfig);
+        resolution.Add(RunGeneralized(graph.Attach(meshConfig), $"L4 resolución espacial {cells}").Metrics!.NetWorkJ);
+    }
+    Console.WriteLine($"ΔW espacial 8→16: {Math.Abs(resolution[0] - resolution[1]):G9} J · 16→32: {Math.Abs(resolution[1] - resolution[2]):G9} J");
+    Require(Math.Abs(resolution[2] / resolution[0] - 1) < .002,
+        "La sensibilidad de trabajo a esta resolución espacial debe permanecer por debajo de 0.2%.");
+    resolution.Clear();
+    foreach (double step in new[] { .4, .2, .1 })
+    {
+        var baseConfig = GasTemplate(GeneralizedTemplates.Inline(4), GasGrouping.Common, GasGrouping.Common);
+        var timed = baseConfig with
+        {
+            Cylinders = baseConfig.Cylinders.Select(c => c with { Solver = c.Solver with { MaximumStepDeg = step } }).ToArray()
+        };
+        resolution.Add(RunGeneralized(PhysicalGasNetwork.FromGroups(timed).Attach(timed), $"L4 paso máximo {step}°").Metrics!.NetWorkJ);
+    }
+    Console.WriteLine($"ΔW temporal .4→.2: {Math.Abs(resolution[0] - resolution[1]):G9} J · .2→.1: {Math.Abs(resolution[1] - resolution[2]):G9} J");
+    Require(Math.Abs(resolution[2] / resolution[0] - 1) < .002,
+        "La sensibilidad de trabajo a esta resolución temporal debe permanecer por debajo de 0.2%.");
+}
+
 static TwoStrokeConfiguration Template2T(int rpm = 5000) =>
     MultiTwoStrokeConfiguration.Example(2).Cylinder with { Speeds = new(rpm, rpm, 1) };
 
@@ -617,7 +744,106 @@ static double SliderCrankVolume(CylinderGeometry geometry, double angleDeg)
     return clearance + geometry.DisplacementM3 / geometry.StrokeM * travel;
 }
 
-static void BenchmarkGeneralizedCase(int count)
+static void SharedCrankcaseAcceptance(bool sweep)
+{
+    var template = Template2T();
+    var geometry = template.Geometry;
+    var inline = GeneralizedTemplates.Inline(2, 360, geometry.BoreM, geometry.StrokeM, geometry.RodLengthM);
+    GeneralizedTwoStrokeConfiguration AtPhase(double phase) => GeneralizedTwoStrokeConfiguration.Template(
+        inline.WithCylinder(1, c => c with
+        {
+            CyclePhaseDeg = phase,
+            CrankPhaseDeg = MulticylinderArchitecture.Wrap360(-phase)
+        }), template, sharedCrankcase: true, sharedCrankcaseMinimumM3: template.CrankcaseMinimumM3);
+
+    var configurations = sweep ? new[] { 0, 30, 60, 90, 120, 150, 180 } : new[] { 30 };
+    GeneralizedTwoStrokeConfiguration? oppositeCase = null;
+    GeneralizedTwoStrokePoint? oppositePoint = null;
+    foreach (int angle in configurations)
+    {
+        var config = AtPhase(angle);
+        var volumes = Enumerable.Range(0, 1440).Select(i => config.SharedCrankcaseVolumeAt(i / 4.0)).ToArray();
+        var run = TwoStrokeSimulator.Sweep(config).Runs.Single();
+        var point = run.Point;
+        int opposite = 0;
+        double? minPressure = null, maxPressure = null, work = null, supplied = null, trapped = null;
+        if (point is not null)
+        {
+            var first = point.Cylinders[0].Point.Trace;
+            var second = point.Cylinders[1].Point.Trace;
+            opposite = first.Zip(second).Count(p => p.First.TransferKgPerS * p.Second.TransferKgPerS < -1e-10);
+            Require(first.Count == second.Count && first.Zip(second).All(p =>
+                Math.Abs(p.First.CrankcasePressurePa - p.Second.CrankcasePressurePa) < 1e-8),
+                "Los transfers observan la misma presión de cárter en cada muestra.");
+            minPressure = first.Min(t => t.CrankcasePressurePa);
+            maxPressure = first.Max(t => t.CrankcasePressurePa);
+            work = 0;
+            supplied = 0;
+            trapped = point.Cylinders.Sum(c => c.Point.FreshTrappedKg);
+            for (int i = 1; i < first.Count; i++)
+            {
+                double start = first[i - 1].AngleDeg, end = first[i].AngleDeg;
+                work += (first[i - 1].CrankcasePressurePa + first[i].CrankcasePressurePa) / 2 *
+                    (config.SharedCrankcaseVolumeAt(end) - config.SharedCrankcaseVolumeAt(start));
+                supplied += (first[i - 1].TransferKgPerS + first[i].TransferKgPerS +
+                    second[i - 1].TransferKgPerS + second[i].TransferKgPerS) / 2 * (end - start) / (run.Rpm * 6);
+            }
+            Require(Math.Abs(point.Balance.MassKg) < 5e-12 && Math.Abs(point.Balance.FreshMarkerKg) < 5e-12 &&
+                Math.Abs(point.Balance.EnergyJ) < 1e-6 && point.MaximumInterfaceSpeciesKg < 5e-12,
+                "Balances con transferencias independientes sobre el inventario común.");
+            if (opposite > 0 && oppositeCase is null)
+            {
+                oppositeCase = config;
+                oppositePoint = point;
+            }
+        }
+        Console.WriteLine(FormattableString.Invariant($"CASE phase={angle} status={run.Status} cycles={run.Convergence?.Cycles} periodic={run.Convergence?.Residual:G9} minCm3={volumes.Min() * 1e6:G9} maxCm3={volumes.Max() * 1e6:G9} ratio={volumes.Max() / volumes.Min():G9} pMin={minPressure:G9} pMax={maxPressure:G9} pDV={work:G9} transferKg={supplied:G9} trappedKg={trapped:G9} oppositeSamples={opposite} power={point?.ShaftPowerW:G9} mass={point?.Balance.MassKg:E3} energy={point?.Balance.EnergyJ:E3} detail={run.Failure}"));
+    }
+    if (sweep) return;
+    Require(oppositeCase is not null, "Se requiere un motor periódico con caudales simultáneos de transfer en sentidos opuestos.");
+    var baseline = oppositeCase!;
+    var backwards = baseline with
+    {
+        Architecture = baseline.Architecture with { Cylinders = baseline.Architecture.Cylinders.Reverse().ToArray() },
+        Cylinders = baseline.Cylinders.Reverse().ToArray(), Assignments = baseline.Assignments.Reverse().ToArray()
+    };
+    var reversed = Run2T(backwards, "Cárter común, orden invertido").Point!;
+    Require(Math.Abs(reversed.ShaftPowerW / oppositePoint!.ShaftPowerW - 1) < 1e-5,
+        "Potencia invariante al orden de cilindros.");
+    var limited = baseline with
+    {
+        Cylinders = baseline.Cylinders.Select(c => c with { Numerics = c.Numerics with { MaximumStepAttempts = 8000 } }).ToArray()
+    };
+    var interrupted = TwoStrokeSimulator.Sweep(limited).Runs.Single();
+    Require(interrupted is { Status: TwoStrokeRunStatus.WorkBudgetExceeded, RestartState: not null },
+        "El presupuesto debe producir un checkpoint conjunto.");
+    var resumed = TwoStrokeSimulator.Resume(baseline, interrupted.RestartState!);
+    Require(resumed is { Status: TwoStrokeRunStatus.Periodic, Point: not null } &&
+        Math.Abs(resumed.Point.ShaftPowerW / oppositePoint.ShaftPowerW - 1) < 1e-10,
+        "El checkpoint debe conservar el inventario común y reproducir el resultado.");
+    Console.WriteLine("PASS cárter compartido: flujos opuestos, orden y reinicio.");
+
+    var inPhase = AtPhase(0);
+    var auxiliary = new AuxiliaryExhaustPort("aux-directo", new PistonPort(.034, .016, .010, .0003, .72));
+    var boost = new BoostPortDefinition("boost", new PistonPort(.048, .004, .030, .0002, .70));
+    var modified = template with
+    {
+        AdvancedExhaust = new(.0012, [auxiliary]),
+        BoostPorts = [boost],
+        Numerics = template.Numerics with { Exterior = ExteriorBoundary.PressureReservoir }
+    };
+    double bore = geometry.BoreM * 1.025;
+    var variants = inPhase with
+    {
+        Architecture = inPhase.Architecture.WithCylinder(1, c => c with { BoreM = bore }),
+        Cylinders = [modified, modified with { Geometry = modified.Geometry with { BoreM = bore } }]
+    };
+    var varied = Run2T(variants, "L2 2T cárter común, geometrías desiguales, auxiliar y boost").Point!;
+    Require(varied.Cylinders.All(c => c.Point.ExhaustBranchMassKg is { Count: >= 2 }),
+        "Los escapes auxiliares aportan sus balances al motor con cárter común.");
+}
+
+static void BenchmarkGeneralizedCase(int count, bool explicitNetwork = false)
 {
     int rpm = 4000;
     var prototype = At(2, false).Cylinder with { Speeds = new(rpm, rpm, 1) };
@@ -626,6 +852,7 @@ static void BenchmarkGeneralizedCase(int count)
     long accepted, rejected;
     long cellEvaluations;
     double periodicity, massResidual, speciesResidual, energyResidual, solverElapsedMs;
+    double workJ, brakePowerW;
     string status;
     long allocatedBefore = GC.GetTotalAllocatedBytes(true);
     var process = System.Diagnostics.Process.GetCurrentProcess();
@@ -640,6 +867,7 @@ static void BenchmarkGeneralizedCase(int count)
         periodicity = point.PeriodicError; massResidual = point.MassResidualKg;
         speciesResidual = point.GasDynamics?.MaximumSpeciesResidualKg ?? 0;
         energyResidual = point.EnergyResidualJ; solverElapsedMs = point.ElapsedMilliseconds; status = "Converged";
+        workJ = point.NetWorkJ; brakePowerW = point.BrakePowerW;
     }
     else
     {
@@ -661,19 +889,22 @@ static void BenchmarkGeneralizedCase(int count)
         };
         var config = GeneralizedFourStrokeConfiguration.Template(architecture, prototype,
             GasGrouping.ByBank, GasGrouping.ByBank);
+        if (explicitNetwork) config = PhysicalGasNetwork.FromGroups(config).Attach(config);
         var point = MultiSimulator.Run(config).Points.Single();
         if (point.Status != MultiStatus.Converged || point.Metrics is null)
             throw new InvalidOperationException($"Benchmark {architectureName} failed to converge: {point.Detail}");
         cycles = point.Cycles;
         states = point.Cycle.Count + point.Cylinders.Sum(c => c.Trace.Count);
         cells = config.Cylinders.Sum(c => c.Ducts!.Intake.Cells + c.Ducts.Exhaust.Cells) +
-            config.IntakeGroups.Sum(g => g.Side.Trunk.Cells) + config.ExhaustGroups.Sum(g => g.Side.Trunk.Cells);
+            config.IntakeGroups.Sum(g => g.Side.Trunk.Cells) + config.ExhaustGroups.Sum(g => g.Side.Trunk.Cells) +
+            (config.PhysicalNetwork?.Nodes.Sum(n => n.Duct?.Cells ?? 0) ?? 0);
         accepted = point.AcceptedSteps; rejected = point.RejectedSteps;
         cellEvaluations = point.CellEvaluations; periodicity = point.PeriodicError;
         massResidual = point.Balance?.MassKg ?? double.NaN;
         speciesResidual = point.Balance is { } b ? Math.Max(b.MaximumElementKg, b.MaximumInterfaceSpeciesResidualKg) : double.NaN;
         energyResidual = point.Balance?.TotalEnergyJ ?? double.NaN;
         solverElapsedMs = point.ElapsedMilliseconds; status = point.Status.ToString();
+        workJ = point.Metrics.NetWorkJ; brakePowerW = point.Metrics.BrakePowerW;
     }
     process.Refresh();
     long allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
@@ -683,7 +914,8 @@ static void BenchmarkGeneralizedCase(int count)
         cycles, elapsedMs = solverElapsedMs, peakWorkingSetBytes = process.PeakWorkingSet64,
         allocatedBytes = allocated, sampleStates = states, oneDCells = cells, acceptedSteps = accepted,
         rejectedSteps = rejected, cellEvaluations, periodicityError = periodicity,
-        massResidualKg = massResidual, speciesResidualKg = speciesResidual, energyResidualJ = energyResidual, status
+        massResidualKg = massResidual, speciesResidualKg = speciesResidual, energyResidualJ = energyResidual, status,
+        workJ, brakePowerW, representation = explicitNetwork ? "physical" : "grouped"
     };
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(row));
 }
@@ -692,6 +924,28 @@ if (args is ["--benchmark-generalized-case", var benchmarkCountText] &&
     int.TryParse(benchmarkCountText, out int benchmarkCount) && benchmarkCount is 1 or 2 or 4 or 6 or 8 or 12 or 16)
 {
     BenchmarkGeneralizedCase(benchmarkCount);
+    return;
+}
+if (args is ["--benchmark-physical-network", var physicalCountText] &&
+    int.TryParse(physicalCountText, out int physicalCount) && physicalCount is 4 or 8 or 12 or 16)
+{
+    BenchmarkGeneralizedCase(physicalCount, true);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "--physical-network")
+{
+    PhysicalNetworkChecks(args.Length > 1 ? args[1] : null);
+    return;
+}
+if (args is ["--shared-case-final"] or ["--shared-case-sweep"])
+{
+    SharedCrankcaseAcceptance(args[0] == "--shared-case-sweep");
+    return;
+}
+if (args is ["--physical-network-matrix"])
+{
+    PhysicalNetworkMatrix();
     return;
 }
 

@@ -90,7 +90,8 @@ public static class MultiSimulator
         return new(configuration, points.AsReadOnly(), clock.Elapsed.TotalMilliseconds)
         {
             Provenance = ResultProvenance.Capture(GeneralizedFourStrokeConfiguration.ModelId,
-                configuration.TemplateCylinder.ModelIdentifier + "-generalized-network-v1")
+                configuration.TemplateCylinder.ModelIdentifier + (configuration.PhysicalNetwork is null
+                    ? "-generalized-network-v1" : "-physical-network-v1"))
         };
     }
 
@@ -141,6 +142,7 @@ public static class MultiSimulator
         private readonly ManifoldVolume[] intakeVolumes, exhaustVolumes;
         private readonly int[] intakeOffsets, exhaustOffsets;
         private readonly string[] intakeGroupIds, exhaustGroupIds;
+        private readonly PhysicalGasCycle? physicalNetwork;
         private readonly double[] initial, stage, rate;
         private double[] state, next;
         private readonly List<GeneralizedManifoldSample> samples = [];
@@ -205,11 +207,17 @@ public static class MultiSimulator
             }
             intakeVolumes = BuildVolumes(config.IntakeGroups, true, out intakeOffsets);
             exhaustVolumes = BuildVolumes(config.ExhaustGroups, false, out exhaustOffsets);
+            if (config.PhysicalNetwork is not null)
+            {
+                physicalNetwork = new(config, gas, degreesPerSecond, size);
+                size = physicalNetwork.EndOffset;
+            }
             state = new double[size]; next = new double[size]; initial = new double[size];
             stage = new double[size]; rate = new double[size];
             foreach (var chamber in chambers) chamber.Model.Initialize(chamber.At(state), chamber.Local(0));
             for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].Initialize(IntakeAt(state, g));
             for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].Initialize(ExhaustAt(state, g));
+            physicalNetwork?.Initialize(state);
         }
 
         private Span<double> IntakeAt(double[] y, int group) => y.AsSpan(intakeOffsets[group], intakeVolumes[group].Dimension);
@@ -271,6 +279,7 @@ public static class MultiSimulator
             }
             for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].StartCycle(IntakeAt(state, g));
             for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].StartCycle(ExhaustAt(state, g));
+            physicalNetwork?.StartCycle(state);
             Sample(0);
         }
 
@@ -361,6 +370,7 @@ public static class MultiSimulator
                 for (int i = 0; i < state.Length; i++) next[i] = .5 * (state[i] + stage[i] + step * rate[i]);
                 for (int g = 0; g < intakeVolumes.Length; g++) intakeVolumes[g].Validate(IntakeAt(next, g));
                 for (int g = 0; g < exhaustVolumes.Length; g++) exhaustVolumes[g].Validate(ExhaustAt(next, g));
+                physicalNetwork?.Validate(next);
                 Span<double> species = stackalloc double[gas.SpeciesCount];
                 Span<double> peaks = stackalloc double[2 * chambers.Length];
                 for (int i = 0; i < chambers.Length; i++)
@@ -392,20 +402,21 @@ public static class MultiSimulator
 
         private double Evaluate(double elapsedAngle, double[] y)
         {
-            double step = double.PositiveInfinity;
+            double step = physicalNetwork?.Evaluate(y, rate) ?? double.PositiveInfinity;
             for (int g = 0; g < intakeVolumes.Length; g++)
                 step = Math.Min(step, intakeVolumes[g].Evaluate(IntakeAt(y, g), IntakeAt(rate, g)) *
                     chambers.First(c => c.IntakeGroup == g).Config.Ducts!.Courant * degreesPerSecond);
             for (int g = 0; g < exhaustVolumes.Length; g++)
                 step = Math.Min(step, exhaustVolumes[g].Evaluate(ExhaustAt(y, g), ExhaustAt(rate, g)) *
                     chambers.First(c => c.ExhaustGroup == g).Config.Ducts!.Courant * degreesPerSecond);
-            foreach (var chamber in chambers)
+            for (int i = 0; i < chambers.Length; i++)
             {
+                var chamber = chambers[i];
                 var change = chamber.At(rate);
                 var model = chamber.Model;
                 model.Evaluate(chamber.IntervalStart + elapsedAngle, chamber.At(y), change,
-                    chamber.IntakeGroup >= 0 ? intakeVolumes[chamber.IntakeGroup].Junction : null,
-                    chamber.ExhaustGroup >= 0 ? exhaustVolumes[chamber.ExhaustGroup].Junction : null);
+                    chamber.IntakeGroup >= 0 ? intakeVolumes[chamber.IntakeGroup].Junction : physicalNetwork?.RunnerBoundary(i, true),
+                    chamber.ExhaustGroup >= 0 ? exhaustVolumes[chamber.ExhaustGroup].Junction : physicalNetwork?.RunnerBoundary(i, false));
                 step = Math.Min(step, model.CflDegrees);
                 double massRate = model.Ducts!.IntakeMassRatePerDegree(change);
                 var totals = chamber.IntakeTotals(rate);
@@ -417,6 +428,11 @@ public static class MultiSimulator
                 if (chamber.ExhaustGroup >= 0)
                     exhaustVolumes[chamber.ExhaustGroup].ExchangeWithRunner(
                         model.Ducts.OuterFlux(change, false), ExhaustAt(rate, chamber.ExhaustGroup));
+                if (physicalNetwork is { } network)
+                {
+                    network.ExchangeRunner(i, true, model.Ducts.OuterFlux(change, true), rate);
+                    network.ExchangeRunner(i, false, model.Ducts.OuterFlux(change, false), rate);
+                }
             }
             return step;
         }
@@ -443,7 +459,8 @@ public static class MultiSimulator
                 var p = exhaustVolumes[g].Pressures(ExhaustAt(state, g));
                 exhaustPressures[exhaustGroupIds[g]] = new(p.JunctionPa, p.TrunkPa);
             }
-            samples.Add(new(angle, gasTorque, intakePressures, exhaustPressures));
+            samples.Add(new(angle, gasTorque, intakePressures, exhaustPressures)
+                { NetworkNodes = physicalNetwork?.Sample(state) });
         }
 
         private double PeriodicError()
@@ -477,13 +494,14 @@ public static class MultiSimulator
                 maximum = Math.Max(maximum, intakeVolumes[g].PeriodicError(IntakeAt(initial, g), IntakeAt(state, g)));
             for (int g = 0; g < exhaustVolumes.Length; g++)
                 maximum = Math.Max(maximum, exhaustVolumes[g].PeriodicError(ExhaustAt(initial, g), ExhaustAt(state, g)));
-            return maximum;
+            return Math.Max(maximum, physicalNetwork?.PeriodicError(initial, state) ?? 0);
         }
 
         private static double Normalized(double a, double b, double scale) => Math.Abs(a - b) / (scale + Math.Abs(b));
 
         private long CellEvaluations => chambers.Sum(c => c.Model.Ducts!.CellEvaluations) +
-            ((intakeVolumes.Sum(v => v.Cells)) + (exhaustVolumes.Sum(v => v.Cells))) * (long)chambers[0].Model.Evaluations;
+            ((intakeVolumes.Sum(v => v.Cells)) + (exhaustVolumes.Sum(v => v.Cells))) * (long)chambers[0].Model.Evaluations +
+            (physicalNetwork is { } network ? network.Cells * network.Evaluations : 0);
 
         private GeneralizedMultiPoint Incomplete(MultiStatus status, string detail) => new(rpm, status, detail, residual,
             cycles, clock.Elapsed.TotalMilliseconds, null, [], [], null, accepted, rejected, CellEvaluations);
@@ -511,12 +529,12 @@ public static class MultiSimulator
                 work += b[6]; friction += loss; fresh += chamber.FreshAtClose; fuel += b[10];
                 var ducts = chamber.Model.Ducts!;
                 ducts.AccumulateStorageChange(a, b, inventory);
-                if (chamber.IntakeGroup < 0)
+                if (chamber.IntakeGroup < 0 && physicalNetwork?.RunnerBoundary(i, true) is null)
                 {
                     var outerA = ducts.OuterFlux(b, true);
                     for (int k = 0; k < gas.Size; k++) inventory[k] -= outerA[k];
                 }
-                if (chamber.ExhaustGroup < 0)
+                if (chamber.ExhaustGroup < 0 && physicalNetwork?.RunnerBoundary(i, false) is null)
                 {
                     var outerB = ducts.OuterFlux(b, false);
                     for (int k = 0; k < gas.Size; k++) inventory[k] -= outerB[k];
@@ -563,6 +581,13 @@ public static class MultiSimulator
                         interfaceSpecies = Math.Max(interfaceSpecies, Math.Abs(sideBalance[k]));
                     interfaceEnergy = Math.Max(interfaceEnergy, Math.Abs(sideBalance[gas.Energy]));
                 }
+            }
+            if (physicalNetwork is { } network)
+            {
+                var networkBalance = network.AccumulateResidual(initial, state, inventory,
+                    (index, intake) => chambers[index].Model.Ducts!.OuterFlux(chambers[index].At(state), intake).ToArray());
+                interfaceSpecies = Math.Max(interfaceSpecies, networkBalance.Species);
+                interfaceEnergy = Math.Max(interfaceEnergy, networkBalance.Energy);
             }
             double mass = 0, maxElement = 0;
             for (int k = 0; k < gas.SpeciesCount; k++) mass += inventory[k];

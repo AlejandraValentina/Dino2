@@ -31,6 +31,8 @@ public sealed record GeneralizedFourStrokeConfiguration(
     public const string ModelId = "four-stroke-generalized-network-v1";
     /// <summary>Optional stable-ID connection graph; when present it must resolve exactly to the executable groups below.</summary>
     public GeneralizedGasNetwork? GasNetwork { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PhysicalGasNetwork? PhysicalNetwork { get; init; }
     public int Count => Architecture.Count;
     public double DisplacementM3 => Cylinders.Sum(c => c.Geometry.DisplacementM3);
     public FourStrokeConfiguration TemplateCylinder => Cylinders[0];
@@ -133,6 +135,12 @@ public sealed record GeneralizedFourStrokeConfiguration(
             if (assignment.ExhaustGroupId is { } exhaust && !exhaustIds.Contains(exhaust))
                 throw new ArgumentException($"Grupo de escape inexistente: {exhaust}.");
         }
+        if (PhysicalNetwork is not null)
+        {
+            if (GasNetwork is not null || IntakeGroups.Count != 0 || ExhaustGroups.Count != 0)
+                throw new ArgumentException("La red física y los grupos históricos son configuraciones excluyentes.");
+            PhysicalNetwork.Validate(this);
+        }
         if (GasNetwork is not null)
         {
             var resolved = GasNetwork.Resolve(Architecture);
@@ -149,7 +157,11 @@ public sealed record ManifoldPressures(double JunctionPa, double TrunkPa);
 /// <summary>Generalized cycle sample: total indicated torque plus per-group manifold pressures.</summary>
 public sealed record GeneralizedManifoldSample(double CrankAngleDeg, double IndicatedTorqueNm,
     IReadOnlyDictionary<string, ManifoldPressures> IntakeByGroup,
-    IReadOnlyDictionary<string, ManifoldPressures> ExhaustByGroup);
+    IReadOnlyDictionary<string, ManifoldPressures> ExhaustByGroup)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, GasNodeSample>? NetworkNodes { get; init; }
+}
 
 /// <summary>One operating point of the generalized 4T network (metrics/balances as in the legacy multi model).</summary>
 public sealed record GeneralizedMultiPoint(int Rpm, MultiStatus Status, string? Detail, double PeriodicError,

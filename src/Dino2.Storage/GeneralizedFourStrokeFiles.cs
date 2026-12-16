@@ -9,7 +9,11 @@ public sealed record GeneralizedFourStrokeProject(GeneralizedFourStrokeConfigura
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GeneralizedMultiResult? LastResult { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GeneralizedPlotSelection? PlotSelection { get; init; }
 }
+
+public sealed record GeneralizedPlotSelection(string Signal, string Target, int? Rpm);
 
 /// <summary>Atomic, integrity-checked persistence for generalized 4T configurations.</summary>
 public static class GeneralizedFourStrokeFiles
@@ -36,7 +40,8 @@ public static class GeneralizedFourStrokeFiles
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
             {
-                var document = new Document(2, GeneralizedFourStrokeConfiguration.ModelId, project,
+                var document = new Document(project.Current.PhysicalNetwork is null ? 2 : 3,
+                    GeneralizedFourStrokeConfiguration.ModelId, project,
                     ProjectIntegrity.Digest(project, Options));
                 JsonSerializer.Serialize(stream, document, Options);
                 stream.Flush(true);
@@ -53,9 +58,11 @@ public static class GeneralizedFourStrokeFiles
     {
         using var stream = File.OpenRead(path);
         var document = JsonSerializer.Deserialize<Document>(stream, Options);
-        if (document is not { SchemaVersion: 1 or 2, Model: GeneralizedFourStrokeConfiguration.ModelId,
+        if (document is not { SchemaVersion: 1 or 2 or 3, Model: GeneralizedFourStrokeConfiguration.ModelId,
                 Project: { Current: not null } project })
             throw new InvalidDataException("Archivo de configuración 4T generalizado o versión incompatible.");
+        if ((document.SchemaVersion == 3) != (project.Current.PhysicalNetwork is not null))
+            throw new InvalidDataException("La versión del proyecto no coincide con su topología gaseosa.");
         ProjectIntegrity.Check(project, document.Integrity, true, Options, stream, "project");
         Validate(project);
         return project;

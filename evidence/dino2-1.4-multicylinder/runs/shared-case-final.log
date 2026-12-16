@@ -1,0 +1,4 @@
+CASE phase=30 status=Periodic cycles=76 periodic=0.000103145722 minCm3=183.216328 maxCm3=424.344346 ratio=2.31608368 pMin=81018.4119 pMax=192192.029 pDV=-12.7144023 transferKg=0.000176921799 trappedKg=9.69927004E-05 oppositeSamples=32 power=4944.8952 mass=7.588E-019 energy=-5.045E-013 detail=
+Cárter común, orden invertido: n=2 intakeGroups=0 exhaustGroups=0 sharedCase=True status=Periodic cycles=76 Pshaft=4944.8952 PbakeTorque=9.44405417 bsfc=661.072353 mass=4.877E-019 U=2.871E-012 marker=2.304E-019 iface=0.000E+000/0.000E+000 convergence=0.000103146 ms=9964 fail=
+PASS cárter compartido: flujos opuestos, orden y reinicio.
+L2 2T cárter común, geometrías desiguales, auxiliar y boost: n=2 intakeGroups=0 exhaustGroups=0 sharedCase=True status=Periodic cycles=59 Pshaft=5633.73958 PbakeTorque=10.75965 bsfc=797.596321 mass=-1.277E-018 U=3.382E-012 marker=1.802E-018 iface=0.000E+000/0.000E+000 convergence=0.000156749 ms=10016 fail=
