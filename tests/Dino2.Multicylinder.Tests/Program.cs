@@ -5,6 +5,7 @@ using Dino2.Core.Multicylinder;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.Studies;
 using Dino2.Core.TwoStroke;
+using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 static void Require(bool valid, string label)
@@ -245,6 +246,100 @@ static void GeneralizedGas(string requested)
         var backward = RunGeneralized(reversed, "L6 orden invertido");
         Require(Math.Abs(backward.Metrics!.NetWorkJ / forward.Metrics!.NetWorkJ - 1) < 1e-6,
             "invariancia al orden de cilindros (trabajo total)");
+    }
+    if (Run("graph"))
+    {
+        var arch = GeneralizedTemplates.Inline(4);
+        var template = GasTemplate(arch, GasGrouping.Individual, GasGrouping.Individual);
+        var sides = MultiConfiguration.Example().Manifolds!;
+        var components = new[]
+        {
+            new GasNetworkComponent("air-plenum", GasNetworkComponentKind.MixedManifold,
+                GasNetworkSide.Intake, sides.Intake),
+            new GasNetworkComponent("exhaust-a", GasNetworkComponentKind.MixedManifold,
+                GasNetworkSide.Exhaust, sides.Exhaust),
+            new GasNetworkComponent("exhaust-b", GasNetworkComponentKind.MixedManifold,
+                GasNetworkSide.Exhaust, sides.Exhaust with { VolumeM3 = .0018 })
+        };
+        var connections = arch.Cylinders.SelectMany((c, i) =>
+        {
+            var edges = new List<GasNetworkConnection>();
+            if (i < 3) edges.Add(new($"edge-{c.Id}-in", c.Id, GasNetworkSide.Intake, "air-plenum"));
+            edges.Add(new($"edge-{c.Id}-out", c.Id, GasNetworkSide.Exhaust,
+                i is 0 or 2 ? "exhaust-a" : "exhaust-b"));
+            return edges;
+        }).ToArray();
+        var graph = new GeneralizedGasNetwork(components, connections);
+        var forward = graph.Compile(arch, template.Cylinders);
+        var reversedGraph = graph with
+        {
+            Components = components.Reverse().ToArray(),
+            Connections = connections.Reverse().ToArray()
+        };
+        var reversed = reversedGraph.Compile(arch, template.Cylinders);
+        Require(forward.IntakeGroups.SequenceEqual(reversed.IntakeGroups) &&
+            forward.ExhaustGroups.SequenceEqual(reversed.ExhaustGroups) &&
+            forward.Assignments.SequenceEqual(reversed.Assignments) && forward.Assignments[3].IntakeGroupId is null,
+            "compilación determinista al permutar componentes y conexiones");
+        var jsonOptions = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var restoredGraph = System.Text.Json.JsonSerializer.Deserialize<GeneralizedGasNetwork>(
+            System.Text.Json.JsonSerializer.Serialize(graph, jsonOptions), jsonOptions)!;
+        var restored = restoredGraph.Compile(arch, template.Cylinders);
+        Require(restored.GasNetwork == restoredGraph && restored.Assignments.SequenceEqual(forward.Assignments),
+            "persistencia de IDs y conexiones del grafo");
+        string projectPath = Path.Combine(Path.GetTempPath(), $"dino2-network-{Guid.NewGuid():N}.json");
+        try
+        {
+            GeneralizedFourStrokeFiles.Save(projectPath, new(forward));
+            var reopenedProject = GeneralizedFourStrokeFiles.Load(projectPath);
+            var reopenedConfig = reopenedProject.Current;
+            Require(reopenedConfig.Architecture.Layout == forward.Architecture.Layout &&
+                reopenedConfig.Architecture.BankAngleDeg == forward.Architecture.BankAngleDeg &&
+                reopenedConfig.Architecture.Cylinders.SequenceEqual(forward.Architecture.Cylinders) &&
+                reopenedProject.Current.GasNetwork?.Connections.SequenceEqual(connections) == true &&
+                reopenedConfig.Assignments.SequenceEqual(forward.Assignments) &&
+                System.Text.Json.JsonSerializer.Serialize(reopenedConfig, jsonOptions) ==
+                    System.Text.Json.JsonSerializer.Serialize(forward, jsonOptions),
+                "guardado/reapertura íntegra de arquitectura mecánica y red gaseosa");
+        }
+        finally
+        {
+            if (File.Exists(projectPath)) File.Delete(projectPath);
+        }
+        var point = RunGeneralized(forward, "L4 red explícita asimétrica");
+        var permutedPoint = RunGeneralized(reversed, "L4 red explícita permutada");
+        Require(Math.Abs(permutedPoint.Metrics!.NetWorkJ / point.Metrics!.NetWorkJ - 1) < 1e-12 &&
+            Math.Abs(permutedPoint.PeriodicError - point.PeriodicError) < 1e-12,
+            "invariancia física al reordenar nodos y conexiones");
+        Require(point.Cycle[0].IntakeByGroup.ContainsKey("air-plenum") &&
+            point.Cycle[0].ExhaustByGroup.ContainsKey("exhaust-a") &&
+            point.Cycle[0].ExhaustByGroup.ContainsKey("exhaust-b") &&
+            point.Balance!.MaximumInterfaceEnergyResidualJ < 2e-6 &&
+            point.Balance.MaximumInterfaceSpeciesResidualKg < 2e-12,
+            "red explícita: grupos conectados y balances de interfaz conservativos");
+        Require(point.Cylinders.Any(c => c.Trace.Any(s => s.IntakeFlowKgPerS < 0)),
+            "red explícita: flujo inverso por un puerto conservativo");
+        var duplicatePort = graph with
+        {
+            Connections = connections.Append(connections[0] with { Id = "duplicate-air-edge" }).ToArray()
+        };
+        bool rejected = false;
+        try { _ = duplicatePort.Compile(arch, template.Cylinders); }
+        catch (ArgumentException) { rejected = true; }
+        Require(rejected, "rechazo de doble contabilización de un puerto de cilindro");
+        bool unsupported = false;
+        try
+        {
+            var future = graph with
+            {
+                Components = components.Select(c => c.Id == "air-plenum"
+                    ? c with { Kind = GasNetworkComponentKind.Compressor }
+                    : c).ToArray()
+            };
+            _ = future.Compile(arch, template.Cylinders);
+        }
+        catch (NotSupportedException) { unsupported = true; }
+        Require(unsupported, "componentes futuros no se simulan con física de colector");
     }
     if (Run("V12"))
         RunGeneralized(GasTemplate(GeneralizedTemplates.Vee(12, 60), GasGrouping.ByBank, GasGrouping.ByBank ), "V12 por bancada ");

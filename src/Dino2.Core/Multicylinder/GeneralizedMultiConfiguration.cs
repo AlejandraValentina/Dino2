@@ -29,6 +29,8 @@ public sealed record GeneralizedFourStrokeConfiguration(
     IReadOnlyList<CylinderGasAssignment> Assignments)
 {
     public const string ModelId = "four-stroke-generalized-network-v1";
+    /// <summary>Optional stable-ID connection graph; when present it must resolve exactly to the executable groups below.</summary>
+    public GeneralizedGasNetwork? GasNetwork { get; init; }
     public int Count => Architecture.Count;
     public double DisplacementM3 => Cylinders.Sum(c => c.Geometry.DisplacementM3);
     public FourStrokeConfiguration TemplateCylinder => Cylinders[0];
@@ -130,6 +132,13 @@ public sealed record GeneralizedFourStrokeConfiguration(
                 throw new ArgumentException($"Grupo de admisión inexistente: {intake}.");
             if (assignment.ExhaustGroupId is { } exhaust && !exhaustIds.Contains(exhaust))
                 throw new ArgumentException($"Grupo de escape inexistente: {exhaust}.");
+        }
+        if (GasNetwork is not null)
+        {
+            var resolved = GasNetwork.Resolve(Architecture);
+            if (!IntakeGroups.SequenceEqual(resolved.Intake) || !ExhaustGroups.SequenceEqual(resolved.Exhaust) ||
+                !Assignments.SequenceEqual(resolved.Assignments))
+                throw new ArgumentException("La topología ejecutable no coincide con los componentes y conexiones persistidos en GasNetwork.");
         }
     }
 }

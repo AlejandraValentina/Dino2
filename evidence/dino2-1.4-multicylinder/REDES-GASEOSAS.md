@@ -6,11 +6,19 @@ Un grafo persistible usa IDs estables independientes del orden de serialización
 
 La simulación debe calcular las presiones/caudales de la red compartida como estado común. En una cara orientada de A hacia B, el mismo flujo evaluado se resta de A y suma a B para masa/especies/energía. Si aplica momento, mantener vector o eje local declarado. Los eventos coincidentes se evalúan juntos. La orden de nodos, caras, fronteras o cilindros no puede alterar el resultado más allá de tolerancia reproducible.
 
-## Implementación visible al inicio de 1.4
+## Red explícita compilable (continuación 1.4)
+
+Se añadió `GeneralizedGasNetwork`, serializable con IDs estables de componentes y conexiones. Su compilador permite cualquier subconjunto de cilindros por colector de admisión/escape (incluidos grupos asimétricos y cilindros no contiguos), más puertos sin conexión que conservan el ramal independiente. Ordena por ID antes de compilar, valida referencias y evita conectar dos veces el mismo puerto. `GeneralizedFourStrokeConfiguration.GasNetwork` conserva el grafo y `Validate()` comprueba que coincida con las asignaciones y grupos que resuelve el solver.
+
+La topología ejecutable es la ya acoplada y conservativa: puerto de cilindro/ramal 1D → volumen mixto y troncal 1D del colector → frontera exterior de presión. La misma conexión firmada admite flujo inverso. Los componentes reservados `Compressor`, `Intercooler`, `Turbine`, `Wastegate` y `Bypass` fallan explícitamente al compilar; aún no se les asigna física de colector. Este paso no implementa una malla arbitraria de componentes conectados entre sí, múltiples uniones seriales, ni bifurcaciones dentro de un mismo ramal.
+
+La aceptación focalizada `--generalized-gas graph` está guardada en `runs/network-graph.log`: L4 con admisión compartida en tres cilindros, admisión independiente en el cuarto y dos grupos de escape asimétricos. El solver convergió en 21 ciclos; al permutar los arreglos de componentes/conexiones obtuvo el mismo trabajo (1279.45703 J), periodicidad (0.000226348), pasos y balances. También comprobó serialización del proyecto, rechazo de puerto duplicado, marcador de flujo inverso y residuales de interfaz de masa/especies/energía dentro de los límites de la prueba.
+
+## Implementación previa por agrupaciones
 
 - El modelo 4T existente y su extensión generalizada usan cilindros con ramales 1D, uniones como volumen 0D mezclado y un ducto troncal. Los grupos se declaran común, por banco, por fila o individual.
-- El nuevo tipo `GeneralizedFourStrokeConfiguration` lleva las asignaciones explícitas por cilindro; la ejecución y su matriz de eventos están dentro de archivos modificados sin commit.
-- La topología no es aún el grafo genérico solicitado. No hay prueba de importación arbitraria de redes, IDs de componente/puerto, resolución de circuitos desconectados o validador gráfico de toda conectividad.
+- La red persistible nueva expresa la pertenencia de puertos de cilindro a colectores mixtos por ID. La simulación existente resuelve ese subgrafo con estados conservativos compartidos.
+- Todavía no hay topología ejecutable de componente a componente, ductos entre uniones, fronteras como nodos explícitos ni validador gráfico. El grafo actual declara el grupo de colector y sus lados, y su frontera exterior queda contenida en el contrato físico de `ManifoldSide`.
 - Las configuraciones 4T distintas por cilindro son posibles si comparten barrido/solver, aunque el helper de plantilla empieza replicando la configuración gaseosa del primer cilindro.
 - 2T requiere contratos adicionales para cárter, admisión, transfer, cilindro y escapes principales/auxiliares. El archivo generalizado de configuración 2T no prueba por sí mismo que sus topologías sean aceptadas por simulador, ni que el cárter compartido se resuelva como un volumen común con contribución de varios pistones.
 

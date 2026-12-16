@@ -1,5 +1,15 @@
 # Validación inicial de redes gaseosas
 
+## Continuación: grafo persistible del solver 4T
+
+Ejecución: `dotnet run --project tests/Dino2.Multicylinder.Tests -c Release -- --generalized-gas graph` (SDK 10.0.100). Log crudo: [`runs/network-graph.log`](runs/network-graph.log).
+
+Caso L4 4000 RPM: un colector de admisión común; escape asignado a dos colectores asimétricos (cilindros 1/3 y 2/4); mismos componentes y conexiones compilados en orden normal e inverso; serialización/reapertura JSON del grafo; rechazo de conexión duplicada y de placeholder sin ecuaciones.
+
+Resultado: el tercer cilindro de admisión permanece conectado al plenum y el cuarto conserva su ramal individual; escapes asimétricos en cilindros 1/3 y 2/4. Ambos órdenes convergen en 21 ciclos, periodicidad `2.26348e-4`, trabajo neto `1279.45703 J`, 30 407 pasos aceptados, 0 rechazados y 5 351 632 evaluaciones de celda. Residuo total de masa `9.214e-18 kg`, energía `2.274e-12 J`, residual máximo interfaz especies `8.430e-18 kg` y energía `2.956e-12 J`. La rama registró flujo inverso. Con esta topología el reordenamiento conserva exactamente métricas y conteos informados.
+
+Alcance demostrado: grafo estable de puertos de cilindro hacia colectores mixtos, con exterior integrado en la frontera del colector. No acepta componentes seriales/arbitrarios ni afirma física de compresor/intercooler/turbina.
+
 ## Casos 4T ejecutados
 
 El arnés `tests/Dino2.Multicylinder.Tests --generalized-gas <caso>` corrió con .NET 10 Release, un punto sintético de 4000 RPM y 8 celdas por conducto (no representa una malla final ni datos de fabricante).
