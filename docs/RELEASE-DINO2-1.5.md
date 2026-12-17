@@ -13,7 +13,9 @@ Los casos 2T/4T monocilíndricos usan acoplamiento medio del ciclo, no resuelven
 instantáneas del compresor. Los mapas de demostración son sintéticos; no se incluyen datos
 medidos de fabricante ni validación experimental de boost. Consulte
 `evidence/dino2-1.5-supercharging/DICTAMEN-FINAL.md` y
-`evidence/dino2-1.5-supercharging/LIMITACIONES-CIENTIFICAS.md`.
+`evidence/dino2-1.5-supercharging/LIMITACIONES-CIENTIFICAS.md`. La distribución
+validada y su SHA-256 están registrados en
+`evidence/dino2-1.5-supercharging/DISTRIBUCION.md`.
 
 Para reproducir la regresión: `scripts/verify.ps1`. Para publicar y validar el portable:
 `scripts/publish-dino2-1.5.ps1` y `scripts/verify-dino2-1.5-portable.ps1`.

@@ -1,0 +1,18 @@
+PASS SHA-256 82E92DF9DC9DA0F9C2F35CA751C0EDD34B1F07E860A66953290E5031913A8382, 520 archivos internos, commit fd5538ba3e9f74d6011545bc52d16b2961416b90, versión 1.5.0.0
+PASS plantilla V12 60°
+PASS plantilla W12 4 filas
+PASS W12 calculado | Convergido · 4000 RPM · 14 ciclos · error de periodicidad 0,0001397
+Potencia al eje 83,32 kW · par 198,92 N·m · BMEP 5,18 bar · consumo 0,00021451 kg/ciclo
+PASS gráfico Potencia al eje [HP]
+PASS plantilla V12 60°
+PASS guardado y reabierto con resultados persistidos | C:\Users\ageribon.MIDES\AppData\Local\Temp\dino2-1.5-verify-0e74fbf741824d5883557a280a295376\prueba\W12-portable.d4m
+PASS plantilla V8 90°
+PASS portable sobrealimentado | Convergido · 4000 RPM · 28 ciclos · error de periodicidad 0,0003142
+Potencia al eje 158,63 kW · par 378,69 N·m · BMEP 14,79 bar · consumo 0,00035084 kg/ciclo
+Compresor: trabajo al eje 557,86 J/ciclo · 18,60 kW absorbidos · admisión media 201,5 kPa a 341,2 K · estado del punto: Inside | Convergido · 4000 RPM · 28 ciclos · error de periodicidad 0,0003142
+Potencia al eje 158,63 kW · par 378,69 N·m · BMEP 14,79 bar · consumo 0,00035084 kg/ciclo
+Compresor: trabajo al eje 557,86 J/ciclo · 18,60 kW absorbidos · admisión media 201,5 kPa a 341,2 K · estado del punto: Inside
+PASS gráfica recuperada | Potencia al eje [HP]
+PASS guardado y reapertura sobrealimentada | C:\Users\ageribon.MIDES\AppData\Local\Temp\dino2-1.5-verify-0e74fbf741824d5883557a280a295376\prueba\V8-Roots-portable.d4m
+RUNTIME=C:\Users\ageribon.MIDES\AppData\Local\Temp\dino2-1.5-verify-0e74fbf741824d5883557a280a295376\coreclr.dll
+PASS portable extraído fuera del repositorio | C:\Users\ageribon.MIDES\AppData\Local\Temp\dino2-1.5-verify-0e74fbf741824d5883557a280a295376
