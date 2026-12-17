@@ -1208,16 +1208,20 @@ static void TurboNetworkSmoke()
         { Solver = c.Solver with { MaximumCycles = 200, PeriodicTolerance = 1e-5 } }).ToArray() };
     var shaft = new TurboShaftConfiguration("turbo-1", .0003, .001, 30000, 220000);
     var compressor = new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
-    { DriveRatio = 1, MechanicalEfficiency = .95, DisplacementM3PerRev = .00015,
+    { DriveRatio = 1, MechanicalEfficiency = .95, DisplacementM3PerRev = .00008,
         EffectiveLeakageAreaM2 = 1e-5, Provenance = "genérico de prueba turbo" };
     var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
-    { TurbineEffectiveAreaM2 = .00005, TurbineDischargeCoefficient = .8,
+    { TurbineEffectiveAreaM2 = .0002, TurbineDischargeCoefficient = .8,
         TurbineTotalToTotalEfficiency = .7, TurbineMechanicalEfficiency = .95,
         Provenance = "aproximación genérica de prueba" };
-    var turbo = TurbocompressorNetworkBuilder.ApplySingleTurbo(l4, shaft, compressor, turbine);
     var wastegate = new GasLinkComponent(GasLinkComponentKind.Wastegate)
-    { OpeningMode = BypassOpeningMode.PressureProportional, GeometricAreaM2 = .0002,
-        DischargeCoefficient = .75, TargetPressurePa = 180000, PressureGainPerPa = 5e-6 };
+    { OpeningMode = BypassOpeningMode.PressureProportional, GeometricAreaM2 = .0008,
+        DischargeCoefficient = .75, TargetPressurePa = 150000, PressureGainPerPa = 1e-5 };
+    var intercooler = new GasLinkComponent(GasLinkComponentKind.Intercooler)
+    { IntercoolerKind = IntercoolerModelKind.Effectiveness, Effectiveness = .75,
+        CoolantTemperatureK = 300, FaceAreaM2 = .06, PressureLossCoefficient = 1.5 };
+    var turbo = TurbocompressorNetworkBuilder.ApplySingleTurbo(l4, shaft, compressor, turbine,
+        intercooler: intercooler, wastegate: wastegate);
     var turboWithWastegate = TurbocompressorNetworkBuilder.ApplySingleTurbo(l4, shaft, compressor, turbine,
         wastegate: wastegate);
     Require(turboWithWastegate.PhysicalNetwork!.Links.Any(l => l.Component?.Kind == GasLinkComponentKind.Wastegate) &&
@@ -1226,16 +1230,23 @@ static void TurboNetworkSmoke()
     var point = MultiSimulator.Run(turbo).Points.Single();
     Console.WriteLine(FormattableString.Invariant(
         $"L4-TURBO: status={point.Status} periodic={point.PeriodicError:G6} cycles={point.Cycles} brakeW={point.Metrics?.BrakePowerW:G9} compTurboJ={point.Metrics?.TurboCompressorWorkJ:G9} turbineJ={point.Metrics?.TurbineShaftWorkJ:G9} lossJ={point.Metrics?.TurboMechanicalLossJ:G9} balanceE={point.Balance?.TotalEnergyJ:E3} detail={point.Detail}"));
-    foreach (var link in point.Supercharging?.Links ?? []) Console.WriteLine($"  {link.LinkId}: Wgas={link.WorkIntoGasJPerCycle:G8}, Wshaft={link.ShaftWorkJPerCycle:G8}, Wturb={link.TurbineShaftWorkJPerCycle:G8}, loss={link.MechanicalLossJPerCycle:G8}");
+    if (point.Cycle.FirstOrDefault()?.NetworkNodes is { } networkSamples)
+        Console.WriteLine(FormattableString.Invariant($"  pIntake={point.Cycle.Average(s => s.NetworkNodes!["Intake-intake-all"].PressurePa):G8} pExhaust={point.Cycle.Average(s => s.NetworkNodes!["Exhaust-exhaust-all"].PressurePa):G8}"));
+    foreach (var link in point.Supercharging?.Links ?? []) Console.WriteLine($"  {link.LinkId}: m={link.MassPerCycleKg:G8}, Wgas={link.WorkIntoGasJPerCycle:G8}, Wshaft={link.ShaftWorkJPerCycle:G8}, Wturb={link.TurbineShaftWorkJPerCycle:G8}, loss={link.MechanicalLossJPerCycle:G8}");
     foreach (var rotor in point.Supercharging?.TurboShafts ?? []) Console.WriteLine($"  shaft {rotor.Id}: rpm={rotor.SpeedRpm:G8} dE={rotor.EnergyChangeJ:G8} residualP={rotor.CycleMeanNetPowerW:G8}");
-    Require(point.Status == MultiStatus.OutsideDomain && point.Metrics is not null,
-        $"L4 turbo: ciclo periódico retenido pero marcado fuera del dominio ({point.Detail})");
-    Require(point.Supercharging is { TurboShafts.Count: 1 } && point.Supercharging.Links.Any(l => l.Kind == GasLinkComponentKind.Turbine),
+    Require(point.Status == MultiStatus.Converged,
+        $"L4 turbo: punto periódico aceptado dentro del dominio ({point.Detail})");
+    Require(point.Supercharging is { TurboShafts.Count: 1, WorstDomainStatus: CompressorDomainStatus.Inside } &&
+        point.Supercharging.Links.Any(l => l.Kind == GasLinkComponentKind.Turbine && l.TurbineShaftWorkJPerCycle > 0) &&
+        point.Supercharging.Links.Any(l => l.Kind == GasLinkComponentKind.Wastegate && l.MassPerCycleKg > 0) &&
+        point.Supercharging.Links.Any(l => l.Kind == GasLinkComponentKind.Intercooler && l.HeatIntoGasJPerCycle < 0),
         "L4 turbo: resumen del eje y turbina");
     Require(point.Metrics!.TurboCompressorWorkJ > 0 && point.Metrics.CrankCompressorWorkJ == 0,
         "L4 turbo: el compresor consume eje turbo y no se descuenta al cigüeñal");
     Require(point.Supercharging!.TurboShafts[0].SpeedRpm is > 0 and <= 220000,
         "L4 turbo: velocidad dinámica dentro de límites");
+    Require(Math.Abs(point.Supercharging.TurboShafts[0].CycleMeanNetPowerW) < 1,
+        $"L4 turbo: balance medio del eje {point.Supercharging.TurboShafts[0].CycleMeanNetPowerW:G6} W");
     Require(Math.Abs(point.Balance!.TotalEnergyJ) < 2e-6,
         $"L4 turbo: conservación de energía global {point.Balance.TotalEnergyJ:E3}");
 }
