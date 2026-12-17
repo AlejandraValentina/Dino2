@@ -203,7 +203,7 @@ public sealed partial class TwoStrokeSimulator
         double totalDisplacement = configuration.Phases.Count * configuration.Cylinder.Geometry.DisplacementM3;
         var generalized = AdjustGeneralized(point!, chain, finalEval, mdot, iterations, converged, rpm, totalDisplacement);
         var legacy = ToLegacy(generalized, configuration) with { Supercharging = generalized.Supercharging };
-        return new(rpm, TwoStrokeRunStatus.Periodic, legacy, null, null, timer.Elapsed.TotalMilliseconds);
+        return CoupledLegacyRun(rpm, legacy, finalEval, converged, iterations, timer);
     }
 
     private static GeneralizedTwoStrokeRun SolveGeneralizedMeanCoupled(GeneralizedTwoStrokeConfiguration configuration, int rpm,
@@ -222,7 +222,7 @@ public sealed partial class TwoStrokeSimulator
         int iterations = 0;
         Supercharging.MeanCoupledPoint? coupled = null;
         JointCycle? previousCycle = null;
-        for (iterations = 1; iterations <= 12; iterations++)
+        for (iterations = 1; iterations <= 32; iterations++)
         {
             var atPressure = Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
             var boosted = configuration with
@@ -250,7 +250,35 @@ public sealed partial class TwoStrokeSimulator
         }
         var finalEval = coupled ?? Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
         var adjusted = AdjustGeneralized(point!, chain, finalEval, mdot, iterations, converged, rpm, configuration.DisplacementM3);
-        return new(rpm, TwoStrokeRunStatus.Periodic, adjusted, null, null, timer.Elapsed.TotalMilliseconds);
+        return CoupledRun(rpm, adjusted, finalEval, converged, iterations, timer);
+    }
+
+    private static GeneralizedTwoStrokeRun CoupledRun(int rpm, GeneralizedTwoStrokePoint point,
+        Supercharging.MeanCoupledPoint coupled, bool converged, int iterations, Stopwatch timer)
+    {
+        if (!converged)
+            return new(rpm, TwoStrokeRunStatus.NonConverged, point,
+                $"El acoplamiento medio compresor↔motor no cerró en {iterations} iteraciones; el punto no se acepta como resultado físico.",
+                null, timer.Elapsed.TotalMilliseconds);
+        if (coupled.DomainStatus != Supercharging.CompressorDomainStatus.Inside)
+            return new(rpm, TwoStrokeRunStatus.OutsideDomain, point,
+                $"Compresor fuera de dominio ({coupled.DomainStatus}); el punto no se acepta como resultado físico.",
+                null, timer.Elapsed.TotalMilliseconds);
+        return new(rpm, TwoStrokeRunStatus.Periodic, point, null, null, timer.Elapsed.TotalMilliseconds);
+    }
+
+    private static MultiTwoStrokeRun CoupledLegacyRun(int rpm, MultiTwoStrokePoint point,
+        Supercharging.MeanCoupledPoint coupled, bool converged, int iterations, Stopwatch timer)
+    {
+        if (!converged)
+            return new(rpm, TwoStrokeRunStatus.NonConverged, point,
+                $"El acoplamiento medio compresor↔motor no cerró en {iterations} iteraciones; el punto no se acepta como resultado físico.",
+                null, timer.Elapsed.TotalMilliseconds);
+        if (coupled.DomainStatus != Supercharging.CompressorDomainStatus.Inside)
+            return new(rpm, TwoStrokeRunStatus.OutsideDomain, point,
+                $"Compresor fuera de dominio ({coupled.DomainStatus}); el punto no se acepta como resultado físico.",
+                null, timer.Elapsed.TotalMilliseconds);
+        return new(rpm, TwoStrokeRunStatus.Periodic, point, null, null, timer.Elapsed.TotalMilliseconds);
     }
 
     private static MultiTwoStrokeSweep SweepNetwork(MultiTwoStrokeConfiguration configuration, bool trace,

@@ -1,10 +1,12 @@
 using System.IO;
+using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.Supercharging;
+using Dino2.Core.TwoStroke;
 using Dino2.Desktop;
 using Dino2.Storage;
 
@@ -48,10 +50,11 @@ internal static class SuperchargingDesktopSmoke
         }
         async Task<Window> OpenEditorAsync(string buttonName)
         {
-            var opened = window.Dispatcher.BeginInvoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            Click(buttonName);
-            await opened;
-            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            // ShowDialog runs a nested dispatcher loop. Queue the click before yielding
+            // so the smoke can observe and drive the modal editor instead of blocking
+            // the test delegate on the calling thread.
+            _ = window.Dispatcher.BeginInvoke(() => Click(buttonName), System.Windows.Threading.DispatcherPriority.Normal);
+            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             return window.OwnedWindows.OfType<Window>().Single(w => w.Title.Contains("Sobrealimentación"));
         }
         void Capture(FrameworkElement element, string path)
@@ -106,6 +109,11 @@ internal static class SuperchargingDesktopSmoke
                 rootsPoint.Supercharging!.Links.Count(l => l.Kind == GasLinkComponentKind.CompressorRoots) == 2,
                 "proyecto Roots persiste componentes, resultados y trabajo por bancada");
             Console.WriteLine($"RESULT Desktop V8 Roots: brakeW={rootsPoint.Metrics!.BrakePowerW:G9} compW={rootsPoint.Metrics.CompressorPowerW:G9} status={rootsPoint.Status}");
+            var exportPath = Path.Combine(output, "desktop-v8-roots-export.zip");
+            GeneralizedTraceCsv.Save(exportPath, rootsProject.LastResult!);
+            using (var exported = ZipFile.OpenRead(exportPath))
+                Check(exported.Entries.Count > 0 && exported.Entries.Any(e => e.FullName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)),
+                    "exportación ZIP recupera CSV de resultados y trazas");
             // Boost / absorbed-power plots (signals 20/21) and screenshots at both resolutions.
             Find<TabControl>("Pages").SelectedIndex = 2;
             Find<ComboBox>("SignalBox").SelectedIndex = 20;
@@ -120,6 +128,7 @@ internal static class SuperchargingDesktopSmoke
             editor = await OpenEditorAsync("EditSuperchargingButton");
             mode = Single<ComboBox>(editor, c => c.Items.Count == 5, "modo centrífugo");
             mode.SelectedIndex = 4;
+            Single<TextBox>(editor, t => t.Text == "20", "relación de transmisión centrífuga").Text = "25";
             ButtonClick(editor, "Generar mapa sintético");
             ButtonClick(editor, "Aplicar sobrealimentación");
             await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -130,11 +139,11 @@ internal static class SuperchargingDesktopSmoke
             window.SaveProjectToPath(centPath);
             var centProject = GeneralizedFourStrokeFiles.Load(centPath);
             var centPoint = centProject.LastResult!.Points.Single();
-            Check(centPoint.Status == MultiStatus.Converged &&
+            Check(centPoint.Status == MultiStatus.Converged && centPoint.Supercharging!.WorstDomainStatus == CompressorDomainStatus.Inside &&
                 centProject.Current.PhysicalNetwork!.Links.Any(l => l.Component?.Kind == GasLinkComponentKind.CompressorCentrifugal &&
                     l.Component.Map?.Metadata.DataKind == CompressorMapDataKind.Synthetic),
-                "centrífugo con mapa sintético identificado converge y persiste");
-            Console.WriteLine($"RESULT Desktop V8 centrífugo: brakeW={centPoint.Metrics!.BrakePowerW:G9} compW={centPoint.Metrics.CompressorPowerW:G9} worst={centPoint.Supercharging!.WorstDomainStatus}");
+                "centrífugo sintético converge dentro del mapa y la procedencia se persiste");
+            Console.WriteLine($"RESULT Desktop V8 centrífugo: status={centPoint.Status} brakeW={centPoint.Metrics!.BrakePowerW:G9} compW={centPoint.Metrics.CompressorPowerW:G9} worst={centPoint.Supercharging!.WorstDomainStatus}");
             Find<TabControl>("Pages").SelectedIndex = 2;
             Find<ComboBox>("SignalBox").SelectedIndex = 23;
             Check(Find<TextBlock>("PlotStatus").Text.Contains("Mapa", StringComparison.Ordinal), "mapa del compresor con punto de funcionamiento");
@@ -144,6 +153,46 @@ internal static class SuperchargingDesktopSmoke
             Check(Find<DataGrid>("ResultGrid").Items.Count == 8 &&
                 Find<TextBlock>("TotalsText").Text.Contains("Compresor:", StringComparison.Ordinal),
                 "reapertura Roots recupera componentes y resultados");
+            // Configure and run a 2T roots + intercooler case through its ordinary Desktop field editor.
+            var two = new TwoStrokeWindow { Width = 1366, Height = 768 };
+            two.Show();
+            void SetTwoStrokeField(string group, string label, string value)
+            {
+                ((ComboBox)two.FindName("ParametersGroup")).SelectedItem = group;
+                two.UpdateLayout();
+                Single<TextBox>((DependencyObject)two.FindName("ParametersContent"),
+                    t => System.Windows.Automation.AutomationProperties.GetName(t).StartsWith(label, StringComparison.Ordinal),
+                    "campo 2T " + label).Text = value;
+            }
+            SetTwoStrokeField("Motor y regímenes", "RPM inicio", "6000");
+            SetTwoStrokeField("Motor y regímenes", "RPM fin", "6000");
+            SetTwoStrokeField("Motor y regímenes", "RPM paso", "1");
+            SetTwoStrokeField("Sobrealimentación", "Tipo de compresor", "1");
+            SetTwoStrokeField("Sobrealimentación", "Efectividad del intercooler", ".65");
+            try
+            {
+                var calculate2T = (Button)two.FindName("CalculateButton");
+                calculate2T.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, calculate2T));
+                var status2T = (TextBlock)two.FindName("Status");
+                for (int wait = 0; wait < 600 && !status2T.Text.StartsWith("Curva 2T:", StringComparison.Ordinal); wait++)
+                    await Task.Delay(100);
+                var twoProject = two.WorkspaceSnapshot();
+                var twoRun = twoProject.CurrentResult?.Runs.Single();
+                Check(twoRun?.Status == TwoStrokeRunStatus.Periodic && twoRun.Point?.Supercharging is { CouplingConverged: true } s2t &&
+                    s2t.ShaftPowerW > 0 && s2t.HeatExtractedW > 0,
+                    "Desktop 2T Roots+intercooler calcula, descuenta eje y conserva diagnóstico");
+                Capture(two, Path.Combine(output, "supercharging-2t-1366x768.png"));
+                var twoPath = Path.Combine(output, "desktop-2t-roots-intercooler.d2t");
+                TwoStrokeFiles.Save(twoPath, twoProject);
+                await two.LoadProjectAsync(twoPath);
+                Check(two.WorkspaceSnapshot().CurrentResult?.Runs.Single().Point?.Supercharging is { CouplingConverged: true },
+                    "Desktop 2T guarda y reabre componentes y resultado acoplado");
+                var twoExport = Path.Combine(output, "desktop-2t-roots-export.csv");
+                TwoStrokeFiles.Export(twoExport, two.WorkspaceSnapshot().CurrentResult!, includeConfiguration: true);
+                Check(File.Exists(twoExport) && new FileInfo(twoExport).Length > 0,
+                    "Desktop 2T exporta resultados con configuración");
+            }
+            finally { two.Close(); }
             Console.WriteLine("Capturas y proyectos de sobrealimentación en " + output);
         }
         finally { window.Close(); }

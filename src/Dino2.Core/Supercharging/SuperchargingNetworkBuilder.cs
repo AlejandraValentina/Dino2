@@ -22,6 +22,8 @@ public sealed record SuperchargingPreset(SuperchargingPresetMode Mode,
         if (Mode == SuperchargingPresetMode.Atmospheric) return;
         if (Compressor is null) throw new ArgumentException("El modo físico requiere un componente de compresor.");
         Compressor.Validate();
+        if (Bypass && !Intercooler)
+            throw new ArgumentException("El bypass de este preset conecta en paralelo con el intercooler; activá también el intercooler.");
         var expected = Mode switch
         {
             SuperchargingPresetMode.Roots => GasLinkComponentKind.CompressorRoots,

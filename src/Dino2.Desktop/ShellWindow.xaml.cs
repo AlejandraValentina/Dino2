@@ -84,7 +84,7 @@ public partial class ShellWindow : MetroWindow
     private readonly System.Windows.Threading.DispatcherTimer summaryTimer;
     private double inspectorWidth = 220;
     private const string LayoutFile = "workspace-layout";
-    private const double ExpandedNavigationWidth = 216;
+    private const double ExpandedNavigationWidth = 232;
     private sealed record WorkspaceLayout(bool Visible, double Width);
 
     internal IReadOnlyList<EngineEntry> Entries { get; }

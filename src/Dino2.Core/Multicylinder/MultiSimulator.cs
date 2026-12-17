@@ -632,7 +632,12 @@ public static class MultiSimulator
                         compressorShaftWork * rpm / 120, componentSummaries,
                         componentSummaries.MaxBy(s => StatusRank(s.DomainStatus))!.DomainStatus, false)
                     : null;
-            return new(rpm, MultiStatus.Converged, null, residual, cycles, clock.Elapsed.TotalMilliseconds,
+            var outsideComponentDomain = componentSummaries.Where(s => s.DomainStatus != Supercharging.CompressorDomainStatus.Inside).ToArray();
+            var runStatus = outsideComponentDomain.Length == 0 ? MultiStatus.Converged : MultiStatus.OutsideDomain;
+            string? runDetail = outsideComponentDomain.Length == 0 ? null :
+                "No se acepta como punto físico: " + string.Join("; ", outsideComponentDomain.Select(s =>
+                    $"{s.LinkId}={s.DomainStatus}{(string.IsNullOrWhiteSpace(s.Detail) ? "" : $" ({s.Detail})")}"));
+            return new(rpm, runStatus, runDetail, residual, cycles, clock.Elapsed.TotalMilliseconds,
                 new(work * rpm / 120, brake * rpm / 120, work / (4 * Math.PI), brake / (4 * Math.PI),
                     work / displacement, brake / displacement, fresh / referenceMass, work, friction, fuel)
                 { CompressorWorkJ = compressorShaftWork, CompressorPowerW = compressorShaftWork * rpm / 120 },

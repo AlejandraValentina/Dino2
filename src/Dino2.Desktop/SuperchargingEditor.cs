@@ -61,6 +61,15 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         }
         else { prescribedPressure.Text = "180"; prescribedTemperature.Text = "320"; }
         driveRatio.Text = Fmt(firstCompressor?.DriveRatio ?? 2);
+        bool driveRatioEdited = false, updatingDriveRatio = false;
+        driveRatio.TextChanged += (_, _) => { if (!updatingDriveRatio) driveRatioEdited = true; };
+        modeBox.SelectionChanged += (_, _) =>
+        {
+            if (driveRatioEdited) return;
+            updatingDriveRatio = true;
+            driveRatio.Text = modeBox.SelectedIndex == 4 ? "20" : "2";
+            updatingDriveRatio = false;
+        };
         displacement.Text = Fmt((firstCompressor?.DisplacementM3PerRev ?? 6.5e-4) * 1000);
         leakage.Text = Fmt((firstCompressor?.EffectiveLeakageAreaM2 ?? 1e-5) * 1e6);
         volumeRatio.Text = Fmt(firstCompressor?.BuiltInVolumeRatio is > 0 ? firstCompressor.BuiltInVolumeRatio : 2.6);
@@ -122,7 +131,7 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         MapButton("Exportar mapa CSV…", ExportMap);
         MapButton("Generar mapa sintético", () =>
         {
-            map = SyntheticCompressorMap.Generate();
+            map = SyntheticCompressorMap.Generate(120000, .18, 2.8, .74);
             UpdateMapInfo();
             status.Text = "Mapa sintético generado (identificado como tal; no son datos de fabricante).";
         });

@@ -79,6 +79,10 @@ public static class MeanCoupledFourStroke
             p3 = Math.Clamp(p3 + step, inlet.PressurePa * .95, 290000);
         }
         var finalEval = coupled ?? MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+        if (finalEval.DomainStatus != CompressorDomainStatus.Inside)
+            throw new ModelDomainException($"{rpm} RPM: compresor fuera de dominio ({finalEval.DomainStatus}); el punto no se acepta como resultado físico. {finalEval.Compressor.Detail}");
+        if (!converged)
+            throw new CycleConvergenceException($"{rpm} RPM: el acoplamiento medio compresor↔motor no cerró en 12 iteraciones; el punto no se acepta como resultado físico.");
         double shaftPower = finalEval.Compressor.ShaftPowerW;
         double compWork = shaftPower * 120 / rpm;
         double displacement = configuration.Geometry.DisplacementM3;

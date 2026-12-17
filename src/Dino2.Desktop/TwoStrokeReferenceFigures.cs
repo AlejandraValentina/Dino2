@@ -19,6 +19,7 @@ internal static class TwoStrokeReferenceFigures
             ["Lumbreras y transfers"] = ("TwoPorts", "Lumbreras y distribución"),
             ["Combustión y pérdidas"] = ("TwoCombustion", "Combustión, calor y fricción"),
             ["Escape de expansión"] = ("TwoExpansion", "Escape de expansión"),
+            ["Sobrealimentación"] = ("TwoSupercharging", "Compresor mecánico"),
             ["Resolución numérica"] = ("TwoNumerics", "Malla y periodicidad")
         };
 
@@ -38,9 +39,27 @@ internal static class TwoStrokeReferenceFigures
             case "Lumbreras y transfers": Ports(reference, c); break;
             case "Combustión y pérdidas": Combustion(reference, c); break;
             case "Escape de expansión": Expansion(reference, c); break;
+            case "Sobrealimentación": Supercharging(reference, c); break;
             case "Resolución numérica": Numerics(reference, c); break;
         }
         if (c is null) reference.Note("Valores derivados no disponibles. " + (error ?? "Revisá los parámetros."));
+    }
+
+    private static void Supercharging(TechnicalReference reference, TwoStrokeConfiguration? c)
+    {
+        if (c?.Supercharging is not { } chain)
+        {
+            reference.Note("Seleccioná tipo Roots, tornillo o centrífugo para activar el compresor. El modo 2T usa acoplamiento en media del ciclo y contabiliza el trabajo de eje una sola vez.");
+            return;
+        }
+        string intercooler = chain.Intercooler is { } ic
+            ? $"Intercooler ε={ic.Effectiveness:G3}, refrigerante {ic.CoolantTemperatureK:F0} K."
+            : "Sin intercooler.";
+        reference.Note($"Compresor {chain.Compressor.Kind}; transmisión ×{chain.Compressor.DriveRatio:G4}; " +
+            $"cilindrada {chain.Compressor.DisplacementM3PerRev * 1000:G4} L/rev; rendimiento mecánico {chain.Compressor.MechanicalEfficiency:P1}. {intercooler}");
+        reference.Note("Acoplamiento compresor↔motor por caudal medio de ciclo. Conserva el balance de masa y energía del solucionador 2T, resta potencia absorbida una vez y no resuelve las pulsaciones instantáneas del compresor.");
+        if (chain.Compressor.Kind == Dino2.Core.Supercharging.GasLinkComponentKind.CompressorCentrifugal && chain.Compressor.Map is { } map)
+            reference.Note($"Mapa {map.Metadata.Manufacturer} · {map.Metadata.Model} · {map.Metadata.DataKind} · {map.Lines.Count} líneas. Procedencia: {map.Metadata.Source}.");
     }
 
     private static void Geometry(TechnicalReference v, TwoStrokeConfiguration? c)

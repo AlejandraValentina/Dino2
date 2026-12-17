@@ -70,7 +70,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Supercharging component checks failed' }
     }
     Invoke-VerifyStage 'Dino2.Multicylinder.Tests.supercharging-engines' {
-        & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --supercharging-engines
+        & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --supercharging-engines-full
         if ($LASTEXITCODE -ne 0) { throw 'Supercharged engine checks failed' }
     }
     if (!$SkipDesktop) {
@@ -81,6 +81,10 @@ try {
         Invoke-VerifyStage 'Dino2.Desktop.Tests.generalized' {
             & $dotnetExe run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --generalized-multicylinder artifacts/verification/generalized
             if ($LASTEXITCODE -ne 0) { throw 'Generalized multicylinder Desktop checks failed' }
+        }
+        Invoke-VerifyStage 'Dino2.Desktop.Tests.supercharging' {
+            & $dotnetExe run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --supercharging-desktop artifacts/verification/supercharging-desktop
+            if ($LASTEXITCODE -ne 0) { throw 'Supercharging Desktop checks failed' }
         }
     }
     New-Item -ItemType Directory -Force artifacts/verification | Out-Null

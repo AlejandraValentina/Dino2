@@ -310,7 +310,8 @@ public sealed record TwoStrokeSweep(TwoStrokeConfiguration Configuration, IReadO
 {
     public string ModelId => TwoStrokeConfiguration.ModelId;
     public ResultProvenance? Provenance { get; init; }
-    public bool Complete => Runs.Count == Configuration.SpeedValues().Count() && Runs.All(run => run.Point is not null);
+    public bool Complete => Runs.Count == Configuration.SpeedValues().Count() &&
+        Runs.All(run => run.Status == TwoStrokeRunStatus.Periodic && run.Point is not null);
 }
 
 public sealed partial class TwoStrokeSimulator
@@ -361,6 +362,8 @@ public sealed partial class TwoStrokeSimulator
         if (configuration.Supercharging is not null)
         {
             var coupledRun = SolveMeanCoupled(configuration, rpm, trace, cancellation, null);
+            if (coupledRun.Status != TwoStrokeRunStatus.Periodic)
+                throw new ModelDomainException($"La simulación 2T sobrealimentada no es un resultado físico aceptado a {rpm} RPM ({coupledRun.Status}): {coupledRun.Failure}");
             return coupledRun.Point ?? throw new InvalidOperationException(
                 $"La simulación 2T sobrealimentada no convergió a {rpm} RPM: {coupledRun.Failure}");
         }
@@ -404,8 +407,10 @@ public sealed partial class TwoStrokeSimulator
         TwoStrokeRun? run = null;
         bool converged = false;
         int iterations = 0;
+        double couplingRelativeError = double.PositiveInfinity;
+        (double Pressure, double Error)? lowerFlowBracket = null, upperFlowBracket = null;
         MeanCoupledPoint? coupled = null;
-        for (iterations = 1; iterations <= 12; iterations++)
+        for (iterations = 1; iterations <= 32; iterations++)
         {
             var atPressure = MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
             var boosted = configuration with { Intake = new Reservoir(p3, atPressure.OutletTemperatureK), Supercharging = null };
@@ -424,9 +429,31 @@ public sealed partial class TwoStrokeSimulator
                     + run.Point.FreshExhaustOutKg - run.Point.FreshExhaustReturnKg)) * rpm / 60);
             coupled = MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
             double error = coupled.Compressor.MassFlowKgPerS - mdot;
-            if (Math.Abs(error) <= .02 * Math.Max(mdot, 1e-12) && iterations > 1) { converged = true; break; }
-            double step = Math.Clamp(p3 * .35 * error / Math.Max(mdot, 1e-12), -.15 * p3, .15 * p3);
-            p3 = Math.Clamp(p3 + step, ambient.PressurePa * .95, 290000);
+            couplingRelativeError = Math.Abs(error) / Math.Max(mdot, 1e-12);
+            if (couplingRelativeError <= .02 && iterations > 1) { converged = true; break; }
+            double nextPressure;
+            if (chain.Compressor.Kind == GasLinkComponentKind.CompressorCentrifugal)
+            {
+                if (error > 0) lowerFlowBracket = (p3, error); else upperFlowBracket = (p3, error);
+                if (lowerFlowBracket is { } lo && upperFlowBracket is { } hi)
+                {
+                    double secant = lo.Pressure - lo.Error * (hi.Pressure - lo.Pressure) / (hi.Error - lo.Error);
+                    double width = hi.Pressure - lo.Pressure;
+                    nextPressure = double.IsFinite(secant) && secant > lo.Pressure + .1 * width && secant < hi.Pressure - .1 * width
+                        ? secant : .5 * (lo.Pressure + hi.Pressure);
+                }
+                else
+                {
+                    double step = Math.Clamp(p3 * .12 * error / Math.Max(mdot, 1e-12), -.05 * p3, .05 * p3);
+                    nextPressure = p3 + step;
+                }
+            }
+            else
+            {
+                double step = Math.Clamp(p3 * .35 * error / Math.Max(mdot, 1e-12), -.15 * p3, .15 * p3);
+                nextPressure = p3 + step;
+            }
+            p3 = Math.Clamp(nextPressure, ambient.PressurePa * .95, 290000);
         }
         var point = run!.Point!;
         var finalEval = coupled ?? MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
@@ -446,6 +473,12 @@ public sealed partial class TwoStrokeSimulator
                 finalEval.Compressor.GasPowerW, finalEval.Intercooler?.HeatExtractedW ?? 0,
                 finalEval.DomainStatus, iterations, converged)
         };
+        if (!converged)
+            return run with { Point = adjusted, Status = TwoStrokeRunStatus.NonConverged,
+                Failure = $"El acoplamiento medio compresor↔motor no cerró en 32 iteraciones (error relativo {couplingRelativeError:P2}); el punto no se acepta como resultado físico." };
+        if (finalEval.DomainStatus != CompressorDomainStatus.Inside)
+            return run with { Point = adjusted, Status = TwoStrokeRunStatus.OutsideDomain,
+                Failure = $"Compresor fuera de dominio ({finalEval.DomainStatus}); el punto no se acepta como resultado físico." };
         return run with { Point = adjusted };
     }
 

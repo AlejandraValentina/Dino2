@@ -304,7 +304,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Root" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="13,8,10,8" Cursor="Hand">
+          <Border x:Name="Root" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="13,7,10,7" Cursor="Hand">
             <ContentPresenter TextBlock.Foreground="{TemplateBinding Foreground}"/>
           </Border>
           <ControlTemplate.Triggers>

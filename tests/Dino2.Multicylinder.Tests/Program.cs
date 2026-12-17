@@ -1080,6 +1080,11 @@ static void SuperchargingEngineChecks(bool full)
 {
     static GasLinkComponent Roots(double displacement = .00065) => new(GasLinkComponentKind.CompressorRoots)
     { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = displacement, EffectiveLeakageAreaM2 = 1e-5, Provenance = "genérico de prueba" };
+    bool bypassWithoutCoolerRejected = false;
+    try { new SuperchargingPreset(SuperchargingPresetMode.Roots, Roots(), Bypass: true).Validate(); }
+    catch (ArgumentException error) when (error.Message.Contains("intercooler", StringComparison.OrdinalIgnoreCase))
+    { bypassWithoutCoolerRejected = true; }
+    Require(bypassWithoutCoolerRejected, "el preset no ignora silenciosamente un bypass sin intercooler");
     var l4 = GasTemplate(GeneralizedTemplates.Inline(4), GasGrouping.Common, GasGrouping.Common);
     var atmospheric = RunGeneralized(PhysicalGasNetwork.FromGroups(l4).Attach(l4), "L4 físico atmosférico");
     void Report(string label, GeneralizedMultiPoint point, string plenumId)
@@ -1123,14 +1128,24 @@ static void SuperchargingEngineChecks(bool full)
     Report("L4-SCREW-IC-BP", screwPoint, "Intake-intake-all");
     // Centrifugal (Case B) on the labelled synthetic map + intercooler.
     var centrifugal = Supercharged(l4, () => new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
-    { DriveRatio = 22, MechanicalEfficiency = .97, Map = SyntheticCompressorMap.Generate(), MaximumShaftSpeedRpm = 130000, Provenance = "mapa sintético de prueba" },
+    { DriveRatio = 22, MechanicalEfficiency = .97, Map = SyntheticCompressorMap.Generate(120000, .18, 2.8, .74), MaximumShaftSpeedRpm = 130000, Provenance = "mapa sintético de prueba" },
         intercooler: true);
     var centPoint = RunGeneralized(centrifugal, "L4 centrífugo+IC");
     var (centP, _) = PlenumMean(centPoint, "Intake-intake-all");
     Require(centP > 110000, $"Centrífugo: sobrepresión emergente {centP:F0} Pa");
+    Require(centPoint.Status == MultiStatus.Converged && centPoint.Supercharging!.WorstDomainStatus == CompressorDomainStatus.Inside,
+        $"Centrífugo: el punto aceptado debe quedar dentro del mapa ({centPoint.Status}/{centPoint.Supercharging!.WorstDomainStatus})");
     Require(centPoint.Supercharging!.Links.Any(l => l.Kind == GasLinkComponentKind.CompressorCentrifugal && l.AverageMassFlowKgPerS > 0),
         "Centrífugo: caudal entregado positivo");
     Report("L4-CENT-IC", centPoint, "Intake-intake-all");
+    var outOfMapConfig = Supercharged(l4, () => new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
+    { DriveRatio = 22, MechanicalEfficiency = .97, Map = SyntheticCompressorMap.Generate(120000, .18, 2.8, .74),
+        MaximumShaftSpeedRpm = 70000, Provenance = "mapa sintético (prueba fuera de dominio)" });
+    var outOfMapPoint = MultiSimulator.Run(outOfMapConfig).Points.Single();
+    Require(outOfMapPoint.Status == MultiStatus.OutsideDomain &&
+        outOfMapPoint.Detail?.Contains("no se acepta como punto físico", StringComparison.OrdinalIgnoreCase) == true &&
+        outOfMapPoint.Supercharging?.WorstDomainStatus != CompressorDomainStatus.Inside,
+        $"Centrífugo fuera de dominio queda registrado como no aceptado ({outOfMapPoint.Status}/{outOfMapPoint.Supercharging?.WorstDomainStatus})");
     // V8 with one compressor per bank (Case C): each compressor booked exactly once.
     var v8 = GasTemplate(GeneralizedTemplates.Vee(8, 90), GasGrouping.ByBank, GasGrouping.ByBank);
     var v8Point = RunGeneralized(Supercharged(v8, () => Roots()), "V8 Roots por bancada");
@@ -1139,6 +1154,12 @@ static void SuperchargingEngineChecks(bool full)
     Require(Math.Abs(v8Point.Metrics!.CompressorWorkJ - v8Links.Sum(l => l.ShaftWorkJPerCycle)) < 1e-9,
         "V8: suma de ejes = trabajo de compresor agregado");
     Report("V8-ROOTS-BANK", v8Point, "Intake-intake-B1");
+    var v8Common = GasTemplate(GeneralizedTemplates.Vee(8, 90), GasGrouping.Common, GasGrouping.Common);
+    var v8CommonPoint = RunGeneralized(Supercharged(v8Common, () => Roots(.0013)), "V8 Roots común");
+    var v8CommonLinks = v8CommonPoint.Supercharging!.Links.Where(l => l.Kind == GasLinkComponentKind.CompressorRoots).ToArray();
+    Require(v8CommonLinks.Length == 1 && v8CommonPoint.Status == MultiStatus.Converged &&
+        v8CommonPoint.Metrics!.CompressorPowerW > 0, "V8: un compresor común entrega y descuenta potencia una vez");
+    Report("V8-ROOTS-COMMON", v8CommonPoint, "Intake-intake-all");
     // Prescribed reference mode (Case A/B boundary): no compressor work is booked.
     var prescribedConfig = l4 with { PrescribedBoost = new(185000, 320, 101325, .004, .02) };
     var prescribedPoint = RunGeneralized(prescribedConfig, "L4 admisión prescrita");

@@ -63,7 +63,8 @@
           </Grid>
         </Button>
         <TextBlock x:Name="NavFooter" DockPanel.Dock="Bottom" Style="{StaticResource Dino2.NavFooter}"
-                   Text="Dino2 1.4"/>
+                   Text="Dino2 1.4" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                   HorizontalAlignment="Center" AutomationProperties.Name="Dino2 1.4"/>
         <Button x:Name="SettingsButton" DockPanel.Dock="Bottom" Click="Settings_Click"
                 Style="{StaticResource Dino2.NavButton}"
                 ToolTip="Configuración" AutomationProperties.Name="Configuración">
