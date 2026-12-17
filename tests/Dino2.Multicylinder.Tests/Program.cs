@@ -5,6 +5,7 @@ using Dino2.Core.Multicylinder;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.Studies;
 using Dino2.Core.TwoStroke;
+using Dino2.Core.Supercharging;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -918,6 +919,111 @@ static void BenchmarkGeneralizedCase(int count, bool explicitNetwork = false)
         workJ, brakePowerW, representation = explicitNetwork ? "physical" : "grouped"
     };
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(row));
+}
+
+static void SuperchargingChecks()
+{
+    // Independent analytic references (computed outside the production code, see
+    // evidence/dino2-1.5-supercharging/VALIDACION-COMPONENTES.md). Air at 101325 Pa, 288.15 K.
+    var inlet = new CompressorInlet(101325, 288.15, 101325 / (287 * 288.15), 1.4, 287);
+    double cp = inlet.HeatCapacityJPerKgK;
+    // Roots: lumped Cole form, Vg=1.6 L/rev, 8000 rpm, PR=1.8, leakage CdA=2e-5 m2.
+    var roots = RootsCompressorModel.Evaluate(new(.0016, 2e-5, .95), inlet, 8000, 101325 * 1.8);
+    Require(Math.Abs(roots.VolumetricEfficiency!.Value - .964707013) < 1e-6, $"Roots eta_v {roots.VolumetricEfficiency}");
+    Require(Math.Abs(roots.SpecificWorkJPerKg - 68579.619645) < .01, $"Roots trabajo específico {roots.SpecificWorkJPerKg}");
+    Require(Math.Abs(roots.DischargeTemperatureK - 356.422394) < .01, $"Roots T2 {roots.DischargeTemperatureK}");
+    Require(Math.Abs(roots.IsentropicEfficiency!.Value - .771796702) < 1e-6, $"Roots eta_is {roots.IsentropicEfficiency}");
+    Require(Math.Abs(roots.GasPowerW - 17292.8) < .01 && Math.Abs(roots.ShaftPowerW - roots.GasPowerW / .95) < 1e-6 &&
+        Math.Abs(roots.MechanicalLossW - (roots.ShaftPowerW - roots.GasPowerW)) < 1e-9, "Roots balance gas/eje");
+    Require(roots.DomainStatus == CompressorDomainStatus.Inside, "Roots dentro de dominio");
+    Console.WriteLine($"ROOTS mdot={roots.MassFlowKgPerS:G9} eta_v={roots.VolumetricEfficiency:G9} eta_is={roots.IsentropicEfficiency:G9} T2={roots.DischargeTemperatureK:F4} Pgas={roots.GasPowerW:F3} Peje={roots.ShaftPowerW:F3}");
+    var rootsReverse = RootsCompressorModel.Evaluate(new(.0016, .002, .95), inlet, 1000, 101325 * 1.8);
+    Require(rootsReverse.MassFlowKgPerS < 0 && rootsReverse.DomainStatus == CompressorDomainStatus.ReverseFlow, "Roots reflujo por fuga");
+    // Screw: matched built-in ratio must recover the exact isentropic work (eta_is = 1, no leakage).
+    double viMatched = Math.Pow(2, 1 / 1.4);
+    var screwMatched = ScrewCompressorModel.Evaluate(new(.0016, viMatched, 0, 1), inlet, 8000, 101325 * 2);
+    Require(Math.Abs(screwMatched.IsentropicEfficiency!.Value - 1) < 1e-9, $"Tornillo acoplado eta_is {screwMatched.IsentropicEfficiency}");
+    Require(Math.Abs(screwMatched.SpecificWorkJPerKg - cp * 288.15 * (Math.Pow(2, .4 / 1.4) - 1)) < .01, "Tornillo acoplado trabajo isentrópico");
+    var screwOver = ScrewCompressorModel.Evaluate(new(.0016, 3, 0, .95), inlet, 8000, 101325 * 2);
+    Require(Math.Abs(screwOver.IsentropicEfficiency!.Value - .732640736) < 1e-6, $"Tornillo sobrecomprimido eta_is {screwOver.IsentropicEfficiency}");
+    Require(screwOver.Detail is not null && screwOver.Detail.Contains("Sobrecompresión"), "Tornillo sobrecompresión identificada");
+    var screwUnder = ScrewCompressorModel.Evaluate(new(.0016, 1.3, 0, .95), inlet, 8000, 101325 * 2);
+    Require(screwUnder.IsentropicEfficiency!.Value < 1 && screwUnder.IsentropicEfficiency!.Value > screwOver.IsentropicEfficiency!.Value &&
+        screwUnder.Detail is not null && screwUnder.Detail.Contains("Subcompresión"), "Tornillo subcompresión identificada");
+    Console.WriteLine($"TORNILLO acoplado w={screwMatched.SpecificWorkJPerKg:F3} sobre eta_is={screwOver.IsentropicEfficiency:G9} bajo eta_is={screwUnder.IsentropicEfficiency:G9}");
+    // Centrifugal on the labelled synthetic map: solve, surge, choke, overspeed.
+    var map = SyntheticCompressorMap.Generate();
+    Require(map.Metadata.DataKind == CompressorMapDataKind.Synthetic, "Mapa sintético identificado como tal");
+    var centrifugal = new CentrifugalCompressorModel(map, .97);
+    var solved = centrifugal.Evaluate(inlet, 100000, 101325 * 1.8);
+    Require(solved.DomainStatus == CompressorDomainStatus.Inside && Math.Abs(solved.PressureRatio - 1.8) < 1e-9,
+        $"Centrífugo resuelve PR objetivo: {solved.PressureRatio} {solved.DomainStatus}");
+    Require(Math.Abs(map.PressureRatioAt(solved.CorrectedMassFlowKgPerS, solved.CorrectedSpeedRpm) - 1.8) < 1e-9, "Centrífugo punto sobre la línea interpolada");
+    Require(solved.MassFlowKgPerS > 0 && solved.ShaftPowerW > solved.GasPowerW && solved.DischargeTemperatureK > 288.15, "Centrífugo potencia y temperatura");
+    var surge = centrifugal.Evaluate(inlet, 50000, 101325 * 3.5);
+    Require(surge.DomainStatus == CompressorDomainStatus.Surge, $"Centrífugo surge {surge.DomainStatus}");
+    var choke = centrifugal.Evaluate(inlet, 110000, 101325 * 1.05);
+    Require(choke.DomainStatus == CompressorDomainStatus.Choke, $"Centrífugo choke {choke.DomainStatus}");
+    var overspeed = new CentrifugalCompressorModel(map, .97, 90000).Evaluate(inlet, 100000, 101325 * 1.8);
+    Require(overspeed.DomainStatus == CompressorDomainStatus.Overspeed, $"Centrífugo sobrevelocidad {overspeed.DomainStatus}");
+    Console.WriteLine($"CENTRIFUGO mdot={solved.MassFlowKgPerS:G9} mdot_corr={solved.CorrectedMassFlowKgPerS:G9} eta_is={solved.IsentropicEfficiency:G9} T2={solved.DischargeTemperatureK:F3} Peje={solved.ShaftPowerW:F3}");
+    // Map CSV round-trip and rejection of inadmissible data.
+    var roundTrip = CompressorMap.FromCsv(map.ToCsv());
+    Require(roundTrip.Metadata.DataKind == CompressorMapDataKind.Synthetic && roundTrip.Lines.Count == map.Lines.Count &&
+        Math.Abs(roundTrip.Lines[0].Points[0].CorrectedFlowKgPerS - map.Lines[0].Points[0].CorrectedFlowKgPerS) < 1e-15, "Mapa CSV ida y vuelta");
+    try
+    {
+        string withoutManufacturer = string.Join("\n", map.ToCsv().Split('\n').Where(l => !l.StartsWith("# manufacturer:")));
+        CompressorMap.FromCsv(withoutManufacturer); Require(false, "Metadato corrupto aceptado");
+    }
+    catch (ArgumentException) { }
+    var badEta = new CompressorMap(map.Metadata,
+        [.. map.Lines.Select((l, i) => i == 0 ? new CompressorSpeedLine(l.CorrectedSpeedRpm,
+            l.Points.Select((p, j) => j == 0 ? p with { IsentropicEfficiency = 1.05 } : p).ToArray()) : l)]);
+    try { badEta.Validate(); Require(false, "Rendimiento >1 aceptado"); } catch (ArgumentException) { }
+    var badPr = new CompressorMap(map.Metadata,
+        [.. map.Lines.Select((l, i) => i == 0 ? new CompressorSpeedLine(l.CorrectedSpeedRpm,
+            l.Points.Select((p, j) => j == l.Points.Count - 1 ? p with { PressureRatio = p.PressureRatio + .2 } : p).ToArray()) : l)]);
+    try { badPr.Validate(); Require(false, "PR no monótona aceptada"); } catch (ArgumentException) { }
+    // Intercooler: prescribed effectiveness and NTU against independent references.
+    var hotInlet = new CompressorInlet(200000, 420, 200000 / (287 * 420), 1.4, 287);
+    var basic = IntercoolerModel.Evaluate(new(IntercoolerModelKind.Effectiveness, .7, 0, 0, 300, .05, 2), hotInlet, .15);
+    Require(Math.Abs(basic.OutletTemperatureK - 336) < 1e-9 && Math.Abs(basic.HeatExtractedW - .15 * cp * 84) < 1e-6, "Intercooler efectividad prescrita");
+    var ntu = IntercoolerModel.Evaluate(new(IntercoolerModelKind.EffectivenessNTU, 0, 2.5, 300, 300, .05, 2), hotInlet, .15);
+    Require(Math.Abs(ntu.OutletTemperatureK - 325.140645) < .01 && Math.Abs(ntu.HeatExtractedW - 14292.933359) < .01,
+        $"Intercooler NTU T2={ntu.OutletTemperatureK} Q={ntu.HeatExtractedW}");
+    Require(ntu.OutletTemperatureK >= 300 && basic.PressureDropPa > 0, "Intercooler límites físicos");
+    Console.WriteLine($"INTERCOOLER básico T2={basic.OutletTemperatureK:F4} NTU T2={ntu.OutletTemperatureK:F4} Qntu={ntu.HeatExtractedW:F3} dp={ntu.PressureDropPa:F2}");
+    // Bypass: choked reference flow, signed reversal, pressure-proportional opening.
+    var bypassUp = new CompressorInlet(200000, 350, 200000 / (287 * 350), 1.4, 287);
+    var bypassDown = new CompressorInlet(101325, 300, 101325 / (287 * 300), 1.4, 287);
+    var bypassParams = new BypassParameters(BypassOpeningMode.Fixed, .002, .7, 1, null, 0, 0, 0);
+    var bypass = BypassValveModel.Evaluate(bypassParams, bypassUp, bypassDown, 4000);
+    Require(Math.Abs(bypass.MassFlowKgPerS - .715759891) < 1e-6, $"Bypass estrangulado {bypass.MassFlowKgPerS}");
+    var bypassReverse = BypassValveModel.Evaluate(bypassParams, bypassDown, bypassUp, 4000);
+    Require(bypassReverse.MassFlowKgPerS < 0, "Bypass flujo inverso firmado");
+    var bypassControl = new BypassParameters(BypassOpeningMode.PressureProportional, .002, .7, 0, null, 150000, 1e-5, 0);
+    Require(bypassControl.OpeningFractionAt(4000, 150000) == 0 && Math.Abs(bypassControl.OpeningFractionAt(4000, 200000) - .5) < 1e-12,
+        "Bypass apertura proporcional a presión");
+    // Link component dispatch: drive ratio maps engine speed to shaft speed; turbo drive is reserved.
+    var component = new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
+    { DriveRatio = 18, MechanicalEfficiency = .97, Map = map };
+    component.Validate();
+    var dispatched = GasLinkComponentEvaluator.Evaluate(component, inlet, inlet with { PressurePa = 101325 * 1.8 }, 6000);
+    Require(Math.Abs(dispatched.Compressor!.CorrectedSpeedRpm - 108000) < 1e-6 && dispatched.WorkIntoGasW > 0, "Relación de transmisión al eje");
+    try
+    {
+        new GasLinkComponent(GasLinkComponentKind.CompressorRoots) { DriveSource = CompressorDriveSource.TurboShaft }.Validate();
+        Require(false, "Accionamiento turbo aceptado en 1.5");
+    }
+    catch (NotSupportedException) { }
+    Console.WriteLine("PASS sobrealimentación: componentes analíticos, mapas, intercooler, bypass y transmisión.");
+}
+
+if (args is ["--supercharging"])
+{
+    SuperchargingChecks();
+    return;
 }
 
 if (args is ["--benchmark-generalized-case", var benchmarkCountText] &&

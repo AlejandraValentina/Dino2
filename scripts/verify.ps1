@@ -57,6 +57,10 @@ try {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --shared-case-final
         if ($LASTEXITCODE -ne 0) { throw 'Shared crankcase checks failed' }
     }
+    Invoke-VerifyStage 'Dino2.Multicylinder.Tests.supercharging' {
+        & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --supercharging
+        if ($LASTEXITCODE -ne 0) { throw 'Supercharging component checks failed' }
+    }
     if (!$SkipDesktop) {
         Invoke-VerifyStage 'Dino2.Desktop.Tests' {
             & $dotnetExe run --project tests/Dino2.Desktop.Tests -c Release --no-build
