@@ -50,6 +50,8 @@ internal sealed class WelcomeView : UserControl
         scroll.Content = body;
 
         body.Children.Add(new TextBlock { Text = "Dino2", FontSize = 26, FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = $"Versión {ProductVersion.FullVersion}", Margin = new Thickness(0, 0, 0, 8),
+            Foreground = (Brush)FindResource("Dino2.Brushes.TextMuted") });
         body.Children.Add(new TextBlock
         {
             Text = "Diseño y simulación de motores 2T y 4T. Elegí un motor para empezar o abrí un proyecto existente.",
@@ -236,7 +238,7 @@ internal sealed class HelpWindow : MetroWindow
 {
     internal HelpWindow()
     {
-        Title = "Ayuda · Dino2 1.3.1";
+        Title = $"Ayuda · {ProductVersion.SidebarLabel}";
         Width = 560;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;

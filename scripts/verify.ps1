@@ -17,6 +17,10 @@ try {
         & $dotnetExe build Dino2.slnx -c Release
         if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     }
+    Invoke-VerifyStage 'version-consistency' {
+        & (Join-Path $PSScriptRoot 'verify-version-consistency.ps1')
+        if ($LASTEXITCODE -ne 0) { throw 'Product version consistency failed' }
+    }
     Invoke-VerifyStage 'Dino2.Tests' {
         & $dotnetExe run --project tests/Dino2.Tests -c Release --no-build
         if ($LASTEXITCODE -ne 0) { throw 'Physics/storage checks failed' }

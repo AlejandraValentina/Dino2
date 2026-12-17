@@ -43,7 +43,7 @@ public partial class ShellWindow : MetroWindow
             TitleDescriptor.AddValueChanged(Document, (_, _) =>
             {
                 PropertyChanged?.Invoke(this, new(nameof(IsDirty)));
-                if (shell.Active == Document) shell.Title = Document.Title;
+                if (shell.Active == Document) shell.Title = $"{Document.Title} · {ProductVersion.FullVersion}";
             });
             return Document;
         }
@@ -96,6 +96,9 @@ public partial class ShellWindow : MetroWindow
     internal ShellWindow(Func<bool>? confirmDiscard)
     {
         InitializeComponent();
+        NavFooter.Text = ProductVersion.SidebarLabel;
+        System.Windows.Automation.AutomationProperties.SetName(NavFooter, ProductVersion.SidebarLabel);
+        Title = $"Dino2 · {ProductVersion.FullVersion}";
         NavPane.Width = ExpandedNavigationWidth;
         DesktopLayout.Fit(this);
         Entries =
@@ -276,7 +279,7 @@ public partial class ShellWindow : MetroWindow
         UxPreferences.Current.SetLastEngine(Entries.ToList().IndexOf(entry));
         RebuildProjectTree();
         UpdateEngineSummary();
-        Title = document.Title;
+        Title = $"{document.Title} · {ProductVersion.FullVersion}";
         // Los atajos del documento se reenvían a su raíz para que funcionen aunque el foco esté en el panel lateral.
         InputBindings.Clear();
         foreach (var shortcut in document.Shortcuts)
@@ -311,7 +314,7 @@ public partial class ShellWindow : MetroWindow
         IntegratedWorkspace.Visibility = Visibility.Collapsed;
         Workspace.Visibility = Visibility.Visible;
         EngineSummaryBar.Visibility = Visibility.Collapsed;
-        Title = "Dino2 · Inicio";
+        Title = $"Dino2 · {ProductVersion.FullVersion} · Inicio";
     }
 
     private void Home_Click(object sender, RoutedEventArgs e) => ShowWelcomeView();
@@ -419,7 +422,7 @@ public partial class ShellWindow : MetroWindow
     private void MenuDocs_Click(object sender, RoutedEventArgs e) => WelcomeView.OpenDocsFolder();
 
     private void MenuAbout_Click(object sender, RoutedEventArgs e) =>
-        MessageBox.Show(this, "Dino2 1.4 · Arquitecturas multicilíndricas y red gaseosa\n" +
+        MessageBox.Show(this, $"Dino2 {ProductVersion.FullVersion}\nCommit: {ProductVersion.Commit ?? "no disponible"}\n" +
             "Motores 2T/4T monocilíndricos y multicilíndricos, Otto ideal, calibración y validación experimental.\n" +
             "La predicción absoluta de motores reales sigue sin validación experimental; la aplicaci\u00f3n lo indica en cada motor.",
             "Acerca de Dino2", MessageBoxButton.OK, MessageBoxImage.Information);

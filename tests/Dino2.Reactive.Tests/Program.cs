@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Thermochemistry;
+using Dino2.Core.Supercharging;
 using Dino2.Storage;
 
 string output = "artifacts/stage2"; Directory.CreateDirectory(output);
@@ -19,6 +20,58 @@ void Reject(Action action)
 var c = ThermochemicalOptions.Example;
 var one = c with { Speeds = new(3000, 3000, 1) };
 FourStrokePoint? baseline = null;
+
+Test("Generic turbine expansion and turbo-shaft energy balance, equilibrium and zero-speed step", () =>
+{
+    var inlet = new TurbineInlet(300000, 1000, 1.33, 287);
+    var turbine = new GenericTurbineModel(.72, .96);
+    var expansion = turbine.Evaluate(inlet, 150000, .2);
+    double expectedIsentropic = inlet.HeatCapacityJPerKgK *
+        (inlet.TotalTemperatureK - inlet.TotalTemperatureK * Math.Pow(.5, (inlet.Gamma - 1) / inlet.Gamma));
+    Near(expansion.IsentropicSpecificWorkJPerKg, expectedIsentropic, 1e-8);
+    Near(expansion.GasPowerW, expansion.MassFlowKgPerS * expansion.GasSpecificWorkJPerKg, 1e-10);
+    Near(expansion.GasPowerW, expansion.ShaftPowerW + expansion.MechanicalLossW, 1e-10);
+    Assert(expansion.DomainStatus == TurbineDomainStatus.Inside && expansion.OutletTotalTemperatureK < inlet.TotalTemperatureK,
+        "Declared turbine expansion did not extract energy.");
+
+    var shaft = new TurboShaftModel(new TurboShaftParameters(.0002, .01, 0, 200000));
+    var equilibrium = shaft.FindEquilibrium(_ => 10000, rpm => rpm * .08, 1000, 190000);
+    Assert(equilibrium.Found && Math.Abs(equilibrium.ResidualPowerW) < .01, "Shaft power equilibrium did not close.");
+    var initial = shaft.StateAt(0);
+    var accelerated = shaft.Advance(initial, .01, 100, 0);
+    Near(accelerated.StoredEnergyJ, 1, .001);
+    Near(shaft.EnergyAt(accelerated.SpeedRpm), accelerated.StoredEnergyJ, 1e-10);
+    Reject(() => shaft.Advance(initial with { StoredEnergyJ = 1 }, .01, 100, 0));
+    var noRoot = shaft.FindEquilibrium(_ => 0, _ => 1000, 1000, 190000);
+    Assert(!noRoot.Found && double.IsNaN(noRoot.SpeedRpm), "Missing shaft equilibrium was not explicit.");
+    Reject(() => shaft.Advance(initial, .1, 1e8, 0));
+});
+Test("Turbine map convention, two-axis interpolation, round-trip and explicit coverage limits", () =>
+{
+    var metadata = new TurbineMapMetadata("Synthetic test fixture", "map-1", "analytic test fixture", "2026-12-17",
+        TurbineMapDataKind.Synthetic, 100000, 300, TurbineMapOutletConvention.StaticPressure,
+        "Unit-test values; not manufacturer data.");
+    var map = new TurbineMap(metadata,
+    [
+        new(100000, [new(2, .1, .6), new(4, .2, .8)]),
+        new(200000, [new(2, .2, .7), new(4, .4, .9)])
+    ]);
+    var result = map.Evaluate(new(300000, 300, 1.33, 287), 150000, 100000);
+    Assert(result.DomainStatus == TurbineMapDomainStatus.Inside, "In-domain map point rejected.");
+    Near(result.CorrectedMassFlowKgPerS, .225, 1e-12);
+    Near(result.MassFlowKgPerS!.Value, .675, 1e-12);
+    Near(result.IsentropicEfficiency!.Value, .75, 1e-12);
+    Assert(map.Evaluate(new(300000, 300, 1.33, 287), 50000, 100000).DomainStatus == TurbineMapDomainStatus.OutsideSpeed,
+        "Out-of-speed map point was not flagged.");
+    Assert(map.Evaluate(new(300000, 300, 1.33, 287), 150000, 50000).DomainStatus == TurbineMapDomainStatus.OutsideExpansionRatio,
+        "Out-of-expansion map point was not flagged.");
+    var fromJson = TurbineMap.FromJson(map.ToJson());
+    var fromCsv = TurbineMap.FromCsv(map.ToCsv());
+    Near(fromJson.Evaluate(new(300000, 300, 1.33, 287), 150000, 100000).MassFlowKgPerS!.Value, .675, 1e-12);
+    Near(fromCsv.Evaluate(new(300000, 300, 1.33, 287), 150000, 100000).IsentropicEfficiency!.Value, .75, 1e-12);
+    Reject(() => _ = new TurbineMap(metadata,
+    [new(100000, [new(2, .2, .6), new(4, .1, .8)]), new(200000, [new(2, .2, .7), new(4, .4, .9)])]));
+});
 
 Test("Stoichiometric species, elemental conservation and derived chemical energy", () =>
 {

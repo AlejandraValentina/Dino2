@@ -34,7 +34,7 @@
       </MenuItem>
       <MenuItem Header="Herramientas" AutomationProperties.Name="Herramientas">
         <MenuItem Header="Herramientas de diseño" Click="DesignTools_Click" AutomationProperties.Name="Herramientas de diseño"/>
-        <MenuItem x:Name="GeneralizedMulticylinderMenuItem" Header="Motor multicilíndrico generalizado 4T (1.4)…" Click="GeneralizedMulticylinder_Click" AutomationProperties.Name="Motor multicilíndrico generalizado 4T"/>
+        <MenuItem x:Name="GeneralizedMulticylinderMenuItem" Header="Motor multicilíndrico generalizado 4T…" Click="GeneralizedMulticylinder_Click" AutomationProperties.Name="Motor multicilíndrico generalizado 4T"/>
         <MenuItem Header="Configuración (unidades de gráficos)" Click="Settings_Click" AutomationProperties.Name="Configuración de unidades"/>
       </MenuItem>
       <MenuItem Header="Ayuda" AutomationProperties.Name="Ayuda">
@@ -63,8 +63,8 @@
           </Grid>
         </Button>
         <TextBlock x:Name="NavFooter" DockPanel.Dock="Bottom" Style="{StaticResource Dino2.NavFooter}"
-                   Text="Dino2 1.4" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                   HorizontalAlignment="Center" AutomationProperties.Name="Dino2 1.4"/>
+                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                   HorizontalAlignment="Center"/>
         <Button x:Name="SettingsButton" DockPanel.Dock="Bottom" Click="Settings_Click"
                 Style="{StaticResource Dino2.NavButton}"
                 ToolTip="Configuración" AutomationProperties.Name="Configuración">

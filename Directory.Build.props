@@ -1,5 +1,12 @@
 <Project>
   <PropertyGroup>
+    <VersionPrefix>1.6.0</VersionPrefix>
+    <Version>$(VersionPrefix)</Version>
+    <Dino2ProductVersion>$(Version).0</Dino2ProductVersion>
+    <AssemblyVersion>$(Dino2ProductVersion)</AssemblyVersion>
+    <FileVersion>$(Dino2ProductVersion)</FileVersion>
+    <InformationalVersion>$(Dino2ProductVersion)</InformationalVersion>
+    <Product>Dino2</Product>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

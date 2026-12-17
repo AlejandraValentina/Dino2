@@ -34,7 +34,7 @@ internal sealed class ExperimentalValidationWindow : EngineDocument
             buttons.Children.Add(control);
         }
         var releaseVerdict = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
-            Text = "Dino2 1.0 · Capacidad comparativa condicionada. Etapa 3: 13 FAILED, 177 NOT VALIDATED, 0 VALIDATED. " +
+            Text = $"Dino2 {ProductVersion.FullVersion} · Capacidad comparativa condicionada. Etapa 3: 13 FAILED, 177 NOT VALIDATED, 0 VALIDATED. " +
                 "Las reproducciones de esta pantalla son contrastes de referencia; consulte el dictamen incluido en la distribución." };
         var header = new StackPanel { Children = { releaseVerdict, buttons, domain, status } };
         var layout = new DockPanel { Margin = new Thickness(16) };
