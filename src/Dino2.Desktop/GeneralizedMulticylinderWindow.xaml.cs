@@ -156,6 +156,7 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
             lastResult = null;
             Populate();
             string mode = configuration.PrescribedBoost is not null ? "admisión prescrita (sin trabajo de compresor)"
+                : configuration.TurboShafts.Count > 0 ? "turbocompresor en red gaseosa"
                 : configuration.HasSupercharging ? "compresor mecánico en red gaseosa" : "atmosférico";
             StatusText.Text = $"Sobrealimentación aplicada: {mode}.";
         }
@@ -587,6 +588,12 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
                     $"{boostText} · estado del punto: {summary.WorstDomainStatus}" +
                     (summary.WorstDomainStatus != CompressorDomainStatus.Inside
                         ? " (fuera del dominio del mapa en parte del ciclo: ver editor)" : "");
+                if (summary.TurboShafts.Count > 0)
+                {
+                    string shafts = string.Join("; ", summary.TurboShafts.Select(s =>
+                        $"{s.Id}: {s.SpeedRpm:F0} rpm · residuo medio {s.CycleMeanNetPowerW:F3} W"));
+                    extra += $"\nTurbo: turbina {summary.TurbineShaftWorkJPerCycle:F2} J/ciclo · compresor {summary.TurboCompressorWorkJPerCycle:F2} J/ciclo · ejes [{shafts}]";
+                }
             }
         }
         return $"{status} · {p.Rpm} RPM · {p.Cycles} ciclos · error de periodicidad {p.PeriodicError:G4}\n" +

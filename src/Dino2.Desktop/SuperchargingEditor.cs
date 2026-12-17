@@ -8,10 +8,7 @@ using Dino2.Core.Supercharging;
 namespace Dino2.Desktop;
 
 /// <summary>
-/// Basic supercharging editor for the generalized 4T multicylinder: atmospheric /
-/// prescribed / Roots / screw / centrifugal presets applied per intake group through
-/// SuperchargingNetworkBuilder, plus map import/export. Advanced link-level parameters
-/// live on GasLinkComponent and are preserved by the gas network editor.
+/// Generalized 4T editor for mechanical and turbo-driven supercharging, with map import/export.
 /// </summary>
 internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
 {
@@ -23,17 +20,24 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
     private readonly TextBox effectiveness = new(), coolantTemperature = new();
     private readonly CheckBox bypassBox = new() { Content = "Bypass regulado por presión (aguas arriba)" };
     private readonly TextBox bypassTarget = new();
+    private readonly StackPanel turboPanel = new();
+    private readonly TextBox shaftInertia = new(), bearingTorque = new(), initialTurboSpeed = new(), maximumTurboSpeed = new();
+    private readonly TextBox turbineArea = new(), turbineEfficiency = new(), turbineMechanicalEfficiency = new();
+    private readonly CheckBox wastegateBox = new() { Content = "Wastegate paralela con apertura proporcional a presión" };
+    private readonly TextBox wastegateArea = new(), wastegateTarget = new();
+    private readonly TextBlock turbineMapInfo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock mapInfo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock currentInfo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new(6) };
     private CompressorMap? map;
+    private TurbineMap? turbineMap;
 
     internal GeneralizedFourStrokeConfiguration? Result { get; private set; }
 
     internal SuperchargingEditor(GeneralizedFourStrokeConfiguration configuration)
     {
         this.configuration = configuration;
-        Title = "Sobrealimentación mecánica";
+        Title = "Sobrealimentación y turbocompresores";
         Width = 640;
         Height = 760;
         MinWidth = 520;
@@ -45,8 +49,16 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         var firstCompressor = components.Select(l => l.Component!)
             .FirstOrDefault(c => c.Kind is GasLinkComponentKind.CompressorRoots
                 or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal);
-        modeBox.ItemsSource = new[] { "Atmosférico", "Admisión prescrita", "Compresor Roots", "Compresor de tornillo", "Compresor centrífugo (mapa)" };
+        modeBox.ItemsSource = new[] { "Atmosférico", "Admisión prescrita", "Compresor Roots", "Compresor de tornillo", "Compresor centrífugo (mapa)",
+            "Turbo Roots", "Turbo de tornillo", "Turbo centrífugo (mapa)" };
         modeBox.SelectedIndex = configuration.PrescribedBoost is not null ? 1
+            : firstCompressor is { DriveSource: CompressorDriveSource.TurboShaft } ? firstCompressor.Kind switch
+            {
+                GasLinkComponentKind.CompressorRoots => 5,
+                GasLinkComponentKind.CompressorScrew => 6,
+                GasLinkComponentKind.CompressorCentrifugal => 7,
+                _ => 0
+            }
             : firstCompressor?.Kind switch
             {
                 GasLinkComponentKind.CompressorRoots => 2,
@@ -65,11 +77,14 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         driveRatio.TextChanged += (_, _) => { if (!updatingDriveRatio) driveRatioEdited = true; };
         modeBox.SelectionChanged += (_, _) =>
         {
+            UpdateTurboFields();
             if (driveRatioEdited) return;
             updatingDriveRatio = true;
-            driveRatio.Text = modeBox.SelectedIndex == 4 ? "20" : "2";
+            driveRatio.Text = modeBox.SelectedIndex is 4 or 7 ? "20" : modeBox.SelectedIndex >= 5 ? "1" : "2";
             updatingDriveRatio = false;
         };
+        wastegateBox.Checked += (_, _) => UpdateTurboFields();
+        wastegateBox.Unchecked += (_, _) => UpdateTurboFields();
         displacement.Text = Fmt((firstCompressor?.DisplacementM3PerRev ?? 6.5e-4) * 1000);
         leakage.Text = Fmt((firstCompressor?.EffectiveLeakageAreaM2 ?? 1e-5) * 1e6);
         volumeRatio.Text = Fmt(firstCompressor?.BuiltInVolumeRatio is > 0 ? firstCompressor.BuiltInVolumeRatio : 2.6);
@@ -81,6 +96,21 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         var bypass = components.Select(l => l.Component!).FirstOrDefault(c => c.Kind == GasLinkComponentKind.BypassRecirculation);
         bypassBox.IsChecked = bypass is not null;
         bypassTarget.Text = Fmt((bypass?.TargetPressurePa ?? 200000) / 1000);
+        var turbine = components.Select(l => l.Component!).FirstOrDefault(c => c.Kind == GasLinkComponentKind.Turbine);
+        var shaft = configuration.TurboShafts.FirstOrDefault();
+        shaftInertia.Text = Fmt(shaft?.PolarInertiaKgM2 ?? .0003);
+        bearingTorque.Text = Fmt(shaft?.BearingLossTorqueNm ?? .001);
+        initialTurboSpeed.Text = Fmt(shaft?.InitialSpeedRpm ?? 30000);
+        maximumTurboSpeed.Text = Fmt(shaft?.MaximumSpeedRpm ?? 220000);
+        turbineArea.Text = Fmt((turbine?.TurbineEffectiveAreaM2 ?? .0002) * 10000);
+        turbineEfficiency.Text = Fmt(turbine?.TurbineTotalToTotalEfficiency ?? .7);
+        turbineMechanicalEfficiency.Text = Fmt(turbine?.TurbineMechanicalEfficiency ?? .95);
+        turbineMap = turbine?.TurbineMap;
+        UpdateTurbineMapInfo();
+        var wastegate = components.Select(l => l.Component!).FirstOrDefault(c => c.Kind == GasLinkComponentKind.Wastegate);
+        wastegateBox.IsChecked = wastegate is not null;
+        wastegateArea.Text = Fmt((wastegate?.GeometricAreaM2 ?? .0008) * 10000);
+        wastegateTarget.Text = Fmt((wastegate?.TargetPressurePa ?? 150000) / 1000);
         map = firstCompressor?.Map;
         UpdateMapInfo();
         currentInfo.Text = configuration.PrescribedBoost is { } pb
@@ -89,7 +119,7 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
             : "Componentes actuales:\n" + string.Join("\n", components.Select(l =>
                 $"· {l.Id}: {l.Component!.Kind} (transmisión ×{l.Component.DriveRatio:G4}, ηmec {l.Component.MechanicalEfficiency:G4})"));
         var panel = new StackPanel { Margin = new(12) };
-        Content = panel;
+        Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         panel.Children.Add(new TextBlock { Text = "Sobrealimentación", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new(4) });
         panel.Children.Add(new TextBlock { Text = "Modo", Margin = new(4, 8, 4, 2) });
         panel.Children.Add(modeBox);
@@ -116,6 +146,31 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         Field("Temperatura del refrigerante [K]", coolantTemperature, "");
         panel.Children.Add(bypassBox);
         Field("Presión objetivo del bypass [kPa]", bypassTarget, "Apertura proporcional sobre el área física (ganancia 3·10⁻⁶ /Pa); la presión emerge de la red.");
+        var turboHeading = new TextBlock { Text = "Eje y turbina", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new(4, 12, 4, 2) };
+        turboPanel.Children.Add(turboHeading);
+        void TurboField(string label, TextBox box, string hint = "")
+        {
+            turboPanel.Children.Add(new TextBlock { Text = label, Margin = new(4, 6, 4, 1) });
+            turboPanel.Children.Add(box);
+            if (hint.Length > 0) turboPanel.Children.Add(new TextBlock { Text = hint, Margin = new(4, 0, 4, 2), Opacity = .75 });
+        }
+        TurboField("Inercia polar del eje [kg·m²]", shaftInertia);
+        TurboField("Par de pérdida de cojinetes [N·m]", bearingTorque);
+        TurboField("Régimen inicial del turbo [rpm]", initialTurboSpeed);
+        TurboField("Régimen máximo del turbo [rpm]", maximumTurboSpeed);
+        TurboField("Área efectiva de turbina [cm²]", turbineArea, "Aproximación genérica de orificio, salvo que se cargue un mapa de turbina en el editor de red.");
+        TurboField("Eficiencia total-total de turbina [0–1]", turbineEfficiency);
+        TurboField("Eficiencia mecánica de turbina [0–1]", turbineMechanicalEfficiency);
+        turboPanel.Children.Add(new TextBlock { Text = "Mapa de turbina", Margin = new(4, 8, 4, 2) });
+        turboPanel.Children.Add(turbineMapInfo);
+        var loadTurbineMap = new Button { Content = "Importar mapa de turbina CSV/JSON…", Margin = new(3) };
+        loadTurbineMap.Click += (_, _) => ImportTurbineMap();
+        turboPanel.Children.Add(loadTurbineMap);
+        turboPanel.Children.Add(wastegateBox);
+        TurboField("Área de wastegate [cm²]", wastegateArea);
+        TurboField("Presión de apertura proporcional [kPa abs]", wastegateTarget, "La presión emerge de la red; este umbral gobierna la apertura, no fija el colector.");
+        panel.Children.Add(turboPanel);
+        UpdateTurboFields();
         panel.Children.Add(new TextBlock { Text = "Mapa centrífugo", Margin = new(4, 10, 4, 2) });
         panel.Children.Add(mapInfo);
         var mapButtons = new WrapPanel { Margin = new(3) };
@@ -152,6 +207,35 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         mapInfo.Text = map is null ? "Sin mapa cargado (el modo centrífugo requiere uno o el sintético)."
             : $"Mapa: {map.Metadata.Manufacturer} · {map.Metadata.Model} · {map.Metadata.DataKind} · ref {map.Metadata.ReferencePressurePa / 1000:F2} kPa / {map.Metadata.ReferenceTemperatureK:F1} K · {map.Lines.Count} líneas · fuente: {map.Metadata.Source}";
 
+    private void UpdateTurbineMapInfo() => turbineMapInfo.Text = turbineMap is null
+        ? "Sin mapa cargado: se usa el modelo genérico de área y eficiencia."
+        : $"Mapa: {turbineMap.Metadata.Manufacturer} · {turbineMap.Metadata.Model} · {turbineMap.Metadata.DataKind} · {turbineMap.Lines.Count} líneas · fuente: {turbineMap.Metadata.Source}";
+
+    private void ImportTurbineMap()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Mapa de turbina (*.csv;*.json)|*.csv;*.json|Todos (*.*)|*.*" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            string text = File.ReadAllText(dialog.FileName);
+            turbineMap = Path.GetExtension(dialog.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase)
+                ? TurbineMap.FromJson(text) : TurbineMap.FromCsv(text);
+            UpdateTurbineMapInfo();
+            status.Text = "Mapa de turbina importado y validado con su procedencia.";
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or System.Text.Json.JsonException)
+        { status.Text = error.Message; }
+    }
+
+    private void UpdateTurboFields()
+    {
+        bool turbo = modeBox.SelectedIndex >= 5;
+        turboPanel.Visibility = turbo ? Visibility.Visible : Visibility.Collapsed;
+        driveRatio.IsEnabled = !turbo;
+        wastegateArea.IsEnabled = wastegateBox.IsChecked == true;
+        wastegateTarget.IsEnabled = wastegateBox.IsChecked == true;
+    }
+
     private void ImportMap()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Mapa CSV (*.csv)|*.csv|Todos (*.*)|*.*" };
@@ -183,6 +267,36 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
     {
         try
         {
+            if (modeBox.SelectedIndex >= 5)
+            {
+                var turboPreset = PhysicalPreset(modeBox.SelectedIndex - 3);
+                var shaft = new TurboShaftConfiguration("turbo-1",
+                    Number(shaftInertia, "Inercia polar"), Number(bearingTorque, "Pérdida de cojinetes"),
+                    Number(initialTurboSpeed, "Régimen inicial"), Number(maximumTurboSpeed, "Régimen máximo"));
+                var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
+                {
+                    TurbineEffectiveAreaM2 = Number(turbineArea, "Área efectiva de turbina") / 10000,
+                    TurbineTotalToTotalEfficiency = Number(turbineEfficiency, "Eficiencia total-total"),
+                    TurbineMechanicalEfficiency = Number(turbineMechanicalEfficiency, "Eficiencia mecánica de turbina"),
+                    TurbineMap = turbineMap,
+                    Provenance = "Editado en Desktop (turbina genérica de orificio; no es mapa comercial)"
+                };
+                GasLinkComponent? wastegate = wastegateBox.IsChecked == true
+                    ? new GasLinkComponent(GasLinkComponentKind.Wastegate)
+                    {
+                        OpeningMode = BypassOpeningMode.PressureProportional,
+                        GeometricAreaM2 = Number(wastegateArea, "Área de wastegate") / 10000,
+                        DischargeCoefficient = .75,
+                        TargetPressurePa = Number(wastegateTarget, "Apertura de wastegate") * 1000,
+                        PressureGainPerPa = 1e-5,
+                        Provenance = "Editado en Desktop (control proporcional genérico)"
+                    } : null;
+                Result = TurbocompressorNetworkBuilder.ApplySingleTurbo(configuration, shaft,
+                    turboPreset.Compressor! with { DriveRatio = 1 }, turbine, turboPreset.IntercoolerComponent,
+                    turboPreset.BypassComponent, wastegate);
+                DialogResult = true;
+                return;
+            }
             SuperchargingPreset preset = modeBox.SelectedIndex switch
             {
                 0 => new(SuperchargingPresetMode.Atmospheric),

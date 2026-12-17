@@ -68,7 +68,7 @@ internal sealed class PhysicalGasEditor : MahApps.Metro.Controls.MetroWindow
             ("Nodo destino", nameof(LinkRow.To)), ("Puerto destino", nameof(LinkRow.ToPort)), ("Componente", nameof(LinkRow.ComponentLabel)));
         runnerGrid = Grid(pages, "Ramales de cilindro", runners, ("ID", nameof(RunnerRow.Id)),
             ("Cilindro", nameof(RunnerRow.Cylinder)), ("Lado", nameof(RunnerRow.Side)), ("Volumen", nameof(RunnerRow.Volume)));
-        status.Text = "Editá las filas para añadir o quitar elementos. Start y End son extremos de conducto. Mixed recibe ramales y conductos. Los enlaces con componente (compresor, intercooler, bypass) conservan su componente; parametrizalos desde Sobrealimentación.";
+        status.Text = "Editá las filas para añadir o quitar elementos. Start y End son extremos de conducto. Mixed recibe ramales y conductos. Los enlaces con componente (compresor, turbina, wastegate, intercooler, bypass) conservan su componente; parametrizalos desde Sobrealimentación.";
         Draw();
     }
 

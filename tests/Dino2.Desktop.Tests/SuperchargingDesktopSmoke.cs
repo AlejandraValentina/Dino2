@@ -82,7 +82,7 @@ internal static class SuperchargingDesktopSmoke
             Check(Find<DataGrid>("ResultGrid").Items.Count == 8, "V8 atmosférico simulado desde la ventana");
             // Roots preset with intercooler through the real editor dialog.
             var editor = await OpenEditorAsync("EditSuperchargingButton");
-            var mode = Single<ComboBox>(editor, c => c.Items.Count == 5, "modo");
+            var mode = Single<ComboBox>(editor, c => c.Items.Count == 8, "modo");
             mode.SelectedIndex = 2;
             var intercooler = Single<CheckBox>(editor, c => (c.Content as string)?.Contains("Intercooler") == true, "intercooler");
             intercooler.IsChecked = true;
@@ -126,7 +126,7 @@ internal static class SuperchargingDesktopSmoke
             window.Width = 1366; window.Height = 768;
             // Centrifugal preset with the labelled synthetic map (editor dialog again).
             editor = await OpenEditorAsync("EditSuperchargingButton");
-            mode = Single<ComboBox>(editor, c => c.Items.Count == 5, "modo centrífugo");
+            mode = Single<ComboBox>(editor, c => c.Items.Count == 8, "modo centrífugo");
             mode.SelectedIndex = 4;
             Single<TextBox>(editor, t => t.Text == "20", "relación de transmisión centrífuga").Text = "25";
             ButtonClick(editor, "Generar mapa sintético");
@@ -148,6 +148,40 @@ internal static class SuperchargingDesktopSmoke
             Find<ComboBox>("SignalBox").SelectedIndex = 23;
             Check(Find<TextBlock>("PlotStatus").Text.Contains("Mapa", StringComparison.Ordinal), "mapa del compresor con punto de funcionamiento");
             Capture(window, Path.Combine(output, "supercharging-map-1366x768.png"));
+            // A common-manifold V4 fits the current single-turbo desktop topology.
+            Find<ComboBox>("TemplateBox").SelectedIndex = 0;
+            foreach (var groupingName in new[] { "IntakeGroupingBox", "ExhaustGroupingBox" })
+            {
+                var grouping = Find<ComboBox>(groupingName);
+                grouping.SelectedItem = grouping.Items.OfType<ComboBoxItem>()
+                    .Single(item => item.Tag?.ToString() == "Common");
+            }
+            Click("CreateTemplateButton");
+            Find<TextBox>("FinalRpmBox").Text = "";
+            Find<TextBox>("RpmBox").Text = "4000";
+            editor = await OpenEditorAsync("EditSuperchargingButton");
+            mode = Single<ComboBox>(editor, c => c.Items.Count == 8, "modo turbo");
+            mode.SelectedIndex = 5;
+            var wastegate = Single<CheckBox>(editor, c => (c.Content as string)?.Contains("Wastegate") == true, "wastegate");
+            wastegate.IsChecked = true;
+            ButtonClick(editor, "Aplicar sobrealimentación");
+            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Check(Find<TextBlock>("StatusText").Text.Contains("turbocompresor", StringComparison.Ordinal),
+                "turbo Roots con wastegate aplicado desde el editor");
+            await Simulate();
+            var turboPath = Path.Combine(output, "desktop-v4-turbo.d4m");
+            window.SaveProjectToPath(turboPath);
+            var turboProject = GeneralizedFourStrokeFiles.Load(turboPath);
+            var turboPoint = turboProject.LastResult!.Points.Single();
+            Check(turboPoint.Status == MultiStatus.Converged && turboPoint.Supercharging!.TurboShafts.Count == 1 &&
+                turboProject.Current.TurboShafts.Count == 1 &&
+                turboProject.Current.PhysicalNetwork!.Links.Any(l => l.Component?.Kind == GasLinkComponentKind.Turbine) &&
+                turboProject.Current.PhysicalNetwork.Links.Any(l => l.Component?.Kind == GasLinkComponentKind.Wastegate) &&
+                Find<TextBlock>("TotalsText").Text.Contains("residuo medio", StringComparison.Ordinal),
+                "turbo ejecutado, balance de eje visible y proyecto persiste turbina, wastegate y régimen");
+            window.OpenProjectFromPath(turboPath);
+            Check(Find<TextBlock>("TotalsText").Text.Contains("Turbo:", StringComparison.Ordinal),
+                "reapertura del proyecto conserva resumen de régimen y balance turbo");
             // Reopen the Roots project: results and components recovered.
             window.OpenProjectFromPath(rootsPath);
             Check(Find<DataGrid>("ResultGrid").Items.Count == 8 &&
