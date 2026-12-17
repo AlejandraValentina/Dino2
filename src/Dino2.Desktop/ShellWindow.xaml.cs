@@ -84,6 +84,7 @@ public partial class ShellWindow : MetroWindow
     private readonly System.Windows.Threading.DispatcherTimer summaryTimer;
     private double inspectorWidth = 220;
     private const string LayoutFile = "workspace-layout";
+    private const double ExpandedNavigationWidth = 216;
     private sealed record WorkspaceLayout(bool Visible, double Width);
 
     internal IReadOnlyList<EngineEntry> Entries { get; }
@@ -95,6 +96,7 @@ public partial class ShellWindow : MetroWindow
     internal ShellWindow(Func<bool>? confirmDiscard)
     {
         InitializeComponent();
+        NavPane.Width = ExpandedNavigationWidth;
         DesktopLayout.Fit(this);
         Entries =
         [
@@ -105,8 +107,8 @@ public partial class ShellWindow : MetroWindow
             new("Multicilíndrico 2T", "Cárteres separados", SidebarIcons.Multi2T,
                 () => new MultiTwoStrokeWindow(confirmDiscard)),
             new("Otto ideal", "Ciclo de referencia", SidebarIcons.Otto, () => new MainWindow()),
-            new("Calibración", "Investigación · campañas y diagnóstico", SidebarIcons.Calibration, () => new CalibrationWindow()),
-            new("Validación", "Investigación · comparaciones con banco", SidebarIcons.Validation,
+            new("Calibración", "Campañas y diagnóstico", SidebarIcons.Calibration, () => new CalibrationWindow()),
+            new("Validación", "Comparación con banco", SidebarIcons.Validation,
                 () => new ExperimentalValidationWindow()),
         ];
         EngineNav.Tag = true;
@@ -207,7 +209,7 @@ public partial class ShellWindow : MetroWindow
         {
             if (CompactNavigation == value) return;
             EngineNav.Tag = !value;
-            NavPane.Width = value ? 54 : 190;
+            NavPane.Width = value ? 54 : ExpandedNavigationWidth;
             NavHeader.Visibility = NavFooter.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
         }
     }

@@ -45,28 +45,28 @@
         <MenuItem Header="Acerca de Dino2" Click="MenuAbout_Click" AutomationProperties.Name="Acerca de Dino2"/>
       </MenuItem>
     </Menu>
-    <Border x:Name="NavPane" DockPanel.Dock="Left" Width="190" Background="{StaticResource Dino2.Brushes.TitleBar}">
+    <Border x:Name="NavPane" DockPanel.Dock="Left" Background="{StaticResource Dino2.Brushes.TitleBar}">
       <DockPanel>
-        <TextBlock x:Name="NavHeader" DockPanel.Dock="Top" Text="MOTORES" Style="{StaticResource Dino2.NavHeader}"/>
+        <TextBlock x:Name="NavHeader" DockPanel.Dock="Top" Text="NAVEGACIÓN" Style="{StaticResource Dino2.NavHeader}"/>
         <Button x:Name="HomeButton" DockPanel.Dock="Top" Click="Home_Click" ToolTip="Pantalla inicial"
                 Style="{StaticResource Dino2.NavButton}"
-                AutomationProperties.Name="Pantalla inicial" HorizontalContentAlignment="Stretch"
-                Margin="0,0,0,4" Padding="16,9,10,9" BorderThickness="0" Cursor="Hand"
-                Foreground="{StaticResource Dino2.Brushes.NavText}">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Text="⌂" FontSize="16" Margin="0,0,10,0"/>
-            <StackPanel>
+                AutomationProperties.Name="Pantalla inicial">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Viewbox Width="22" Height="22">
+              <ic:PackIconMaterial Kind="HomeOutline" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            </Viewbox>
+            <StackPanel Grid.Column="1" Margin="8,0,0,0" Visibility="{Binding Tag, ElementName=EngineNav, Converter={StaticResource Dino2.BoolToVisibility}}">
               <TextBlock Text="Inicio" FontWeight="SemiBold"/>
               <TextBlock Text="Motores y plantillas" FontSize="11" Opacity="0.7"/>
             </StackPanel>
-          </StackPanel>
+          </Grid>
         </Button>
         <TextBlock x:Name="NavFooter" DockPanel.Dock="Bottom" Style="{StaticResource Dino2.NavFooter}"
-                   Text="Dino2 1.4 · Predicción absoluta sin validación experimental."/>
+                   Text="Dino2 1.4"/>
         <Button x:Name="SettingsButton" DockPanel.Dock="Bottom" Click="Settings_Click"
                 Style="{StaticResource Dino2.NavButton}"
-                ToolTip="Configuración" AutomationProperties.Name="Configuración" HorizontalContentAlignment="Stretch"
-                Margin="0,5,0,0" Padding="16,9,10,9" BorderThickness="0" Cursor="Hand">
+                ToolTip="Configuración" AutomationProperties.Name="Configuración">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Viewbox Width="26" Height="26">
@@ -80,13 +80,15 @@
         </Button>
         <Button x:Name="DesignToolsButton" DockPanel.Dock="Bottom" Click="DesignTools_Click"
                 Style="{StaticResource Dino2.NavButton}"
-                ToolTip="Herramientas de diseño" AutomationProperties.Name="Herramientas de diseño" HorizontalContentAlignment="Stretch"
-                Margin="0,0,0,0" Padding="16,9,10,9" BorderThickness="0" Cursor="Hand">
+                ToolTip="Herramientas de diseño" AutomationProperties.Name="Herramientas de diseño">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Viewbox Width="24" Height="24">
+              <ic:PackIconMaterial Kind="WrenchOutline" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            </Viewbox>
             <StackPanel Grid.Column="1" Margin="8,0,0,0" Visibility="{Binding Tag, ElementName=EngineNav, Converter={StaticResource Dino2.BoolToVisibility}}">
               <TextBlock Text="Herramientas" FontWeight="SemiBold"/>
-              <TextBlock Text="Lumbreras · áreas-tiempo · escapes" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="Lumbreras y escapes" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Grid>
         </Button>
@@ -94,7 +96,16 @@
                  AutomationProperties.Name="Tipo de motor">
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <Grid ToolTip="{Binding Label}">
+              <Grid>
+                <Grid.Style>
+                  <Style TargetType="Grid">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False">
+                        <Setter Property="ToolTip" Value="{Binding Label}"/>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Grid.Style>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <Viewbox Width="26" Height="26" VerticalAlignment="Center">
                   <Viewbox.Style>

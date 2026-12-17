@@ -295,7 +295,6 @@
   <Style x:Key="Dino2.NavFooter" TargetType="TextBlock">
     <Setter Property="Foreground" Value="{StaticResource Dino2.Brushes.NavMuted}"/>
     <Setter Property="FontSize" Value="11"/>
-    <Setter Property="TextWrapping" Value="Wrap"/>
     <Setter Property="Margin" Value="16,10,12,12"/>
   </Style>
   <Style x:Key="Dino2.NavItem" TargetType="ListBoxItem">
@@ -327,6 +326,9 @@
   </Style>
   <Style x:Key="Dino2.NavButton" TargetType="Button">
     <Setter Property="Foreground" Value="{StaticResource Dino2.Brushes.NavText}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Padding" Value="16,8,10,8"/>
+    <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
