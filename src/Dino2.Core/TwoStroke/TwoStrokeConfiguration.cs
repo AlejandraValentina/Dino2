@@ -1,5 +1,6 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
 using System.Text.Json.Serialization;
 using System.Security.Cryptography;
@@ -447,6 +448,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public TwoStrokeFrictionModel FrictionModel { get; init; }
+    /// <summary>Sobrealimentación mecánica acoplada en media (1.5). Nulo = atmosférico histórico. Con cadena, `Intake` es el ambiente (entrada del compresor).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeSupercharging? Supercharging { get; init; }
 
     public double FrictionMepPa(double peakPressurePa, double meanPistonSpeedMPerS, int rpm) =>
         FrictionModel switch
@@ -498,7 +502,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (IntakeDuct.InteriorSections is not null ||
             IndependentTransfers?.Paths.Any(path => path.Geometry.InteriorSections is not null) == true
             ? "-duct-sections-v1" : "") +
-        (Numerics.ResearchHighSpeed ? "-research-rpm-v1" : "");
+        (Numerics.ResearchHighSpeed ? "-research-rpm-v1" : "") +
+        (Supercharging is null ? "" : "-supercharging-mean-v1");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -634,9 +639,12 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(CrankcaseMinimumM3 / Geometry.DisplacementM3, .7, 5, "Volumen mínimo del cárter / cilindrada");
         foreach (var reservoir in new[] { Intake, Tail })
         {
-            Check(reservoir.PressurePa, 50000, 130000, "Presión absoluta");
+            // Upper pressure bound widened in 1.5 for supercharged supply (mean-coupled
+            // boosted intake copies); atmospheric configurations are unaffected numerically.
+            Check(reservoir.PressurePa, 50000, 300000, "Presión absoluta");
             Check(reservoir.TemperatureK, 260, 550, "Temperatura de depósito");
         }
+        Supercharging?.Validate();
         foreach (var port in new[] { Transfer, Exhaust })
         {
             Check(port.RoofM, .15 * Geometry.StrokeM, .97 * Geometry.StrokeM, "Techo de lumbrera");

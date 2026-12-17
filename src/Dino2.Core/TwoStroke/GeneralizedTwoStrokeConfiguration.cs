@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
+using Dino2.Core.Supercharging;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -44,6 +45,10 @@ public sealed record GeneralizedTwoStrokeConfiguration(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<TwoStrokeBlairProfile>? BlairProfilesByCylinder { get; init; }
+
+    /// <summary>Common mechanically driven supercharging chain (1.5, mean-coupled); requires one common intake group.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeSupercharging? Supercharging { get; init; }
 
     /// <summary>Minimum shared-crankcase volume over the cycle (0 when crankcases are separate).</summary>
     public double SharedCrankcaseMinimumOverCycleM3 => SharedCrankcase ? SharedVolumeExtremes().Minimum : 0;
@@ -286,6 +291,12 @@ public sealed record GeneralizedTwoStrokeConfiguration(
             if (assignment.ExhaustGroupId is { } exhaust && !exhaustIds.Contains(exhaust))
                 throw new ArgumentException($"Grupo de escape inexistente: {exhaust}.");
         }
+        if (this.Supercharging is { } chain)
+        {
+            chain.Validate();
+            if (IntakeGroups.Count != 1 || Cylinders.Any(c => c.Supercharging is not null))
+                throw new ArgumentException("La sobrealimentación 2T generalizada de 1.5 requiere un único grupo de admisión común y cadenas por cilindro nulas.");
+        }
     }
 }
 
@@ -307,7 +318,11 @@ public sealed record GeneralizedTwoStrokeSample(double AngleDeg, double GasTorqu
 public sealed record GeneralizedTwoStrokePoint(int Rpm, double IndicatedPowerW, double ShaftPowerW,
     double IndicatedTorqueNm, double ShaftTorqueNm, double ImepPa, double BmepPa, double? BsfcGPerKwh,
     IReadOnlyList<MultiTwoStrokeCylinder> Cylinders, IReadOnlyList<GeneralizedTwoStrokeSample> Cycle,
-    TwoStrokeBalance Balance, double MaximumInterfaceSpeciesKg, double MaximumInterfaceEnergyJ, long CellEvaluations);
+    TwoStrokeBalance Balance, double MaximumInterfaceSpeciesKg, double MaximumInterfaceEnergyJ, long CellEvaluations)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeSuperchargingSummary? Supercharging { get; init; }
+}
 
 /// <summary>One generalized 2T run (periodic point or classified failure).</summary>
 public sealed record GeneralizedTwoStrokeRun(int Rpm, TwoStrokeRunStatus Status, GeneralizedTwoStrokePoint? Point,

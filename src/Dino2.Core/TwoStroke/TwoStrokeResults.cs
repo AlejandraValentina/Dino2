@@ -1,5 +1,7 @@
 using Dino2.Core.FourStroke;
+using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
+using CompressorInlet = Dino2.Core.Supercharging.CompressorInlet;
 using System.Text.Json.Serialization;
 
 namespace Dino2.Core.TwoStroke;
@@ -260,6 +262,9 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     /// <summary>Masa fresca entregada por boost ports en el ciclo [kg] (1.3).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? BoostFreshMassKg { get; init; }
+    /// <summary>Sobrealimentación mecánica acoplada en media (1.5); nulo en atmosférico/prescrito.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeSuperchargingSummary? Supercharging { get; init; }
     public double IndicatedTorqueNm => IndicatedPowerW / (Rpm * Math.PI / 30);
     public double NetFreshExhaustKg => FreshExhaustOutKg - FreshExhaustReturnKg;
     public double NetFreshTransferKg => FreshDeliveredKg - FreshTransferReturnKg;
@@ -321,6 +326,8 @@ public sealed partial class TwoStrokeSimulator
         if (restart.State.Length != simulator.dimension)
             throw new ArgumentException("La dimensión del estado 2T no coincide con la configuración.", nameof(restart));
         simulator.ValidateAccepted(simulator.open, restart.State);
+        if (configuration.Supercharging is not null)
+            return SolveMeanCoupled(configuration, restart.Rpm, trace, cancellation, restart.State);
         return Solve(configuration, restart.Rpm, trace, cancellation, restart.State, out _, restart.StepAttempts,
             restart.CompletedCycles, restart.AcceptedSteps, restart.RejectedSteps);
     }
@@ -334,8 +341,10 @@ public sealed partial class TwoStrokeSimulator
         foreach (int rpm in configuration.SpeedValues())
         {
             cancellation.ThrowIfCancellationRequested();
-            var run = Solve(configuration, rpm, trace, cancellation, null, out _, observeDuctPressure: observeDuctPressure,
-                observeNumericalAudit: observeNumericalAudit);
+            var run = configuration.Supercharging is null
+                ? Solve(configuration, rpm, trace, cancellation, null, out _, observeDuctPressure: observeDuctPressure,
+                    observeNumericalAudit: observeNumericalAudit)
+                : SolveMeanCoupled(configuration, rpm, trace, cancellation, null, observeDuctPressure, observeNumericalAudit);
             results.Add(run);
             progress?.Report(run);
         }
@@ -349,9 +358,95 @@ public sealed partial class TwoStrokeSimulator
         configuration = configuration with { Speeds = new RpmRange(rpm, rpm, 1) };
         configuration.Validate();
         configuration.ValidateOperatingPoint(rpm);
+        if (configuration.Supercharging is not null)
+        {
+            var coupledRun = SolveMeanCoupled(configuration, rpm, trace, cancellation, null);
+            return coupledRun.Point ?? throw new InvalidOperationException(
+                $"La simulación 2T sobrealimentada no convergió a {rpm} RPM: {coupledRun.Failure}");
+        }
         var simulator = new TwoStrokeSimulator(configuration, rpm);
         double[]? initial = simulator.EstablishOxidationStart(cancellation, out _);
         return simulator.Run(trace, cancellation, initial, out _, out _);
+    }
+
+    /// <summary>
+    /// Mean-coupled supercharging (1.5): iterate (boosted intake reservoir) ↔ (engine mean
+    /// fresh flow) to the compressor/engine intersection. The internal periodic solve is
+    /// untouched, so its conservation balances close exactly; the compressor shaft power
+    /// at the converged mean point is subtracted once from shaft power/torque/BMEP/BSFC.
+    /// `configuration.Intake` is the ambient (compressor inlet) in this mode.
+    /// </summary>
+    internal static TwoStrokeRun SolveMeanCoupled(TwoStrokeConfiguration configuration, int rpm, bool trace,
+        CancellationToken cancellation, double[]? seed, bool observeDuctPressure = false, bool observeNumericalAudit = false)
+    {
+        var chain = configuration.Supercharging!;
+        var ambient = configuration.Intake;
+        double[] fresh = SpeciesThermodynamics.FreshMixture(configuration.Combustion.AirFuelRatio);
+        double gamma = SpeciesThermodynamics.Gamma(fresh, ambient.TemperatureK);
+        double r = SpeciesThermodynamics.GasConstant(fresh);
+        var inlet = new CompressorInlet(ambient.PressurePa, ambient.TemperatureK,
+            ambient.PressurePa / (r * ambient.TemperatureK), gamma, r);
+        double[]? state = seed;
+        double mdot;
+        if (state is null)
+        {
+            // Continuation seed: the periodic atmospheric state at the ambient intake.
+            // Starting the boosted solve from a uniform boosted charge can blow the
+            // exhaust duct cell out of the thermodynamic domain on the first transient.
+            var atmosphericRun = Solve(configuration with { Supercharging = null }, rpm, false, cancellation, null, out state);
+            if (atmosphericRun.Point is null) return atmosphericRun;
+            mdot = Math.Max(0, (atmosphericRun.Point.ChargeIndicators?.FreshMeteredNetKg
+                ?? (atmosphericRun.Point.FreshDeliveredKg - atmosphericRun.Point.FreshTransferReturnKg
+                    + atmosphericRun.Point.FreshExhaustOutKg - atmosphericRun.Point.FreshExhaustReturnKg)) * rpm / 60);
+        }
+        else mdot = inlet.DensityKgM3 * configuration.Geometry.DisplacementM3 * rpm / 60;
+        double p3 = Math.Min(MeanCoupledCompressor.EstimateOutlet(chain, inlet, rpm, mdot).OutletPressurePa, 290000);
+        TwoStrokeRun? run = null;
+        bool converged = false;
+        int iterations = 0;
+        MeanCoupledPoint? coupled = null;
+        for (iterations = 1; iterations <= 12; iterations++)
+        {
+            var atPressure = MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+            var boosted = configuration with { Intake = new Reservoir(p3, atPressure.OutletTemperatureK), Supercharging = null };
+            try
+            {
+                run = Solve(boosted, rpm, trace, cancellation, state, out state,
+                    observeDuctPressure: observeDuctPressure, observeNumericalAudit: observeNumericalAudit);
+            }
+            catch (ArgumentException ex)
+            {
+                return new(rpm, null, ex.Message, TwoStrokeRunStatus.OutsideDomain);
+            }
+            if (run.Point is null) return run;
+            mdot = Math.Max(0, (run.Point.ChargeIndicators?.FreshMeteredNetKg
+                ?? (run.Point.FreshDeliveredKg - run.Point.FreshTransferReturnKg
+                    + run.Point.FreshExhaustOutKg - run.Point.FreshExhaustReturnKg)) * rpm / 60);
+            coupled = MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+            double error = coupled.Compressor.MassFlowKgPerS - mdot;
+            if (Math.Abs(error) <= .02 * Math.Max(mdot, 1e-12) && iterations > 1) { converged = true; break; }
+            double step = Math.Clamp(p3 * .35 * error / Math.Max(mdot, 1e-12), -.15 * p3, .15 * p3);
+            p3 = Math.Clamp(p3 + step, ambient.PressurePa * .95, 290000);
+        }
+        var point = run!.Point!;
+        var finalEval = coupled ?? MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+        double shaftPower = finalEval.Compressor.ShaftPowerW;
+        double displacement = configuration.Geometry.DisplacementM3;
+        double compWork = shaftPower * 60 / rpm;
+        double newShaftPower = point.ShaftPowerW - shaftPower;
+        var adjusted = point with
+        {
+            ShaftPowerW = newShaftPower,
+            ShaftTorqueNm = (point.BmepPa * displacement - compWork) / (2 * Math.PI),
+            BmepPa = (point.BmepPa * displacement - compWork) / displacement,
+            BsfcGPerKwh = newShaftPower > 0 && point.FuelMassKg > 0
+                ? point.FuelMassKg * rpm / 60 * 3.6e9 / newShaftPower : null,
+            Supercharging = new TwoStrokeSuperchargingSummary(chain.Compressor.Kind,
+                finalEval.OutletPressurePa, finalEval.OutletTemperatureK, mdot, shaftPower,
+                finalEval.Compressor.GasPowerW, finalEval.Intercooler?.HeatExtractedW ?? 0,
+                finalEval.DomainStatus, iterations, converged)
+        };
+        return run with { Point = adjusted };
     }
 
     // A converged state is transferred only within a single fixed engine and at the same EVO phase.

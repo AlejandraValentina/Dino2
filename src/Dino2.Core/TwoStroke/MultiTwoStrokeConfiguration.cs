@@ -124,7 +124,11 @@ public sealed record MultiTwoStrokeCylinder(int Number, double PhaseDeg, TwoStro
 public sealed record MultiTwoStrokePoint(int Rpm, double IndicatedPowerW, double ShaftPowerW, double IndicatedTorqueNm,
     double ShaftTorqueNm, double ImepPa, double BmepPa, double? BsfcGPerKwh,
     IReadOnlyList<MultiTwoStrokeCylinder> Cylinders, IReadOnlyList<MultiTwoStrokeSample> Cycle,
-    TwoStrokeBalance Balance, double MaximumInterfaceSpeciesKg, double MaximumInterfaceEnergyJ, long CellEvaluations);
+    TwoStrokeBalance Balance, double MaximumInterfaceSpeciesKg, double MaximumInterfaceEnergyJ, long CellEvaluations)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dino2.Core.Supercharging.TwoStrokeSuperchargingSummary? Supercharging { get; init; }
+}
 
 public sealed record MultiTwoStrokeRun(int Rpm, TwoStrokeRunStatus Status, MultiTwoStrokePoint? Point, string? Failure,
     TwoStrokeConvergence? Convergence, double Milliseconds)

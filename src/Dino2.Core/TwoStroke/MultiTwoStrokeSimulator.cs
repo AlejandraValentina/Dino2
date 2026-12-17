@@ -118,6 +118,141 @@ public sealed partial class TwoStrokeSimulator
         return SweepNetwork(configuration, true, null, default, null, 1, factor);
     }
 
+    private static Supercharging.CompressorInlet AmbientInlet(TwoStrokeConfiguration template)
+    {
+        double[] fresh = SpeciesThermodynamics.FreshMixture(template.Combustion.AirFuelRatio);
+        double gamma = SpeciesThermodynamics.Gamma(fresh, template.Intake.TemperatureK);
+        double r = SpeciesThermodynamics.GasConstant(fresh);
+        return new(template.Intake.PressurePa, template.Intake.TemperatureK,
+            template.Intake.PressurePa / (r * template.Intake.TemperatureK), gamma, r);
+    }
+
+    private static double MeanFreshFlowKgPerS(GeneralizedTwoStrokePoint point, int rpm) =>
+        point.Cylinders.Sum(c => c.Point.FreshDeliveredKg - c.Point.FreshTransferReturnKg
+            + c.Point.FreshExhaustOutKg - c.Point.FreshExhaustReturnKg) * rpm / 60;
+
+    private static GeneralizedTwoStrokePoint AdjustGeneralized(GeneralizedTwoStrokePoint point,
+        Supercharging.TwoStrokeSupercharging chain, Supercharging.MeanCoupledPoint coupled, double mdot, int iterations, bool converged, int rpm, double totalDisplacement)
+    {
+        double shaftPower = coupled.Compressor.ShaftPowerW;
+        double compWork = shaftPower * 60 / rpm;
+        double newShaftPower = point.ShaftPowerW - shaftPower;
+        return point with
+        {
+            ShaftPowerW = newShaftPower,
+            ShaftTorqueNm = (point.BmepPa * totalDisplacement - compWork) / (2 * Math.PI),
+            BmepPa = (point.BmepPa * totalDisplacement - compWork) / totalDisplacement,
+            BsfcGPerKwh = newShaftPower > 0 && point.Cylinders.Sum(c => c.Point.FuelMassKg) > 0
+                ? point.Cylinders.Sum(c => c.Point.FuelMassKg) * rpm / 60 * 3.6e9 / newShaftPower : null,
+            Supercharging = new(chain.Compressor.Kind, coupled.OutletPressurePa, coupled.OutletTemperatureK,
+                mdot, shaftPower, coupled.Compressor.GasPowerW, coupled.Intercooler?.HeatExtractedW ?? 0,
+                coupled.DomainStatus, iterations, converged)
+        };
+    }
+
+    private static MultiTwoStrokeRun SolveLegacyMeanCoupled(MultiTwoStrokeConfiguration configuration, int rpm,
+        bool trace, CancellationToken cancellation, IProgress<string>? activity, Stopwatch timer)
+    {
+        if (configuration.SharedIntake is null)
+            return new(rpm, TwoStrokeRunStatus.OutsideDomain, null,
+                "La sobrealimentación 2T multicilíndrica física de 1.5 requiere admisión común compartida (SharedIntake).",
+                null, timer.Elapsed.TotalMilliseconds);
+        var chain = configuration.Cylinder.Supercharging!;
+        var inlet = AmbientInlet(configuration.Cylinder);
+        double mdot = inlet.DensityKgM3 * configuration.Cylinder.Geometry.DisplacementM3
+            * configuration.Phases.Count * rpm / 60;
+        double p3 = Math.Min(Supercharging.MeanCoupledCompressor.EstimateOutlet(chain, inlet, rpm, mdot).OutletPressurePa, 290000);
+        GeneralizedTwoStrokePoint? point = null;
+        bool converged = false;
+        int iterations = 0;
+        Supercharging.MeanCoupledPoint? coupled = null;
+        JointCycle? previousCycle = null;
+        double bestRelError = double.PositiveInfinity;
+        GeneralizedTwoStrokePoint? bestPoint = null;
+        Supercharging.MeanCoupledPoint? bestCoupled = null;
+        double bestMdot = mdot;
+        int bestIteration = 0;
+        for (iterations = 1; iterations <= 16; iterations++)
+        {
+            var atPressure = Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+            var boosted = configuration with
+            {
+                Cylinder = configuration.Cylinder with { Intake = new Reservoir(p3, atPressure.OutletTemperatureK), Supercharging = null }
+            };
+            var cycle = LegacyJointCycle(boosted, rpm, 1, 1);
+            if (previousCycle is not null)
+            {
+                try { cycle.InitializeFromConventionalExhaust(previousCycle); }
+                catch (Exception ex) when (ex is IndexOutOfRangeException or InvalidOperationException) { }
+            }
+            previousCycle = cycle;
+            point = configuration.AcceleratePeriodicity
+                ? cycle.RunAccelerated(trace, cancellation, activity)
+                : cycle.Run(trace, cancellation, activity);
+            mdot = Math.Max(0, MeanFreshFlowKgPerS(point, rpm));
+            coupled = Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+            double error = coupled.Compressor.MassFlowKgPerS - mdot;
+            double relError = Math.Abs(error) / Math.Max(mdot, 1e-12);
+            if (relError < bestRelError) { bestRelError = relError; bestPoint = point; bestCoupled = coupled; bestMdot = mdot; bestIteration = iterations; }
+            if (relError <= .02 && iterations > 1) { converged = true; break; }
+            double step = Math.Clamp(p3 * .18 * error / Math.Max(mdot, 1e-12), -.08 * p3, .08 * p3);
+            p3 = Math.Clamp(p3 + step, inlet.PressurePa * .95, 290000);
+        }
+        if (!converged && bestPoint is not null) { point = bestPoint; coupled = bestCoupled; mdot = bestMdot; iterations = bestIteration; }
+        var finalEval = coupled ?? Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+        double totalDisplacement = configuration.Phases.Count * configuration.Cylinder.Geometry.DisplacementM3;
+        var generalized = AdjustGeneralized(point!, chain, finalEval, mdot, iterations, converged, rpm, totalDisplacement);
+        var legacy = ToLegacy(generalized, configuration) with { Supercharging = generalized.Supercharging };
+        return new(rpm, TwoStrokeRunStatus.Periodic, legacy, null, null, timer.Elapsed.TotalMilliseconds);
+    }
+
+    private static GeneralizedTwoStrokeRun SolveGeneralizedMeanCoupled(GeneralizedTwoStrokeConfiguration configuration, int rpm,
+        bool trace, CancellationToken cancellation, IProgress<string>? activity, Stopwatch timer)
+    {
+        if (configuration.IntakeGroups.Count != 1)
+            return new(rpm, TwoStrokeRunStatus.OutsideDomain, null,
+                "La sobrealimentación 2T generalizada de 1.5 requiere un único grupo de admisión común.", null, timer.Elapsed.TotalMilliseconds);
+        var chain = configuration.Supercharging!;
+        var template = configuration.TemplateCylinder;
+        var inlet = AmbientInlet(template);
+        double mdot = inlet.DensityKgM3 * configuration.DisplacementM3 * rpm / 60;
+        double p3 = Math.Min(Supercharging.MeanCoupledCompressor.EstimateOutlet(chain, inlet, rpm, mdot).OutletPressurePa, 290000);
+        GeneralizedTwoStrokePoint? point = null;
+        bool converged = false;
+        int iterations = 0;
+        Supercharging.MeanCoupledPoint? coupled = null;
+        JointCycle? previousCycle = null;
+        for (iterations = 1; iterations <= 12; iterations++)
+        {
+            var atPressure = Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+            var boosted = configuration with
+            {
+                Cylinders = configuration.Cylinders.Select(c => c with
+                { Intake = new Reservoir(p3, atPressure.OutletTemperatureK), Supercharging = null }).ToArray(),
+                Supercharging = null
+            };
+            var cycle = GeneralizedJointCycle(boosted, rpm);
+            if (previousCycle is not null)
+            {
+                try { cycle.InitializeFromConventionalExhaust(previousCycle); }
+                catch (Exception ex) when (ex is IndexOutOfRangeException or InvalidOperationException) { }
+            }
+            previousCycle = cycle;
+            point = configuration.AcceleratePeriodicity
+                ? cycle.RunAccelerated(trace, cancellation, activity)
+                : cycle.Run(trace, cancellation, activity);
+            mdot = Math.Max(0, MeanFreshFlowKgPerS(point, rpm));
+            coupled = Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+            double error = coupled.Compressor.MassFlowKgPerS - mdot;
+            if (Math.Abs(error) <= .02 * Math.Max(mdot, 1e-12) && iterations > 1) { converged = true; break; }
+            double step = Math.Clamp(p3 * .18 * error / Math.Max(mdot, 1e-12), -.08 * p3, .08 * p3);
+            p3 = Math.Clamp(p3 + step, inlet.PressurePa * .95, 290000);
+        }
+        var finalEval = coupled ?? Supercharging.MeanCoupledCompressor.EvaluateAtPressure(chain, inlet, rpm, p3, mdot);
+        var adjusted = AdjustGeneralized(point!, chain, finalEval, mdot, iterations, converged, rpm, configuration.DisplacementM3);
+        return new(rpm, TwoStrokeRunStatus.Periodic, adjusted, null, null, timer.Elapsed.TotalMilliseconds);
+    }
+
     private static MultiTwoStrokeSweep SweepNetwork(MultiTwoStrokeConfiguration configuration, bool trace,
         IProgress<MultiTwoStrokeRun>? progress, CancellationToken cancellation, IProgress<string>? activity,
         double initialDensityFactor, double initialThermalFactor)
@@ -133,11 +268,18 @@ public sealed partial class TwoStrokeSimulator
             try
             {
                 configuration.Cylinder.ValidateOperatingPoint(rpm);
-                cycle = LegacyJointCycle(configuration, rpm, initialDensityFactor, initialThermalFactor);
-                var point = configuration.AcceleratePeriodicity
-                    ? cycle.RunAccelerated(trace, cancellation, activity)
-                    : cycle.Run(trace, cancellation, activity);
-                run = new(rpm, TwoStrokeRunStatus.Periodic, ToLegacy(point, configuration), null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+                if (configuration.Cylinder.Supercharging is not null)
+                {
+                    run = SolveLegacyMeanCoupled(configuration, rpm, trace, cancellation, activity, timer);
+                }
+                else
+                {
+                    cycle = LegacyJointCycle(configuration, rpm, initialDensityFactor, initialThermalFactor);
+                    var point = configuration.AcceleratePeriodicity
+                        ? cycle.RunAccelerated(trace, cancellation, activity)
+                        : cycle.Run(trace, cancellation, activity);
+                    run = new(rpm, TwoStrokeRunStatus.Periodic, ToLegacy(point, configuration), null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+                }
             }
             catch (ArithmeticException ex)
             {
@@ -227,11 +369,18 @@ public sealed partial class TwoStrokeSimulator
             try
             {
                 foreach (var memberConfig in configuration.Cylinders) memberConfig.ValidateOperatingPoint(rpm);
-                cycle = GeneralizedJointCycle(configuration, rpm);
-                var point = configuration.AcceleratePeriodicity
-                    ? cycle.RunAccelerated(trace, cancellation, activity)
-                    : cycle.Run(trace, cancellation, activity);
-                run = new(rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+                if (configuration.Supercharging is not null)
+                {
+                    run = SolveGeneralizedMeanCoupled(configuration, rpm, trace, cancellation, activity, timer);
+                }
+                else
+                {
+                    cycle = GeneralizedJointCycle(configuration, rpm);
+                    var point = configuration.AcceleratePeriodicity
+                        ? cycle.RunAccelerated(trace, cancellation, activity)
+                        : cycle.Run(trace, cancellation, activity);
+                    run = new(rpm, TwoStrokeRunStatus.Periodic, point, null, cycle.Diagnostic, timer.Elapsed.TotalMilliseconds);
+                }
             }
             catch (ArithmeticException ex)
             {

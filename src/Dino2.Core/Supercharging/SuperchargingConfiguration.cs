@@ -174,6 +174,180 @@ public sealed record SuperchargingPointSummary(double CompressorWorkJPerCycle, d
 }
 
 /// <summary>
+/// Mechanically driven supercharging chain for solvers without a physical intake
+/// network (2T single/multi): one compressor plus an optional intercooler, coupled at
+/// cycle-mean level (see MeanCoupledCompressor). The 4T generalized path uses network
+/// links instead; both share the same pure component models and maps.
+/// </summary>
+public sealed record TwoStrokeSupercharging(GasLinkComponent Compressor, GasLinkComponent? Intercooler = null)
+{
+    public void Validate()
+    {
+        Compressor.Validate();
+        if (Compressor.Kind is not (GasLinkComponentKind.CompressorRoots
+            or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal))
+            throw new ArgumentException("La cadena 2T requiere un compresor Roots, de tornillo o centrífugo.");
+        if (Intercooler is not null)
+        {
+            Intercooler.Validate();
+            if (Intercooler.Kind != GasLinkComponentKind.Intercooler)
+                throw new ArgumentException("El segundo componente de la cadena 2T debe ser un intercooler.");
+        }
+    }
+}
+
+/// <summary>Mean-coupled supercharging summary attached to a converged 2T operating point.</summary>
+public sealed record TwoStrokeSuperchargingSummary(GasLinkComponentKind CompressorKind,
+    double OutletPressurePa, double OutletTemperatureK, double MeanMassFlowKgPerS,
+    double ShaftPowerW, double GasPowerW, double HeatExtractedW, CompressorDomainStatus DomainStatus,
+    int Iterations, bool CouplingConverged);
+
+/// <summary>Operating point of the mean-coupled chain at a prescribed mean mass flow.</summary>
+public sealed record MeanCoupledPoint(double OutletPressurePa, double OutletTemperatureK,
+    CompressorEvaluation Compressor, IntercoolerEvaluation? Intercooler, CompressorDomainStatus DomainStatus);
+
+/// <summary>
+/// Cycle-mean coupling used by the 2T solvers (whose intake is a reservoir boundary, not
+/// a physical network): given the mean delivered mass flow of the last periodic solve,
+/// the compressor model returns the outlet pressure/temperature that delivers exactly
+/// that flow (positive-displacement: bisection on leakage; centrifugal: map evaluation at
+/// the corrected flow). The caller iterates engine↔compressor to the intersection and
+/// subtracts the shaft power once. Intra-cycle pulsations are not resolved in this mode;
+/// the quasi-steady map use is documented in SOBREALIMENTACION-2T.md.
+/// </summary>
+public static class MeanCoupledCompressor
+{
+    public static MeanCoupledPoint EvaluateAtMassFlow(TwoStrokeSupercharging chain, CompressorInlet ambient,
+        double engineSpeedRpm, double meanMassFlowKgPerS)
+    {
+        chain.Validate();
+        ambient.Validate();
+        if (!(engineSpeedRpm > 0 && double.IsFinite(engineSpeedRpm)) || !(meanMassFlowKgPerS >= 0 && double.IsFinite(meanMassFlowKgPerS)))
+            throw new ArgumentException("Régimen o caudal medio inválidos para el acoplamiento medio.");
+        double shaftRpm = chain.Compressor.DriveRatio * engineSpeedRpm;
+        CompressorEvaluation evaluation;
+        if (chain.Compressor.Kind == GasLinkComponentKind.CompressorCentrifugal)
+        {
+            var model = new CentrifugalCompressorModel(chain.Compressor.Map!, chain.Compressor.MechanicalEfficiency,
+                chain.Compressor.MaximumShaftSpeedRpm > 0 ? chain.Compressor.MaximumShaftSpeedRpm : null);
+            var map = model.Map;
+            double tRef = map.Metadata.ReferenceTemperatureK, pRef = map.Metadata.ReferencePressurePa;
+            double nCorr = shaftRpm * Math.Sqrt(tRef / ambient.TemperatureK);
+            double mdotCorr = meanMassFlowKgPerS * Math.Sqrt(ambient.TemperatureK / tRef) / (ambient.PressurePa / pRef);
+            double pr = map.PressureRatioAt(Math.Clamp(mdotCorr, 1e-9, 1e9), nCorr);
+            evaluation = model.Evaluate(ambient, shaftRpm, ambient.PressurePa * pr);
+        }
+        else
+        {
+            double pMin = ambient.PressurePa, pMax = 290000;
+            double FlowAt(double pressure) => chain.Compressor.Kind == GasLinkComponentKind.CompressorRoots
+                ? RootsCompressorModel.Evaluate(chain.Compressor.RootsParameters, ambient, shaftRpm, pressure).MassFlowKgPerS
+                : ScrewCompressorModel.Evaluate(chain.Compressor.ScrewParameters, ambient, shaftRpm, pressure).MassFlowKgPerS;
+            double pressure;
+            if (FlowAt(pMin) < meanMassFlowKgPerS) pressure = pMin;
+            else if (FlowAt(pMax) > meanMassFlowKgPerS) pressure = pMax;
+            else
+            {
+                double lo = pMin, hi = pMax;
+                for (int i = 0; i < 64; i++)
+                {
+                    double mid = .5 * (lo + hi);
+                    if (FlowAt(mid) > meanMassFlowKgPerS) lo = mid; else hi = mid;
+                }
+                pressure = .5 * (lo + hi);
+            }
+            evaluation = chain.Compressor.Kind == GasLinkComponentKind.CompressorRoots
+                ? RootsCompressorModel.Evaluate(chain.Compressor.RootsParameters, ambient, shaftRpm, pressure)
+                : ScrewCompressorModel.Evaluate(chain.Compressor.ScrewParameters, ambient, shaftRpm, pressure);
+        }
+        double pOut = ambient.PressurePa * evaluation.PressureRatio;
+        double tOut = evaluation.DischargeTemperatureK;
+        IntercoolerEvaluation? intercooler = null;
+        var status = evaluation.DomainStatus;
+        if (chain.Intercooler is { } ic)
+        {
+            var hot = new CompressorInlet(pOut, tOut, pOut / (ambient.GasConstantJPerKgK * tOut),
+                ambient.Gamma, ambient.GasConstantJPerKgK);
+            intercooler = IntercoolerModel.Evaluate(ic.IntercoolerParameters, hot, Math.Max(evaluation.MassFlowKgPerS, 0));
+            pOut -= intercooler.PressureDropPa;
+            tOut = intercooler.OutletTemperatureK;
+            if (!(pOut > ambient.PressurePa * .5)) { pOut = Math.Max(pOut, ambient.PressurePa * .5); status = CompressorDomainStatus.OutsideMap; }
+        }
+        return new(pOut, tOut, evaluation, intercooler, status);
+    }
+
+    /// <summary>
+    /// Chain evaluation at a prescribed outlet (post-intercooler) pressure. The compressor
+    /// discharge pressure is inflated by the intercooler pressure drop at the delivered
+    /// flow (two fixed-point passes). This is the well-conditioned direction for positive
+    /// displacement machines, whose delivery curve is nearly flat in pressure.
+    /// </summary>
+    public static MeanCoupledPoint EvaluateAtPressure(TwoStrokeSupercharging chain, CompressorInlet ambient,
+        double engineSpeedRpm, double outletPressurePa, double massFlowHintKgPerS)
+    {
+        chain.Validate();
+        ambient.Validate();
+        if (!(outletPressurePa > 0 && double.IsFinite(outletPressurePa)))
+            throw new ArgumentException("Presión de salida inválida para la cadena.");
+        double shaftRpm = chain.Compressor.DriveRatio * engineSpeedRpm;
+        double pComp = outletPressurePa;
+        CompressorEvaluation evaluation = null!;
+        IntercoolerEvaluation? intercooler = null;
+        double tOut = ambient.TemperatureK;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            evaluation = chain.Compressor.Kind switch
+            {
+                GasLinkComponentKind.CompressorRoots =>
+                    RootsCompressorModel.Evaluate(chain.Compressor.RootsParameters, ambient, shaftRpm, pComp),
+                GasLinkComponentKind.CompressorScrew =>
+                    ScrewCompressorModel.Evaluate(chain.Compressor.ScrewParameters, ambient, shaftRpm, pComp),
+                GasLinkComponentKind.CompressorCentrifugal =>
+                    new CentrifugalCompressorModel(chain.Compressor.Map!, chain.Compressor.MechanicalEfficiency,
+                        chain.Compressor.MaximumShaftSpeedRpm > 0 ? chain.Compressor.MaximumShaftSpeedRpm : null)
+                        .Evaluate(ambient, shaftRpm, pComp),
+                _ => throw new ArgumentOutOfRangeException(nameof(chain))
+            };
+            tOut = evaluation.DischargeTemperatureK;
+            if (chain.Intercooler is not { } ic) break;
+            double mdotIc = Math.Max(Math.Abs(evaluation.MassFlowKgPerS) > 1e-12 ? evaluation.MassFlowKgPerS : massFlowHintKgPerS, 0);
+            var hot = new CompressorInlet(pComp, tOut, pComp / (ambient.GasConstantJPerKgK * tOut),
+                ambient.Gamma, ambient.GasConstantJPerKgK);
+            intercooler = IntercoolerModel.Evaluate(ic.IntercoolerParameters, hot, mdotIc);
+            double pNew = outletPressurePa + intercooler.PressureDropPa;
+            if (Math.Abs(pNew - pComp) / pComp < 1e-9) { pComp = pNew; break; }
+            pComp = pNew;
+        }
+        if (chain.Intercooler is not null && intercooler is not null) tOut = intercooler.OutletTemperatureK;
+        return new(outletPressurePa, tOut, evaluation, intercooler, evaluation.DomainStatus);
+    }
+
+    /// <summary>
+    /// Analytic pre-estimate of the compressor/engine intersection from a reference
+    /// (atmospheric) mean flow: engine demand scales roughly with supply density
+    /// (times a modest delivery improvement), compressor delivery with the model.
+    /// Pure model evaluations only — gives the first periodic solve a sane outlet
+    /// state instead of extrapolating from the atmospheric flow alone.
+    /// </summary>
+    public static MeanCoupledPoint EstimateOutlet(TwoStrokeSupercharging chain, CompressorInlet ambient,
+        double engineSpeedRpm, double referenceMassFlowKgPerS)
+    {
+        double mdotPred = Math.Max(referenceMassFlowKgPerS, 1e-9);
+        var point = EvaluateAtMassFlow(chain, ambient, engineSpeedRpm, mdotPred);
+        for (int i = 0; i < 12; i++)
+        {
+            double demand = referenceMassFlowKgPerS
+                * (point.OutletPressurePa / ambient.PressurePa)
+                * (ambient.TemperatureK / point.OutletTemperatureK) * 1.1;
+            if (Math.Abs(demand - mdotPred) / Math.Max(mdotPred, 1e-12) < .02) break;
+            mdotPred = .5 * (mdotPred + demand);
+            point = EvaluateAtMassFlow(chain, ambient, engineSpeedRpm, mdotPred);
+        }
+        return point;
+    }
+}
+
+/// <summary>
 /// Prescribed intake pressure mode (reference/sensitivity boundary condition, §5):
 /// absolute intake pressure and temperature imposed at the engine inlet boundary.
 /// This mode books NO compressor work: net power therefore excludes the cost of

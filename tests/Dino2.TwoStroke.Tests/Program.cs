@@ -8,12 +8,61 @@ using Dino2.Core.Multicylinder;
 using Dino2.Core.Studies;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.TwoStroke;
+using Dino2.Core.Supercharging;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args is ["--2t-port-maps"])
 {
     TwoStrokeMapPortsChecks();
+    return;
+}
+if (args is ["--supercharging-2t"])
+{
+    var basis = TwoStrokeConfiguration.Example with { Speeds = new(6000, 6000, 1) };
+    var atmospheric = TwoStrokeSimulator.Simulate(basis, 6000);
+    Console.WriteLine(FormattableString.Invariant(
+        $"2T-ATM rpm=6000 shaftW={atmospheric.ShaftPowerW:G9} trappedKg={atmospheric.FreshTrappedKg:G9} delivery={atmospheric.DeliveryRatio:G7} scavEff={atmospheric.ScavengingEfficiency:G7} trapEff={atmospheric.TrappingEfficiency:G7} massRes={atmospheric.Balance.MassKg:E3} energyRes={atmospheric.Balance.EnergyJ:E3}"));
+    var rootsChain = new TwoStrokeSupercharging(
+        new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
+        { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 6e-5, EffectiveLeakageAreaM2 = 2e-6, Provenance = "genérico de prueba" },
+        new GasLinkComponent(GasLinkComponentKind.Intercooler)
+        { IntercoolerKind = IntercoolerModelKind.Effectiveness, Effectiveness = .7, CoolantTemperatureK = 300, FaceAreaM2 = .01, PressureLossCoefficient = 2 });
+    var boosted = TwoStrokeSimulator.Simulate(basis with { Supercharging = rootsChain }, 6000);
+    var sum = boosted.Supercharging!;
+    Console.WriteLine(FormattableString.Invariant(
+        $"2T-ROOTS-IC outletPa={sum.OutletPressurePa:F0} outletK={sum.OutletTemperatureK:F2} mdotMean={sum.MeanMassFlowKgPerS:G9} shaftCompW={sum.ShaftPowerW:G9} heatW={sum.HeatExtractedW:G9} iters={sum.Iterations} coupled={sum.CouplingConverged} status={sum.DomainStatus} shaftW={boosted.ShaftPowerW:G9} trappedKg={boosted.FreshTrappedKg:G9} delivery={boosted.DeliveryRatio:G7} scavEff={boosted.ScavengingEfficiency:G7} trapEff={boosted.TrappingEfficiency:G7} massRes={boosted.Balance.MassKg:E3} energyRes={boosted.Balance.EnergyJ:E3}"));
+    Check(sum.OutletPressurePa > 120000, "2T Roots: sobrepresión acoplada en media");
+    Check(sum.ShaftPowerW > 0 && boosted.ShaftPowerW > atmospheric.ShaftPowerW, "2T Roots: neto supera al atmosférico tras restar el compresor una vez");
+    Check(boosted.FreshTrappedKg > atmospheric.FreshTrappedKg * 1.05, "2T Roots: masa fresca atrapada mayor (sin equiparar suministrada con atrapada)");
+    Check(Math.Abs(boosted.Balance.MassKg) < 1e-7 && Math.Abs(boosted.Balance.EnergyJ) < 1e-3, "2T Roots: balances internos conservativos");
+    var centrifugalChain = new TwoStrokeSupercharging(
+        new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
+        { DriveRatio = 20, MechanicalEfficiency = .97, Map = SyntheticCompressorMap.Generate(140000, .03, 1.9, .72), MaximumShaftSpeedRpm = 150000, Provenance = "mapa sintético de prueba" });
+    var centBoosted = TwoStrokeSimulator.Simulate(basis with { Supercharging = centrifugalChain }, 6000);
+    var centSum = centBoosted.Supercharging!;
+    Console.WriteLine(FormattableString.Invariant(
+        $"2T-CENT outletPa={centSum.OutletPressurePa:F0} outletK={centSum.OutletTemperatureK:F2} mdotMean={centSum.MeanMassFlowKgPerS:G9} shaftCompW={centSum.ShaftPowerW:G9} coupled={centSum.CouplingConverged} status={centSum.DomainStatus} shaftW={centBoosted.ShaftPowerW:G9} trappedKg={centBoosted.FreshTrappedKg:G9}"));
+    Check(centSum.OutletPressurePa > 115000 && centBoosted.ShaftPowerW > 0, "2T centrífugo: punto de mapa acoplado en media");
+    // Multicylinder 2T with common intake, one compressor (mean-coupled, booked once).
+    var multiBasis = MultiTwoStrokeConfiguration.Example(2);
+    var multiCylinder = multiBasis.Cylinder with { Speeds = new(5000, 5000, 1) };
+    var multiAtmospheric = TwoStrokeSimulator.Sweep(multiBasis with { Cylinder = multiCylinder }, trace: false).Runs.Single();
+    Check(multiAtmospheric.Status == TwoStrokeRunStatus.Periodic && multiAtmospheric.Point is not null,
+        $"2T multi atmosférico: {multiAtmospheric.Failure}");
+    var multiChain = new TwoStrokeSupercharging(
+        new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
+        { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 2.2e-4, EffectiveLeakageAreaM2 = 3e-6, Provenance = "genérico de prueba" });
+    var multiBoosted = TwoStrokeSimulator.Sweep(
+        multiBasis with { Cylinder = multiCylinder with { Supercharging = multiChain } }, trace: false).Runs.Single();
+    Check(multiBoosted.Status == TwoStrokeRunStatus.Periodic && multiBoosted.Point is not null,
+        $"2T multi Roots: {multiBoosted.Failure}");
+    var multiSum = multiBoosted.Point!.Supercharging!;
+    Console.WriteLine(FormattableString.Invariant(
+        $"2T-MULTI-ROOTS outletPa={multiSum.OutletPressurePa:F0} mdotMean={multiSum.MeanMassFlowKgPerS:G9} shaftCompW={multiSum.ShaftPowerW:G9} coupled={multiSum.CouplingConverged} shaftW={multiBoosted.Point.ShaftPowerW:G9} atmShaftW={multiAtmospheric.Point!.ShaftPowerW:G9} ifaceSpecies={multiBoosted.Point.MaximumInterfaceSpeciesKg:E3} ifaceEnergy={multiBoosted.Point.MaximumInterfaceEnergyJ:E3}"));
+    Check(multiSum.OutletPressurePa > 115000 && multiBoosted.Point.ShaftPowerW > multiAtmospheric.Point!.ShaftPowerW,
+        "2T multi: compresor común acoplado y neto mayor que el atmosférico");
+    Console.WriteLine("PASS 2T sobrealimentado: monocilíndrico Roots+IC, centrífugo por mapa y multicilíndrico común.");
     return;
 }
 if (args is ["--final-stage-02-contracts", var root, var templatePath])
@@ -33,7 +82,7 @@ if (args is ["--blair-multicylinder-shared"])
             new(new DuctGeometry(.15, .08, .08, 10), .5) { Jet = new TransferJetGeometry("shared-A", 0, 0, 0) },
             new(new DuctGeometry(.19, .07, .07, 12), .5) { Jet = new TransferJetGeometry("shared-B", 180, 0, 0) }])
     };
-    var sharedExample = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+    var sharedExample = MultiTwoStrokeConfiguration.Example(2);
     var shared = sharedExample with { Cylinder = cylinder, Phases = new FiringPhases(120) };
     var sharedRun = TwoStrokeSimulator.Sweep(shared, trace: true).Runs.Single();
     Check(sharedRun.Status == TwoStrokeRunStatus.Periodic && sharedRun.Point is not null,
@@ -2302,7 +2351,7 @@ static void ReactiveRadiationFaceCheck()
     Check(Math.Abs(acousticPower - radiatedPower) < 1e-10,
         "production acoustic flux separates stored load power from the positive radiative loss");
 
-    var network = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+    var network = MultiTwoStrokeConfiguration.Example(2);
     var mesh = TwoStrokeDuct.ExpansionMesh(network.Cylinder.Expansion, ductGas, network.Cylinder.Numerics.Scheme, dynamicWall: true);
     var manifold = new ManifoldVolume(mesh, network.SharedExhaust!.JunctionVolumeM3, ductGas,
         network.Cylinder.Tail, TwoStrokeDuct.TailMixture(network.Cylinder), 0,
@@ -2959,7 +3008,7 @@ static void ScientificCompatibilityChecks()
 
 static void BudgetCounterExportChecks()
 {
-    var configuration = MultiTwoStrokeConfiguration.Example(2, ExteriorBoundary.PressureReservoir);
+    var configuration = MultiTwoStrokeConfiguration.Example(2);
     var diagnostic = new TwoStrokeConvergence(216, .0002, null, "shared exhaust", 246499, 30816);
     var checkpoint = new MultiTwoStrokeRestartState(MultiTwoStrokeConfiguration.RestartFingerprint(configuration),
         4000, configuration.Phases.Values(), 216, 280000, 246499, 33501, new double[2]);
