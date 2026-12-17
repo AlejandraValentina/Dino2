@@ -1,0 +1,2 @@
+SHAFT-PRESCRIBED warmW=1982.045 hotW=2814.867 openW=748.487 initialRpm=31330.44 heatedRpm=41651.36 doubledInertiaRpm=38662.59 loadRpm=31806.57 gateRpm=8209.09 refinementRpm=41955.375/41793.759/41715.648/41645.293
+20/20 reactive test groups passed.

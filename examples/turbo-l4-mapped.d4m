@@ -138,8 +138,8 @@
           "solver": {
             "maximumStepDeg": 0.5,
             "relativeTolerance": 2E-07,
-            "periodicTolerance": 0.0004,
-            "maximumCycles": 40
+            "periodicTolerance": 1E-05,
+            "maximumCycles": 200
           },
           "thermochemistry": {
             "burnLaw": "PrescribedWiebe",
@@ -251,8 +251,8 @@
           "solver": {
             "maximumStepDeg": 0.5,
             "relativeTolerance": 2E-07,
-            "periodicTolerance": 0.0004,
-            "maximumCycles": 40
+            "periodicTolerance": 1E-05,
+            "maximumCycles": 200
           },
           "thermochemistry": {
             "burnLaw": "PrescribedWiebe",
@@ -364,8 +364,8 @@
           "solver": {
             "maximumStepDeg": 0.5,
             "relativeTolerance": 2E-07,
-            "periodicTolerance": 0.0004,
-            "maximumCycles": 40
+            "periodicTolerance": 1E-05,
+            "maximumCycles": 200
           },
           "thermochemistry": {
             "burnLaw": "PrescribedWiebe",
@@ -477,8 +477,8 @@
           "solver": {
             "maximumStepDeg": 0.5,
             "relativeTolerance": 2E-07,
-            "periodicTolerance": 0.0004,
-            "maximumCycles": 40
+            "periodicTolerance": 1E-05,
+            "maximumCycles": 200
           },
           "thermochemistry": {
             "burnLaw": "PrescribedWiebe",
@@ -1326,12 +1326,7 @@
           "maximumSpeedRpm": 150000
         }
       ]
-    },
-    "plotSelection": {
-      "signal": "Potencia al eje",
-      "target": "Motor completo",
-      "rpm": null
     }
   },
-  "integrity": "0DAFDA132B790F8285301A8D78BD8911ABDFC53A0F2F8868BF2F2534F5BBB66A"
+  "integrity": "7D818171187A3A7E04733922D48A285275BA332503576EFE06BB4931E176DA11"
 }

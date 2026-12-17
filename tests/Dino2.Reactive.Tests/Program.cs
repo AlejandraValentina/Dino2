@@ -73,6 +73,67 @@ Test("Turbine map convention, two-axis interpolation, round-trip and explicit co
     [new(100000, [new(2, .2, .6), new(4, .1, .8)]), new(200000, [new(2, .2, .7), new(4, .4, .9)])]));
 });
 
+Test("Turbo shaft response to prescribed engine demand, enthalpy and wastegate steps", () =>
+{
+    var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
+    { TurboShaftId = "prescribed", TurbineEffectiveAreaM2 = .0002, TurbineTotalToTotalEfficiency = .7 };
+    var wastegate = new GasLinkComponent(GasLinkComponentKind.Wastegate)
+    { OpeningMode = BypassOpeningMode.Fixed, GeometricAreaM2 = .0008, DischargeCoefficient = .75 };
+    var intake = new CompressorInlet(100000, 320, 100000 / (287.0 * 320), 1.39, 287);
+    var tail = new CompressorInlet(105000, 800, 105000 / (287.0 * 800), 1.33, 287);
+    var compressor = new RootsCompressorParameters(.00008, 1e-5, .95);
+    double TurbinePower(double temperature, double opening)
+    {
+        double low = tail.PressurePa, high = 500000;
+        GasComponentEvaluation? expansion = null;
+        for (int i = 0; i < 45; i++)
+        {
+            double p = (low + high) / 2;
+            var inlet = new CompressorInlet(p, temperature, p / (287 * temperature), tail.Gamma, 287);
+            expansion = GasLinkComponentEvaluator.Evaluate(turbine, inlet, tail, 4000, 50000);
+            var gate = GasLinkComponentEvaluator.Evaluate(wastegate with { FixedFraction = opening }, inlet, tail, 4000);
+            if (gate.MassFlowKgPerS + expansion.MassFlowKgPerS < .07) low = p; else high = p;
+        }
+        return expansion!.TurbineShaftPowerW;
+    }
+    double warm = TurbinePower(950, .3), hot = TurbinePower(1150, .3), open = TurbinePower(1150, .65);
+    Assert(hot > warm && open < hot, "Exhaust enthalpy and wastegate must produce distinct shaft power.");
+    var rotor = new TurboShaftModel(new(.00005, .001, 0, 220000));
+    double Demand(double rpm, double p) => Math.Max(0, RootsCompressorModel.Evaluate(compressor, intake, rpm, p).ShaftPowerW);
+    var root = rotor.FindEquilibrium(_ => warm, rpm => Demand(rpm, 145000), 10000, 200000);
+    Assert(root.Found, "Initial governed equilibrium must be bracketed");
+    var start = rotor.StateAt(root.SpeedRpm);
+    TurboShaftState Segment(TurboShaftModel model, TurboShaftState state, double duration, double dt, double turbineW, double pressure)
+    {
+        double work = 0, initialEnergy = state.StoredEnergyJ;
+        for (int i = 0; i < (int)Math.Round(duration / dt); i++)
+        {
+            double load = Demand(state.SpeedRpm, pressure);
+            work += dt * model.Balance(state.SpeedRpm, turbineW, load).NetPowerW;
+            state = model.Advance(state, dt, turbineW, load);
+        }
+        Near(state.StoredEnergyJ - initialEnergy, work, 1e-8);
+        return state;
+    }
+    var rising = Segment(rotor, start, .5, .002, hot, 145000);
+    var heavy = new TurboShaftModel(new(.0001, .001, 0, 220000));
+    var heavyResponse = Segment(heavy, heavy.StateAt(start.SpeedRpm), .5, .002, hot, 145000);
+    var loadIncreased = Segment(rotor, rising, .5, .002, hot, 165000);
+    var gateOpened = Segment(rotor, loadIncreased, .5, .002, open, 165000);
+    Assert(rising.SpeedRpm > heavyResponse.SpeedRpm && heavyResponse.SpeedRpm > start.SpeedRpm &&
+        loadIncreased.SpeedRpm < rising.SpeedRpm && gateOpened.SpeedRpm < loadIncreased.SpeedRpm,
+        "Direction of speed response to heating, inertia, demand and wastegate");
+    var restarted = JsonSerializer.Deserialize<TurboShaftState>(JsonSerializer.Serialize(loadIncreased))!;
+    Near(Segment(rotor, restarted, .5, .002, open, 165000).SpeedRpm, gateOpened.SpeedRpm, 1e-8);
+    double coarse = Segment(rotor, start, .5, .05, hot, 145000).SpeedRpm;
+    double medium = Segment(rotor, start, .5, .025, hot, 145000).SpeedRpm;
+    double fine = Segment(rotor, start, .5, .0125, hot, 145000).SpeedRpm;
+    double reference = Segment(rotor, start, .5, .001, hot, 145000).SpeedRpm;
+    Assert(Math.Abs(fine - reference) < Math.Abs(medium - reference) && Math.Abs(medium - reference) < Math.Abs(coarse - reference),
+        "Time step refinement of shaft energy integration");
+    Console.WriteLine(FormattableString.Invariant($"SHAFT-PRESCRIBED warmW={warm:F3} hotW={hot:F3} openW={open:F3} initialRpm={start.SpeedRpm:F2} heatedRpm={rising.SpeedRpm:F2} doubledInertiaRpm={heavyResponse.SpeedRpm:F2} loadRpm={loadIncreased.SpeedRpm:F2} gateRpm={gateOpened.SpeedRpm:F2} refinementRpm={coarse:F3}/{medium:F3}/{fine:F3}/{reference:F3}"));
+});
+
 Test("Stoichiometric species, elemental conservation and derived chemical energy", () =>
 {
     Near(Enumerable.Range(0,5).Sum(SpeciesThermodynamics.ReactionMassRatio), 0, 1e-14);

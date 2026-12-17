@@ -31,7 +31,8 @@ try {
         $docs = (New-Item -ItemType Directory (Join-Path $staging 'docs')).FullName
         Copy-Item -Path 'docs/*.md' -Destination $docs
         Copy-Item -Path 'examples/*.json' -Destination $examples
-        Copy-Item -LiteralPath 'examples/supercharging-v8-roots.d4m', 'examples/supercharging-2t-roots-intercooler.d2t' -Destination $examples
+        Copy-Item -LiteralPath 'examples/supercharging-v8-roots.d4m', 'examples/supercharging-2t-roots-intercooler.d2t',
+            'examples/turbo-l4-mapped.d4m' -Destination $examples
         @("# Dino2 $label", '', 'Extraé el ZIP completo y ejecutá Dino2.Desktop.exe.',
           'La aplicación incluye su runtime .NET y deriva su versión de los metadatos del ejecutable.') |
             Set-Content -LiteralPath (Join-Path $staging 'LEEME.md') -Encoding utf8

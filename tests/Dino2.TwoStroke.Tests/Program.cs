@@ -26,12 +26,17 @@ if (args is ["--turbo-2t"])
     { OpeningMode = BypassOpeningMode.Fixed, FixedFraction = .1, GeometricAreaM2 = .00002, DischargeCoefficient = .7 };
     var turboConfig = basis with { Turbocharging = new(shaft, compressor, turbine, wastegate,
         InitialIntakePressureRatio: 1.32, InitialExhaustPressureRatio: 1.23, InitialCollectorTemperatureK: 950) };
+    long allocation = GC.GetTotalAllocatedBytes(true);
+    var clock = Stopwatch.StartNew();
     var sweep = TwoStrokeSimulator.Sweep(turboConfig, trace: false);
+    clock.Stop();
     var run = sweep.Runs.Single();
     Console.WriteLine($"2T-TURBO status={run.Status} detail={run.Failure} {run.Point?.Turbocharging}");
     Check(run.Status == TwoStrokeRunStatus.Periodic && run.Point?.Turbocharging is not null, "2T turbo: equilibrio del acoplamiento medio");
     var point = run.Point!;
     var turbo = point.Turbocharging!;
+    using (var benchmarkProcess = Process.GetCurrentProcess())
+        Console.WriteLine(FormattableString.Invariant($"BENCH,2T-turbo,{run.Rpm},{run.Status},{clock.Elapsed.TotalMilliseconds:F0},{benchmarkProcess.PeakWorkingSet64},{GC.GetTotalAllocatedBytes(true) - allocation},{turbo.Cycles},{turbo.AcceptedSteps},{turbo.RejectedSteps},{turbo.Evaluations},{turbo.ShaftResidualW:G9}"));
     Console.WriteLine(FormattableString.Invariant($"  freshDelivered={point.FreshDeliveredKg:G9} freshTrapped={point.FreshTrappedKg:G9} trapping={point.TrappingEfficiency:G6} scavenging={point.ScavengingEfficiency:G6} freshShortCircuitNet={point.NetFreshExhaustKg:G9} brakeW={point.ShaftPowerW:G9} peakK={point.PeakTemperatureK:G8} mass={point.Balance.MassKg:E3} energy={point.Balance.EnergyJ:E3} periodic={point.PeriodicError:G6}"));
     Check(turbo.CollectorPressurePa > basis.Tail.PressurePa && turbo.IntakePressurePa > basis.Intake.PressurePa &&
         Math.Abs(turbo.ShaftResidualW) < 2 && turbo.WastegateMassFlowKgPerS > 0 && point.ShaftPowerW > 0 &&
@@ -51,6 +56,10 @@ if (args is ["--turbo-2t"])
     Console.WriteLine($"2T-COMBINED status={combined.Status} detail={combined.Failure} {combined.Point?.Turbocharging}");
     Check(combined is { Status: TwoStrokeRunStatus.Periodic, Point.Turbocharging.MechanicalCompressorPowerW: > 0 },
         "2T turbo y compresor mecánico en serie: los dos caudales intermedios y el eje cierran");
+    var combinedPoint = combined.Point!;
+    Console.WriteLine(FormattableString.Invariant($"  freshDelivered={combinedPoint.FreshDeliveredKg:G9} freshTrapped={combinedPoint.FreshTrappedKg:G9} trapping={combinedPoint.TrappingEfficiency:G6} scavenging={combinedPoint.ScavengingEfficiency:G6} freshShortCircuitNet={combinedPoint.NetFreshExhaustKg:G9} brakeW={combinedPoint.ShaftPowerW:G9} peakK={combinedPoint.PeakTemperatureK:G8} mass={combinedPoint.Balance.MassKg:E3} energy={combinedPoint.Balance.EnergyJ:E3} periodic={combinedPoint.PeriodicError:G6}"));
+    Check(Math.Abs(combinedPoint.Balance.MassKg) < 1e-7 && Math.Abs(combinedPoint.Balance.EnergyJ) < 1e-3,
+        "2T combinado: conserva masa y energía del ciclo");
 
     var noBalance = TwoStrokeSimulator.Sweep(turboConfig with { Turbocharging = turboConfig.Turbocharging! with
         { Turbine = turbine with { TurbineEffectiveAreaM2 = .00005 }, Shaft = shaft with { InitialSpeedRpm = 48000 },

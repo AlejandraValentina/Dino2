@@ -1233,10 +1233,12 @@ static void TurboNetworkSmoke()
     Require(restored.Current.TurboShafts.SequenceEqual(turbo.TurboShafts) &&
         restored.Current.PhysicalNetwork!.Links.SequenceEqual(turbo.PhysicalNetwork!.Links),
         "L4 turbo guarda y reabre componentes, wastegate, intercooler y eje");
+    long allocation = GC.GetTotalAllocatedBytes(true);
     var run = MultiSimulator.Run(restored.Current);
     var point = run.Points.Single();
     Console.WriteLine(FormattableString.Invariant(
         $"L4-TURBO: status={point.Status} periodic={point.PeriodicError:G6} cycles={point.Cycles} brakeW={point.Metrics?.BrakePowerW:G9} compTurboJ={point.Metrics?.TurboCompressorWorkJ:G9} turbineJ={point.Metrics?.TurbineShaftWorkJ:G9} lossJ={point.Metrics?.TurboMechanicalLossJ:G9} balanceE={point.Balance?.TotalEnergyJ:E3} detail={point.Detail}"));
+    Benchmark("L4-Roots", point, allocation);
     if (point.Cycle.FirstOrDefault()?.NetworkNodes is { } networkSamples)
         Console.WriteLine(FormattableString.Invariant($"  pIntake={point.Cycle.Average(s => s.NetworkNodes!["Intake-intake-all"].PressurePa):G8} pExhaust={point.Cycle.Average(s => s.NetworkNodes!["Exhaust-exhaust-all"].PressurePa):G8}"));
     foreach (var link in point.Supercharging?.Links ?? []) Console.WriteLine($"  {link.LinkId}: m={link.MassPerCycleKg:G8}, Wgas={link.WorkIntoGasJPerCycle:G8}, Wshaft={link.ShaftWorkJPerCycle:G8}, Wturb={link.TurbineShaftWorkJPerCycle:G8}, loss={link.MechanicalLossJPerCycle:G8}");
@@ -1263,13 +1265,23 @@ static void TurboNetworkSmoke()
         "L4 turbo guarda y recupera el resultado periódico y el estado del eje");
     File.Delete(path);
 
+    var seeded = turbo with { TurboShafts = [shaft with { InitialSpeedRpm = point.Supercharging!.TurboShafts[0].SpeedRpm }] };
+    allocation = GC.GetTotalAllocatedBytes(true);
+    var seededPoint = MultiSimulator.Run(seeded).Points.Single();
+    Benchmark("L4-Roots-seeded", seededPoint, allocation);
+    Require(seededPoint.Status == MultiStatus.Converged && Math.Abs(seededPoint.Supercharging!.TurboShafts[0].SpeedRpm -
+        point.Supercharging.TurboShafts[0].SpeedRpm) < 40 && Math.Abs(seededPoint.Metrics!.BrakePowerW - point.Metrics!.BrakePowerW) < 100,
+        "L4 turbo: convergencia al mismo punto con semilla de eje distinta");
+
     var pairs = new[] { "A", "B" }.Select(id => new TurbochargerPair(
         new TurboShaftConfiguration("turbo-" + id, .00015, .0005, 30000, 220000),
         compressor with { DisplacementM3PerRev = .00004 },
         turbine with { TurbineEffectiveAreaM2 = .0001 },
         wastegate with { GeometricAreaM2 = .0004 })).ToArray();
     var biturbo = TurbocompressorNetworkBuilder.ApplyParallelTurbos(l4, pairs, intercooler);
+    allocation = GC.GetTotalAllocatedBytes(true);
     var biPoint = MultiSimulator.Run(biturbo).Points.Single();
+    Benchmark("L4-biturbo", biPoint, allocation);
     Console.WriteLine(FormattableString.Invariant(
         $"L4-BITURBO: status={biPoint.Status} periodic={biPoint.PeriodicError:G6} brakeW={biPoint.Metrics?.BrakePowerW:G9} shafts={biPoint.Supercharging?.TurboShafts.Count} domain={biPoint.Supercharging?.WorstDomainStatus} balanceE={biPoint.Balance?.TotalEnergyJ:E3} detail={biPoint.Detail}"));
     foreach (var rotor in biPoint.Supercharging?.TurboShafts ?? [])
@@ -1283,6 +1295,13 @@ static void TurboNetworkSmoke()
         biPoint.Supercharging.Links.Count(l => l.Kind == GasLinkComponentKind.Intercooler) == 1 &&
         Math.Abs(biPoint.Balance!.TotalEnergyJ) < 2e-6,
         $"L4 biturbo paralelo: periodicidad, dos ejes, dominio y conservación ({biPoint.Detail})");
+}
+
+static void Benchmark(string label, GeneralizedMultiPoint point, long allocation)
+{
+    using var process = System.Diagnostics.Process.GetCurrentProcess();
+    double? residual = point.Supercharging?.TurboShafts.Select(s => Math.Abs(s.CycleMeanNetPowerW)).DefaultIfEmpty().Max();
+    Console.WriteLine(FormattableString.Invariant($"BENCH,{label},{point.Rpm},{point.Status},{point.ElapsedMilliseconds:F0},{process.PeakWorkingSet64},{GC.GetTotalAllocatedBytes(true) - allocation},{point.Cycles},{point.AcceptedSteps},{point.RejectedSteps},{point.CellEvaluations},{residual:G9}"));
 }
 
 static void MappedTurboChecks()
@@ -1341,6 +1360,68 @@ static void MappedTurboChecks()
 if (args is ["--mapped-turbo"])
 {
     MappedTurboChecks();
+    return;
+}
+
+if (args is ["--turbo-sensitivity", var motorName] && motorName is "L4" or "V8")
+{
+    bool banked = motorName == "V8";
+    var layout = banked ? GeneralizedTemplates.Vee(8, 90) : GeneralizedTemplates.Inline(4);
+    var grouping = banked ? GasGrouping.ByBank : GasGrouping.Common;
+    var motor = GasTemplate(layout, grouping, grouping);
+    motor = motor with { Cylinders = motor.Cylinders.Select(c => c with
+        { Solver = c.Solver with { MaximumCycles = 200, PeriodicTolerance = 1e-5 } }).ToArray() };
+    var compressor = new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
+        { DisplacementM3PerRev = .00008, EffectiveLeakageAreaM2 = 1e-5, MechanicalEfficiency = .95 };
+    var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
+        { TurbineEffectiveAreaM2 = .0002, TurbineTotalToTotalEfficiency = .7 };
+    var wastegate = new GasLinkComponent(GasLinkComponentKind.Wastegate)
+        { OpeningMode = BypassOpeningMode.PressureProportional, GeometricAreaM2 = .0008,
+          DischargeCoefficient = .75, TargetPressurePa = 150000, PressureGainPerPa = 1e-5 };
+    var intercooler = new GasLinkComponent(GasLinkComponentKind.Intercooler)
+        { Effectiveness = .75, CoolantTemperatureK = 300, FaceAreaM2 = .0028, PressureLossCoefficient = 1.5 };
+    var shaft = new TurboShaftConfiguration("turbo-1", .00008, .001, 53000, 220000);
+    GeneralizedFourStrokeConfiguration Build(TurboShaftConfiguration rotor, GasLinkComponent comp,
+        GasLinkComponent expander, GasLinkComponent gate, GasLinkComponent cooler, int rpm = 4000)
+    {
+        var engine = motor with { Cylinders = motor.Cylinders.Select(c => c with { Speeds = new(rpm, rpm, 1) }).ToArray() };
+        return banked ? TurbocompressorNetworkBuilder.ApplyGroupedTurbos(engine,
+            [new(rotor, comp, expander, gate, cooler), new(rotor with { Id = "turbo-2" }, comp, expander, gate, cooler)])
+            : TurbocompressorNetworkBuilder.ApplySingleTurbo(engine, rotor, comp, expander, cooler, wastegate: gate);
+    }
+    var scenarios = new (string Name, GeneralizedFourStrokeConfiguration Config)[]
+    {
+        ("atmosferico", motor),
+        ("mecanico", SuperchargingNetworkBuilder.ApplyPreset(motor, new(SuperchargingPresetMode.Roots,
+            compressor with { DriveRatio = 13 }, true, intercooler))),
+        ("turbo-base", Build(shaft, compressor, turbine, wastegate, intercooler)),
+        ("area-turbina-110pct", Build(shaft, compressor, turbine with { TurbineEffectiveAreaM2 = .00022 }, wastegate, intercooler)),
+        ("cilindrada-compresor-110pct", Build(shaft, compressor with { DisplacementM3PerRev = .000088 }, turbine, wastegate, intercooler)),
+        ("wastegate-umbral-140kPa", Build(shaft, compressor, turbine, wastegate with { TargetPressurePa = 140000 }, intercooler)),
+        ("intercooler-efectividad-050", Build(shaft, compressor, turbine, wastegate, intercooler with { Effectiveness = .5 })),
+        ("inercia-150pct", Build(shaft with { PolarInertiaKgM2 = .00012 }, compressor, turbine, wastegate, intercooler)),
+        ("perdidas-200pct", Build(shaft with { BearingLossTorqueNm = .002 }, compressor, turbine, wastegate, intercooler)),
+        ("rpm-4250", Build(shaft, compressor, turbine, wastegate, intercooler, 4250))
+    };
+    Console.WriteLine("motor,caso,rpm,estado,potencia_W,par_Nm,bsfc_g_kWh,p_adm_Pa,p_esc_Pa,t_adm_K,t_esc_K,rotor_rpm,residuo_eje_W,masa_residuo_kg,energia_residuo_J,error_periodico,ciclos,ms,pasos_aceptados,pasos_rechazados,evaluaciones_celda");
+    foreach (var (label, config) in scenarios)
+    {
+        var point = MultiSimulator.Run(config).Points.Single();
+        double? Mean(bool intake, Func<GasNodeSample, double> value)
+        {
+            var ids = config.PhysicalNetwork?.Nodes.Where(n => n.Kind == (intake ? GasNodeKind.Plenum : GasNodeKind.Collector)).Select(n => n.Id).ToArray();
+            return ids is { Length: > 0 } && point.Cycle.FirstOrDefault()?.NetworkNodes is not null
+                ? point.Cycle.Average(s => ids.Average(id => value(s.NetworkNodes![id]))) : null;
+        }
+        double? Pres(bool intake) => Mean(intake, n => n.PressurePa) ?? (point.Cycle.Count == 0 ? null : point.Cycle.Average(
+            s => (intake ? s.IntakeByGroup : s.ExhaustByGroup).Values.Select(v => v.JunctionPa).DefaultIfEmpty(double.NaN).Average()));
+        var rotors = point.Supercharging?.TurboShafts;
+        var metrics = point.Metrics;
+        double? bsfc = metrics is { BrakePowerW: > 0 } ? metrics.FuelKgPerCycle * point.Rpm / 120 * 3.6e9 / metrics.BrakePowerW : null;
+        Console.WriteLine(FormattableString.Invariant($"{motorName},{label},{point.Rpm},{point.Status},{metrics?.BrakePowerW:G9},{metrics?.BrakeTorqueNm:G9},{bsfc:G9},{Pres(true):G9},{Pres(false):G9},{Mean(true, n => n.TemperatureK):G9},{Mean(false, n => n.TemperatureK):G9},{(rotors is { Count: > 0 } ? rotors.Average(s => s.SpeedRpm) : (double?)null):G9},{(rotors is { Count: > 0 } ? rotors.Max(s => Math.Abs(s.CycleMeanNetPowerW)) : (double?)null):G9},{point.Balance?.MassKg:E3},{point.Balance?.TotalEnergyJ:E3},{point.PeriodicError:G8},{point.Cycles},{point.ElapsedMilliseconds:F0},{point.AcceptedSteps},{point.RejectedSteps},{point.CellEvaluations}"));
+        Require(point.Status == MultiStatus.Converged && Math.Abs(point.Balance!.TotalEnergyJ) < 2e-6,
+            $"{motorName} {label}: periodicidad y conservación ({point.Detail})");
+    }
     return;
 }
 

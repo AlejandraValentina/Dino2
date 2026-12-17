@@ -41,13 +41,36 @@ internal static class SuperchargingDesktopSmoke
         {
             view.Width = width; view.Height = height;
             view.UpdateLayout();
-            var bitmap = new RenderTargetBitmap((int)view.ActualWidth, (int)view.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-            var visual = new DrawingVisual();
-            using (var dc = visual.RenderOpen()) dc.DrawRectangle(new VisualBrush(view), null, new Rect(0, 0, view.ActualWidth, view.ActualHeight));
-            bitmap.Render(visual);
-            var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using var stream = File.Create(Path.Combine(output, $"{label}-{width}x{height}.png"));
-            encoder.Save(stream);
+            FrameworkElement surface = view;
+            bool constrained = Math.Abs(view.ActualWidth - width) > .5 || Math.Abs(view.ActualHeight - height) > .5;
+            if (constrained)
+            {
+                // Native windows may be capped by the host monitor. Lay out their live WPF visual tree
+                // at the target viewport before rendering so the capture verifies layout at that size.
+                surface = (FrameworkElement)VisualTreeHelper.GetChild(view, 0);
+                surface.Measure(new(width, height));
+                surface.Arrange(new Rect(0, 0, width, height));
+            }
+            try
+            {
+                Check(Math.Abs(surface.ActualWidth - width) <= .5 && Math.Abs(surface.ActualHeight - height) <= .5,
+                    $"{label} área de diseño {width}x{height}");
+                var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                var visual = new DrawingVisual();
+                using (var dc = visual.RenderOpen()) dc.DrawRectangle(new VisualBrush(surface), null, new Rect(0, 0, width, height));
+                bitmap.Render(visual);
+                var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var stream = File.Create(Path.Combine(output, $"{label}-{width}x{height}.png"));
+                encoder.Save(stream);
+            }
+            finally
+            {
+                if (constrained)
+                {
+                    surface.InvalidateMeasure();
+                    view.UpdateLayout();
+                }
+            }
         }
         async Task<T> OpenEditor<T>(string name) where T : Window
         {

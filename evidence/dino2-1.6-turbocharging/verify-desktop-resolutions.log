@@ -1,0 +1,47 @@
+PASS turbo Desktop L4 configurado desde el asistente
+PASS turbo Desktop L4 configuración guardada antes de simular
+Desktop L4 status=Converged, detail=, cycles=178, error=9,52513E-06
+PASS turbo Desktop L4 dentro de dominio
+PASS turbo Desktop L4 balance visible
+PASS turbo Desktop L4-balance área de diseño 1366x768
+PASS turbo Desktop L4-balance área de diseño 1920x1080
+PASS turbo Desktop L4 gráfica desde resultado
+PASS turbo Desktop L4-plot área de diseño 1366x768
+PASS turbo Desktop L4 mapa del compresor
+PASS turbo Desktop L4-compressor área de diseño 1920x1080
+PASS turbo Desktop L4-red área de diseño 1150x680
+PASS turbo Desktop L4 reabierto con balance
+PASS turbo Desktop L4 exportado
+PASS turbo Desktop V8 configurado desde el asistente
+PASS turbo Desktop V8 sustituye el segundo turbo
+PASS turbo Desktop V8 configuración guardada antes de simular
+Desktop V8 status=Converged, detail=, cycles=56, error=6,76664E-06
+PASS turbo Desktop V8 dentro de dominio
+PASS turbo Desktop V8 balance visible
+PASS turbo Desktop V8-balance área de diseño 1366x768
+PASS turbo Desktop V8-balance área de diseño 1920x1080
+PASS turbo Desktop V8 gráfica desde resultado
+PASS turbo Desktop V8-plot área de diseño 1366x768
+PASS turbo Desktop V8-red área de diseño 1150x680
+PASS turbo Desktop V8 reabierto con balance
+PASS turbo Desktop V8 exportado
+PASS turbo Desktop W12 configurado desde el asistente
+PASS turbo Desktop W12 configuración guardada antes de simular
+Desktop W12 status=Converged, detail=, cycles=62, error=5,1972E-06
+PASS turbo Desktop W12 dentro de dominio
+PASS turbo Desktop W12 balance visible
+PASS turbo Desktop W12-balance área de diseño 1366x768
+PASS turbo Desktop W12-balance área de diseño 1920x1080
+PASS turbo Desktop W12 gráfica desde resultado
+PASS turbo Desktop W12-plot área de diseño 1366x768
+PASS turbo Desktop W12-red área de diseño 1150x680
+PASS turbo Desktop W12 reabierto con balance
+PASS turbo Desktop W12 exportado
+PASS turbo Desktop 2T medio simulado desde Desktop
+PASS turbo Desktop 2T balance medio visible
+PASS turbo Desktop 2t-turbo área de diseño 1366x768
+PASS turbo Desktop 2t-turbo área de diseño 1920x1080
+PASS turbo Desktop 2T traza de ciclo calculada
+PASS turbo Desktop 2t-turbo-ciclo área de diseño 1366x768
+PASS turbo Desktop 2T reabierto con balance
+PASS turbo Desktop 2T exportado con balance

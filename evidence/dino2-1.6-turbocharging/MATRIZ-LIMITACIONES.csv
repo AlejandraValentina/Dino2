@@ -1,0 +1,17 @@
+capacidad,estado,dominio,evidencia
+4T centrífugo con ambos mapas,verificación numérica,L4 3500–4000 RPM con mapas sintéticos,VALIDACION-MOTORES.md
+4T multiturbo,verificación numérica,L4 paralelo y V6 V8 V12 W12 W16 por grupos,REDES-MULTITURBO.md
+4T intercoolers y wastegate,verificación numérica,Enlaces de red y apertura prescrita o proporcional,WASTEGATE-Y-CONTROL.md
+2T turbo,verificación numérica,Monocilíndrico medio por ciclo con turbina genérica y Roots,TURBOALIMENTACION-2T.md
+2T combinado,verificación numérica,Turbo y Roots de barrido en serie,TURBOALIMENTACION-2T.md
+2T salida fuera de mapa,verificación numérica,Primera línea de régimen inaccesible dentro de los límites,TURBOALIMENTACION-2T.md
+2T búsqueda sin punto aceptado,verificación numérica,Búsqueda local finita con residuos declarados,TURBOALIMENTACION-2T.md
+2T multicilíndrico turbo,fuera del dominio,El anfitrión medio es monocilíndrico,TURBOALIMENTACION-2T.md
+Dinámica del eje aislado y prescrita,verificación numérica,Excitación por entalpía demanda wastegate e inercia,DINAMICA-EJE.md
+Dinámica dentro del ciclo 4T,verificación numérica,Estado de eje integrado con el gas y cierre periódico,DINAMICA-EJE.md
+Transitorio completo de motor y turbo,futuro,Anfitrión periódico 4T y medio 2T,LIMITACIONES-CIENTIFICAS.md
+VGT,futuro,Requiere mapas con geometría variable,LIMITACIONES-CIENTIFICAS.md
+Biturbo secuencial,futuro,Requiere red y estrategia de transición,LIMITACIONES-CIENTIFICAS.md
+Twin-scroll aerodinámico,futuro,Requiere caracterización de entradas independientes,LIMITACIONES-CIENTIFICAS.md
+Carcasa y CFD de turbina,futuro,Transferencia térmica y flujo interno,LIMITACIONES-CIENTIFICAS.md
+Validación experimental absoluta,futuro,Los ensayos acoplados emplean parámetros sintéticos,LIMITACIONES-CIENTIFICAS.md

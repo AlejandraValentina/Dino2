@@ -79,6 +79,12 @@ try {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --grouped-turbo
         if ($LASTEXITCODE -ne 0) { throw 'Grouped turbo checks failed' }
     }
+    foreach ($engine in 'L4', 'V8') {
+        Invoke-VerifyStage "Dino2.Multicylinder.Tests.turbo-sensitivity.$engine" {
+            & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --turbo-sensitivity $engine
+            if ($LASTEXITCODE -ne 0) { throw "Turbo sensitivity checks failed for $engine" }
+        }
+    }
     Invoke-VerifyStage 'Dino2.Multicylinder.Tests.physical-network' {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --physical-network
         if ($LASTEXITCODE -ne 0) { throw 'Physical network checks failed' }

@@ -1,0 +1,13 @@
+L4-TURBO: status=Converged periodic=9.10219E-06 cycles=179 brakeW=66148.7678 compTurboJ=138.254216 turbineJ=138.439967 lossJ=14.3609062 balanceE=-5.343E-012 detail=
+BENCH,L4-Roots,4000,Converged,60224,63557632,800343304,179,259191,0,33176448,0.795631442
+  pIntake=168036.79 pExhaust=180734.98
+  turbo-compressor-Intake-intake-all: m=0.0022257843, Wgas=131.34151, Wshaft=138.25422, Wturb=0, loss=6.9127108
+  turbo-intercooler-Intake-intake-all: m=0.0022257716, Wgas=0, Wshaft=0, Wturb=0, loss=0
+  turbo-turbine-Exhaust-exhaust-all: m=0.0010304308, Wgas=-145.72628, Wshaft=0, Wturb=138.43997, loss=7.286314
+  turbo-wastegate-Exhaust-exhaust-all: m=0.0011953105, Wgas=0, Wshaft=0, Wturb=0, loss=0
+  shaft turbo-1: rpm=51527.718 dE=0.023868943 residualP=0.79563144
+BENCH,L4-Roots-seeded,4000,Converged,36724,71696384,595320480,133,192583,0,24650624,0.827565259
+BENCH,L4-biturbo,4000,Converged,62277,77262848,1371523264,191,276567,0,35400576,0.425436955
+L4-BITURBO: status=Converged periodic=9.20187E-06 brakeW=64661.2315 shafts=2 domain=Inside balanceE=5.343E-012 detail=
+  turbo-A: rpm=53127.262 meanResidual=0.42543695 W
+  turbo-B: rpm=53127.262 meanResidual=0.42543695 W

@@ -1,15 +1,11 @@
-# Limitaciones científicas actuales de Dino2 1.6
+# Dominio científico de Dino2 1.6
 
-El trabajo de esta rama está en etapa de componentes. La verificación disponible confirma ecuaciones analíticas y contratos de mapa, no predicción de un motor turboalimentado.
+La verificación numérica 4T cubre turbina genérica y L4 centrífugo con dos mapas sintéticos, wastegates, refrigeración de carga y redes con varios ejes dinámicos. Los balances emplean energía de eje y ledgers de gas. El régimen estacionario surge como parte de la solución periódica. La caracterización experimental de la turbina o del motor permanece abierta.
 
-- Turbina genérica de gas perfecto con eficiencia declarada; sin geometría ni capacidad aerodinámica.
-- Mapa de turbina CSV/JSON e interpolación estacionaria implementados; sin conjunto comercial o experimental redistribuible incorporado.
-- Sin resolución de flujo pulsante, scrolls dobles, VGT, radial/axial/flujo mixto por geometría, ni transferencia térmica de carcasa/cojinetes.
-- La ruta 4T acoplada admite una turbina y un compresor por eje. Se verificaron un turbo simple y dos turbos paralelos en L4 con plenum, colector, intercooler común y wastegates. No se verificaron turbo por bancada, twin-scroll, secuencial ni V8/W12/W16 turbo.
-- La wastegate física se admite como rama paralela compresible colector→frontera de escape, con fracción de apertura fija, programada por régimen o proporcional a presión. No incluye PID ni garantía de presión objetivo; la presión emerge de las áreas y la dinámica de la red.
-- El intercooler compartido está presente en el caso biturbo; no hay estudios separados por bancada ni campaña térmica de turbo completa.
-- La integración dinámica del eje en el estado periódico 4T existe. El caso L4 sintético queda dentro de los dominios declarados y su residuo medio de eje es <1 W; no certifica estabilidad dinámica ni validación de predicción absoluta. Los mapas/coeficientes son sintéticos y no representan un turbo comercial.
-- La configuración y el último resultado 4T turbo se guardan/reabren por la API de proyectos generalizados. Falta el editor Desktop específico para turbinas/ejes, gráficas de mapas/eje y el flujo funcional desde la interfaz.
-- No se ha integrado turbocompresor con la simulación 2T, pruebas desde portable 1.6, benchmark turbo ni validación experimental absoluta.
+Los mapas se evalúan con estados cuasiestacionarios y sin extrapolación. Los puntos del mapa que muestra Desktop pertenecen al final del ciclo y los trabajos y caudales medios proceden de la integración. El mapa total-total del L4 es sintético. La variante de turbina genérica usa un orificio equivalente y eficiencia prescrita. Los volúmenes mezclados representan colectores, incluidos los de las configuraciones por filas. Falta caracterización aerodinámica con entradas diferenciadas para una turbina twin-scroll.
 
-Estos límites son bloqueadores respecto de los criterios obligatorios de distribución 1.6; no deben convertirse en una declaración de aceptación funcional ni justificar la generación de un portable final.
+La dinámica del eje está integrada en el ciclo 4T. Las respuestas transitorias de la prueba específica se obtienen con condiciones de motor prescritas. El transitorio completo de motor, carga y turbo sobre una trayectoria de régimen queda fuera del anfitrión periódico. El control de wastegate conserva sus leyes fija, programada o proporcional a la presión. La presión se resuelve en la red, con un mando sin PID.
+
+El turbo 2T usa un equilibrio medio exterior al ciclo EVO–EVO de un cilindro. Permite compresor mecánico de barrido en serie cuando cierran los caudales y el eje turbo. El método local puede quedarse sin equilibrio operativo aceptado dentro de su presupuesto y reporta el último intento. El barrido transitorio interior conserva su operador original. Quedan fuera la respuesta dinámica del turbo 2T, el turbo 2T multicilíndrico y el acoplamiento a la boca radiativa.
+
+VGT con mapas insuficientes, biturbo secuencial, twin-scroll caracterizado, transferencia térmica detallada de carcasa y CFD interno de la turbina quedan como líneas de investigación. Los resultados sintéticos acreditan funcionamiento y coherencia interna en sus casos, con validez experimental absoluta pendiente.
