@@ -1054,7 +1054,9 @@ public partial class TwoStrokeWindow : EngineDocument
         if (config.AdvancedExhaust is { } aux) extra += $" · {aux.Auxiliary.Count} escape(s) auxiliar(es)";
         if (config.BoostPorts is { } boosts) extra += $" · {boosts.Count} boost port(s)";
         if (config.Powervalve is not null) extra += " · powervalve";
-        if (config.Supercharging is { } chain)
+        if (config.Turbocharging is { } turbo)
+            extra += $" · turbo {turbo.Compressor.Kind} · medio por ciclo";
+        else if (config.Supercharging is { } chain)
             extra += $" · sobrealimentado {chain.Compressor.Kind} ×{chain.Compressor.DriveRatio:G4}" +
                 (chain.Intercooler is null ? "" : " + intercooler");
         else if (config.Intake.PressurePa > 120000)
@@ -1105,7 +1107,11 @@ public partial class TwoStrokeWindow : EngineDocument
             if (config.BoostPorts is { } boosts) escape += $" {boosts.Count} boost port(s).";
             if (config.Powervalve is not null) escape += " Powervalve activa.";
             rows.Add(new("Correcta", "Escape", escape, () => goField("Techo de escape")));
-            if (config.Supercharging is { } chain)
+            if (config.Turbocharging is { } turbo)
+                rows.Add(new("Correcta", "Turbo 2T medio por ciclo",
+                    $"Eje {turbo.Shaft.Id} · {turbo.Compressor.Kind} · la contrapresión se resuelve con el caudal y la entalpía de escape.",
+                    () => goField("Tipo de compresor")));
+            else if (config.Supercharging is { } chain)
             {
                 rows.Add(new("Correcta", $"Sobrealimentación {chain.Compressor.Kind}",
                     $"Transmisión ×{chain.Compressor.DriveRatio:G4} · ηmec {chain.Compressor.MechanicalEfficiency:G3}" +
@@ -1194,6 +1200,13 @@ public partial class TwoStrokeWindow : EngineDocument
             Balance_J = p?.Balance.EnergyJ, Cortocircuito_neto_mg = p?.NetFreshExhaustKg * 1e6,
             Atrapada_por_entrega = p?.TrappingPerTransferDelivery, Ciclos_completados = run.Convergence?.Cycles,
             Residuo_final = run.Convergence?.Residual, Componente_dominante = run.Convergence?.Dominant,
+            Turbo_RPM = p?.Turbocharging?.ShaftSpeedRpm,
+            Admisión_bar = p?.Turbocharging?.IntakePressurePa / 1e5, Admisión_K = p?.Turbocharging?.IntakeTemperatureK,
+            Colector_escape_bar = p?.Turbocharging?.CollectorPressurePa / 1e5, Colector_escape_K = p?.Turbocharging?.CollectorTemperatureK,
+            Escape_kg_s = p?.Turbocharging?.ExhaustMassFlowKgPerS, Turbina_W = p?.Turbocharging?.TurbinePowerW,
+            Compresor_turbo_W = p?.Turbocharging?.CompressorPowerW, Pérdida_cojinete_W = p?.Turbocharging?.BearingLossW,
+            Residuo_eje_W = p?.Turbocharging?.ShaftResidualW, Residuo_energía_turbo_W = p?.Turbocharging?.EnergyResidualW,
+            Wastegate_fracción = p?.Turbocharging?.WastegateOpening, Wastegate_kg_s = p?.Turbocharging?.WastegateMassFlowKgPerS,
             Dominio_Cd = p is null ? null : TwoStrokeDesktopOptions.Domain(p), Diagnóstico = run.Failure
         };
     }

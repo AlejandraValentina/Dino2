@@ -405,12 +405,16 @@ public static class MeanCoupledCompressor
     /// </summary>
     public static MeanCoupledPoint EvaluateAtPressure(EngineSupercharging chain, CompressorInlet ambient,
         double engineSpeedRpm, double outletPressurePa, double massFlowHintKgPerS)
+        => EvaluateAtPressure(chain, ambient, engineSpeedRpm, outletPressurePa, massFlowHintKgPerS, null);
+
+    internal static MeanCoupledPoint EvaluateAtPressure(EngineSupercharging chain, CompressorInlet ambient,
+        double engineSpeedRpm, double outletPressurePa, double massFlowHintKgPerS, double? turboShaftSpeedRpm)
     {
         chain.Validate();
         ambient.Validate();
         if (!(outletPressurePa > 0 && double.IsFinite(outletPressurePa)))
             throw new ArgumentException("Presión de salida inválida para la cadena.");
-        double shaftRpm = chain.Compressor.DriveRatio * engineSpeedRpm;
+        double shaftRpm = chain.Compressor.DriveRatio * (turboShaftSpeedRpm ?? engineSpeedRpm);
         double pComp = outletPressurePa;
         CompressorEvaluation evaluation = null!;
         IntercoolerEvaluation? intercooler = null;

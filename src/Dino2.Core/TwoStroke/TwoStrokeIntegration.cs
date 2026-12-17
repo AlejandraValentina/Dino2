@@ -505,6 +505,7 @@ public sealed partial class TwoStrokeSimulator
                     CycleEnergy = BuildCycleEnergy(cycleFlux, state, inventory, finalInventory, chemistry,
                         final - initial, fuelAtIgnition, oxygenAtIgnition, chemicalAtIgnition,
                         balance.ReedDissipatedEnergyJ, radiationClosure, peakP),
+                    TailSpecies = cycleFlux.TailSpecies,
                     Oxidation = socResidual is double carryover
                         ? new(carryover, burnFuel * burnSeedHeatPerKg,
                             RestrictedOxidation.FormationRelease(chemistry))

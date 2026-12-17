@@ -360,8 +360,8 @@ public partial class TwoStrokeWindow
         Add(numerics, "Boca embridada (0 libre, 1 embridada)", c => c.Numerics.RadiationFlanged ? 1 : 0,
             (c,v) => c with { Numerics = c.Numerics with { RadiationFlanged = Integer(v) != 0 } });
         const string boost = "Sobrealimentación";
-        Add(boost, "Tipo de compresor · 0 atmosférico/prescrito · 1 Roots · 2 tornillo · 3 centrífugo",
-            c => c.Supercharging?.Compressor.Kind switch
+        Add(boost, "Tipo de compresor · 0 atmosférico/prescrito · 1 Roots · 2 tornillo · 3 centrífugo · 4 turbo medio · 5 turbo + Roots",
+            c => c.Turbocharging is not null ? (c.Supercharging is null ? 4 : 5) : c.Supercharging?.Compressor.Kind switch
             {
                 GasLinkComponentKind.CompressorRoots => 1,
                 GasLinkComponentKind.CompressorScrew => 2,
@@ -391,18 +391,58 @@ public partial class TwoStrokeWindow
             c => c.Supercharging?.Intercooler?.CoolantTemperatureK ?? 300,
             (c, v) => c.Supercharging?.Intercooler is null ? c : c with
             { Supercharging = c.Supercharging with { Intercooler = c.Supercharging.Intercooler with { CoolantTemperatureK = v } } });
+        void TurboField(string label, Func<TwoStrokeTurbocharging, double> read,
+            Func<TwoStrokeTurbocharging, double, TwoStrokeTurbocharging> write) =>
+            Add(boost, label, c => read(c.Turbocharging ?? DefaultTurbo2T), (c, v) => c.Turbocharging is { } turbo
+                ? c with { Turbocharging = write(turbo, v) } : c);
+        TurboField("Turbo · régimen inicial [RPM]", t => t.Shaft.InitialSpeedRpm,
+            (t, v) => t with { Shaft = t.Shaft with { InitialSpeedRpm = v } });
+        TurboField("Turbo · régimen máximo [RPM]", t => t.Shaft.MaximumSpeedRpm,
+            (t, v) => t with { Shaft = t.Shaft with { MaximumSpeedRpm = v } });
+        TurboField("Turbo · pérdidas de cojinete [N·m]", t => t.Shaft.BearingLossTorqueNm,
+            (t, v) => t with { Shaft = t.Shaft with { BearingLossTorqueNm = v } });
+        TurboField("Turbo Roots · cilindrada [cm³/rev]", t => t.Compressor.DisplacementM3PerRev * 1e6,
+            (t, v) => t.Compressor.Kind == GasLinkComponentKind.CompressorRoots
+                ? t with { Compressor = t.Compressor with { DisplacementM3PerRev = v / 1e6 } } : t);
+        TurboField("Turbina · área [mm²]", t => t.Turbine.TurbineEffectiveAreaM2 * 1e6,
+            (t, v) => t with { Turbine = t.Turbine with { TurbineEffectiveAreaM2 = v / 1e6 } });
+        TurboField("Turbina · rendimiento isentrópico", t => t.Turbine.TurbineTotalToTotalEfficiency,
+            (t, v) => t with { Turbine = t.Turbine with { TurbineTotalToTotalEfficiency = v } });
+        TurboField("Wastegate · apertura fija", t => t.Wastegate?.FixedFraction ?? 0,
+            (t, v) => t with { Wastegate = (t.Wastegate ?? DefaultTurbo2T.Wastegate!) with
+                { OpeningMode = BypassOpeningMode.Fixed, FixedFraction = v } });
+        TurboField("Turbo · semilla de presión de admisión [relación]", t => t.InitialIntakePressureRatio,
+            (t, v) => t with { InitialIntakePressureRatio = v });
+        TurboField("Turbo · semilla de contrapresión [relación]", t => t.InitialExhaustPressureRatio,
+            (t, v) => t with { InitialExhaustPressureRatio = v });
+        TurboField("Turbo · semilla de temperatura de escape [K]", t => t.InitialCollectorTemperatureK,
+            (t, v) => t with { InitialCollectorTemperatureK = v });
         return fields;
     }
 
+    private static readonly TwoStrokeTurbocharging DefaultTurbo2T = new(
+        new("turbo-2t", .00002, .0005, 32000, 150000),
+        new(GasLinkComponentKind.CompressorRoots) { DriveSource = CompressorDriveSource.TurboShaft, TurboShaftId = "turbo-2t",
+            MechanicalEfficiency = .96, DisplacementM3PerRev = 1.8e-5, EffectiveLeakageAreaM2 = 2e-6 },
+        new(GasLinkComponentKind.Turbine) { TurboShaftId = "turbo-2t", TurbineEffectiveAreaM2 = .000085,
+            TurbineDischargeCoefficient = .85, TurbineTotalToTotalEfficiency = .75, TurbineMechanicalEfficiency = .95 },
+        new(GasLinkComponentKind.Wastegate) { OpeningMode = BypassOpeningMode.Fixed, FixedFraction = .1,
+            GeometricAreaM2 = .00002, DischargeCoefficient = .7 },
+        InitialIntakePressureRatio: 1.32, InitialExhaustPressureRatio: 1.23, InitialCollectorTemperatureK: 950);
+
     private static TwoStrokeConfiguration SetSuperKind2T(TwoStrokeConfiguration c, int kind)
     {
-        if (kind == 0) return c with { Supercharging = null };
+        if (kind == 0) return c with { Supercharging = null, Turbocharging = null };
+        if (kind == 4) return c with { Supercharging = null, Turbocharging = c.Turbocharging ?? DefaultTurbo2T };
+        if (kind == 5) return c with { Turbocharging = c.Turbocharging ?? DefaultTurbo2T,
+            Supercharging = c.Supercharging ?? new(new(GasLinkComponentKind.CompressorRoots)
+            { DriveRatio = 2, DisplacementM3PerRev = 4.5e-5, EffectiveLeakageAreaM2 = 3e-6, MechanicalEfficiency = .95 }) };
         var wanted = kind switch
         {
             1 => GasLinkComponentKind.CompressorRoots,
             2 => GasLinkComponentKind.CompressorScrew,
             3 => GasLinkComponentKind.CompressorCentrifugal,
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), "Tipo de sobrealimentación fuera de 0–3.")
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), "Tipo de sobrealimentación fuera de 0–5.")
         };
         var compressor = c.Supercharging?.Compressor.Kind == wanted
             ? c.Supercharging.Compressor
@@ -419,7 +459,7 @@ public partial class TwoStrokeWindow
                     Provenance = "Desktop (mapa sintético por defecto)"
                 }
             };
-        return c with { Supercharging = new(compressor, c.Supercharging?.Intercooler) };
+        return c with { Supercharging = new(compressor, c.Supercharging?.Intercooler), Turbocharging = null };
     }
 
     private static TwoStrokeConfiguration SetSuperIntercooler2T(TwoStrokeConfiguration c, double effectiveness)

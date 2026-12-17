@@ -451,6 +451,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     /// <summary>Sobrealimentación mecánica acoplada en media (1.5). Nulo = atmosférico histórico. Con cadena, `Intake` es el ambiente (entrada del compresor).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EngineSupercharging? Supercharging { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeTurbocharging? Turbocharging { get; init; }
 
     public double FrictionMepPa(double peakPressurePa, double meanPistonSpeedMPerS, int rpm) =>
         FrictionModel switch
@@ -503,7 +505,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             IndependentTransfers?.Paths.Any(path => path.Geometry.InteriorSections is not null) == true
             ? "-duct-sections-v1" : "") +
         (Numerics.ResearchHighSpeed ? "-research-rpm-v1" : "") +
-        (Supercharging is null ? "" : "-supercharging-mean-v1");
+        (Supercharging is null ? "" : "-supercharging-mean-v1") +
+        (Turbocharging is null ? "" : "-turbocharging-mean-v1");
     [JsonIgnore]
     public string Stage14BRevision => Stage11Revision + (Numerics.Exterior == ExteriorBoundary.PressureReservoir ? "-ports-v3" : "");
     [JsonIgnore]
@@ -645,6 +648,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             Check(reservoir.TemperatureK, 260, 550, "Temperatura de depósito");
         }
         Supercharging?.Validate();
+        Turbocharging?.Validate(this);
         foreach (var port in new[] { Transfer, Exhaust })
         {
             Check(port.RoofM, .15 * Geometry.StrokeM, .97 * Geometry.StrokeM, "Techo de lumbrera");

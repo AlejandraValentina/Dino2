@@ -68,6 +68,8 @@ public sealed record MultiTwoStrokeConfiguration(TwoStrokeConfiguration Cylinder
     {
         if (Cylinder is null || Phases is null) throw new ArgumentException("Falta la configuración 2T o sus fases.");
         Cylinder.Validate();
+        if (Cylinder.Turbocharging is not null)
+            throw new ArgumentException("El turbo medio 2T requiere el anfitrión monocilíndrico.");
         if (BlairProfilesByCylinder is { } profiles)
         {
             if (!Cylinder.UsesBlairScavenging || profiles.Count != Phases.Count)

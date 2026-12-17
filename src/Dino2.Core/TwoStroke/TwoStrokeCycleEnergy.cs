@@ -18,7 +18,7 @@ public sealed record TwoStrokeCycleEnergy(double FuelAdmittedKg, double FuelInta
 internal readonly record struct CycleFlux(double FuelIn, double FuelBack, double FreshFuelOut, double FreshFuelBack,
     double PortSensibleOut, double IntakeSensibleIn, double TailSensibleOut, double IntakeChemicalIn, double TailChemicalOut,
     double FreshMetered, double FreshThroughReed, double TransferVolumeAtCylinder, double ExhaustOutMass,
-    double ExhaustOutMassTemperature)
+    double ExhaustOutMassTemperature, ExhaustSpeciesFlux TailSpecies)
 {
     public static CycleFlux operator +(CycleFlux a, CycleFlux b) => new(
         a.FuelIn + b.FuelIn, a.FuelBack + b.FuelBack, a.FreshFuelOut + b.FreshFuelOut, a.FreshFuelBack + b.FreshFuelBack,
@@ -26,14 +26,28 @@ internal readonly record struct CycleFlux(double FuelIn, double FuelBack, double
         a.TailSensibleOut + b.TailSensibleOut, a.IntakeChemicalIn + b.IntakeChemicalIn, a.TailChemicalOut + b.TailChemicalOut,
         a.FreshMetered + b.FreshMetered, a.FreshThroughReed + b.FreshThroughReed,
         a.TransferVolumeAtCylinder + b.TransferVolumeAtCylinder, a.ExhaustOutMass + b.ExhaustOutMass,
-        a.ExhaustOutMassTemperature + b.ExhaustOutMassTemperature);
+        a.ExhaustOutMassTemperature + b.ExhaustOutMassTemperature, a.TailSpecies + b.TailSpecies);
 
     public static CycleFlux operator *(double scale, CycleFlux a) => new(
         scale * a.FuelIn, scale * a.FuelBack, scale * a.FreshFuelOut, scale * a.FreshFuelBack,
         scale * a.PortSensibleOut, scale * a.IntakeSensibleIn, scale * a.TailSensibleOut,
         scale * a.IntakeChemicalIn, scale * a.TailChemicalOut,
         scale * a.FreshMetered, scale * a.FreshThroughReed, scale * a.TransferVolumeAtCylinder,
-        scale * a.ExhaustOutMass, scale * a.ExhaustOutMassTemperature);
+        scale * a.ExhaustOutMass, scale * a.ExhaustOutMassTemperature, scale * a.TailSpecies);
+}
+
+internal readonly record struct ExhaustSpeciesFlux(double Fuel, double Oxygen, double Nitrogen,
+    double CarbonDioxide, double Water, double CarbonMonoxide, double Hydrogen)
+{
+    public static ExhaustSpeciesFlux operator +(ExhaustSpeciesFlux a, ExhaustSpeciesFlux b) => new(
+        a.Fuel + b.Fuel, a.Oxygen + b.Oxygen, a.Nitrogen + b.Nitrogen, a.CarbonDioxide + b.CarbonDioxide,
+        a.Water + b.Water, a.CarbonMonoxide + b.CarbonMonoxide, a.Hydrogen + b.Hydrogen);
+
+    public static ExhaustSpeciesFlux operator *(double scale, ExhaustSpeciesFlux flux) => new(
+        scale * flux.Fuel, scale * flux.Oxygen, scale * flux.Nitrogen, scale * flux.CarbonDioxide,
+        scale * flux.Water, scale * flux.CarbonMonoxide, scale * flux.Hydrogen);
+
+    public double[] ToArray() => [Fuel, Oxygen, Nitrogen, CarbonDioxide, Water, CarbonMonoxide, Hydrogen];
 }
 
 public sealed partial class TwoStrokeSimulator

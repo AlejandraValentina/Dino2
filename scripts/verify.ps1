@@ -49,6 +49,10 @@ try {
         & $dotnetExe run --project tests/Dino2.TwoStroke.Tests -c Release --no-build -- --supercharging-2t
         if ($LASTEXITCODE -ne 0) { throw '2T supercharging checks failed' }
     }
+    Invoke-VerifyStage 'Dino2.TwoStroke.Tests.turbo-2t' {
+        & $dotnetExe run --project tests/Dino2.TwoStroke.Tests -c Release --no-build -- --turbo-2t
+        if ($LASTEXITCODE -ne 0) { throw 'Cycle-mean 2T turbo checks failed' }
+    }
     Invoke-VerifyStage 'Dino2.TwoStroke.Tests.stage10' {
         & $dotnetExe run --project tests/Dino2.TwoStroke.Tests -c Release --no-build -- --stage10
         if ($LASTEXITCODE -ne 0) { throw 'Multicylinder 2T physical/numerical checks failed' }

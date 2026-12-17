@@ -233,6 +233,8 @@ public sealed record GeneralizedTwoStrokeConfiguration(
         {
             var c = Cylinders[i] ?? throw new ArgumentException($"Falta la configuración del cilindro {i + 1}.");
             c.Validate();
+            if (c.Turbocharging is not null)
+                throw new ArgumentException("El turbo medio 2T requiere el anfitrión monocilíndrico.");
             var mech = Architecture.Cylinders[i];
             if (c.Geometry.BoreM != mech.BoreM || c.Geometry.StrokeM != mech.StrokeM || c.Geometry.RodLengthM != mech.RodLengthM)
                 throw new ArgumentException($"Cilindro {mech.Id}: la geometría gaseosa debe coincidir con la mecánica declarada.");

@@ -12,6 +12,61 @@ using Dino2.Core.Supercharging;
 using Dino2.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["--turbo-2t"])
+{
+    var basis = TwoStrokeConfiguration.Example with { Speeds = new(6000, 6000, 1) };
+    var shaft = new TurboShaftConfiguration("2t", .00002, .0005, 32000, 150000);
+    var compressor = new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
+    { DriveSource = CompressorDriveSource.TurboShaft, TurboShaftId = shaft.Id,
+        MechanicalEfficiency = .96, DisplacementM3PerRev = 1.8e-5, EffectiveLeakageAreaM2 = 2e-6 };
+    var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
+    { TurboShaftId = shaft.Id, TurbineEffectiveAreaM2 = .000085, TurbineDischargeCoefficient = .85,
+        TurbineTotalToTotalEfficiency = .75, TurbineMechanicalEfficiency = .95 };
+    var wastegate = new GasLinkComponent(GasLinkComponentKind.Wastegate)
+    { OpeningMode = BypassOpeningMode.Fixed, FixedFraction = .1, GeometricAreaM2 = .00002, DischargeCoefficient = .7 };
+    var turboConfig = basis with { Turbocharging = new(shaft, compressor, turbine, wastegate,
+        InitialIntakePressureRatio: 1.32, InitialExhaustPressureRatio: 1.23, InitialCollectorTemperatureK: 950) };
+    var sweep = TwoStrokeSimulator.Sweep(turboConfig, trace: false);
+    var run = sweep.Runs.Single();
+    Console.WriteLine($"2T-TURBO status={run.Status} detail={run.Failure} {run.Point?.Turbocharging}");
+    Check(run.Status == TwoStrokeRunStatus.Periodic && run.Point?.Turbocharging is not null, "2T turbo: equilibrio del acoplamiento medio");
+    var point = run.Point!;
+    var turbo = point.Turbocharging!;
+    Console.WriteLine(FormattableString.Invariant($"  freshDelivered={point.FreshDeliveredKg:G9} freshTrapped={point.FreshTrappedKg:G9} trapping={point.TrappingEfficiency:G6} scavenging={point.ScavengingEfficiency:G6} freshShortCircuitNet={point.NetFreshExhaustKg:G9} brakeW={point.ShaftPowerW:G9} peakK={point.PeakTemperatureK:G8} mass={point.Balance.MassKg:E3} energy={point.Balance.EnergyJ:E3} periodic={point.PeriodicError:G6}"));
+    Check(turbo.CollectorPressurePa > basis.Tail.PressurePa && turbo.IntakePressurePa > basis.Intake.PressurePa &&
+        Math.Abs(turbo.ShaftResidualW) < 2 && turbo.WastegateMassFlowKgPerS > 0 && point.ShaftPowerW > 0 &&
+        Math.Abs(point.Balance.MassKg) < 1e-7 && Math.Abs(point.Balance.EnergyJ) < 1e-3, "2T turbo: operación y conservación");
+    string path = Path.Combine(Path.GetTempPath(), $"Dino2-Turbo2T-{Guid.NewGuid():N}.d2s");
+    try
+    {
+        TwoStrokeFiles.Save(path, new(turboConfig, null, sweep));
+        var restored = TwoStrokeFiles.Load(path);
+        Check(restored.Current.Turbocharging == turboConfig.Turbocharging &&
+            restored.CurrentResult!.Runs.Single().Point!.Turbocharging == turbo, "2T turbo: persistencia");
+    }
+    finally { File.Delete(path); }
+    var blower = new EngineSupercharging(new(GasLinkComponentKind.CompressorRoots)
+    { DriveRatio = 2, DisplacementM3PerRev = 4.5e-5, EffectiveLeakageAreaM2 = 3e-6, MechanicalEfficiency = .95 });
+    var combined = TwoStrokeSimulator.Sweep(turboConfig with { Supercharging = blower }, false).Runs.Single();
+    Console.WriteLine($"2T-COMBINED status={combined.Status} detail={combined.Failure} {combined.Point?.Turbocharging}");
+    Check(combined is { Status: TwoStrokeRunStatus.Periodic, Point.Turbocharging.MechanicalCompressorPowerW: > 0 },
+        "2T turbo y compresor mecánico en serie: los dos caudales intermedios y el eje cierran");
+
+    var noBalance = TwoStrokeSimulator.Sweep(turboConfig with { Turbocharging = turboConfig.Turbocharging! with
+        { Turbine = turbine with { TurbineEffectiveAreaM2 = .00005 }, Shaft = shaft with { InitialSpeedRpm = 48000 },
+          InitialIntakePressureRatio = 1.25, InitialExhaustPressureRatio = 1.15, InitialCollectorTemperatureK = 700 } }, false).Runs.Single();
+    Console.WriteLine($"2T-UNBALANCED status={noBalance.Status} detail={noBalance.Failure}");
+    Check(noBalance is { Status: TwoStrokeRunStatus.NonConverged, Point: null }, "2T turbo: no se publica un punto sin equilibrio encontrado");
+
+    var outsideMap = new TurbineMap(new("Sintético Dino2", "2T fuera de cobertura", "Fixture", "2026",
+        TurbineMapDataKind.Synthetic, 101325, 288.15, TurbineMapOutletConvention.TotalPressure, "Sin datos medidos"),
+        new[] { 200000.0, 220000.0 }.Select(n => new TurbineSpeedLine(n, [new(1.1, .005, .7), new(2, .009, .72)])).ToArray());
+    var outside = TwoStrokeSimulator.Sweep(turboConfig with { Turbocharging = turboConfig.Turbocharging! with
+        { Turbine = turbine with { TurbineMap = outsideMap } } }, false).Runs.Single();
+    Console.WriteLine($"2T-OUTSIDE status={outside.Status} detail={outside.Failure}");
+    Check(outside is { Status: TwoStrokeRunStatus.OutsideDomain, Point: null }, "2T turbo: mapa fuera de cobertura");
+    return;
+}
 if (args is ["--2t-port-maps"])
 {
     TwoStrokeMapPortsChecks();

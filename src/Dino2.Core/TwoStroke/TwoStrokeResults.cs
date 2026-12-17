@@ -265,6 +265,9 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     /// <summary>Sobrealimentación mecánica acoplada en media (1.5); nulo en atmosférico/prescrito.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EngineSuperchargingSummary? Supercharging { get; init; }
+    internal ExhaustSpeciesFlux TailSpecies { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeTurboSummary? Turbocharging { get; init; }
     public double IndicatedTorqueNm => IndicatedPowerW / (Rpm * Math.PI / 30);
     public double NetFreshExhaustKg => FreshExhaustOutKg - FreshExhaustReturnKg;
     public double NetFreshTransferKg => FreshDeliveredKg - FreshTransferReturnKg;
@@ -321,6 +324,8 @@ public sealed partial class TwoStrokeSimulator
     {
         ArgumentNullException.ThrowIfNull(restart);
         configuration.Validate();
+        if (configuration.Turbocharging is not null)
+            throw new ArgumentException("El turbo 2T medio requiere recalcular el equilibrio exterior al reanudar.");
         if (!restart.IsCompatible(configuration, restart.Rpm))
             throw new ArgumentException("El reinicio 2T no coincide con la configuración física, RPM o sección EVO.", nameof(restart));
         var simulator = new TwoStrokeSimulator(configuration, restart.Rpm);
@@ -342,7 +347,9 @@ public sealed partial class TwoStrokeSimulator
         foreach (int rpm in configuration.SpeedValues())
         {
             cancellation.ThrowIfCancellationRequested();
-            var run = configuration.Supercharging is null
+            var run = configuration.Turbocharging is not null
+                ? SolveMeanTurbo(configuration, rpm, trace, cancellation, observeDuctPressure, observeNumericalAudit)
+                : configuration.Supercharging is null
                 ? Solve(configuration, rpm, trace, cancellation, null, out _, observeDuctPressure: observeDuctPressure,
                     observeNumericalAudit: observeNumericalAudit)
                 : SolveMeanCoupled(configuration, rpm, trace, cancellation, null, observeDuctPressure, observeNumericalAudit);
@@ -359,9 +366,11 @@ public sealed partial class TwoStrokeSimulator
         configuration = configuration with { Speeds = new RpmRange(rpm, rpm, 1) };
         configuration.Validate();
         configuration.ValidateOperatingPoint(rpm);
-        if (configuration.Supercharging is not null)
+        if (configuration.Supercharging is not null || configuration.Turbocharging is not null)
         {
-            var coupledRun = SolveMeanCoupled(configuration, rpm, trace, cancellation, null);
+            var coupledRun = configuration.Turbocharging is not null
+                ? SolveMeanTurbo(configuration, rpm, trace, cancellation)
+                : SolveMeanCoupled(configuration, rpm, trace, cancellation, null);
             if (coupledRun.Status != TwoStrokeRunStatus.Periodic)
                 throw new ModelDomainException($"La simulación 2T sobrealimentada no es un resultado físico aceptado a {rpm} RPM ({coupledRun.Status}): {coupledRun.Failure}");
             return coupledRun.Point ?? throw new InvalidOperationException(

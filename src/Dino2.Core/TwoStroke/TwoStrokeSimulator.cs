@@ -1009,7 +1009,9 @@ public sealed partial class TwoStrokeSimulator
                 ProjectSpecies(outerIntake, OxidationPotential), -ProjectSpecies(outerExhaust, OxidationPotential),
                 outerIntake[gas.Tag], reedFlux[gas.Tag],
                 ((transferDucts is null ? Math.Max(0, transfer) : 0) + Math.Max(0, boostMass)) * rk * tk / pc,
-                grossExhaustOut, grossExhaustOut * e.Temperature);
+                grossExhaustOut, grossExhaustOut * e.Temperature,
+                new(-outerExhaust[0], -outerExhaust[1], -outerExhaust[2], -outerExhaust[3], -outerExhaust[4],
+                    -outerExhaust[5], -outerExhaust[6]));
         }
         IReadOnlyList<ExhaustBranchSample>? branchSamples = null;
         if (c.AdvancedExhaust is not null)
