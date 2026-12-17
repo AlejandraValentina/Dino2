@@ -179,7 +179,7 @@ public sealed record SuperchargingPointSummary(double CompressorWorkJPerCycle, d
 /// cycle-mean level (see MeanCoupledCompressor). The 4T generalized path uses network
 /// links instead; both share the same pure component models and maps.
 /// </summary>
-public sealed record TwoStrokeSupercharging(GasLinkComponent Compressor, GasLinkComponent? Intercooler = null)
+public sealed record EngineSupercharging(GasLinkComponent Compressor, GasLinkComponent? Intercooler = null)
 {
     public void Validate()
     {
@@ -197,7 +197,7 @@ public sealed record TwoStrokeSupercharging(GasLinkComponent Compressor, GasLink
 }
 
 /// <summary>Mean-coupled supercharging summary attached to a converged 2T operating point.</summary>
-public sealed record TwoStrokeSuperchargingSummary(GasLinkComponentKind CompressorKind,
+public sealed record EngineSuperchargingSummary(GasLinkComponentKind CompressorKind,
     double OutletPressurePa, double OutletTemperatureK, double MeanMassFlowKgPerS,
     double ShaftPowerW, double GasPowerW, double HeatExtractedW, CompressorDomainStatus DomainStatus,
     int Iterations, bool CouplingConverged);
@@ -217,7 +217,7 @@ public sealed record MeanCoupledPoint(double OutletPressurePa, double OutletTemp
 /// </summary>
 public static class MeanCoupledCompressor
 {
-    public static MeanCoupledPoint EvaluateAtMassFlow(TwoStrokeSupercharging chain, CompressorInlet ambient,
+    public static MeanCoupledPoint EvaluateAtMassFlow(EngineSupercharging chain, CompressorInlet ambient,
         double engineSpeedRpm, double meanMassFlowKgPerS)
     {
         chain.Validate();
@@ -282,7 +282,7 @@ public static class MeanCoupledCompressor
     /// flow (two fixed-point passes). This is the well-conditioned direction for positive
     /// displacement machines, whose delivery curve is nearly flat in pressure.
     /// </summary>
-    public static MeanCoupledPoint EvaluateAtPressure(TwoStrokeSupercharging chain, CompressorInlet ambient,
+    public static MeanCoupledPoint EvaluateAtPressure(EngineSupercharging chain, CompressorInlet ambient,
         double engineSpeedRpm, double outletPressurePa, double massFlowHintKgPerS)
     {
         chain.Validate();
@@ -329,7 +329,7 @@ public static class MeanCoupledCompressor
     /// Pure model evaluations only — gives the first periodic solve a sane outlet
     /// state instead of extrapolating from the atmospheric flow alone.
     /// </summary>
-    public static MeanCoupledPoint EstimateOutlet(TwoStrokeSupercharging chain, CompressorInlet ambient,
+    public static MeanCoupledPoint EstimateOutlet(EngineSupercharging chain, CompressorInlet ambient,
         double engineSpeedRpm, double referenceMassFlowKgPerS)
     {
         double mdotPred = Math.Max(referenceMassFlowKgPerS, 1e-9);

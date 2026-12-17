@@ -21,6 +21,10 @@ try {
         & $dotnetExe run --project tests/Dino2.Tests -c Release --no-build
         if ($LASTEXITCODE -ne 0) { throw 'Physics/storage checks failed' }
     }
+    Invoke-VerifyStage 'Dino2.FourStroke.Tests.supercharging' {
+        & $dotnetExe run --project tests/Dino2.FourStroke.Tests -c Release --no-build -- --supercharging-4t
+        if ($LASTEXITCODE -ne 0) { throw 'Single-cylinder 4T supercharging checks failed' }
+    }
     Invoke-VerifyStage 'Dino2.FourStroke.Tests' {
         & $dotnetExe run --project tests/Dino2.FourStroke.Tests -c Release --no-build
         if ($LASTEXITCODE -ne 0) { throw '4T physical/numerical checks failed' }

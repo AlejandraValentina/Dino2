@@ -48,7 +48,7 @@ public sealed record GeneralizedTwoStrokeConfiguration(
 
     /// <summary>Common mechanically driven supercharging chain (1.5, mean-coupled); requires one common intake group.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public TwoStrokeSupercharging? Supercharging { get; init; }
+    public EngineSupercharging? Supercharging { get; init; }
 
     /// <summary>Minimum shared-crankcase volume over the cycle (0 when crankcases are separate).</summary>
     public double SharedCrankcaseMinimumOverCycleM3 => SharedCrankcase ? SharedVolumeExtremes().Minimum : 0;
@@ -321,7 +321,7 @@ public sealed record GeneralizedTwoStrokePoint(int Rpm, double IndicatedPowerW, 
     TwoStrokeBalance Balance, double MaximumInterfaceSpeciesKg, double MaximumInterfaceEnergyJ, long CellEvaluations)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public TwoStrokeSuperchargingSummary? Supercharging { get; init; }
+    public EngineSuperchargingSummary? Supercharging { get; init; }
 }
 
 /// <summary>One generalized 2T run (periodic point or classified failure).</summary>

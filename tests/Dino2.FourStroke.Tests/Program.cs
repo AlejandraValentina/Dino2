@@ -2,8 +2,46 @@ using System.Diagnostics;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Numerics;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
+using Dino2.Core.Thermochemistry;
 using Dino2.Storage;
 
+if (args is ["--supercharging-4t"])
+{
+    static void Require4(bool valid, string label) { if (!valid) throw new Exception(label); }
+    var basis = FourStrokeConfiguration.Example with { Speeds = new(4000, 4000, 1) };
+    var atmospheric = EngineSimulation.Run(basis).Points.Single();
+    Console.WriteLine(FormattableString.Invariant(
+        $"4T-ATM brakeW={atmospheric.BrakePowerW:G9} bmep={atmospheric.BmepPa:G9} volEff={atmospheric.VolumetricEfficiency:G7} massRes={atmospheric.MassResidualKg:E3} energyRes={atmospheric.EnergyResidualJ:E3}"));
+    // Roots sized for the 400 cc cylinder at 4000 RPM (demand ~0.02 kg/s at boost).
+    var rootsChain = new EngineSupercharging(
+        new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
+        { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 2.2e-4, EffectiveLeakageAreaM2 = 4e-6, Provenance = "genérico de prueba" },
+        new GasLinkComponent(GasLinkComponentKind.Intercooler)
+        { Effectiveness = .7, CoolantTemperatureK = 300, FaceAreaM2 = .02, PressureLossCoefficient = 2 });
+    var boosted = EngineSimulation.Run(basis with { Supercharging = rootsChain }).Points.Single();
+    var sum = boosted.Supercharging!;
+    Console.WriteLine(FormattableString.Invariant(
+        $"4T-ROOTS-IC outletPa={sum.OutletPressurePa:F0} outletK={sum.OutletTemperatureK:F2} mdotMean={sum.MeanMassFlowKgPerS:G9} shaftCompW={sum.ShaftPowerW:G9} coupled={sum.CouplingConverged} iters={sum.Iterations} brakeW={boosted.BrakePowerW:G9} atmBrakeW={atmospheric.BrakePowerW:G9} bmep={boosted.BmepPa:G9} volEff={boosted.VolumetricEfficiency:G7}"));
+    Require4(sum.OutletPressurePa > 120000, "4T Roots: sobrepresión acoplada");
+    Require4(sum.ShaftPowerW > 0 && boosted.BrakePowerW > atmospheric.BrakePowerW, "4T Roots: neto supera al atmosférico tras restar el compresor una vez");
+    Require4(Math.Abs(boosted.MassResidualKg) < 1e-9 && Math.Abs(boosted.EnergyResidualJ) < 1e-4, "4T Roots: balances internos");
+    // Centrifugal on the labelled synthetic map (reactive/duct-free path with thermochemistry).
+    var reactiveBasis = ThermochemicalOptions.Example with
+    {
+        Speeds = new(4000, 4000, 1),
+        Supercharging = new EngineSupercharging(
+            new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
+            { DriveRatio = 20, MechanicalEfficiency = .97, Map = SyntheticCompressorMap.Generate(140000, .05, 1.9, .72), MaximumShaftSpeedRpm = 150000, Provenance = "mapa sintético de prueba" })
+    };
+    var cent = EngineSimulation.Run(reactiveBasis).Points.Single();
+    var centSum = cent.Supercharging!;
+    Console.WriteLine(FormattableString.Invariant(
+        $"4T-CENT outletPa={centSum.OutletPressurePa:F0} outletK={centSum.OutletTemperatureK:F2} mdotMean={centSum.MeanMassFlowKgPerS:G9} shaftCompW={centSum.ShaftPowerW:G9} coupled={centSum.CouplingConverged} status={centSum.DomainStatus} brakeW={cent.BrakePowerW:G9}"));
+    Require4(centSum.OutletPressurePa > 115000 && cent.BrakePowerW > 0, "4T centrífugo: punto de mapa acoplado");
+    Console.WriteLine("PASS 4T monocilíndrico sobrealimentado: Roots+IC y centrífugo por mapa (acoplamiento medio).");
+    return 0;
+}
 if (args is ["--boundary-notices"])
 {
     CouplingChecks.Serialization();

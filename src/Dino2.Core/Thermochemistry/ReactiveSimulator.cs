@@ -9,6 +9,7 @@ public static class EngineSimulation
 {
     public static FourStrokeResult Run(FourStrokeConfiguration c, CancellationToken cancellation = default,
         IProgress<string>? progress = null, bool observeDuctPressure = false) =>
+        c.Supercharging is not null ? Supercharging.MeanCoupledFourStroke.Run(c, cancellation, progress, observeDuctPressure) :
         c.Thermochemistry is null ? FourStrokeSimulator.Run(c, cancellation, progress) :
             ReactiveSimulator.Run(c, cancellation, progress, observeDuctPressure);
 }

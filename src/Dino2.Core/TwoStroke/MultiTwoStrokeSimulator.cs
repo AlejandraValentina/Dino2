@@ -132,7 +132,7 @@ public sealed partial class TwoStrokeSimulator
             + c.Point.FreshExhaustOutKg - c.Point.FreshExhaustReturnKg) * rpm / 60;
 
     private static GeneralizedTwoStrokePoint AdjustGeneralized(GeneralizedTwoStrokePoint point,
-        Supercharging.TwoStrokeSupercharging chain, Supercharging.MeanCoupledPoint coupled, double mdot, int iterations, bool converged, int rpm, double totalDisplacement)
+        Supercharging.EngineSupercharging chain, Supercharging.MeanCoupledPoint coupled, double mdot, int iterations, bool converged, int rpm, double totalDisplacement)
     {
         double shaftPower = coupled.Compressor.ShaftPowerW;
         double compWork = shaftPower * 60 / rpm;

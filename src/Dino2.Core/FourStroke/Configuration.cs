@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Core.FourStroke;
@@ -89,8 +90,13 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
     RpmRange Speeds, SolverSettings Solver, Thermochemistry.ThermochemicalOptions? Thermochemistry = null,
     GasDynamics.GasPath? Ducts = null)
 {
+    /// <summary>Sobrealimentación mecánica acoplada en media (1.5). Nulo = atmosférico/prescrito histórico. Con cadena, `Intake` es el ambiente (entrada del compresor).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EngineSupercharging? Supercharging { get; init; }
+
     public string ModelIdentifier => (Ducts?.Identifier ?? Thermochemistry?.Identifier ?? FourStrokeResult.ModelId) +
-        (Thermochemistry?.PartialOxidation is null ? "" : "-partial-oxidation-v1");
+        (Thermochemistry?.PartialOxidation is null ? "" : "-partial-oxidation-v1") +
+        (Supercharging is null ? "" : "-supercharging-mean-v1");
 
     public static FourStrokeConfiguration Example => new(
         new(.08, .08, .135, 10), new(100000, 320), new(105000, 800),
@@ -156,6 +162,7 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
         Range(Solver.PeriodicTolerance, 1e-9, 1e-3, "Tolerancia periódica relativa");
         if (Solver.MaximumCycles < 3 || Solver.MaximumCycles > 200) throw new ArgumentException("Máximo de ciclos entre 3 y 200.");
         Speeds.Validate();
+        Supercharging?.Validate();
         Thermochemistry?.Validate(this);
         if (Ducts is not null)
         {

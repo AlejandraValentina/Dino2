@@ -450,7 +450,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public TwoStrokeFrictionModel FrictionModel { get; init; }
     /// <summary>Sobrealimentación mecánica acoplada en media (1.5). Nulo = atmosférico histórico. Con cadena, `Intake` es el ambiente (entrada del compresor).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public TwoStrokeSupercharging? Supercharging { get; init; }
+    public EngineSupercharging? Supercharging { get; init; }
 
     public double FrictionMepPa(double peakPressurePa, double meanPistonSpeedMPerS, int rpm) =>
         FrictionModel switch

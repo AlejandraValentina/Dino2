@@ -127,7 +127,7 @@ public sealed record MultiTwoStrokePoint(int Rpm, double IndicatedPowerW, double
     TwoStrokeBalance Balance, double MaximumInterfaceSpeciesKg, double MaximumInterfaceEnergyJ, long CellEvaluations)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public Dino2.Core.Supercharging.TwoStrokeSuperchargingSummary? Supercharging { get; init; }
+    public Dino2.Core.Supercharging.EngineSuperchargingSummary? Supercharging { get; init; }
 }
 
 public sealed record MultiTwoStrokeRun(int Rpm, TwoStrokeRunStatus Status, MultiTwoStrokePoint? Point, string? Failure,

@@ -23,7 +23,7 @@ if (args is ["--supercharging-2t"])
     var atmospheric = TwoStrokeSimulator.Simulate(basis, 6000);
     Console.WriteLine(FormattableString.Invariant(
         $"2T-ATM rpm=6000 shaftW={atmospheric.ShaftPowerW:G9} trappedKg={atmospheric.FreshTrappedKg:G9} delivery={atmospheric.DeliveryRatio:G7} scavEff={atmospheric.ScavengingEfficiency:G7} trapEff={atmospheric.TrappingEfficiency:G7} massRes={atmospheric.Balance.MassKg:E3} energyRes={atmospheric.Balance.EnergyJ:E3}"));
-    var rootsChain = new TwoStrokeSupercharging(
+    var rootsChain = new EngineSupercharging(
         new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
         { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 6e-5, EffectiveLeakageAreaM2 = 2e-6, Provenance = "genérico de prueba" },
         new GasLinkComponent(GasLinkComponentKind.Intercooler)
@@ -36,7 +36,7 @@ if (args is ["--supercharging-2t"])
     Check(sum.ShaftPowerW > 0 && boosted.ShaftPowerW > atmospheric.ShaftPowerW, "2T Roots: neto supera al atmosférico tras restar el compresor una vez");
     Check(boosted.FreshTrappedKg > atmospheric.FreshTrappedKg * 1.05, "2T Roots: masa fresca atrapada mayor (sin equiparar suministrada con atrapada)");
     Check(Math.Abs(boosted.Balance.MassKg) < 1e-7 && Math.Abs(boosted.Balance.EnergyJ) < 1e-3, "2T Roots: balances internos conservativos");
-    var centrifugalChain = new TwoStrokeSupercharging(
+    var centrifugalChain = new EngineSupercharging(
         new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
         { DriveRatio = 20, MechanicalEfficiency = .97, Map = SyntheticCompressorMap.Generate(140000, .03, 1.9, .72), MaximumShaftSpeedRpm = 150000, Provenance = "mapa sintético de prueba" });
     var centBoosted = TwoStrokeSimulator.Simulate(basis with { Supercharging = centrifugalChain }, 6000);
@@ -50,7 +50,7 @@ if (args is ["--supercharging-2t"])
     var multiAtmospheric = TwoStrokeSimulator.Sweep(multiBasis with { Cylinder = multiCylinder }, trace: false).Runs.Single();
     Check(multiAtmospheric.Status == TwoStrokeRunStatus.Periodic && multiAtmospheric.Point is not null,
         $"2T multi atmosférico: {multiAtmospheric.Failure}");
-    var multiChain = new TwoStrokeSupercharging(
+    var multiChain = new EngineSupercharging(
         new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
         { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 2.2e-4, EffectiveLeakageAreaM2 = 3e-6, Provenance = "genérico de prueba" });
     var multiBoosted = TwoStrokeSimulator.Sweep(

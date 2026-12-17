@@ -264,7 +264,7 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public double? BoostFreshMassKg { get; init; }
     /// <summary>Sobrealimentación mecánica acoplada en media (1.5); nulo en atmosférico/prescrito.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public TwoStrokeSuperchargingSummary? Supercharging { get; init; }
+    public EngineSuperchargingSummary? Supercharging { get; init; }
     public double IndicatedTorqueNm => IndicatedPowerW / (Rpm * Math.PI / 30);
     public double NetFreshExhaustKg => FreshExhaustOutKg - FreshExhaustReturnKg;
     public double NetFreshTransferKg => FreshDeliveredKg - FreshTransferReturnKg;
@@ -441,7 +441,7 @@ public sealed partial class TwoStrokeSimulator
             BmepPa = (point.BmepPa * displacement - compWork) / displacement,
             BsfcGPerKwh = newShaftPower > 0 && point.FuelMassKg > 0
                 ? point.FuelMassKg * rpm / 60 * 3.6e9 / newShaftPower : null,
-            Supercharging = new TwoStrokeSuperchargingSummary(chain.Compressor.Kind,
+            Supercharging = new EngineSuperchargingSummary(chain.Compressor.Kind,
                 finalEval.OutletPressurePa, finalEval.OutletTemperatureK, mdot, shaftPower,
                 finalEval.Compressor.GasPowerW, finalEval.Intercooler?.HeatExtractedW ?? 0,
                 finalEval.DomainStatus, iterations, converged)

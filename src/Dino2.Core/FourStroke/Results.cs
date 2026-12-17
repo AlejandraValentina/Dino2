@@ -26,6 +26,9 @@ public sealed record FourStrokePoint(int Rpm, double IndicatedPowerW, double Bra
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }
     public DuctDiagnostics? GasDynamics { get; init; }
+    /// <summary>Sobrealimentación mecánica acoplada en media (1.5); nulo en atmosférico.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Supercharging.EngineSuperchargingSummary? Supercharging { get; init; }
     public Thermochemistry.ReactiveDiagnostics? Chemistry { get; init; }
 }
 
