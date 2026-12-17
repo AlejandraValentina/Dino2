@@ -4,7 +4,7 @@ using Dino2.Core.Multicylinder;
 namespace Dino2.Core.Supercharging;
 
 public sealed record TurbochargerPair(TurboShaftConfiguration Shaft, GasLinkComponent Compressor,
-    GasLinkComponent Turbine, GasLinkComponent? Wastegate = null);
+    GasLinkComponent Turbine, GasLinkComponent? Wastegate = null, GasLinkComponent? Intercooler = null);
 
 /// <summary>Builds the first explicit single-turbo 4T topology from one intake and exhaust group.</summary>
 public static class TurbocompressorNetworkBuilder
@@ -92,7 +92,49 @@ public static class TurbocompressorNetworkBuilder
     /// <summary>Builds parallel turbochargers sharing one intake plenum and exhaust collector.</summary>
     public static GeneralizedFourStrokeConfiguration ApplyParallelTurbos(
         GeneralizedFourStrokeConfiguration configuration, IReadOnlyList<TurbochargerPair> turbos,
-        GasLinkComponent? sharedIntercooler = null)
+        GasLinkComponent? sharedIntercooler = null) => Build(configuration, turbos, sharedIntercooler, grouped: false);
+
+    /// <summary>One independent turbo per matching pair of intake and exhaust groups, ordered by first cylinder.</summary>
+    public static GeneralizedFourStrokeConfiguration ApplyGroupedTurbos(
+        GeneralizedFourStrokeConfiguration configuration, IReadOnlyList<TurbochargerPair> turbos) =>
+        Build(configuration, turbos, null, grouped: true);
+
+    /// <summary>Replace one shaft and the components it drives in the existing gas graph.</summary>
+    public static GeneralizedFourStrokeConfiguration ReplaceTurbo(GeneralizedFourStrokeConfiguration configuration,
+        TurbochargerPair replacement)
+    {
+        configuration.Validate();
+        string id = replacement.Shaft.Id;
+        if (configuration.PhysicalNetwork is not { } graph || !configuration.TurboShafts.Any(s => s.Id == id))
+            throw new ArgumentException($"El eje {id} no pertenece a la red actual.");
+        var compressor = graph.Links.Single(l => l.Component is { DriveSource: CompressorDriveSource.TurboShaft } c && c.TurboShaftId == id);
+        var turbine = graph.Links.Single(l => l.Component is { Kind: GasLinkComponentKind.Turbine } c && c.TurboShaftId == id);
+        var wastegate = FindWastegate(graph, turbine);
+        var cooler = graph.Links.FirstOrDefault(l => l.From == compressor.To && l.Component?.Kind == GasLinkComponentKind.Intercooler);
+        var links = graph.Links.Select(l => l == compressor
+            ? l with { Component = replacement.Compressor with { DriveSource = CompressorDriveSource.TurboShaft, TurboShaftId = id } }
+            : l == turbine ? l with { Component = replacement.Turbine with { TurboShaftId = id } }
+            : l == cooler && replacement.Intercooler is not null ? l with { Component = replacement.Intercooler } : l).ToList();
+        if (wastegate is not null) links.Remove(wastegate);
+        if (replacement.Wastegate is { } gate)
+        {
+            if (gate.Kind != GasLinkComponentKind.Wastegate) throw new ArgumentException("La rama de derivación debe ser una wastegate.");
+            links.Add(new GasLink(wastegate?.Id ?? "turbo-wastegate-" + id, turbine.From, turbine.To) { Component = gate });
+        }
+        return (graph with { Links = links }).Attach(configuration with
+            { TurboShafts = configuration.TurboShafts.Select(s => s.Id == id ? replacement.Shaft : s).ToArray() });
+    }
+
+    public static GasLink? FindWastegate(PhysicalGasNetwork graph, GasLink turbine)
+    {
+        string suffix = turbine.Id.StartsWith("turbo-turbine-", StringComparison.Ordinal)
+            ? turbine.Id["turbo-turbine-".Length..] : turbine.Component?.TurboShaftId ?? "";
+        return graph.Links.FirstOrDefault(l => l.Component?.Kind == GasLinkComponentKind.Wastegate && l.From == turbine.From &&
+            l.To == turbine.To && l.Id == "turbo-wastegate-" + suffix);
+    }
+
+    private static GeneralizedFourStrokeConfiguration Build(GeneralizedFourStrokeConfiguration configuration,
+        IReadOnlyList<TurbochargerPair> turbos, GasLinkComponent? sharedIntercooler, bool grouped)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(turbos);
@@ -100,7 +142,7 @@ public static class TurbocompressorNetworkBuilder
         if (configuration.PrescribedBoost is not null)
             throw new ArgumentException("Turbo y admisión prescrita son modos excluyentes.");
         if (turbos.Count < 2 || turbos.Any(t => t is null || t.Shaft is null || t.Compressor is null || t.Turbine is null))
-            throw new ArgumentException("La topología paralela requiere al menos dos pares turbo completos.");
+            throw new ArgumentException("La topología multiturbo requiere al menos dos pares completos.");
         if (turbos.Select(t => t.Shaft.Id).Distinct(StringComparer.Ordinal).Count() != turbos.Count)
             throw new ArgumentException("Cada turbocompresor paralelo requiere un identificador de eje independiente.");
         foreach (var turbo in turbos)
@@ -115,6 +157,10 @@ public static class TurbocompressorNetworkBuilder
             (turbo.Compressor with { DriveSource = CompressorDriveSource.TurboShaft, TurboShaftId = turbo.Shaft.Id }).Validate();
             (turbo.Turbine with { TurboShaftId = turbo.Shaft.Id }).Validate();
             turbo.Wastegate?.Validate();
+            if (turbo.Intercooler is { Kind: not GasLinkComponentKind.Intercooler } ||
+                turbo.Intercooler is not null && sharedIntercooler is not null)
+                throw new ArgumentException("Seleccione intercoolers individuales o un intercooler compartido.");
+            turbo.Intercooler?.Validate();
         }
         sharedIntercooler?.Validate();
         if (sharedIntercooler is { Kind: not GasLinkComponentKind.Intercooler })
@@ -125,38 +171,54 @@ public static class TurbocompressorNetworkBuilder
             throw new ArgumentException("La red paralela requiere una red física sin componentes activos previos.");
         var intakeGroups = graph.Nodes.Where(n => n.Side == GasNetworkSide.Intake && n.Kind == GasNodeKind.Plenum).ToArray();
         var exhaustGroups = graph.Nodes.Where(n => n.Side == GasNetworkSide.Exhaust && n.Kind == GasNodeKind.Collector).ToArray();
-        if (intakeGroups.Length != 1 || exhaustGroups.Length != 1)
-            throw new ArgumentException("La topología paralela asistida requiere un grupo común de admisión y escape.");
+        var groupPairs = grouped ? ConfigGroups() : [(Intake: intakeGroups.FirstOrDefault()?.Id, Exhaust: exhaustGroups.FirstOrDefault()?.Id)];
+        if (groupPairs.Length != (grouped ? turbos.Count : 1) || groupPairs.Any(p => p.Intake is null || p.Exhaust is null) ||
+            groupPairs.Select(p => p.Intake).Distinct().Count() != intakeGroups.Length ||
+            groupPairs.Select(p => p.Exhaust).Distinct().Count() != exhaustGroups.Length ||
+            grouped && (intakeGroups.Length != turbos.Count || exhaustGroups.Length != turbos.Count))
+            throw new ArgumentException(grouped ? "Cada grupo de cilindros requiere un plenum y un colector exclusivos y un turbo."
+                : "La topología paralela asistida requiere un grupo común de admisión y escape.");
+
+        (string? Intake, string? Exhaust)[] ConfigGroups() => configuration.Architecture.Cylinders.Select(c =>
+            (graph.Runners.SingleOrDefault(r => r.CylinderId == c.Id && r.Side == GasNetworkSide.Intake)?.VolumeId,
+             graph.Runners.SingleOrDefault(r => r.CylinderId == c.Id && r.Side == GasNetworkSide.Exhaust)?.VolumeId)).Distinct().ToArray();
 
         var nodes = graph.Nodes.ToList();
         var links = graph.Links.ToList();
-        string intakeId = intakeGroups[0].Id, exhaustId = exhaustGroups[0].Id;
-        string intakeBoundary = intakeId + "-boundary", intakeDuct = intakeId + "-duct";
-        string exhaustBoundary = exhaustId + "-boundary", exhaustDuct = exhaustId + "-duct";
-        links.RemoveAll(l => l.From.NodeId == intakeDuct || l.To.NodeId == intakeDuct ||
-            l.From.NodeId == exhaustDuct || l.To.NodeId == exhaustDuct);
-        nodes.RemoveAll(n => n.Id == intakeDuct || n.Id == exhaustDuct);
+        var ducts = groupPairs.SelectMany(p => new[] { p.Intake + "-duct", p.Exhaust + "-duct" }).ToHashSet(StringComparer.Ordinal);
+        if (ducts.Any(id => !nodes.Any(n => n.Id == id && n.Kind == GasNodeKind.Duct)))
+            throw new ArgumentException("La topología asistida requiere los conductos principales creados por los grupos del motor.");
+        links.RemoveAll(l => ducts.Contains(l.From.NodeId) || ducts.Contains(l.To.NodeId));
+        nodes.RemoveAll(n => ducts.Contains(n.Id));
 
-        string chargeNode = intakeId;
+        string? sharedChargeNode = null;
         if (sharedIntercooler is not null)
         {
-            chargeNode = "charge-" + intakeId;
-            nodes.Add(new GasNode(chargeNode, GasNetworkSide.Intake, GasNodeKind.Volume, intakeGroups[0].VolumeM3));
-            links.Add(new GasLink("turbo-intercooler-shared-" + intakeId,
-                new(chargeNode, GasNodePort.Mixed), new(intakeId, GasNodePort.Mixed)) { Component = sharedIntercooler });
+            string intake = groupPairs[0].Intake!;
+            sharedChargeNode = AddIntercooler(intake, "charge-" + intake, "shared-" + intake, sharedIntercooler);
         }
-        foreach (var turbo in turbos)
+        string AddIntercooler(string intake, string charge, string id, GasLinkComponent cooler)
         {
+            nodes.Add(new(charge, GasNetworkSide.Intake, GasNodeKind.Volume, intakeGroups.Single(g => g.Id == intake).VolumeM3));
+            links.Add(new GasLink("turbo-intercooler-" + id, new(charge, GasNodePort.Mixed), new(intake, GasNodePort.Mixed)) { Component = cooler });
+            return charge;
+        }
+        for (int index = 0; index < turbos.Count; index++)
+        {
+            var turbo = turbos[index];
             string id = turbo.Shaft.Id;
+            var (intake, exhaust) = groupPairs[grouped ? index : 0];
+            string chargeNode = sharedChargeNode ?? (turbo.Intercooler is { } cooler
+                ? AddIntercooler(intake!, "charge-" + id, id, cooler) : intake!);
             var compressor = turbo.Compressor with { DriveSource = CompressorDriveSource.TurboShaft, TurboShaftId = id };
             var turbine = turbo.Turbine with { TurboShaftId = id };
             links.Add(new GasLink("turbo-compressor-" + id,
-                new(intakeBoundary, GasNodePort.Mixed), new(chargeNode, GasNodePort.Mixed)) { Component = compressor });
+                new(intake + "-boundary", GasNodePort.Mixed), new(chargeNode, GasNodePort.Mixed)) { Component = compressor });
             links.Add(new GasLink("turbo-turbine-" + id,
-                new(exhaustId, GasNodePort.Mixed), new(exhaustBoundary, GasNodePort.Mixed)) { Component = turbine });
+                new(exhaust!, GasNodePort.Mixed), new(exhaust + "-boundary", GasNodePort.Mixed)) { Component = turbine });
             if (turbo.Wastegate is { } wastegate)
                 links.Add(new GasLink("turbo-wastegate-" + id,
-                    new(exhaustId, GasNodePort.Mixed), new(exhaustBoundary, GasNodePort.Mixed)) { Component = wastegate });
+                    new(exhaust!, GasNodePort.Mixed), new(exhaust + "-boundary", GasNodePort.Mixed)) { Component = wastegate });
         }
         var physical = new PhysicalGasNetwork(nodes, links, graph.Runners);
         var attached = physical.Attach(configuration with { TurboShafts = turbos.Select(t => t.Shaft).ToArray() });

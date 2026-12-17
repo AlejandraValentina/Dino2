@@ -123,14 +123,14 @@ public partial class GeneralizedMulticylinderWindow
                         line.Points.Select(pt => new Point(pt.CorrectedFlowKgPerS, pt.PressureRatio)));
                 Add("Surge", compressorMap.Lines.Select(l => new Point(l.Points[0].CorrectedFlowKgPerS, l.Points[0].PressureRatio)));
                 Add("Choke", compressorMap.Lines.Select(l => new Point(l.Points[^1].CorrectedFlowKgPerS, l.Points[^1].PressureRatio)));
-                PlotStatus.Text = $"{compressorMap.Metadata.Manufacturer} {compressorMap.Metadata.Model} ({compressorMap.Metadata.DataKind}). Punto al final del ciclo.";
+                PlotStatus.Text = $"Mapa {compressorMap.Metadata.Manufacturer} {compressorMap.Metadata.Model} ({compressorMap.Metadata.DataKind}). Punto al final del ciclo.";
             }
             else if (link?.Component?.TurbineMap is { } turbineMap)
             {
                 foreach (var line in turbineMap.Lines)
                     Add($"{line.CorrectedSpeedRpm / 1000:F0} krpm corr.", line.Points.Select(pt => new Point(pt.ExpansionRatio,
                         metric == 24 ? pt.CorrectedMassFlowKgPerS : pt.IsentropicEfficiency)));
-                PlotStatus.Text = $"{turbineMap.Metadata.Manufacturer} {turbineMap.Metadata.Model} ({turbineMap.Metadata.DataKind}). Punto al final del ciclo.";
+                PlotStatus.Text = $"Mapa {turbineMap.Metadata.Manufacturer} {turbineMap.Metadata.Model} ({turbineMap.Metadata.DataKind}). Punto al final del ciclo.";
             }
             else PlotStatus.Text = "Seleccione un turbo con mapa desde el selector de componente.";
             if (link is not null && lines.Count > 0)
@@ -166,6 +166,8 @@ public partial class GeneralizedMulticylinderWindow
                 l.Component?.Kind == kind && l.Component.TurboShaftId == shaftId)?.From.NodeId;
             string? intake = links?.FirstOrDefault(l => l.Component is { DriveSource: CompressorDriveSource.TurboShaft } c &&
                 c.TurboShaftId == shaftId)?.To.NodeId;
+            intake = links?.FirstOrDefault(l => l.From.NodeId == intake && l.Component?.Kind == GasLinkComponentKind.Intercooler)?.To.NodeId
+                ?? intake;
             string? exhaust = Node(GasLinkComponentKind.Turbine);
             Add($"Turbo {shaftId}", lastResult.Points.Select(p =>
             {

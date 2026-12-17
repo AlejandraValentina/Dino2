@@ -41,6 +41,7 @@ public partial class TwoStrokeWindow
         ["Diámetro del colector"] = "Diámetro de entrada de la cámara de expansión [mm].",
         ["Presión admisión"] = "Presión absoluta del depósito de admisión [kPa abs]. Sin sobrealimentación, suele estar cerca de la atmosférica.",
         ["Temperatura admisión"] = "Temperatura del depósito de admisión [K].",
+        ["Tipo de compresor"] = "0 atmosférico o prescrito, 1 Roots, 2 tornillo, 3 centrífugo, 4 turbo medio, 5 turbo medio con compresor Roots de barrido.",
     };
 
     private static string? HelpFor(string label)
@@ -360,7 +361,7 @@ public partial class TwoStrokeWindow
         Add(numerics, "Boca embridada (0 libre, 1 embridada)", c => c.Numerics.RadiationFlanged ? 1 : 0,
             (c,v) => c with { Numerics = c.Numerics with { RadiationFlanged = Integer(v) != 0 } });
         const string boost = "Sobrealimentación";
-        Add(boost, "Tipo de compresor · 0 atmosférico/prescrito · 1 Roots · 2 tornillo · 3 centrífugo · 4 turbo medio · 5 turbo + Roots",
+        Add(boost, "Tipo de compresor (0–5)",
             c => c.Turbocharging is not null ? (c.Supercharging is null ? 4 : 5) : c.Supercharging?.Compressor.Kind switch
             {
                 GasLinkComponentKind.CompressorRoots => 1,

@@ -49,6 +49,7 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
                 rod = Number(RodBox) / 1000, mass = Number(MassBox);
             GeneralizedArchitecture architecture = kind switch
             {
+                "L4" => GeneralizedTemplates.Inline(4, boreM: bore, strokeM: stroke, rodM: rod, reciprocatingMassKg: mass),
                 "V4" => GeneralizedTemplates.Vee(4, 60, boreM: bore, strokeM: stroke, rodM: rod, reciprocatingMassKg: mass),
                 "V6" => GeneralizedTemplates.Vee(6, 60, boreM: bore, strokeM: stroke, rodM: rod, reciprocatingMassKg: mass),
                 "V8" => GeneralizedTemplates.Vee(8, 90, boreM: bore, strokeM: stroke, rodM: rod, reciprocatingMassKg: mass),
@@ -217,6 +218,8 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
         var speeds = configuration.TemplateCylinder.Speeds;
         FinalRpmBox.Text = speeds.End != speeds.Start ? Fmt(speeds.End) : "";
         RpmStepBox.Text = speeds.End != speeds.Start ? Fmt(speeds.Step) : "500";
+        MaximumCyclesBox.Text = Fmt(configuration.TemplateCylinder.Solver.MaximumCycles);
+        PeriodicToleranceBox.Text = configuration.TemplateCylinder.Solver.PeriodicTolerance.ToString("G", CultureInfo.InvariantCulture);
         IntakeGroupingBox.IsEnabled = ExhaustGroupingBox.IsEnabled = ApplyConnectionsButton.IsEnabled =
             configuration.PhysicalNetwork is null;
         CylinderSelector.ItemsSource = configuration.Architecture.Cylinders.Select(x => x.Id).ToArray();
@@ -237,6 +240,57 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
             x.CylinderNumber, x.FiringOffsetDeg, x.NetWorkJ, x.IndicatedPowerW, x.BrakePowerW,
             x.PeakPressurePa / 1e5, x.PeriodicError)).ToArray();
         PopulatePlotSelectors();
+        PopulateTurboResults();
+    }
+
+    private void PopulateTurboResults()
+    {
+        string? previous = TurboResultShaft.SelectedItem as string;
+        int? previousRpm = TurboResultRpm.SelectedItem as int?;
+        var ids = configuration?.TurboShafts.Select(s => s.Id).ToArray() ?? [];
+        TurboResultsTab.Visibility = ids.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TurboResultShaft.ItemsSource = ids;
+        TurboResultShaft.SelectedItem = ids.Contains(previous) ? previous : ids.FirstOrDefault();
+        int[] speeds = lastResult?.Points.Select(p => p.Rpm).ToArray() ?? [];
+        TurboResultRpm.ItemsSource = speeds;
+        if (previousRpm is int rpm && speeds.Contains(rpm)) TurboResultRpm.SelectedItem = rpm;
+        else TurboResultRpm.SelectedIndex = speeds.Length - 1;
+        RefreshTurboResults();
+    }
+
+    private void TurboResultSelectionChanged(object sender, SelectionChangedEventArgs e) => RefreshTurboResults();
+
+    private void RefreshTurboResults()
+    {
+        if (TurboResultGrid is null) return;
+        TurboResultGrid.ItemsSource = null;
+        TurboResultBalance.Text = "Todavía no hay resultados para este régimen.";
+        if (TurboResultShaft.SelectedItem is not string id || TurboResultRpm.SelectedItem is not int rpm ||
+            configuration?.PhysicalNetwork is not { } graph || lastResult?.Points.FirstOrDefault(p => p.Rpm == rpm) is not { } point)
+            return;
+        if (point.Supercharging is not { } summary || summary.TurboShafts.FirstOrDefault(s => s.Id == id) is not { } rotor)
+        {
+            TurboResultBalance.Text = point.Detail ?? point.Status.ToString();
+            return;
+        }
+        var compressor = graph.Links.Single(l => l.Component is { DriveSource: CompressorDriveSource.TurboShaft } c && c.TurboShaftId == id);
+        var turbine = graph.Links.Single(l => l.Component is { Kind: GasLinkComponentKind.Turbine } c && c.TurboShaftId == id);
+        var gate = TurbocompressorNetworkBuilder.FindWastegate(graph, turbine);
+        var componentIds = graph.Links.Where(l => l.Id == compressor.Id || l.Id == turbine.Id || l.Id == gate?.Id ||
+            l.From == compressor.To && l.Component?.Kind == GasLinkComponentKind.Intercooler).Select(l => l.Id).ToHashSet();
+        double frequency = rpm / 120.0;
+        TurboResultBalance.Text = $"{rotor.SpeedRpm:F0} RPM · residuo medio {rotor.CycleMeanNetPowerW:G5} W · " +
+            $"cojinetes {rotor.BearingLossJPerCycle * frequency:G5} W · Δ energía {rotor.EnergyChangeJ:G5} J";
+        TurboResultGrid.ItemsSource = summary.Links.Where(l => componentIds.Contains(l.LinkId)).Select(l => new
+        {
+            Componente = l.Kind, Dominio = l.DomainStatus, Caudal_medio_kg_s = l.AverageMassFlowKgPerS,
+            Potencia_compresor_W = l.ShaftWorkJPerCycle * frequency, Potencia_turbina_W = l.TurbineShaftWorkJPerCycle * frequency,
+            Pérdida_W = l.MechanicalLossJPerCycle * frequency, Calor_al_gas_W = l.HeatIntoGasJPerCycle * frequency,
+            Entrada_bar = l.EndOfCycle?.InletPressurePa / 1e5, Salida_bar = l.EndOfCycle?.OutletPressurePa / 1e5,
+            Entrada_K = l.EndOfCycle?.InletTemperatureK, Nodo_salida_K = l.EndOfCycle?.OutletTemperatureK,
+            Apertura_final = l.EndOfCycle?.OpeningFraction, Relación_final = l.EndOfCycle?.PressureRatio,
+            Rendimiento_final = l.EndOfCycle?.IsentropicEfficiency, Diagnóstico = l.Detail
+        }).ToArray();
     }
 
     private void RefreshSummary()
@@ -432,6 +486,15 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
             bool single = string.IsNullOrWhiteSpace(FinalRpmBox.Text);
             var config = WithRequestedRpm(configuration, start, single ? start : Number(FinalRpmBox),
                 single ? 1 : Number(RpmStepBox));
+            double maximumCycles = Number(MaximumCyclesBox), tolerance = Number(PeriodicToleranceBox);
+            if (maximumCycles != Math.Truncate(maximumCycles) || maximumCycles is < 3 or > 200)
+                throw new ArgumentException("Los ciclos máximos deben ser un entero entre 3 y 200.");
+            var original = configuration.TemplateCylinder.Solver;
+            config = config with { Cylinders = config.Cylinders.Select(c => c with { Solver = c.Solver with
+            {
+                MaximumCycles = maximumCycles == original.MaximumCycles ? c.Solver.MaximumCycles : (int)maximumCycles,
+                PeriodicTolerance = tolerance == original.PeriodicTolerance ? c.Solver.PeriodicTolerance : tolerance
+            } }).ToArray() };
             config.Validate();
             EditorRoot.IsEnabled = false;
             StatusText.Text = "Simulación multicilíndrica en curso…";
@@ -628,6 +691,7 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
             GeneralizedLayout.W when architecture.Count == 12 => 6,
             GeneralizedLayout.W when architecture.Count == 16 => 8,
             GeneralizedLayout.Boxer when architecture.Count == 12 => 9,
+            GeneralizedLayout.Inline when architecture.Count == 4 => 10,
             _ => -1
         };
         TemplateBox.SelectedIndex = index;

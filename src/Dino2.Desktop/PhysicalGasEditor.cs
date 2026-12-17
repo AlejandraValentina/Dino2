@@ -155,17 +155,21 @@ internal sealed class PhysicalGasEditor : MahApps.Metro.Controls.MetroWindow
             {
                 int row = 0;
                 foreach (var node in column.OrderBy(n => n.Id, StringComparer.Ordinal))
-                    positions[node.Id] = new(25 + 215 * column.Key, top + 64 * row++);
+                    positions[node.Id] = new(25 + 330 * column.Key, top + 78 * row++);
             }
-            top += 85 + 64 * columns.Select(c => c.Count()).DefaultIfEmpty(0).Max();
+            top += 100 + 78 * columns.Select(c => c.Count()).DefaultIfEmpty(0).Max();
         }
+        var componentLabels = new List<(LinkRow Link, Point Position)>();
         foreach (var link in links)
         {
             if (!positions.TryGetValue(link.From, out var from) || !positions.TryGetValue(link.To, out var to)) continue;
             bool exhaust = shown.First(n => n.Id == link.From).Side == GasNetworkSide.Exhaust;
-            if (exhaust) (from, to) = (to, from);
-            Point a = new(from.X + 180, from.Y + 20), b = new(to.X, to.Y + 20);
-            bool isComponent = link.ComponentLabel != "—";
+            bool isComponent = link.Component is not null;
+            if (exhaust && !isComponent) (from, to) = (to, from);
+            double offset = link.Component?.Kind == GasLinkComponentKind.Wastegate ? 40 : 20;
+            bool leftToRight = from.X <= to.X;
+            Point a = new(from.X + (leftToRight ? 180 : 0), from.Y + offset),
+                b = new(to.X + (leftToRight ? 0 : 180), to.Y + offset);
             drawing.Children.Add(new Line { X1 = a.X, Y1 = a.Y, X2 = b.X, Y2 = b.Y,
                 Stroke = isComponent ? Brushes.DarkOrange : Brushes.SlateGray, StrokeThickness = isComponent ? 2.5 : 1.5 });
             Vector arrow = a - b;
@@ -173,12 +177,51 @@ internal sealed class PhysicalGasEditor : MahApps.Metro.Controls.MetroWindow
             arrow.Normalize();
             Vector normal = new(-arrow.Y, arrow.X);
             drawing.Children.Add(new Polygon { Fill = Brushes.SlateGray, Points = [b, b + 9 * arrow + 4 * normal, b + 9 * arrow - 4 * normal] });
+            if (isComponent) componentLabels.Add((link, new((a.X + b.X) / 2, (a.Y + b.Y) / 2)));
+        }
+        var shafts = componentLabels.Where(c => c.Link.Component?.TurboShaftId is not null)
+            .GroupBy(c => c.Link.Component!.TurboShaftId).ToArray();
+        Brush[] shaftColors = [Brushes.SteelBlue, Brushes.SeaGreen, Brushes.DarkMagenta, Brushes.Firebrick];
+        for (int i = 0; i < shafts.Length; i++)
+        {
+            var shaft = shafts[i];
+            var ends = shaft.Select(c => c.Position).ToArray();
+            if (ends.Length != 2) continue;
+            Point a = ends.MinBy(p => p.Y), b = ends.MaxBy(p => p.Y);
+            double laneOffset = (i - (shafts.Length - 1) / 2.0) * Math.Min(18, 100.0 / shafts.Length);
+            var brush = shaftColors[i % shaftColors.Length];
+            drawing.Children.Add(new Polyline { Points = [a, new(a.X + laneOffset, a.Y + 16), new(b.X + laneOffset, b.Y - 16), b],
+                Stroke = brush, StrokeDashArray = [5, 3], StrokeThickness = 1.5 });
+            AddLabel($"Eje {shaft.Key}", new((a.X + b.X) / 2 + laneOffset, (a.Y + b.Y) / 2), brush);
+        }
+        foreach (var (link, position) in componentLabels)
+        {
+            string name = link.Component!.Kind switch
+            {
+                GasLinkComponentKind.CompressorRoots => "Roots",
+                GasLinkComponentKind.CompressorScrew => "Compresor de tornillo",
+                GasLinkComponentKind.CompressorCentrifugal => "Centrífugo",
+                GasLinkComponentKind.Turbine => "Turbina",
+                GasLinkComponentKind.BypassRecirculation => "Recirculación",
+                _ => link.ComponentLabel
+            };
+            AddLabel(name, position, Brushes.SaddleBrown, link.Id);
+        }
+        void AddLabel(string text, Point p, Brush foreground, string? tooltip = null)
+        {
+            var label = new TextBlock { Text = text, Foreground = foreground, Background = Brushes.WhiteSmoke, ToolTip = tooltip };
+            label.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            Canvas.SetLeft(label, p.X - label.DesiredSize.Width / 2);
+            Canvas.SetTop(label, p.Y - label.DesiredSize.Height / 2);
+            drawing.Children.Add(label);
         }
         foreach (var node in shown)
         {
             Point p = positions[node.Id];
             var members = runners.Where(r => r.Volume == node.Id).Select(r => r.Cylinder).ToArray();
-            string detail = members.Length > 0 ? string.Join(", ", members) : node.Side == GasNetworkSide.Intake ? "Admisión" : "Escape";
+            var banks = configuration.Architecture.Cylinders.Where(c => members.Contains(c.Id)).Select(c => c.BankId).Distinct();
+            string detail = members.Length > 0 ? $"Bancada {string.Join("/", banks)} · {string.Join(", ", members)}"
+                : node.Side == GasNetworkSide.Intake ? "Admisión" : "Escape";
             var label = new Button { Content = $"{node.Id}\n{node.Kind} · {detail}", Width = 180, Height = 53,
                 ToolTip = node.Id };
             label.Click += (_, _) =>
@@ -242,6 +285,7 @@ internal sealed class PhysicalGasEditor : MahApps.Metro.Controls.MetroWindow
         public string To { get; set; } = "";
         public GasNodePort ToPort { get; set; }
         public string ComponentLabel => component?.Kind.ToString() ?? "—";
+        internal GasLinkComponent? Component => component;
         public LinkRow() { }
         internal LinkRow(GasLink link)
         {

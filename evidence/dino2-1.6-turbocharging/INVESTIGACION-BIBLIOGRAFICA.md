@@ -30,4 +30,4 @@ Para el eje común, `E = ½ J ω²` y `dE/dt = Pt − Pc − Ploss`. El integrad
 
 ## Incertidumbre y dominio aún no cubierto
 
-No se incorporaron datos medidos ni digitalizados de turbina al repositorio. No se afirman mapas comerciales ni se copian implementaciones propietarias. No se implementan todavía mapa de turbina, capacidad de flujo, correlación de cp variable, composición cambiante, presión estática/total acoplada desde una red, turbina radial/axial/de flujo mixto detallada, calor del conjunto, pulsaciones, scrolls separados, VGT ni validación experimental. La aproximación no debe usarse para predicción absoluta.
+Los ensayos de motor emplean mapas sintéticos trazables a sus generadores. El mapa aporta capacidad de flujo y eficiencia de forma cuasiestacionaria, acopladas a estados de volúmenes mezclados. Quedan fuera de la caracterización la aerodinámica interna radial, axial o de flujo mixto, la evolución termodinámica detallada dentro de la turbina, el calor del conjunto, las entradas twin-scroll, VGT y la validación experimental absoluta.

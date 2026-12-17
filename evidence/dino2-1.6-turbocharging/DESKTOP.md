@@ -1,19 +1,16 @@
-# Desktop 1.6: turbocharging
+# Aceptación de Desktop 1.6
 
-The generalized 4T supercharging dialog now offers atmospheric, prescribed-pressure, crankshaft-driven Roots/screw/centrifugal, and single-turbo Roots/screw/centrifugal modes. The turbo mode exposes shaft inertia, bearing torque, initial and maximum speed, turbine area and efficiencies, optional pressure-proportional wastegate, intercooler, bypass, and compressor/turbine map inputs. Compressor maps accept CSV; turbine maps accept CSV or JSON. Imported map metadata and domain checks are retained by the Core component and project format.
+La prueba `--turbo-desktop` ejecuta las ventanas WPF de producción y acciona los controles de creación, sobrealimentación, simulación y resultados. Crea un L4 con compresor centrífugo y mapas sintéticos, un V8 con dos turbos por bancada y un W12 con cuatro turbos por fila. También configura y simula un 2T medio monocilíndrico a 6000 RPM a partir de la plantilla `TwoStrokeConfiguration.Example`.
 
-Turbo results show the turbine work, turbo-compressor work, each shaft speed, and mean shaft residual. The configuration and operating result survive generalized 4T project save/open. The physical network editor retains turbine and wastegate links. Existing 2T mechanical-supercharger controls remain available.
+| Proyecto | Configuración y comprobaciones |
+|---|---|
+| `l4-turbo.d4m` | Importación CSV de compresor y JSON de turbina por los mismos cargadores que usa el asistente. Punto dentro de ambos dominios, balance de eje y gráficas de los dos mapas. |
+| `v8-turbo.d4m` | Dos turbocompresores por bancada. Sustitución de los parámetros del segundo turbo desde el asistente, balance y gráfica de régimen. |
+| `w12-turbo.d4m` | Cuatro turbocompresores por fila y refrigeración independiente. Selección de eje, balance y gráfica de régimen. |
+| `turbo-2t.d2t` | 2T medio desde el editor numérico, con traza angular y resultados de contrapresión, caudal y balance exterior. |
 
-## Verification performed
+Cada caso guarda configuración y resultados, reabre el proyecto y exporta los datos. Las exportaciones de la red 4T incluyen los CSV de eje y componentes. El esquema de la red 4T representa los elementos activos, las bancadas y el eje que une compresor y turbina. El selector de turbo permite consultar cada balance por régimen. Los campos de mapa muestran el estado al final del ciclo y el diagnóstico evalúa la cobertura del ciclo. El 2T muestra el equilibrio medio junto a las curvas y trazas históricas del motor.
 
-`Dino2.Desktop.Tests --supercharging-desktop` ran the real WPF application and passed the existing V8 atmospheric, Roots/intercooler, centrifugal-map, and 2T Roots/intercooler flows. The added V4 case applied a Roots turbo with wastegate, converged, displayed shaft balance, saved and reopened its result. The smoke also captured the existing 1366×768 and 1920×1080 layouts. Core tests cover map parsing and evaluation; the Desktop smoke uses the generic turbine model rather than a manufacturer map.
+Las capturas se generan a `1366×768` y `1920×1080` para cada uno de los cuatro casos. El directorio `artifacts/verification/turbo-desktop` contiene las capturas, proyectos con resultados, configuraciones reproducibles sin resultados y exportaciones. La verificación de versión comprueba `Dino2 1.6` y `1.6.0.0` desde el ejecutable compilado.
 
-## Current limits
-
-- The basic dialog configures one turbo on one common intake and exhaust group. It does not yet provide a multi-turbo or per-bank setup wizard, or a twin-scroll topology editor.
-- A turbine map can be imported, but the Desktop has no turbine-map operating-point plot yet.
-- The Desktop has no complete interactive turbo schematic, dedicated advanced turbo diagnostics panel, or time-series charts for shaft state.
-- The 2T Desktop path remains the 1.5 mean-coupled mechanically driven compressor; no turbo is coupled to the 2T host.
-- Replacing an existing physical turbo configuration through the basic dialog is not supported: `ApplySingleTurbo` is deliberately defined for a graph without prior active supercharging components. Edit its links in the physical network editor or start from an unconfigured network.
-
-The generic turbine area/efficiency path is an identified engineering approximation. Imported stationary maps are quasi-steady under the host's periodic cycle solution and do not resolve turbine internal pulsating aerodynamics or a fully transient engine/turbo response.
+La topología de un proyecto turbo existente se conserva cuando se edita un turbocompresor. El asistente ofrece importación de mapas en 4T. El editor numérico de 2T crea las variantes Roots turbo y combinada. Las configuraciones más generales de compresor y mapa 2T pueden persistirse por la API de proyectos y abrirse para simular.

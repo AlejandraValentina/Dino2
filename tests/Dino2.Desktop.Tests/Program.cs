@@ -24,6 +24,7 @@ internal static class Program
         if (args is ["--ux-phase2", var workspace2]) return RunWpf(workspace2, Phase2Smoke.Run);
         if (args is ["--generalized-multicylinder", var generalizedOutput]) return RunWpf(generalizedOutput, GeneralizedMulticylinderSmoke.Run);
         if (args is ["--supercharging-desktop", var superOutput]) return RunWpf(superOutput, SuperchargingDesktopSmoke.Run);
+        if (args is ["--turbo-desktop", var turboOutput]) return RunWpf(turboOutput, SuperchargingDesktopSmoke.RunTurbo);
         if (args is ["--ux-heat-map", var heatOutput, var heatStudy])
             return RunWpf(heatOutput, output => Phase2Smoke.VerifyHeatMap(output, heatStudy));
         if (args is ["--ux-original-study", var originalOutput, var originalStudy])

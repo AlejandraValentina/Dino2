@@ -21,6 +21,12 @@ try {
         & (Join-Path $PSScriptRoot 'verify-version-consistency.ps1')
         if ($LASTEXITCODE -ne 0) { throw 'Product version consistency failed' }
     }
+    if (!$SkipDesktop) {
+        Invoke-VerifyStage 'Dino2.Desktop.Tests.turbo' {
+            & $dotnetExe run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --turbo-desktop artifacts/verification/turbo-desktop
+            if ($LASTEXITCODE -ne 0) { throw 'Turbo Desktop acceptance checks failed' }
+        }
+    }
     Invoke-VerifyStage 'Dino2.Tests' {
         & $dotnetExe run --project tests/Dino2.Tests -c Release --no-build
         if ($LASTEXITCODE -ne 0) { throw 'Physics/storage checks failed' }
@@ -68,6 +74,10 @@ try {
     Invoke-VerifyStage 'Dino2.Multicylinder.Tests.mapped-turbo' {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --mapped-turbo
         if ($LASTEXITCODE -ne 0) { throw 'Mapped centrifugal turbo checks failed' }
+    }
+    Invoke-VerifyStage 'Dino2.Multicylinder.Tests.grouped-turbo' {
+        & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --grouped-turbo
+        if ($LASTEXITCODE -ne 0) { throw 'Grouped turbo checks failed' }
     }
     Invoke-VerifyStage 'Dino2.Multicylinder.Tests.physical-network' {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --physical-network

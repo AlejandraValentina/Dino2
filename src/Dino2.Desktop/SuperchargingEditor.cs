@@ -14,10 +14,12 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
 {
     private readonly GeneralizedFourStrokeConfiguration configuration;
     private readonly ComboBox modeBox = new();
+    private readonly ComboBox topologyBox = new(), shaftBox = new();
+    private readonly CheckBox independentCoolers = new() { Content = "Un intercooler por turbo" };
     private readonly TextBox prescribedPressure = new(), prescribedTemperature = new();
     private readonly TextBox driveRatio = new(), displacement = new(), leakage = new(), volumeRatio = new(), mechEfficiency = new();
     private readonly CheckBox intercoolerBox = new() { Content = "Intercooler tras el compresor" };
-    private readonly TextBox effectiveness = new(), coolantTemperature = new();
+    private readonly TextBox effectiveness = new(), coolantTemperature = new(), coolerArea = new();
     private readonly CheckBox bypassBox = new() { Content = "Bypass regulado por presión (aguas arriba)" };
     private readonly TextBox bypassTarget = new();
     private readonly StackPanel turboPanel = new();
@@ -93,6 +95,7 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         intercoolerBox.IsChecked = ic is not null || firstCompressor is not null;
         effectiveness.Text = Fmt(ic?.Effectiveness is > 0 ? ic.Effectiveness : .75);
         coolantTemperature.Text = Fmt(ic?.CoolantTemperatureK is > 0 ? ic.CoolantTemperatureK : 300);
+        coolerArea.Text = Fmt((ic?.FaceAreaM2 ?? .06) * 10000);
         var bypass = components.Select(l => l.Component!).FirstOrDefault(c => c.Kind == GasLinkComponentKind.BypassRecirculation);
         bypassBox.IsChecked = bypass is not null;
         bypassTarget.Text = Fmt((bypass?.TargetPressurePa ?? 200000) / 1000);
@@ -123,6 +126,28 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         panel.Children.Add(new TextBlock { Text = "Sobrealimentación", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new(4) });
         panel.Children.Add(new TextBlock { Text = "Modo", Margin = new(4, 8, 4, 2) });
         panel.Children.Add(modeBox);
+        topologyBox.ItemsSource = new[] { "Turbo único (grupo común)", "Biturbo paralelo (grupo común)", "Turbo por bancada", "Turbo por grupo compatible" };
+        topologyBox.SelectedIndex = 0;
+        var topologyPanel = new StackPanel();
+        topologyPanel.Children.Add(new TextBlock { Text = "Topología", Margin = new(4, 8, 4, 2) });
+        topologyPanel.Children.Add(topologyBox);
+        topologyPanel.Children.Add(independentCoolers);
+        if (configuration.TurboShafts.Count > 0)
+        {
+            topologyBox.IsEnabled = false;
+            independentCoolers.IsEnabled = false;
+            var shaftIds = configuration.TurboShafts.Select(s => s.Id).ToArray();
+            shaftBox.ItemsSource = shaftIds;
+            shaftBox.SelectedIndex = 0;
+            topologyPanel.Children.Add(new TextBlock { Text = "Turbo a editar", Margin = new(4, 8, 4, 2) });
+            topologyPanel.Children.Add(shaftBox);
+            shaftBox.SelectionChanged += (_, _) => LoadSelectedTurbo();
+            LoadSelectedTurbo();
+        }
+        panel.Children.Add(topologyPanel);
+        void UpdateTopology() => topologyPanel.Visibility = modeBox.SelectedIndex >= 5 ? Visibility.Visible : Visibility.Collapsed;
+        modeBox.SelectionChanged += (_, _) => UpdateTopology();
+        UpdateTopology();
         panel.Children.Add(new TextBlock
         {
             Text = "La admisión prescrita es una condición de borde de referencia: no contabiliza el trabajo del compresor y la potencia neta no es realista. La sobrealimentación física se acopla en la red gaseosa por grupo de admisión/bancada.",
@@ -130,6 +155,7 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         });
         void Field(string label, TextBox box, string hint)
         {
+            System.Windows.Automation.AutomationProperties.SetName(box, label);
             panel.Children.Add(new TextBlock { Text = label, Margin = new(4, 6, 4, 1) });
             panel.Children.Add(box);
             if (hint.Length > 0) panel.Children.Add(new TextBlock { Text = hint, Margin = new(4, 0, 4, 2), Opacity = .75 });
@@ -144,12 +170,14 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         panel.Children.Add(intercoolerBox);
         Field("Efectividad del intercooler [0–1]", effectiveness, "Nivel básico: efectividad prescrita, Tsalida ≥ Trefrigerante.");
         Field("Temperatura del refrigerante [K]", coolantTemperature, "");
+        Field("Área efectiva de paso del intercooler [cm²]", coolerArea, "");
         panel.Children.Add(bypassBox);
         Field("Presión objetivo del bypass [kPa]", bypassTarget, "Apertura proporcional sobre el área física (ganancia 3·10⁻⁶ /Pa); la presión emerge de la red.");
         var turboHeading = new TextBlock { Text = "Eje y turbina", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new(4, 12, 4, 2) };
         turboPanel.Children.Add(turboHeading);
         void TurboField(string label, TextBox box, string hint = "")
         {
+            System.Windows.Automation.AutomationProperties.SetName(box, label);
             turboPanel.Children.Add(new TextBlock { Text = label, Margin = new(4, 6, 4, 1) });
             turboPanel.Children.Add(box);
             if (hint.Length > 0) turboPanel.Children.Add(new TextBlock { Text = hint, Margin = new(4, 0, 4, 2), Opacity = .75 });
@@ -217,14 +245,19 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         if (dialog.ShowDialog() != true) return;
         try
         {
-            string text = File.ReadAllText(dialog.FileName);
-            turbineMap = Path.GetExtension(dialog.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase)
-                ? TurbineMap.FromJson(text) : TurbineMap.FromCsv(text);
-            UpdateTurbineMapInfo();
+            LoadTurbineMap(dialog.FileName);
             status.Text = "Mapa de turbina importado y validado con su procedencia.";
         }
         catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or System.Text.Json.JsonException)
         { status.Text = error.Message; }
+    }
+
+    internal void LoadTurbineMap(string path)
+    {
+        string text = File.ReadAllText(path);
+        turbineMap = Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase)
+            ? TurbineMap.FromJson(text) : TurbineMap.FromCsv(text);
+        UpdateTurbineMapInfo();
     }
 
     private void UpdateTurboFields()
@@ -240,8 +273,14 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Mapa CSV (*.csv)|*.csv|Todos (*.*)|*.*" };
         if (dialog.ShowDialog() != true) return;
-        try { map = CompressorMap.FromCsv(File.ReadAllText(dialog.FileName)); UpdateMapInfo(); status.Text = "Mapa importado y validado."; }
+        try { LoadCompressorMap(dialog.FileName); status.Text = "Mapa importado y validado."; }
         catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException) { status.Text = error.Message; }
+    }
+
+    internal void LoadCompressorMap(string path)
+    {
+        map = CompressorMap.FromCsv(File.ReadAllText(path));
+        UpdateMapInfo();
     }
 
     private void ExportMap()
@@ -261,7 +300,45 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         return value;
     }
 
-    private static string Fmt(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
+    private static string Fmt(double value) => value.ToString("G", CultureInfo.InvariantCulture);
+
+    private void LoadSelectedTurbo()
+    {
+        if (shaftBox.SelectedItem is not string id || configuration.PhysicalNetwork is not { } graph) return;
+        var shaft = configuration.TurboShafts.Single(s => s.Id == id);
+        var compressor = graph.Links.Single(l => l.Component is { DriveSource: CompressorDriveSource.TurboShaft } c && c.TurboShaftId == id);
+        var turbine = graph.Links.Single(l => l.Component is { Kind: GasLinkComponentKind.Turbine } c && c.TurboShaftId == id);
+        var cooler = graph.Links.FirstOrDefault(l => l.From == compressor.To && l.Component?.Kind == GasLinkComponentKind.Intercooler)?.Component;
+        var gate = TurbocompressorNetworkBuilder.FindWastegate(graph, turbine)?.Component;
+        var c = compressor.Component!;
+        var t = turbine.Component!;
+        modeBox.SelectedIndex = c.Kind switch { GasLinkComponentKind.CompressorRoots => 5, GasLinkComponentKind.CompressorScrew => 6, _ => 7 };
+        driveRatio.Text = Fmt(c.DriveRatio);
+        displacement.Text = Fmt(c.DisplacementM3PerRev * 1000);
+        leakage.Text = Fmt(c.EffectiveLeakageAreaM2 * 1e6);
+        volumeRatio.Text = Fmt(c.BuiltInVolumeRatio > 0 ? c.BuiltInVolumeRatio : 2.6);
+        mechEfficiency.Text = Fmt(c.MechanicalEfficiency);
+        map = c.Map;
+        shaftInertia.Text = Fmt(shaft.PolarInertiaKgM2);
+        bearingTorque.Text = Fmt(shaft.BearingLossTorqueNm);
+        initialTurboSpeed.Text = Fmt(shaft.InitialSpeedRpm);
+        maximumTurboSpeed.Text = Fmt(shaft.MaximumSpeedRpm);
+        turbineArea.Text = Fmt(t.TurbineEffectiveAreaM2 * 10000);
+        turbineEfficiency.Text = Fmt(t.TurbineTotalToTotalEfficiency);
+        turbineMechanicalEfficiency.Text = Fmt(t.TurbineMechanicalEfficiency);
+        turbineMap = t.TurbineMap;
+        wastegateBox.IsChecked = gate is not null;
+        wastegateArea.Text = Fmt((gate?.GeometricAreaM2 ?? .0008) * 10000);
+        wastegateTarget.Text = Fmt((gate?.TargetPressurePa ?? 150000) / 1000);
+        intercoolerBox.IsChecked = cooler is not null;
+        intercoolerBox.IsEnabled = false;
+        bypassBox.IsEnabled = false;
+        effectiveness.Text = Fmt(cooler?.Effectiveness ?? .75);
+        coolantTemperature.Text = Fmt(cooler?.CoolantTemperatureK ?? 300);
+        coolerArea.Text = Fmt((cooler?.FaceAreaM2 ?? .06) * 10000);
+        UpdateMapInfo();
+        UpdateTurbineMapInfo();
+    }
 
     private void Apply()
     {
@@ -270,30 +347,58 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
             if (modeBox.SelectedIndex >= 5)
             {
                 var turboPreset = PhysicalPreset(modeBox.SelectedIndex - 3);
-                var shaft = new TurboShaftConfiguration("turbo-1",
+                var selectedShaft = shaftBox.SelectedItem as string;
+                var shaft = new TurboShaftConfiguration(selectedShaft ?? "turbo-1",
                     Number(shaftInertia, "Inercia polar"), Number(bearingTorque, "Pérdida de cojinetes"),
                     Number(initialTurboSpeed, "Régimen inicial"), Number(maximumTurboSpeed, "Régimen máximo"));
-                var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
+                var graph = configuration.PhysicalNetwork;
+                var oldTurbine = graph?.Links.FirstOrDefault(l => l.Component is { Kind: GasLinkComponentKind.Turbine } c && c.TurboShaftId == selectedShaft);
+                var turbine = (oldTurbine?.Component ?? new GasLinkComponent(GasLinkComponentKind.Turbine)) with
                 {
                     TurbineEffectiveAreaM2 = Number(turbineArea, "Área efectiva de turbina") / 10000,
                     TurbineTotalToTotalEfficiency = Number(turbineEfficiency, "Eficiencia total-total"),
                     TurbineMechanicalEfficiency = Number(turbineMechanicalEfficiency, "Eficiencia mecánica de turbina"),
                     TurbineMap = turbineMap,
-                    Provenance = "Editado en Desktop (turbina genérica de orificio; no es mapa comercial)"
+                    Provenance = turbineMap?.Metadata.Source ?? oldTurbine?.Component?.Provenance ?? "Turbina genérica de orificio"
                 };
+                var oldGate = oldTurbine is null ? null : TurbocompressorNetworkBuilder.FindWastegate(graph!, oldTurbine)?.Component;
                 GasLinkComponent? wastegate = wastegateBox.IsChecked == true
-                    ? new GasLinkComponent(GasLinkComponentKind.Wastegate)
+                    ? (oldGate ?? new GasLinkComponent(GasLinkComponentKind.Wastegate)
                     {
                         OpeningMode = BypassOpeningMode.PressureProportional,
-                        GeometricAreaM2 = Number(wastegateArea, "Área de wastegate") / 10000,
                         DischargeCoefficient = .75,
-                        TargetPressurePa = Number(wastegateTarget, "Apertura de wastegate") * 1000,
-                        PressureGainPerPa = 1e-5,
-                        Provenance = "Editado en Desktop (control proporcional genérico)"
-                    } : null;
-                Result = TurbocompressorNetworkBuilder.ApplySingleTurbo(configuration, shaft,
-                    turboPreset.Compressor! with { DriveRatio = 1 }, turbine, turboPreset.IntercoolerComponent,
-                    turboPreset.BypassComponent, wastegate);
+                        PressureGainPerPa = 1e-5
+                    }) with { GeometricAreaM2 = Number(wastegateArea, "Área de wastegate") / 10000,
+                        TargetPressurePa = Number(wastegateTarget, "Apertura de wastegate") * 1000 } : null;
+                var compressor = turboPreset.Compressor! with { DriveRatio = selectedShaft is null ? 1 : turboPreset.Compressor!.DriveRatio };
+                var cooler = turboPreset.IntercoolerComponent;
+                if (selectedShaft is not null)
+                {
+                    var oldCompressor = graph!.Links.Single(l => l.Component is { DriveSource: CompressorDriveSource.TurboShaft } c && c.TurboShaftId == selectedShaft);
+                    compressor = compressor with { MaximumShaftSpeedRpm = oldCompressor.Component!.MaximumShaftSpeedRpm };
+                    var oldCooler = graph.Links.FirstOrDefault(l => l.From == oldCompressor.To && l.Component?.Kind == GasLinkComponentKind.Intercooler)?.Component;
+                    if (oldCooler is not null && cooler is not null)
+                        cooler = oldCooler with { CoolantTemperatureK = cooler.CoolantTemperatureK, Effectiveness = cooler.Effectiveness, FaceAreaM2 = cooler.FaceAreaM2 };
+                    Result = TurbocompressorNetworkBuilder.ReplaceTurbo(configuration, new(shaft, compressor, turbine, wastegate, cooler));
+                }
+                else
+                {
+                    var baseMotor = TurboBaseConfiguration();
+                    if (topologyBox.SelectedIndex == 0)
+                        Result = TurbocompressorNetworkBuilder.ApplySingleTurbo(baseMotor, shaft, compressor, turbine, cooler, turboPreset.BypassComponent, wastegate);
+                    else
+                    {
+                        if (turboPreset.BypassComponent is not null)
+                            throw new ArgumentException("El bypass de admisión se configura en el editor de red para redes multiturbo.");
+                        bool parallel = topologyBox.SelectedIndex == 1;
+                        bool separateCoolers = !parallel || independentCoolers.IsChecked == true;
+                        int count = parallel ? 2 : PhysicalGasNetwork.FromGroups(baseMotor).Nodes.Count(n => n.Kind == GasNodeKind.Plenum);
+                        var pairs = Enumerable.Range(1, count).Select(i => new TurbochargerPair(shaft with { Id = $"turbo-{i}" },
+                            compressor, turbine, wastegate, separateCoolers ? cooler : null)).ToArray();
+                        Result = parallel ? TurbocompressorNetworkBuilder.ApplyParallelTurbos(baseMotor, pairs, separateCoolers ? null : cooler)
+                            : TurbocompressorNetworkBuilder.ApplyGroupedTurbos(baseMotor, pairs);
+                    }
+                }
                 DialogResult = true;
                 return;
             }
@@ -313,6 +418,22 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
         {
             status.Text = error.Message;
         }
+    }
+
+    private GeneralizedFourStrokeConfiguration TurboBaseConfiguration()
+    {
+        if (configuration.PhysicalNetwork is not null || topologyBox.SelectedIndex == 3) return configuration;
+        bool byBank = topologyBox.SelectedIndex == 2;
+        int expected = byBank ? configuration.Architecture.Cylinders.Select(c => c.BankId).Distinct().Count() : 1;
+        if (configuration.IntakeGroups.Count == expected && configuration.ExhaustGroups.Count == expected && !byBank)
+            return configuration;
+        var grouping = byBank ? GasGrouping.ByBank : GasGrouping.Common;
+        var grouped = GeneralizedFourStrokeConfiguration.Template(configuration.Architecture, configuration.TemplateCylinder, grouping, grouping,
+            configuration.IntakeGroups.FirstOrDefault()?.Side, configuration.ExhaustGroups.FirstOrDefault()?.Side);
+        if (configuration.IntakeGroups.Select(g => g.Id).SequenceEqual(grouped.IntakeGroups.Select(g => g.Id)) &&
+            configuration.ExhaustGroups.Select(g => g.Id).SequenceEqual(grouped.ExhaustGroups.Select(g => g.Id)) &&
+            configuration.Assignments.SequenceEqual(grouped.Assignments)) return configuration;
+        return grouped with { Cylinders = configuration.Cylinders };
     }
 
     private SuperchargingPreset PhysicalPreset(int modeIndex)
@@ -349,7 +470,7 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
                 IntercoolerKind = IntercoolerModelKind.Effectiveness,
                 Effectiveness = Number(effectiveness, "Efectividad"),
                 CoolantTemperatureK = Number(coolantTemperature, "Temperatura del refrigerante"),
-                FaceAreaM2 = .06, PressureLossCoefficient = 1.5,
+                FaceAreaM2 = Number(coolerArea, "Área de paso del intercooler") / 10000, PressureLossCoefficient = 1.5,
                 Provenance = "Editado en Desktop (nivel básico)"
             } : null;
         GasLinkComponent? bypass = bypassBox.IsChecked == true

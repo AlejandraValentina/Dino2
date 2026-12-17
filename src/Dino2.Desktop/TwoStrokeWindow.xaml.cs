@@ -936,6 +936,10 @@ public partial class TwoStrokeWindow : EngineDocument
         UndoOriginalButton.IsEnabled = original is null && removedReference.HasValue;
         RenderCurves(PowerPlot, TorquePlot, baseline, curve);
         ResultGrid.ItemsSource = curve?.Runs.Select(r => Describe(r)).ToArray();
+        var turboSpeeds = Points(curve).Where(p => p.Turbocharging is not null).Select(p => p.Rpm).ToArray();
+        TwoStrokeTurboPanel.Visibility = turboSpeeds.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FillRpm(TwoStrokeTurboRpm, turboSpeeds);
+        RefreshTwoStrokeTurboBalance();
         ApplyResultLevel();
         UpdateDomainNotice();
         ResultProvenance.Visibility = curve is null ? Visibility.Collapsed : Visibility.Visible;
@@ -984,6 +988,21 @@ public partial class TwoStrokeWindow : EngineDocument
     }
 
     private void ResultLevel_Changed(object sender, RoutedEventArgs e) => ApplyResultLevel();
+
+    private void TwoStrokeTurboRpmChanged(object sender, SelectionChangedEventArgs e) => RefreshTwoStrokeTurboBalance();
+
+    private void RefreshTwoStrokeTurboBalance()
+    {
+        if (TwoStrokeTurboBalance is null) return;
+        var turbo = TwoStrokeTurboRpm.SelectedItem is int rpm
+            ? Points(curve).FirstOrDefault(p => p.Rpm == rpm)?.Turbocharging : null;
+        TwoStrokeTurboBalance.Text = turbo is null ? "" :
+            $"Eje {turbo.ShaftSpeedRpm:F0} RPM · turbina {turbo.TurbinePowerW:F1} W · compresor {turbo.CompressorPowerW:F1} W · " +
+            $"cojinetes {turbo.BearingLossW:F2} W · residuo {turbo.ShaftResidualW:F3} W\n" +
+            $"Admisión {turbo.IntakePressurePa / 1000:F2} kPa / {turbo.IntakeTemperatureK:F1} K · " +
+            $"escape {turbo.CollectorPressurePa / 1000:F2} kPa / {turbo.CollectorTemperatureK:F1} K · " +
+            $"wastegate {turbo.WastegateOpening:P0} ({turbo.WastegateMassFlowKgPerS:G4} kg/s)";
+    }
 
     private void ApplyResultLevel()
     {

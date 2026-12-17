@@ -1,0 +1,1337 @@
+{
+  "schemaVersion": 4,
+  "model": "four-stroke-generalized-network-v1",
+  "project": {
+    "current": {
+      "architecture": {
+        "layout": "Inline",
+        "bankAngleDeg": 0,
+        "innerRowAngleDeg": 0,
+        "pinMode": "Independent",
+        "cyclePeriodDeg": 720,
+        "splitPinOffsetDeg": 0,
+        "cylinders": [
+          {
+            "id": "C01",
+            "bankId": "B1",
+            "rowId": "R1",
+            "stationId": "S1",
+            "pinGroupId": "pin-1",
+            "axisFromVerticalDeg": 0,
+            "crankPhaseDeg": 0,
+            "axialStationM": 0,
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "reciprocatingMassKg": 0.3,
+            "rotatingUnbalanceKgM": 0,
+            "cyclePhaseDeg": 0
+          },
+          {
+            "id": "C02",
+            "bankId": "B1",
+            "rowId": "R1",
+            "stationId": "S2",
+            "pinGroupId": "pin-2",
+            "axisFromVerticalDeg": 0,
+            "crankPhaseDeg": 180,
+            "axialStationM": 0.06,
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "reciprocatingMassKg": 0.3,
+            "rotatingUnbalanceKgM": 0,
+            "cyclePhaseDeg": 540
+          },
+          {
+            "id": "C03",
+            "bankId": "B1",
+            "rowId": "R1",
+            "stationId": "S3",
+            "pinGroupId": "pin-3",
+            "axisFromVerticalDeg": 0,
+            "crankPhaseDeg": 180,
+            "axialStationM": 0.12,
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "reciprocatingMassKg": 0.3,
+            "rotatingUnbalanceKgM": 0,
+            "cyclePhaseDeg": 180
+          },
+          {
+            "id": "C04",
+            "bankId": "B1",
+            "rowId": "R1",
+            "stationId": "S4",
+            "pinGroupId": "pin-4",
+            "axisFromVerticalDeg": 0,
+            "crankPhaseDeg": 0,
+            "axialStationM": 0.18,
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "reciprocatingMassKg": 0.3,
+            "rotatingUnbalanceKgM": 0,
+            "cyclePhaseDeg": 360
+          }
+        ],
+        "crankPins": []
+      },
+      "cylinders": [
+        {
+          "geometry": {
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "compressionRatio": 10
+          },
+          "intake": {
+            "pressurePa": 100000,
+            "temperatureK": 320
+          },
+          "exhaust": {
+            "pressurePa": 105000,
+            "temperatureK": 800
+          },
+          "intakeValve": {
+            "diameterM": 0.032,
+            "maximumLiftM": 0.008,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": -10,
+            "closesDeg": 220
+          },
+          "exhaustValve": {
+            "diameterM": 0.028,
+            "maximumLiftM": 0.007,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": 500,
+            "closesDeg": 730
+          },
+          "combustion": {
+            "sparkAdvanceDeg": 20,
+            "ignitionDelayS": 0.0003,
+            "durationS": 0.002,
+            "airFuelRatio": 15.033440717137054,
+            "lowerHeatingValueJPerKg": 44650141.231121376,
+            "heatReleaseEfficiency": 0.98,
+            "wiebeExponent": 2,
+            "durationDeg": null
+          },
+          "thermal": {
+            "wallTemperatureK": 450,
+            "hohenbergMultiplier": 1
+          },
+          "friction": {
+            "constantPa": 50000,
+            "peakPressureFactor": 0.006,
+            "speedPaPerMPerS": 9000,
+            "speedSquaredPaPerM2PerS2": 45
+          },
+          "speeds": {
+            "start": 4000,
+            "end": 4000,
+            "step": 1
+          },
+          "solver": {
+            "maximumStepDeg": 0.5,
+            "relativeTolerance": 2E-07,
+            "periodicTolerance": 0.0004,
+            "maximumCycles": 40
+          },
+          "thermochemistry": {
+            "burnLaw": "PrescribedWiebe",
+            "referenceTemperatureK": 650,
+            "referencePressurePa": 2000000,
+            "referenceResidualFraction": 0.05,
+            "referenceMeanPistonSpeedMPerS": 8,
+            "referenceBoreM": 0.08,
+            "turbulenceToPistonSpeed": 0.3,
+            "combustionEvidence": {
+              "status": "Estimated",
+              "source": "Metghalchi-Keck 1982 \u002B duraci\u00F3n de referencia y turbulencia asumidas",
+              "calibrationDataset": "",
+              "applicableRange": "Iso-octano; phi 0.8\u20131; sin validaci\u00F3n de motor"
+            },
+            "heatTransferEvidence": {
+              "status": "Estimated",
+              "source": "Hohenberg 1979; multiplicador transferido, no calibrado",
+              "calibrationDataset": "",
+              "applicableRange": "Correlaci\u00F3n de otro tipo de motor; sin rango validado propio"
+            },
+            "frictionEvidence": {
+              "status": "Estimated",
+              "source": "Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen",
+              "calibrationDataset": "",
+              "applicableRange": "Sin ensayos de fricci\u00F3n del motor objetivo"
+            },
+            "referenceEquivalenceRatio": 1,
+            "products": "ClosedCycleEquilibrium"
+          },
+          "ducts": {
+            "intake": {
+              "lengthM": 0.38,
+              "reservoirDiameterM": 0.04,
+              "valveDiameterM": 0.036,
+              "cells": 8,
+              "wall": null
+            },
+            "exhaust": {
+              "lengthM": 0.52,
+              "reservoirDiameterM": 0.038,
+              "valveDiameterM": 0.034,
+              "cells": 8,
+              "wall": null
+            },
+            "courant": 0.45,
+            "scheme": "Muscl",
+            "exterior": "HistoricalRiemann",
+            "intakeExterior": null,
+            "exhaustExterior": null
+          }
+        },
+        {
+          "geometry": {
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "compressionRatio": 10
+          },
+          "intake": {
+            "pressurePa": 100000,
+            "temperatureK": 320
+          },
+          "exhaust": {
+            "pressurePa": 105000,
+            "temperatureK": 800
+          },
+          "intakeValve": {
+            "diameterM": 0.032,
+            "maximumLiftM": 0.008,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": -10,
+            "closesDeg": 220
+          },
+          "exhaustValve": {
+            "diameterM": 0.028,
+            "maximumLiftM": 0.007,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": 500,
+            "closesDeg": 730
+          },
+          "combustion": {
+            "sparkAdvanceDeg": 20,
+            "ignitionDelayS": 0.0003,
+            "durationS": 0.002,
+            "airFuelRatio": 15.033440717137054,
+            "lowerHeatingValueJPerKg": 44650141.231121376,
+            "heatReleaseEfficiency": 0.98,
+            "wiebeExponent": 2,
+            "durationDeg": null
+          },
+          "thermal": {
+            "wallTemperatureK": 450,
+            "hohenbergMultiplier": 1
+          },
+          "friction": {
+            "constantPa": 50000,
+            "peakPressureFactor": 0.006,
+            "speedPaPerMPerS": 9000,
+            "speedSquaredPaPerM2PerS2": 45
+          },
+          "speeds": {
+            "start": 4000,
+            "end": 4000,
+            "step": 1
+          },
+          "solver": {
+            "maximumStepDeg": 0.5,
+            "relativeTolerance": 2E-07,
+            "periodicTolerance": 0.0004,
+            "maximumCycles": 40
+          },
+          "thermochemistry": {
+            "burnLaw": "PrescribedWiebe",
+            "referenceTemperatureK": 650,
+            "referencePressurePa": 2000000,
+            "referenceResidualFraction": 0.05,
+            "referenceMeanPistonSpeedMPerS": 8,
+            "referenceBoreM": 0.08,
+            "turbulenceToPistonSpeed": 0.3,
+            "combustionEvidence": {
+              "status": "Estimated",
+              "source": "Metghalchi-Keck 1982 \u002B duraci\u00F3n de referencia y turbulencia asumidas",
+              "calibrationDataset": "",
+              "applicableRange": "Iso-octano; phi 0.8\u20131; sin validaci\u00F3n de motor"
+            },
+            "heatTransferEvidence": {
+              "status": "Estimated",
+              "source": "Hohenberg 1979; multiplicador transferido, no calibrado",
+              "calibrationDataset": "",
+              "applicableRange": "Correlaci\u00F3n de otro tipo de motor; sin rango validado propio"
+            },
+            "frictionEvidence": {
+              "status": "Estimated",
+              "source": "Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen",
+              "calibrationDataset": "",
+              "applicableRange": "Sin ensayos de fricci\u00F3n del motor objetivo"
+            },
+            "referenceEquivalenceRatio": 1,
+            "products": "ClosedCycleEquilibrium"
+          },
+          "ducts": {
+            "intake": {
+              "lengthM": 0.38,
+              "reservoirDiameterM": 0.04,
+              "valveDiameterM": 0.036,
+              "cells": 8,
+              "wall": null
+            },
+            "exhaust": {
+              "lengthM": 0.52,
+              "reservoirDiameterM": 0.038,
+              "valveDiameterM": 0.034,
+              "cells": 8,
+              "wall": null
+            },
+            "courant": 0.45,
+            "scheme": "Muscl",
+            "exterior": "HistoricalRiemann",
+            "intakeExterior": null,
+            "exhaustExterior": null
+          }
+        },
+        {
+          "geometry": {
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "compressionRatio": 10
+          },
+          "intake": {
+            "pressurePa": 100000,
+            "temperatureK": 320
+          },
+          "exhaust": {
+            "pressurePa": 105000,
+            "temperatureK": 800
+          },
+          "intakeValve": {
+            "diameterM": 0.032,
+            "maximumLiftM": 0.008,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": -10,
+            "closesDeg": 220
+          },
+          "exhaustValve": {
+            "diameterM": 0.028,
+            "maximumLiftM": 0.007,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": 500,
+            "closesDeg": 730
+          },
+          "combustion": {
+            "sparkAdvanceDeg": 20,
+            "ignitionDelayS": 0.0003,
+            "durationS": 0.002,
+            "airFuelRatio": 15.033440717137054,
+            "lowerHeatingValueJPerKg": 44650141.231121376,
+            "heatReleaseEfficiency": 0.98,
+            "wiebeExponent": 2,
+            "durationDeg": null
+          },
+          "thermal": {
+            "wallTemperatureK": 450,
+            "hohenbergMultiplier": 1
+          },
+          "friction": {
+            "constantPa": 50000,
+            "peakPressureFactor": 0.006,
+            "speedPaPerMPerS": 9000,
+            "speedSquaredPaPerM2PerS2": 45
+          },
+          "speeds": {
+            "start": 4000,
+            "end": 4000,
+            "step": 1
+          },
+          "solver": {
+            "maximumStepDeg": 0.5,
+            "relativeTolerance": 2E-07,
+            "periodicTolerance": 0.0004,
+            "maximumCycles": 40
+          },
+          "thermochemistry": {
+            "burnLaw": "PrescribedWiebe",
+            "referenceTemperatureK": 650,
+            "referencePressurePa": 2000000,
+            "referenceResidualFraction": 0.05,
+            "referenceMeanPistonSpeedMPerS": 8,
+            "referenceBoreM": 0.08,
+            "turbulenceToPistonSpeed": 0.3,
+            "combustionEvidence": {
+              "status": "Estimated",
+              "source": "Metghalchi-Keck 1982 \u002B duraci\u00F3n de referencia y turbulencia asumidas",
+              "calibrationDataset": "",
+              "applicableRange": "Iso-octano; phi 0.8\u20131; sin validaci\u00F3n de motor"
+            },
+            "heatTransferEvidence": {
+              "status": "Estimated",
+              "source": "Hohenberg 1979; multiplicador transferido, no calibrado",
+              "calibrationDataset": "",
+              "applicableRange": "Correlaci\u00F3n de otro tipo de motor; sin rango validado propio"
+            },
+            "frictionEvidence": {
+              "status": "Estimated",
+              "source": "Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen",
+              "calibrationDataset": "",
+              "applicableRange": "Sin ensayos de fricci\u00F3n del motor objetivo"
+            },
+            "referenceEquivalenceRatio": 1,
+            "products": "ClosedCycleEquilibrium"
+          },
+          "ducts": {
+            "intake": {
+              "lengthM": 0.38,
+              "reservoirDiameterM": 0.04,
+              "valveDiameterM": 0.036,
+              "cells": 8,
+              "wall": null
+            },
+            "exhaust": {
+              "lengthM": 0.52,
+              "reservoirDiameterM": 0.038,
+              "valveDiameterM": 0.034,
+              "cells": 8,
+              "wall": null
+            },
+            "courant": 0.45,
+            "scheme": "Muscl",
+            "exterior": "HistoricalRiemann",
+            "intakeExterior": null,
+            "exhaustExterior": null
+          }
+        },
+        {
+          "geometry": {
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "compressionRatio": 10
+          },
+          "intake": {
+            "pressurePa": 100000,
+            "temperatureK": 320
+          },
+          "exhaust": {
+            "pressurePa": 105000,
+            "temperatureK": 800
+          },
+          "intakeValve": {
+            "diameterM": 0.032,
+            "maximumLiftM": 0.008,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": -10,
+            "closesDeg": 220
+          },
+          "exhaustValve": {
+            "diameterM": 0.028,
+            "maximumLiftM": 0.007,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": 500,
+            "closesDeg": 730
+          },
+          "combustion": {
+            "sparkAdvanceDeg": 20,
+            "ignitionDelayS": 0.0003,
+            "durationS": 0.002,
+            "airFuelRatio": 15.033440717137054,
+            "lowerHeatingValueJPerKg": 44650141.231121376,
+            "heatReleaseEfficiency": 0.98,
+            "wiebeExponent": 2,
+            "durationDeg": null
+          },
+          "thermal": {
+            "wallTemperatureK": 450,
+            "hohenbergMultiplier": 1
+          },
+          "friction": {
+            "constantPa": 50000,
+            "peakPressureFactor": 0.006,
+            "speedPaPerMPerS": 9000,
+            "speedSquaredPaPerM2PerS2": 45
+          },
+          "speeds": {
+            "start": 4000,
+            "end": 4000,
+            "step": 1
+          },
+          "solver": {
+            "maximumStepDeg": 0.5,
+            "relativeTolerance": 2E-07,
+            "periodicTolerance": 0.0004,
+            "maximumCycles": 40
+          },
+          "thermochemistry": {
+            "burnLaw": "PrescribedWiebe",
+            "referenceTemperatureK": 650,
+            "referencePressurePa": 2000000,
+            "referenceResidualFraction": 0.05,
+            "referenceMeanPistonSpeedMPerS": 8,
+            "referenceBoreM": 0.08,
+            "turbulenceToPistonSpeed": 0.3,
+            "combustionEvidence": {
+              "status": "Estimated",
+              "source": "Metghalchi-Keck 1982 \u002B duraci\u00F3n de referencia y turbulencia asumidas",
+              "calibrationDataset": "",
+              "applicableRange": "Iso-octano; phi 0.8\u20131; sin validaci\u00F3n de motor"
+            },
+            "heatTransferEvidence": {
+              "status": "Estimated",
+              "source": "Hohenberg 1979; multiplicador transferido, no calibrado",
+              "calibrationDataset": "",
+              "applicableRange": "Correlaci\u00F3n de otro tipo de motor; sin rango validado propio"
+            },
+            "frictionEvidence": {
+              "status": "Estimated",
+              "source": "Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen",
+              "calibrationDataset": "",
+              "applicableRange": "Sin ensayos de fricci\u00F3n del motor objetivo"
+            },
+            "referenceEquivalenceRatio": 1,
+            "products": "ClosedCycleEquilibrium"
+          },
+          "ducts": {
+            "intake": {
+              "lengthM": 0.38,
+              "reservoirDiameterM": 0.04,
+              "valveDiameterM": 0.036,
+              "cells": 8,
+              "wall": null
+            },
+            "exhaust": {
+              "lengthM": 0.52,
+              "reservoirDiameterM": 0.038,
+              "valveDiameterM": 0.034,
+              "cells": 8,
+              "wall": null
+            },
+            "courant": 0.45,
+            "scheme": "Muscl",
+            "exterior": "HistoricalRiemann",
+            "intakeExterior": null,
+            "exhaustExterior": null
+          }
+        }
+      ],
+      "intakeGroups": [],
+      "exhaustGroups": [],
+      "assignments": [
+        {
+          "intakeGroupId": null,
+          "exhaustGroupId": null
+        },
+        {
+          "intakeGroupId": null,
+          "exhaustGroupId": null
+        },
+        {
+          "intakeGroupId": null,
+          "exhaustGroupId": null
+        },
+        {
+          "intakeGroupId": null,
+          "exhaustGroupId": null
+        }
+      ],
+      "gasNetwork": null,
+      "physicalNetwork": {
+        "nodes": [
+          {
+            "id": "Intake-intake-all-boundary",
+            "side": "Intake",
+            "kind": "Boundary",
+            "volumeM3": 0,
+            "duct": null,
+            "reservoir": {
+              "pressurePa": 100000,
+              "temperatureK": 320
+            },
+            "boundaryMode": "HistoricalRiemann",
+            "entranceAreaRatio": null,
+            "boundaryAirFuelRatio": 15.033440717137054
+          },
+          {
+            "id": "Intake-intake-all",
+            "side": "Intake",
+            "kind": "Plenum",
+            "volumeM3": 0.0024,
+            "duct": null,
+            "reservoir": null,
+            "boundaryMode": "HistoricalRiemann",
+            "entranceAreaRatio": null,
+            "boundaryAirFuelRatio": null
+          },
+          {
+            "id": "Exhaust-exhaust-all-boundary",
+            "side": "Exhaust",
+            "kind": "Boundary",
+            "volumeM3": 0,
+            "duct": null,
+            "reservoir": {
+              "pressurePa": 105000,
+              "temperatureK": 800
+            },
+            "boundaryMode": "HistoricalRiemann",
+            "entranceAreaRatio": null,
+            "boundaryAirFuelRatio": 15.033440717137054
+          },
+          {
+            "id": "Exhaust-exhaust-all",
+            "side": "Exhaust",
+            "kind": "Collector",
+            "volumeM3": 0.0014,
+            "duct": null,
+            "reservoir": null,
+            "boundaryMode": "HistoricalRiemann",
+            "entranceAreaRatio": null,
+            "boundaryAirFuelRatio": null
+          },
+          {
+            "id": "charge-Intake-intake-all",
+            "side": "Intake",
+            "kind": "Volume",
+            "volumeM3": 0.0024,
+            "duct": null,
+            "reservoir": null,
+            "boundaryMode": "HistoricalRiemann",
+            "entranceAreaRatio": null,
+            "boundaryAirFuelRatio": null
+          }
+        ],
+        "links": [
+          {
+            "id": "turbo-compressor-Intake-intake-all",
+            "from": {
+              "nodeId": "Intake-intake-all-boundary",
+              "port": "Mixed"
+            },
+            "to": {
+              "nodeId": "charge-Intake-intake-all",
+              "port": "Mixed"
+            },
+            "component": {
+              "kind": "CompressorCentrifugal",
+              "driveSource": "TurboShaft",
+              "turboShaftId": "turbo-1",
+              "driveRatio": 1,
+              "mechanicalEfficiency": 0.96,
+              "provenance": "Editado en Desktop (mapa declarado en el componente)",
+              "displacementM3PerRev": 0,
+              "effectiveLeakageAreaM2": 0,
+              "builtInVolumeRatio": 0,
+              "map": {
+                "metadata": {
+                  "manufacturer": "Sint\u00E9tico (generador Dino2)",
+                  "model": "gen\u00E9rico-anal\u00EDtico",
+                  "source": "Generador anal\u00EDtico sint\u00E9tico Dino2 1.5 \u2014 NO es un mapa de fabricante",
+                  "referenceDate": "2026",
+                  "dataKind": "Synthetic",
+                  "referencePressurePa": 101325,
+                  "referenceTemperatureK": 288.15,
+                  "uncertaintyNote": "Forma anal\u00EDtica plausible para pruebas num\u00E9ricas; incertidumbre no aplicable (sin datos medidos)."
+                },
+                "lines": [
+                  {
+                    "correctedSpeedRpm": 52500,
+                    "points": [
+                      {
+                        "correctedFlowKgPerS": 0.017639999999999996,
+                        "pressureRatio": 1.1751749999999999,
+                        "isentropicEfficiency": 0.4372135537190084
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.022959999999999994,
+                        "pressureRatio": 1.1641081311540766,
+                        "isentropicEfficiency": 0.5584256749311295
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.028279999999999993,
+                        "pressureRatio": 1.1523514197956481,
+                        "isentropicEfficiency": 0.6245413774104682
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.03359999999999999,
+                        "pressureRatio": 1.1396673268693016,
+                        "isentropicEfficiency": 0.6355606611570247
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.038919999999999996,
+                        "pressureRatio": 1.125617765238743,
+                        "isentropicEfficiency": 0.5914835261707988
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.044239999999999995,
+                        "pressureRatio": 1.1091612705107297,
+                        "isentropicEfficiency": 0.4923099724517904
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.04955999999999999,
+                        "pressureRatio": 1.08281,
+                        "isentropicEfficiency": 0.35
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 75000,
+                    "points": [
+                      {
+                        "correctedFlowKgPerS": 0.025199999999999997,
+                        "pressureRatio": 1.3575,
+                        "isentropicEfficiency": 0.4699735537190083
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.032799999999999996,
+                        "pressureRatio": 1.3349145533756668,
+                        "isentropicEfficiency": 0.5911856749311295
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.04039999999999999,
+                        "pressureRatio": 1.3109212648890782,
+                        "isentropicEfficiency": 0.6573013774104683
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.04799999999999999,
+                        "pressureRatio": 1.2850353609577583,
+                        "isentropicEfficiency": 0.6683206611570249
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.05559999999999998,
+                        "pressureRatio": 1.2563627862015163,
+                        "isentropicEfficiency": 0.624243526170799
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.06319999999999999,
+                        "pressureRatio": 1.2227781030831215,
+                        "isentropicEfficiency": 0.5250699724517908
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.07079999999999999,
+                        "pressureRatio": 1.169,
+                        "isentropicEfficiency": 0.37080000000000013
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 97500,
+                    "points": [
+                      {
+                        "correctedFlowKgPerS": 0.03276,
+                        "pressureRatio": 1.604175,
+                        "isentropicEfficiency": 0.5027335537190083
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.04264,
+                        "pressureRatio": 1.5660055952048768,
+                        "isentropicEfficiency": 0.6239456749311295
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.05252,
+                        "pressureRatio": 1.525456937662542,
+                        "isentropicEfficiency": 0.6900613774104684
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.0624,
+                        "pressureRatio": 1.4817097600186115,
+                        "isentropicEfficiency": 0.7010806611570248
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.07228,
+                        "pressureRatio": 1.4332531086805624,
+                        "isentropicEfficiency": 0.657003526170799
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.08216,
+                        "pressureRatio": 1.3764949942104754,
+                        "isentropicEfficiency": 0.5578299724517908
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.09204,
+                        "pressureRatio": 1.28561,
+                        "isentropicEfficiency": 0.4035600000000002
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 120000,
+                    "points": [
+                      {
+                        "correctedFlowKgPerS": 0.04032,
+                        "pressureRatio": 1.9152,
+                        "isentropicEfficiency": 0.5354935537190084
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.05248,
+                        "pressureRatio": 1.8573812566417072,
+                        "isentropicEfficiency": 0.6567056749311295
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.06464,
+                        "pressureRatio": 1.79595843811604,
+                        "isentropicEfficiency": 0.7228213774104684
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.07680000000000001,
+                        "pressureRatio": 1.7296905240518614,
+                        "isentropicEfficiency": 0.7338406611570247
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.08896,
+                        "pressureRatio": 1.6562887326758817,
+                        "isentropicEfficiency": 0.6897635261707988
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.10112,
+                        "pressureRatio": 1.5703119438927913,
+                        "isentropicEfficiency": 0.5905899724517906
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.11327999999999999,
+                        "pressureRatio": 1.43264,
+                        "isentropicEfficiency": 0.4363200000000001
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 135000,
+                    "points": [
+                      {
+                        "correctedFlowKgPerS": 0.04536,
+                        "pressureRatio": 2.1583,
+                        "isentropicEfficiency": 0.5573335537190083
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.059039999999999995,
+                        "pressureRatio": 2.0851231529371606,
+                        "isentropicEfficiency": 0.6785456749311295
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.07271999999999999,
+                        "pressureRatio": 2.0073848982406135,
+                        "isentropicEfficiency": 0.7446613774104683
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.0864,
+                        "pressureRatio": 1.923514569503137,
+                        "isentropicEfficiency": 0.7556806611570248
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.10008,
+                        "pressureRatio": 1.830615427292913,
+                        "isentropicEfficiency": 0.711603526170799
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.11376,
+                        "pressureRatio": 1.7218010539893138,
+                        "isentropicEfficiency": 0.6124299724517908
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.12744,
+                        "pressureRatio": 1.5475599999999998,
+                        "isentropicEfficiency": 0.4581600000000003
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 150000,
+                    "points": [
+                      {
+                        "correctedFlowKgPerS": 0.05039999999999999,
+                        "pressureRatio": 2.4299999999999997,
+                        "isentropicEfficiency": 0.5791735537190082
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.06559999999999999,
+                        "pressureRatio": 2.339658213502667,
+                        "isentropicEfficiency": 0.7003856749311295
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.08079999999999998,
+                        "pressureRatio": 2.2436850595563125,
+                        "isentropicEfficiency": 0.7665013774104683
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.09599999999999997,
+                        "pressureRatio": 2.140141443831033,
+                        "isentropicEfficiency": 0.7775206611570249
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.11119999999999997,
+                        "pressureRatio": 2.0254511448060653,
+                        "isentropicEfficiency": 0.733443526170799
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.12639999999999998,
+                        "pressureRatio": 1.891112412332486,
+                        "isentropicEfficiency": 0.6342699724517907
+                      },
+                      {
+                        "correctedFlowKgPerS": 0.14159999999999998,
+                        "pressureRatio": 1.676,
+                        "isentropicEfficiency": 0.4800000000000001
+                      }
+                    ]
+                  }
+                ]
+              },
+              "maximumShaftSpeedRpm": 0,
+              "turbineMap": null,
+              "turbineEffectiveAreaM2": 0,
+              "turbineDischargeCoefficient": 0.8,
+              "turbineTotalToTotalEfficiency": 0.7,
+              "turbineMechanicalEfficiency": 0.95,
+              "turbineMaximumExpansionRatio": 8,
+              "intercoolerKind": "Effectiveness",
+              "effectiveness": 0,
+              "ntu": 0,
+              "coolantCapacityRateWPerK": 0,
+              "coolantTemperatureK": 0,
+              "faceAreaM2": 0,
+              "pressureLossCoefficient": 0,
+              "openingMode": "Fixed",
+              "geometricAreaM2": 0,
+              "dischargeCoefficient": 0.7,
+              "fixedFraction": 0,
+              "schedule": null,
+              "targetPressurePa": 0,
+              "pressureGainPerPa": 0,
+              "baseFraction": 0
+            }
+          },
+          {
+            "id": "turbo-intercooler-Intake-intake-all",
+            "from": {
+              "nodeId": "charge-Intake-intake-all",
+              "port": "Mixed"
+            },
+            "to": {
+              "nodeId": "Intake-intake-all",
+              "port": "Mixed"
+            },
+            "component": {
+              "kind": "Intercooler",
+              "driveSource": "Crankshaft",
+              "turboShaftId": null,
+              "driveRatio": 1,
+              "mechanicalEfficiency": 0.95,
+              "provenance": "Editado en Desktop (nivel b\u00E1sico)",
+              "displacementM3PerRev": 0,
+              "effectiveLeakageAreaM2": 0,
+              "builtInVolumeRatio": 0,
+              "map": null,
+              "maximumShaftSpeedRpm": 0,
+              "turbineMap": null,
+              "turbineEffectiveAreaM2": 0,
+              "turbineDischargeCoefficient": 0.8,
+              "turbineTotalToTotalEfficiency": 0.7,
+              "turbineMechanicalEfficiency": 0.95,
+              "turbineMaximumExpansionRatio": 8,
+              "intercoolerKind": "Effectiveness",
+              "effectiveness": 0.75,
+              "ntu": 0,
+              "coolantCapacityRateWPerK": 0,
+              "coolantTemperatureK": 300,
+              "faceAreaM2": 0.002,
+              "pressureLossCoefficient": 1.5,
+              "openingMode": "Fixed",
+              "geometricAreaM2": 0,
+              "dischargeCoefficient": 0.7,
+              "fixedFraction": 0,
+              "schedule": null,
+              "targetPressurePa": 0,
+              "pressureGainPerPa": 0,
+              "baseFraction": 0
+            }
+          },
+          {
+            "id": "turbo-turbine-Exhaust-exhaust-all",
+            "from": {
+              "nodeId": "Exhaust-exhaust-all",
+              "port": "Mixed"
+            },
+            "to": {
+              "nodeId": "Exhaust-exhaust-all-boundary",
+              "port": "Mixed"
+            },
+            "component": {
+              "kind": "Turbine",
+              "driveSource": "Crankshaft",
+              "turboShaftId": "turbo-1",
+              "driveRatio": 1,
+              "mechanicalEfficiency": 0.95,
+              "provenance": "Fixture num\u00E9rico",
+              "displacementM3PerRev": 0,
+              "effectiveLeakageAreaM2": 0,
+              "builtInVolumeRatio": 0,
+              "map": null,
+              "maximumShaftSpeedRpm": 0,
+              "turbineMap": {
+                "metadata": {
+                  "manufacturer": "Sint\u00E9tico Dino2",
+                  "model": "L4 acoplado",
+                  "source": "Fixture num\u00E9rico",
+                  "referenceDate": "2026",
+                  "dataKind": "Synthetic",
+                  "referencePressurePa": 101325,
+                  "referenceTemperatureK": 288.15,
+                  "outletConvention": "TotalPressure",
+                  "uncertaintyNote": "Sin datos medidos"
+                },
+                "lines": [
+                  {
+                    "correctedSpeedRpm": 1000,
+                    "points": [
+                      {
+                        "expansionRatio": 1.00001,
+                        "correctedMassFlowKgPerS": 0.0001474887832230407,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.1,
+                        "correctedMassFlowKgPerS": 0.014748878322255767,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.25,
+                        "correctedMassFlowKgPerS": 0.023320024215505535,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.5,
+                        "correctedMassFlowKgPerS": 0.03297949452043693,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.75,
+                        "correctedMassFlowKgPerS": 0.04039146677499214,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2.5,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 3,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 4,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 40000,
+                    "points": [
+                      {
+                        "expansionRatio": 1.00001,
+                        "correctedMassFlowKgPerS": 0.0001474887832230407,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.1,
+                        "correctedMassFlowKgPerS": 0.014748878322255767,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.25,
+                        "correctedMassFlowKgPerS": 0.023320024215505535,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.5,
+                        "correctedMassFlowKgPerS": 0.03297949452043693,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.75,
+                        "correctedMassFlowKgPerS": 0.04039146677499214,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2.5,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 3,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 4,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 80000,
+                    "points": [
+                      {
+                        "expansionRatio": 1.00001,
+                        "correctedMassFlowKgPerS": 0.0001474887832230407,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.1,
+                        "correctedMassFlowKgPerS": 0.014748878322255767,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.25,
+                        "correctedMassFlowKgPerS": 0.023320024215505535,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.5,
+                        "correctedMassFlowKgPerS": 0.03297949452043693,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.75,
+                        "correctedMassFlowKgPerS": 0.04039146677499214,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2.5,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 3,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 4,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      }
+                    ]
+                  },
+                  {
+                    "correctedSpeedRpm": 150000,
+                    "points": [
+                      {
+                        "expansionRatio": 1.00001,
+                        "correctedMassFlowKgPerS": 0.0001474887832230407,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.1,
+                        "correctedMassFlowKgPerS": 0.014748878322255767,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.25,
+                        "correctedMassFlowKgPerS": 0.023320024215505535,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.5,
+                        "correctedMassFlowKgPerS": 0.03297949452043693,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 1.75,
+                        "correctedMassFlowKgPerS": 0.04039146677499214,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 2.5,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 3,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      },
+                      {
+                        "expansionRatio": 4,
+                        "correctedMassFlowKgPerS": 0.043,
+                        "isentropicEfficiency": 0.74
+                      }
+                    ]
+                  }
+                ]
+              },
+              "turbineEffectiveAreaM2": 0.0002,
+              "turbineDischargeCoefficient": 0.8,
+              "turbineTotalToTotalEfficiency": 0.7,
+              "turbineMechanicalEfficiency": 0.95,
+              "turbineMaximumExpansionRatio": 8,
+              "intercoolerKind": "Effectiveness",
+              "effectiveness": 0,
+              "ntu": 0,
+              "coolantCapacityRateWPerK": 0,
+              "coolantTemperatureK": 0,
+              "faceAreaM2": 0,
+              "pressureLossCoefficient": 0,
+              "openingMode": "Fixed",
+              "geometricAreaM2": 0,
+              "dischargeCoefficient": 0.7,
+              "fixedFraction": 0,
+              "schedule": null,
+              "targetPressurePa": 0,
+              "pressureGainPerPa": 0,
+              "baseFraction": 0
+            }
+          },
+          {
+            "id": "turbo-wastegate-Exhaust-exhaust-all",
+            "from": {
+              "nodeId": "Exhaust-exhaust-all",
+              "port": "Mixed"
+            },
+            "to": {
+              "nodeId": "Exhaust-exhaust-all-boundary",
+              "port": "Mixed"
+            },
+            "component": {
+              "kind": "Wastegate",
+              "driveSource": "Crankshaft",
+              "turboShaftId": null,
+              "driveRatio": 1,
+              "mechanicalEfficiency": 0.95,
+              "provenance": null,
+              "displacementM3PerRev": 0,
+              "effectiveLeakageAreaM2": 0,
+              "builtInVolumeRatio": 0,
+              "map": null,
+              "maximumShaftSpeedRpm": 0,
+              "turbineMap": null,
+              "turbineEffectiveAreaM2": 0,
+              "turbineDischargeCoefficient": 0.8,
+              "turbineTotalToTotalEfficiency": 0.7,
+              "turbineMechanicalEfficiency": 0.95,
+              "turbineMaximumExpansionRatio": 8,
+              "intercoolerKind": "Effectiveness",
+              "effectiveness": 0,
+              "ntu": 0,
+              "coolantCapacityRateWPerK": 0,
+              "coolantTemperatureK": 0,
+              "faceAreaM2": 0,
+              "pressureLossCoefficient": 0,
+              "openingMode": "PressureProportional",
+              "geometricAreaM2": 0.0004,
+              "dischargeCoefficient": 0.75,
+              "fixedFraction": 0,
+              "schedule": null,
+              "targetPressurePa": 160000,
+              "pressureGainPerPa": 1E-05,
+              "baseFraction": 0
+            }
+          }
+        ],
+        "runners": [
+          {
+            "id": "Intake-intake-all-C01",
+            "cylinderId": "C01",
+            "side": "Intake",
+            "volumeId": "Intake-intake-all"
+          },
+          {
+            "id": "Intake-intake-all-C02",
+            "cylinderId": "C02",
+            "side": "Intake",
+            "volumeId": "Intake-intake-all"
+          },
+          {
+            "id": "Intake-intake-all-C03",
+            "cylinderId": "C03",
+            "side": "Intake",
+            "volumeId": "Intake-intake-all"
+          },
+          {
+            "id": "Intake-intake-all-C04",
+            "cylinderId": "C04",
+            "side": "Intake",
+            "volumeId": "Intake-intake-all"
+          },
+          {
+            "id": "Exhaust-exhaust-all-C01",
+            "cylinderId": "C01",
+            "side": "Exhaust",
+            "volumeId": "Exhaust-exhaust-all"
+          },
+          {
+            "id": "Exhaust-exhaust-all-C02",
+            "cylinderId": "C02",
+            "side": "Exhaust",
+            "volumeId": "Exhaust-exhaust-all"
+          },
+          {
+            "id": "Exhaust-exhaust-all-C03",
+            "cylinderId": "C03",
+            "side": "Exhaust",
+            "volumeId": "Exhaust-exhaust-all"
+          },
+          {
+            "id": "Exhaust-exhaust-all-C04",
+            "cylinderId": "C04",
+            "side": "Exhaust",
+            "volumeId": "Exhaust-exhaust-all"
+          }
+        ]
+      },
+      "turboShafts": [
+        {
+          "id": "turbo-1",
+          "polarInertiaKgM2": 3E-05,
+          "bearingLossTorqueNm": 0.001,
+          "initialSpeedRpm": 120000,
+          "maximumSpeedRpm": 150000
+        }
+      ]
+    },
+    "plotSelection": {
+      "signal": "Potencia al eje",
+      "target": "Motor completo",
+      "rpm": null
+    }
+  },
+  "integrity": "0DAFDA132B790F8285301A8D78BD8911ABDFC53A0F2F8868BF2F2534F5BBB66A"
+}

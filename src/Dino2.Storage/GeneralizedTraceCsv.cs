@@ -56,6 +56,26 @@ public static class GeneralizedTraceCsv
                             csv.WriteLine(FormattableString.Invariant($"{p.Rpm},{s.CrankAngleDeg:R},{Quote(id)},{group.JunctionPa:R},,,{group.TrunkPa:R},{s.IndicatedTorqueNm:R}"));
                     }
                 }
+                if (result.Configuration.TurboShafts.Count > 0)
+                {
+                    using (var shafts = Open(archive, "turbo-shafts.csv"))
+                    {
+                        shafts.WriteLine("rpm,shaft,speed_rpm,stored_J,delta_J,bearing_loss_J,mean_residual_W");
+                        foreach (var point in result.Points)
+                            foreach (var shaft in point.Supercharging?.TurboShafts ?? [])
+                                shafts.WriteLine(FormattableString.Invariant($"{point.Rpm},{Quote(shaft.Id)},{shaft.SpeedRpm:R},{shaft.StoredEnergyJ:R},{shaft.EnergyChangeJ:R},{shaft.BearingLossJPerCycle:R},{shaft.CycleMeanNetPowerW:R}"));
+                    }
+                    using var components = Open(archive, "turbo-components.csv");
+                    components.WriteLine("rpm,link,kind,shaft,cycle_domain,mean_mass_kg_s,compressor_J,turbine_J,loss_J,heat_J,end_inlet_Pa,end_outlet_Pa,end_inlet_K,end_outlet_node_K,end_corrected_rpm,end_corrected_kg_s,end_ratio,end_efficiency,end_opening");
+                    foreach (var point in result.Points.Where(p => p.Supercharging is not null))
+                    {
+                        foreach (var link in point.Supercharging!.Links)
+                        {
+                            var end = link.EndOfCycle;
+                            components.WriteLine(FormattableString.Invariant($"{point.Rpm},{Quote(link.LinkId)},{link.Kind},{Quote(link.TurboShaftId ?? "")},{link.DomainStatus},{link.AverageMassFlowKgPerS:R},{link.ShaftWorkJPerCycle:R},{link.TurbineShaftWorkJPerCycle:R},{link.MechanicalLossJPerCycle:R},{link.HeatIntoGasJPerCycle:R},{end?.InletPressurePa:R},{end?.OutletPressurePa:R},{end?.InletTemperatureK:R},{end?.OutletTemperatureK:R},{end?.CorrectedSpeedRpm:R},{end?.CorrectedMassFlowKgPerS:R},{end?.PressureRatio:R},{end?.IsentropicEfficiency:R},{end?.OpeningFraction:R}"));
+                        }
+                    }
+                }
             }
             File.Move(temporary, destination, true);
         }

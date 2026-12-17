@@ -1344,6 +1344,59 @@ if (args is ["--mapped-turbo"])
     return;
 }
 
+if (args is ["--grouped-turbo"])
+{
+    foreach (var (label, layout, grouping) in new[]
+    {
+        ("V6", GeneralizedTemplates.Vee(6, 60), GasGrouping.ByBank),
+        ("V8", GeneralizedTemplates.Vee(8, 90), GasGrouping.ByBank),
+        ("V12", GeneralizedTemplates.Vee(12, 60), GasGrouping.ByBank),
+        ("W12", GeneralizedTemplates.W12(), GasGrouping.ByRow),
+        ("W16", GeneralizedTemplates.W16(), GasGrouping.ByRow)
+    })
+    {
+        var motor = GasTemplate(layout, grouping, grouping);
+        motor = motor with { Cylinders = motor.Cylinders.Select(c => c with
+            { Solver = c.Solver with { MaximumCycles = 200, PeriodicTolerance = 1e-5 } }).ToArray() };
+        var pairs = motor.Assignments.GroupBy(a => a.IntakeGroupId).Select((group, index) =>
+        {
+            int n = group.Count();
+            double asymmetry = index % 2 == 0 ? 1 : .88;
+            return new TurbochargerPair(new($"turbo-{index + 1}", .00002 * n, .00025 * n, 53000, 220000),
+                new(GasLinkComponentKind.CompressorRoots) { DisplacementM3PerRev = .00002 * n / asymmetry,
+                    EffectiveLeakageAreaM2 = 2.5e-6 * n, MechanicalEfficiency = .95 },
+                new(GasLinkComponentKind.Turbine) { TurbineEffectiveAreaM2 = .00005 * n * asymmetry,
+                    TurbineTotalToTotalEfficiency = .7 },
+                new(GasLinkComponentKind.Wastegate) { OpeningMode = BypassOpeningMode.PressureProportional,
+                    GeometricAreaM2 = .0002 * n, DischargeCoefficient = .75, TargetPressurePa = 150000, PressureGainPerPa = 1e-5 },
+                new(GasLinkComponentKind.Intercooler) { Effectiveness = .75, CoolantTemperatureK = 300,
+                    FaceAreaM2 = .0007 * n, PressureLossCoefficient = 1.5 });
+        }).ToArray();
+        var network = TurbocompressorNetworkBuilder.ApplyGroupedTurbos(motor, pairs);
+        var pair = pairs[0];
+        var edited = TurbocompressorNetworkBuilder.ReplaceTurbo(network,
+            pair with { Shaft = pair.Shaft with { InitialSpeedRpm = 52000 } });
+        Require(network.Cylinders.SequenceEqual(edited.Cylinders) && network.PhysicalNetwork!.Nodes.SequenceEqual(edited.PhysicalNetwork!.Nodes) &&
+            edited.TurboShafts[1] == network.TurboShafts[1] && edited.PhysicalNetwork.Runners.SequenceEqual(network.PhysicalNetwork.Runners),
+            $"{label}: sustitución del turbo conserva el resto del motor y de la red");
+        long allocated = GC.GetTotalAllocatedBytes(true);
+        var point = RunGeneralized(edited, label + " turbo por grupo");
+        Console.WriteLine($"  managedAllocationBytes={GC.GetTotalAllocatedBytes(true) - allocated} peakWorkingSetBytes={System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64}");
+        var summary = point.Supercharging!;
+        foreach (var shaft in summary.TurboShafts)
+        {
+            var turbo = summary.Links.Single(l => l.Kind == GasLinkComponentKind.Turbine && l.TurboShaftId == shaft.Id);
+            Console.WriteLine(FormattableString.Invariant($"  {shaft.Id} speedRpm={shaft.SpeedRpm:G8} residualW={shaft.CycleMeanNetPowerW:G8} exhaustKg/s={turbo.AverageMassFlowKgPerS:G8}"));
+        }
+        Require(summary.WorstDomainStatus == CompressorDomainStatus.Inside && summary.TurboShafts.Count == pairs.Length &&
+            summary.TurboShafts.Max(s => s.SpeedRpm) - summary.TurboShafts.Min(s => s.SpeedRpm) > 100 &&
+            summary.TurboShafts.All(s => Math.Abs(s.CycleMeanNetPowerW) < 1) &&
+            summary.Links.Count(l => l.Kind == GasLinkComponentKind.Intercooler && l.HeatIntoGasJPerCycle < 0) == pairs.Length,
+            $"{label}: ejes independientes asimétricos, intercoolers y balance");
+    }
+    return;
+}
+
 if (args is ["--supercharging-engines"] or ["--supercharging-engines-full"])
 {
     SuperchargingEngineChecks(args[0] == "--supercharging-engines-full");

@@ -13,6 +13,7 @@
           <ComboBoxItem Content="V12 60°" Tag="V12"/><ComboBoxItem Content="V16 90°" Tag="V16"/>
           <ComboBoxItem Content="W12 4 filas" Tag="W12"/><ComboBoxItem Content="W12 split-pin SSP 248" Tag="W12Split"/>
           <ComboBoxItem Content="W16 4 filas" Tag="W16"/><ComboBoxItem Content="Bóxer 12" Tag="B12"/>
+          <ComboBoxItem Content="En línea 4" Tag="L4"/>
         </ComboBox>
         <Button x:Name="CreateTemplateButton" Content="Crear plantilla" Click="CreateTemplate_Click" Margin="3"/>
         <Button Content="Abrir…" Click="Open_Click" Margin="3"/>
@@ -47,6 +48,11 @@
           <UniformGrid Columns="2">
             <TextBox x:Name="FinalRpmBox" Margin="3" AutomationProperties.Name="RPM final"/>
             <TextBox x:Name="RpmStepBox" Margin="3" Text="500" AutomationProperties.Name="Paso RPM"/>
+          </UniformGrid>
+          <TextBlock Text="Ciclos máximos y tolerancia periódica" Margin="4,4,4,1"/>
+          <UniformGrid Columns="2">
+            <TextBox x:Name="MaximumCyclesBox" Margin="3" AutomationProperties.Name="Ciclos máximos"/>
+            <TextBox x:Name="PeriodicToleranceBox" Margin="3" AutomationProperties.Name="Tolerancia periódica"/>
           </UniformGrid>
           <TextBlock Text="Agrupación de admisión" Margin="4,8,4,1"/>
           <ComboBox x:Name="IntakeGroupingBox" SelectionChanged="Grouping_Changed" SelectedIndex="2" Margin="3">
@@ -143,6 +149,16 @@
               <TextBlock Text="Los tiros editados manualmente deben conservar fase, cilindro y estación axial coherentes. Las plantillas sin contrato split-pin se rechazan." TextWrapping="Wrap" Margin="2,8"/>
             </StackPanel>
           </ScrollViewer>
+        </TabItem>
+        <TabItem x:Name="TurboResultsTab" Header="Turbocompresores" Visibility="Collapsed">
+          <DockPanel Margin="8">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+              <ComboBox x:Name="TurboResultShaft" Width="170" Margin="3" SelectionChanged="TurboResultSelectionChanged" AutomationProperties.Name="Turbocompresor"/>
+              <ComboBox x:Name="TurboResultRpm" Width="100" Margin="3" SelectionChanged="TurboResultSelectionChanged" AutomationProperties.Name="Régimen del motor"/>
+            </WrapPanel>
+            <TextBlock x:Name="TurboResultBalance" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="3,3,3,8"/>
+            <DataGrid x:Name="TurboResultGrid" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False"/>
+          </DockPanel>
         </TabItem>
       </TabControl>
     </Grid>

@@ -1,0 +1,24 @@
+V6 turbo por grupo: n=6 intakeGroups=0 exhaustGroups=0 status=Converged cycles=64 W=3364.51562 P=96408.3192 torque=230.157908 bmep=1198739.11 volEff=1.171171 periodic=7.08256E-06 mass=-1.185E-017 energy=1.251E-012 iface=6.722E-018/3.297E-012 steps=92927/0 cells=17841984 ms=23939 detail=
+  managedAllocationBytes=559862896 peakWorkingSetBytes=47931392
+  turbo-1 speedRpm=51247.081 residualW=-0.19749581 exhaustKg/s=0.025668725
+  turbo-2 speedRpm=43701.048 residualW=0.070030525 exhaustKg/s=0.022731998
+V8 turbo por grupo: n=8 intakeGroups=0 exhaustGroups=0 status=Converged cycles=56 W=4513.87346 P=129457.929 torque=309.05804 bmep=1207257.97 volEff=1.176172 periodic=6.74798E-06 mass=9.444E-018 energy=8.498E-012 iface=1.258E-017/3.070E-012 steps=81535/0 cells=20872960 ms=26183 detail=
+  managedAllocationBytes=493395088 peakWorkingSetBytes=51032064
+  turbo-1 speedRpm=51495.249 residualW=0.0010352836 exhaustKg/s=0.034342938
+  turbo-2 speedRpm=43844.145 residualW=-0.10480467 exhaustKg/s=0.030404221
+V12 turbo por grupo: n=12 intakeGroups=0 exhaustGroups=0 status=Converged cycles=45 W=6809.38398 P=195453.391 torque=466.6106 bmep=1215131.77 volEff=1.180311 periodic=8.31116E-06 mass=4.977E-018 energy=9.578E-012 iface=2.347E-017/3.126E-012 steps=65879/0 cells=25297536 ms=30462 detail=
+  managedAllocationBytes=403058104 peakWorkingSetBytes=57319424
+  turbo-1 speedRpm=51674.722 residualW=0.30592295 exhaustKg/s=0.051600022
+  turbo-2 speedRpm=43981.261 residualW=-0.20471704 exhaustKg/s=0.045675466
+W12 turbo por grupo: n=12 intakeGroups=0 exhaustGroups=0 status=Converged cycles=64 W=6729.04252 P=192817.004 torque=460.31669 bmep=1198741.38 volEff=1.171173 periodic=7.31189E-06 mass=3.664E-017 energy=-1.796E-011 iface=1.350E-017/4.356E-012 steps=93695/0 cells=35978880 ms=45264 detail=
+  managedAllocationBytes=1115300128 peakWorkingSetBytes=62124032
+  turbo-1 speedRpm=51247.087 residualW=-0.19749277 exhaustKg/s=0.025668726
+  turbo-2 speedRpm=43651.579 residualW=0.069508025 exhaustKg/s=0.022731999
+  turbo-3 speedRpm=51318.479 residualW=-0.23146796 exhaustKg/s=0.025668764
+  turbo-4 speedRpm=43677.448 residualW=0.067453271 exhaustKg/s=0.022731996
+W16 turbo por grupo: n=16 intakeGroups=0 exhaustGroups=0 status=Converged cycles=57 W=9027.75031 P=258915.969 torque=618.116346 bmep=1207258.49 volEff=1.176172 periodic=7.17383E-06 mass=-6.400E-018 energy=-4.732E-012 iface=1.567E-017/4.661E-012 steps=83903/0 cells=42958336 ms=50749 detail=
+  managedAllocationBytes=1003569992 peakWorkingSetBytes=62124032
+  turbo-1 speedRpm=51495.236 residualW=-0.022062367 exhaustKg/s=0.034342981
+  turbo-2 speedRpm=43849.064 residualW=-0.063710516 exhaustKg/s=0.030404178
+  turbo-3 speedRpm=51502.789 residualW=-0.036149357 exhaustKg/s=0.034342993
+  turbo-4 speedRpm=43828.628 residualW=-0.065735258 exhaustKg/s=0.030404183

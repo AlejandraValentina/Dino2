@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Dino2.Core.Supercharging;
 
@@ -27,7 +28,8 @@ public sealed class TurbineMap
     {
         WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true
     };
-    public TurbineMapMetadata Metadata { get; }
+    [JsonInclude]
+    public TurbineMapMetadata Metadata { get; private init; }
     public IReadOnlyList<TurbineSpeedLine> Lines { get; }
 
     public TurbineMap(TurbineMapMetadata metadata, IReadOnlyList<TurbineSpeedLine> lines)
