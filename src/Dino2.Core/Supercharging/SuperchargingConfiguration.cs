@@ -6,7 +6,7 @@ namespace Dino2.Core.Supercharging;
 /// </summary>
 public enum CompressorDriveSource { Crankshaft, TurboShaft }
 
-public enum GasLinkComponentKind { CompressorRoots, CompressorScrew, CompressorCentrifugal, Intercooler, BypassRecirculation, Turbine }
+public enum GasLinkComponentKind { CompressorRoots, CompressorScrew, CompressorCentrifugal, Intercooler, BypassRecirculation, Turbine, Wastegate }
 
 /// <summary>
 /// Physical component carried by one gas-network link (flat record for JSON persistence:
@@ -63,7 +63,7 @@ public sealed record GasLinkComponent(GasLinkComponentKind Kind)
     public void Validate()
     {
         if (!Enum.IsDefined(DriveSource)) throw new ArgumentOutOfRangeException(nameof(DriveSource));
-        if ((Kind is GasLinkComponentKind.Intercooler or GasLinkComponentKind.BypassRecirculation or GasLinkComponentKind.Turbine) &&
+        if ((Kind is GasLinkComponentKind.Intercooler or GasLinkComponentKind.BypassRecirculation or GasLinkComponentKind.Turbine or GasLinkComponentKind.Wastegate) &&
             DriveSource != CompressorDriveSource.Crankshaft)
             throw new ArgumentException("La fuente de régimen solo aplica a compresores.");
         bool isCompressor = Kind is GasLinkComponentKind.CompressorRoots or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal;
@@ -94,6 +94,9 @@ public sealed record GasLinkComponent(GasLinkComponentKind Kind)
                     throw new ArgumentException("El intercooler en red requiere coeficiente de pérdida de presión positivo: define su ley de caudal.");
                 break;
             case GasLinkComponentKind.BypassRecirculation:
+                BypassParameters.Validate();
+                break;
+            case GasLinkComponentKind.Wastegate:
                 BypassParameters.Validate();
                 break;
             case GasLinkComponentKind.Turbine:
@@ -187,6 +190,11 @@ public static class GasLinkComponentEvaluator
                 return new(mdot, 0, heatIntoGas, CompressorDomainStatus.Inside, null, evaluation, null);
             }
             case GasLinkComponentKind.BypassRecirculation:
+            {
+                var evaluation = BypassValveModel.Evaluate(component.BypassParameters, upstream, downstream, engineSpeedRpm);
+                return new(evaluation.MassFlowKgPerS, 0, 0, CompressorDomainStatus.Inside, null, null, evaluation);
+            }
+            case GasLinkComponentKind.Wastegate:
             {
                 var evaluation = BypassValveModel.Evaluate(component.BypassParameters, upstream, downstream, engineSpeedRpm);
                 return new(evaluation.MassFlowKgPerS, 0, 0, CompressorDomainStatus.Inside, null, null, evaluation);

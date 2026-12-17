@@ -1002,6 +1002,16 @@ static void SuperchargingChecks()
     Require(Math.Abs(bypass.MassFlowKgPerS - .715759891) < 1e-6, $"Bypass estrangulado {bypass.MassFlowKgPerS}");
     var bypassReverse = BypassValveModel.Evaluate(bypassParams, bypassDown, bypassUp, 4000);
     Require(bypassReverse.MassFlowKgPerS < 0, "Bypass flujo inverso firmado");
+    var wastegateComponent = new GasLinkComponent(GasLinkComponentKind.Wastegate)
+    { OpeningMode = BypassOpeningMode.PressureProportional, GeometricAreaM2 = .0004,
+        DischargeCoefficient = .7, TargetPressurePa = 150000, PressureGainPerPa = 1e-5 };
+    wastegateComponent.Validate();
+    var wastegateOpen = GasLinkComponentEvaluator.Evaluate(wastegateComponent,
+        bypassUp with { PressurePa = 200000 }, bypassDown, 4000);
+    var wastegateClosed = GasLinkComponentEvaluator.Evaluate(wastegateComponent,
+        bypassUp with { PressurePa = 120000 }, bypassDown, 4000);
+    Require(wastegateOpen.MassFlowKgPerS > 0 && wastegateClosed.MassFlowKgPerS == 0,
+        "Wastegate física regula área y caudal sin imponer presión de admisión");
     var bypassControl = new BypassParameters(BypassOpeningMode.PressureProportional, .002, .7, 0, null, 150000, 1e-5, 0);
     Require(bypassControl.OpeningFractionAt(4000, 150000) == 0 && Math.Abs(bypassControl.OpeningFractionAt(4000, 200000) - .5) < 1e-12,
         "Bypass apertura proporcional a presión");
@@ -1205,6 +1215,14 @@ static void TurboNetworkSmoke()
         TurbineTotalToTotalEfficiency = .7, TurbineMechanicalEfficiency = .95,
         Provenance = "aproximación genérica de prueba" };
     var turbo = TurbocompressorNetworkBuilder.ApplySingleTurbo(l4, shaft, compressor, turbine);
+    var wastegate = new GasLinkComponent(GasLinkComponentKind.Wastegate)
+    { OpeningMode = BypassOpeningMode.PressureProportional, GeometricAreaM2 = .0002,
+        DischargeCoefficient = .75, TargetPressurePa = 180000, PressureGainPerPa = 5e-6 };
+    var turboWithWastegate = TurbocompressorNetworkBuilder.ApplySingleTurbo(l4, shaft, compressor, turbine,
+        wastegate: wastegate);
+    Require(turboWithWastegate.PhysicalNetwork!.Links.Any(l => l.Component?.Kind == GasLinkComponentKind.Wastegate) &&
+        turboWithWastegate.PhysicalNetwork.Links.Count(l => l.To.NodeId == "Exhaust-exhaust-all-boundary") == 2,
+        "Wastegate: rama paralela física desde colector a frontera de escape");
     var point = MultiSimulator.Run(turbo).Points.Single();
     Console.WriteLine(FormattableString.Invariant(
         $"L4-TURBO: status={point.Status} periodic={point.PeriodicError:G6} cycles={point.Cycles} brakeW={point.Metrics?.BrakePowerW:G9} compTurboJ={point.Metrics?.TurboCompressorWorkJ:G9} turbineJ={point.Metrics?.TurbineShaftWorkJ:G9} lossJ={point.Metrics?.TurboMechanicalLossJ:G9} balanceE={point.Balance?.TotalEnergyJ:E3} detail={point.Detail}"));

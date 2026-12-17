@@ -9,7 +9,8 @@ public static class TurbocompressorNetworkBuilder
     public static GeneralizedFourStrokeConfiguration ApplySingleTurbo(
         GeneralizedFourStrokeConfiguration configuration, TurboShaftConfiguration shaft,
         GasLinkComponent compressor, GasLinkComponent turbine,
-        GasLinkComponent? intercooler = null, GasLinkComponent? bypass = null)
+        GasLinkComponent? intercooler = null, GasLinkComponent? bypass = null,
+        GasLinkComponent? wastegate = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(shaft);
@@ -34,6 +35,8 @@ public static class TurbocompressorNetworkBuilder
             throw new ArgumentException("El componente opcional de carga debe ser un intercooler.");
         if (bypass is not null && bypass.Kind != GasLinkComponentKind.BypassRecirculation)
             throw new ArgumentException("El componente opcional paralelo debe ser un bypass.");
+        if (wastegate is not null && wastegate.Kind != GasLinkComponentKind.Wastegate)
+            throw new ArgumentException("La derivación de escape debe ser una wastegate.");
 
         compressor = compressor with { DriveSource = CompressorDriveSource.TurboShaft, TurboShaftId = shaft.Id };
         turbine = turbine with { TurboShaftId = shaft.Id };
@@ -41,6 +44,7 @@ public static class TurbocompressorNetworkBuilder
         turbine.Validate();
         intercooler?.Validate();
         bypass?.Validate();
+        wastegate?.Validate();
 
         var nodes = graph.Nodes.ToList();
         var links = graph.Links.ToList();
@@ -72,6 +76,9 @@ public static class TurbocompressorNetworkBuilder
             throw new ArgumentException("El bypass de carga requiere un intercooler paralelo en esta topología.");
         links.Add(new GasLink("turbo-turbine-" + exhaustId,
             new(exhaustId, GasNodePort.Mixed), new(exhaustBoundary, GasNodePort.Mixed)) { Component = turbine });
+        if (wastegate is not null)
+            links.Add(new GasLink("turbo-wastegate-" + exhaustId,
+                new(exhaustId, GasNodePort.Mixed), new(exhaustBoundary, GasNodePort.Mixed)) { Component = wastegate });
 
         var configuredGraph = new PhysicalGasNetwork(nodes, links, graph.Runners);
         var attached = configuredGraph.Attach(configuration with { TurboShafts = [shaft] });
