@@ -31,6 +31,10 @@ public sealed record MultiMetrics(double IndicatedPowerW, double BrakePowerW, do
     public double CompressorWorkJ { get; init; }
     /// <summary>Compressor shaft power [W] = CompressorWorkJ · rpm/120 (4T).</summary>
     public double CompressorPowerW { get; init; }
+    public double CrankCompressorWorkJ { get; init; }
+    public double TurboCompressorWorkJ { get; init; }
+    public double TurbineShaftWorkJ { get; init; }
+    public double TurboMechanicalLossJ { get; init; }
 }
 
 public sealed record MultiResult(MultiConfiguration Configuration, IReadOnlyList<MultiPoint> Points,

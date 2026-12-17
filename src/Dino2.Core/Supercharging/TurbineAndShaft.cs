@@ -84,6 +84,20 @@ public sealed record TurboShaftParameters(double PolarInertiaKgM2, double Bearin
     }
 }
 
+/// <summary>Persistable identity and operating limits for one shared turbo shaft.</summary>
+public sealed record TurboShaftConfiguration(string Id, double PolarInertiaKgM2,
+    double BearingLossTorqueNm, double InitialSpeedRpm = 1000, double MaximumSpeedRpm = 300000)
+{
+    public void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Id) || !(InitialSpeedRpm >= 0 && double.IsFinite(InitialSpeedRpm)))
+            throw new ArgumentException("Identidad o régimen inicial del eje turbo inválidos.");
+        new TurboShaftParameters(PolarInertiaKgM2, BearingLossTorqueNm, 0, MaximumSpeedRpm).Validate();
+        if (InitialSpeedRpm > MaximumSpeedRpm)
+            throw new ArgumentException("El régimen inicial excede el límite declarado del eje turbo.");
+    }
+}
+
 public sealed record TurboShaftState(double SpeedRpm, double StoredEnergyJ);
 public sealed record TurboShaftBalance(double TurbinePowerW, double CompressorPowerW,
     double BearingLossPowerW, double NetPowerW, double StoredEnergyRateW);
@@ -107,6 +121,17 @@ public sealed class TurboShaftModel(TurboShaftParameters parameters)
         if (!(speedRpm >= 0 && double.IsFinite(speedRpm))) throw new ArgumentOutOfRangeException(nameof(speedRpm));
         double omega = speedRpm * (2 * Math.PI / 60);
         return .5 * Parameters.PolarInertiaKgM2 * omega * omega;
+    }
+
+    public double SpeedAtEnergy(double storedEnergyJ)
+    {
+        Parameters.Validate();
+        if (!(storedEnergyJ >= 0 && double.IsFinite(storedEnergyJ)))
+            throw new ArgumentOutOfRangeException(nameof(storedEnergyJ));
+        double omega = Math.Sqrt(2 * storedEnergyJ / Parameters.PolarInertiaKgM2);
+        double rpm = omega * 60 / (2 * Math.PI);
+        if (rpm > Parameters.MaximumSpeedRpm) throw new TurboShaftLimitException(rpm, Parameters.MaximumSpeedRpm);
+        return rpm;
     }
 
     public TurboShaftState StateAt(double speedRpm) => new(speedRpm, EnergyAt(speedRpm));

@@ -1005,18 +1005,26 @@ static void SuperchargingChecks()
     var bypassControl = new BypassParameters(BypassOpeningMode.PressureProportional, .002, .7, 0, null, 150000, 1e-5, 0);
     Require(bypassControl.OpeningFractionAt(4000, 150000) == 0 && Math.Abs(bypassControl.OpeningFractionAt(4000, 200000) - .5) < 1e-12,
         "Bypass apertura proporcional a presión");
-    // Link component dispatch: drive ratio maps engine speed to shaft speed; turbo drive is reserved.
+    // Link component dispatch: crank speed uses its ratio; turbo speed is supplied by the common shaft state.
     var component = new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
     { DriveRatio = 18, MechanicalEfficiency = .97, Map = map };
     component.Validate();
     var dispatched = GasLinkComponentEvaluator.Evaluate(component, inlet, inlet with { PressurePa = 101325 * 1.8 }, 6000);
     Require(Math.Abs(dispatched.Compressor!.CorrectedSpeedRpm - 108000) < 1e-6 && dispatched.WorkIntoGasW > 0, "Relación de transmisión al eje");
+    var turboDriven = component with { DriveSource = CompressorDriveSource.TurboShaft,
+        TurboShaftId = "test-shaft", DriveRatio = 1 };
+    turboDriven.Validate();
+    var turboDispatched = GasLinkComponentEvaluator.Evaluate(turboDriven, inlet,
+        inlet with { PressurePa = 101325 * 1.8 }, 6000, turboShaftSpeedRpm: 72000);
+    Require(Math.Abs(turboDispatched.Compressor!.CorrectedSpeedRpm - 72000) < 1e-6 &&
+            turboDispatched.CompressorShaftPowerW > 0,
+        "El mismo compresor de mapa usa el régimen suministrado por el eje turbo.");
     try
     {
-        new GasLinkComponent(GasLinkComponentKind.CompressorRoots) { DriveSource = CompressorDriveSource.TurboShaft }.Validate();
-        Require(false, "Accionamiento turbo aceptado en 1.5");
+        _ = GasLinkComponentEvaluator.Evaluate(turboDriven, inlet, inlet with { PressurePa = 101325 * 1.8 }, 6000);
+        Require(false, "Falta de estado del eje turbo aceptada.");
     }
-    catch (NotSupportedException) { }
+    catch (InvalidOperationException) { }
     Console.WriteLine("PASS sobrealimentación: componentes analíticos, mapas, intercooler, bypass y transmisión.");
 }
 
@@ -1183,9 +1191,46 @@ static void SuperchargingEngineChecks(bool full)
     Console.WriteLine("PASS motores sobrealimentados: L4 Roots/tornillo/centrífugo, intercooler, bypass, V8 por bancada y modo prescrito.");
 }
 
+static void TurboNetworkSmoke()
+{
+    var l4Base = GasTemplate(GeneralizedTemplates.Inline(4), GasGrouping.Common, GasGrouping.Common);
+    var l4 = l4Base with { Cylinders = l4Base.Cylinders.Select(c => c with
+        { Solver = c.Solver with { MaximumCycles = 200, PeriodicTolerance = 1e-5 } }).ToArray() };
+    var shaft = new TurboShaftConfiguration("turbo-1", .0003, .001, 30000, 220000);
+    var compressor = new GasLinkComponent(GasLinkComponentKind.CompressorRoots)
+    { DriveRatio = 1, MechanicalEfficiency = .95, DisplacementM3PerRev = .00015,
+        EffectiveLeakageAreaM2 = 1e-5, Provenance = "genérico de prueba turbo" };
+    var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
+    { TurbineEffectiveAreaM2 = .00005, TurbineDischargeCoefficient = .8,
+        TurbineTotalToTotalEfficiency = .7, TurbineMechanicalEfficiency = .95,
+        Provenance = "aproximación genérica de prueba" };
+    var turbo = TurbocompressorNetworkBuilder.ApplySingleTurbo(l4, shaft, compressor, turbine);
+    var point = MultiSimulator.Run(turbo).Points.Single();
+    Console.WriteLine(FormattableString.Invariant(
+        $"L4-TURBO: status={point.Status} periodic={point.PeriodicError:G6} cycles={point.Cycles} brakeW={point.Metrics?.BrakePowerW:G9} compTurboJ={point.Metrics?.TurboCompressorWorkJ:G9} turbineJ={point.Metrics?.TurbineShaftWorkJ:G9} lossJ={point.Metrics?.TurboMechanicalLossJ:G9} balanceE={point.Balance?.TotalEnergyJ:E3} detail={point.Detail}"));
+    foreach (var link in point.Supercharging?.Links ?? []) Console.WriteLine($"  {link.LinkId}: Wgas={link.WorkIntoGasJPerCycle:G8}, Wshaft={link.ShaftWorkJPerCycle:G8}, Wturb={link.TurbineShaftWorkJPerCycle:G8}, loss={link.MechanicalLossJPerCycle:G8}");
+    foreach (var rotor in point.Supercharging?.TurboShafts ?? []) Console.WriteLine($"  shaft {rotor.Id}: rpm={rotor.SpeedRpm:G8} dE={rotor.EnergyChangeJ:G8} residualP={rotor.CycleMeanNetPowerW:G8}");
+    Require(point.Status == MultiStatus.OutsideDomain && point.Metrics is not null,
+        $"L4 turbo: ciclo periódico retenido pero marcado fuera del dominio ({point.Detail})");
+    Require(point.Supercharging is { TurboShafts.Count: 1 } && point.Supercharging.Links.Any(l => l.Kind == GasLinkComponentKind.Turbine),
+        "L4 turbo: resumen del eje y turbina");
+    Require(point.Metrics!.TurboCompressorWorkJ > 0 && point.Metrics.CrankCompressorWorkJ == 0,
+        "L4 turbo: el compresor consume eje turbo y no se descuenta al cigüeñal");
+    Require(point.Supercharging!.TurboShafts[0].SpeedRpm is > 0 and <= 220000,
+        "L4 turbo: velocidad dinámica dentro de límites");
+    Require(Math.Abs(point.Balance!.TotalEnergyJ) < 2e-6,
+        $"L4 turbo: conservación de energía global {point.Balance.TotalEnergyJ:E3}");
+}
+
 if (args is ["--supercharging-engines"] or ["--supercharging-engines-full"])
 {
     SuperchargingEngineChecks(args[0] == "--supercharging-engines-full");
+    return;
+}
+
+if (args is ["--turbo-network"])
+{
+    TurboNetworkSmoke();
     return;
 }
 

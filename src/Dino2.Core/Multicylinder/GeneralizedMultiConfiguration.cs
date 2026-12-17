@@ -37,6 +37,7 @@ public sealed record GeneralizedFourStrokeConfiguration(
     /// <summary>Prescribed intake boundary (reference mode, §5): imposes intake pressure/temperature; books no compressor work.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PrescribedBoost? PrescribedBoost { get; init; }
+    public IReadOnlyList<TurboShaftConfiguration> TurboShafts { get; init; } = [];
     public bool HasSupercharging => PrescribedBoost is not null ||
         (PhysicalNetwork?.Links.Any(l => l.Component is not null) ?? false);
     public int Count => Architecture.Count;
@@ -142,6 +143,12 @@ public sealed record GeneralizedFourStrokeConfiguration(
                 throw new ArgumentException($"Grupo de escape inexistente: {exhaust}.");
         }
         PrescribedBoost?.Validate();
+        if (TurboShafts is null || TurboShafts.Any(s => s is null) ||
+            TurboShafts.Select(s => s.Id).Distinct(StringComparer.Ordinal).Count() != TurboShafts.Count)
+            throw new ArgumentException("Los ejes turbo requieren identificadores únicos y una lista válida.");
+        foreach (var shaft in TurboShafts) shaft.Validate();
+        if (PhysicalNetwork is null && TurboShafts.Count > 0)
+            throw new ArgumentException("Los ejes turbo requieren una red gaseosa física explícita.");
         if (PrescribedBoost is not null && PhysicalNetwork?.Links.Any(l => l.Component is not null) == true)
             throw new ArgumentException("La admisión prescrita y los componentes físicos de sobrealimentación son modos excluyentes.");
         if (PhysicalNetwork is not null)
@@ -149,6 +156,23 @@ public sealed record GeneralizedFourStrokeConfiguration(
             if (GasNetwork is not null || IntakeGroups.Count != 0 || ExhaustGroups.Count != 0)
                 throw new ArgumentException("La red física y los grupos históricos son configuraciones excluyentes.");
             PhysicalNetwork.Validate(this);
+            var shaftById = TurboShafts.ToDictionary(s => s.Id, StringComparer.Ordinal);
+            foreach (var component in PhysicalNetwork.Links.Select(l => l.Component).Where(c => c is not null).Cast<GasLinkComponent>())
+            {
+                bool requiresTurboShaft = component.Kind == GasLinkComponentKind.Turbine ||
+                    (component.Kind is GasLinkComponentKind.CompressorRoots or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal) &&
+                    component.DriveSource == CompressorDriveSource.TurboShaft;
+                if (requiresTurboShaft)
+                    if (component.TurboShaftId is null || !shaftById.ContainsKey(component.TurboShaftId))
+                        throw new ArgumentException($"El componente requiere un eje turbo declarado: {component.TurboShaftId ?? "(sin ID)"}.");
+            }
+            foreach (var shaft in TurboShafts)
+            {
+                int turbines = PhysicalNetwork.Links.Count(l => l.Component is { Kind: GasLinkComponentKind.Turbine, TurboShaftId: var id } && id == shaft.Id);
+                int compressors = PhysicalNetwork.Links.Count(l => l.Component is { DriveSource: CompressorDriveSource.TurboShaft, TurboShaftId: var id } && id == shaft.Id);
+                if (turbines != 1 || compressors != 1)
+                    throw new ArgumentException($"El eje {shaft.Id} requiere exactamente una turbina y un compresor accionado por ese eje.");
+            }
         }
         if (GasNetwork is not null)
         {

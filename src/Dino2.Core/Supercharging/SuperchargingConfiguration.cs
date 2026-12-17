@@ -1,14 +1,12 @@
 namespace Dino2.Core.Supercharging;
 
 /// <summary>
-/// Shaft drive source of a compressor component. Crankshaft is the mechanically driven
-/// supercharger of Dino2 1.5. TurboShaft is reserved for the 1.6 turbine coupling: the
-/// same compression component accepts an externally imposed shaft speed, so 1.6 reuses
-/// this contract without touching the compressor models or maps.
+/// Shaft drive source of a compressor component. The compressor solver stays independent
+/// of its source: callers supply either crankshaft or common turbo-shaft speed.
 /// </summary>
 public enum CompressorDriveSource { Crankshaft, TurboShaft }
 
-public enum GasLinkComponentKind { CompressorRoots, CompressorScrew, CompressorCentrifugal, Intercooler, BypassRecirculation }
+public enum GasLinkComponentKind { CompressorRoots, CompressorScrew, CompressorCentrifugal, Intercooler, BypassRecirculation, Turbine }
 
 /// <summary>
 /// Physical component carried by one gas-network link (flat record for JSON persistence:
@@ -20,6 +18,7 @@ public enum GasLinkComponentKind { CompressorRoots, CompressorScrew, CompressorC
 public sealed record GasLinkComponent(GasLinkComponentKind Kind)
 {
     public CompressorDriveSource DriveSource { get; init; } = CompressorDriveSource.Crankshaft;
+    public string? TurboShaftId { get; init; }
     public double DriveRatio { get; init; } = 1;
     public double MechanicalEfficiency { get; init; } = .95;
     public string? Provenance { get; init; }
@@ -30,6 +29,12 @@ public sealed record GasLinkComponent(GasLinkComponentKind Kind)
     // Centrifugal compressor
     public CompressorMap? Map { get; init; }
     public double MaximumShaftSpeedRpm { get; init; }
+    public TurbineMap? TurbineMap { get; init; }
+    public double TurbineEffectiveAreaM2 { get; init; }
+    public double TurbineDischargeCoefficient { get; init; } = .8;
+    public double TurbineTotalToTotalEfficiency { get; init; } = .7;
+    public double TurbineMechanicalEfficiency { get; init; } = .95;
+    public double TurbineMaximumExpansionRatio { get; init; } = 8;
     // Intercooler
     public IntercoolerModelKind IntercoolerKind { get; init; }
     public double Effectiveness { get; init; }
@@ -57,8 +62,15 @@ public sealed record GasLinkComponent(GasLinkComponentKind Kind)
 
     public void Validate()
     {
-        if (DriveSource == CompressorDriveSource.TurboShaft)
-            throw new NotSupportedException("El accionamiento por turbina (eje turbo) corresponde a Dino2 1.6 y no está implementado en 1.5.");
+        if (!Enum.IsDefined(DriveSource)) throw new ArgumentOutOfRangeException(nameof(DriveSource));
+        if ((Kind is GasLinkComponentKind.Intercooler or GasLinkComponentKind.BypassRecirculation or GasLinkComponentKind.Turbine) &&
+            DriveSource != CompressorDriveSource.Crankshaft)
+            throw new ArgumentException("La fuente de régimen solo aplica a compresores.");
+        bool isCompressor = Kind is GasLinkComponentKind.CompressorRoots or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal;
+        if (isCompressor && DriveSource == CompressorDriveSource.Crankshaft && TurboShaftId is not null)
+            throw new ArgumentException("TurboShaftId solo se declara para compresores accionados por turbo.");
+        if (isCompressor && DriveSource == CompressorDriveSource.TurboShaft && string.IsNullOrWhiteSpace(TurboShaftId))
+            throw new ArgumentException("El compresor accionado por turbo requiere un identificador de eje.");
         switch (Kind)
         {
             case GasLinkComponentKind.CompressorRoots:
@@ -84,6 +96,16 @@ public sealed record GasLinkComponent(GasLinkComponentKind Kind)
             case GasLinkComponentKind.BypassRecirculation:
                 BypassParameters.Validate();
                 break;
+            case GasLinkComponentKind.Turbine:
+                if (string.IsNullOrWhiteSpace(TurboShaftId) ||
+                    !(TurbineEffectiveAreaM2 > 0 && double.IsFinite(TurbineEffectiveAreaM2)) ||
+                    !(TurbineDischargeCoefficient > 0 && TurbineDischargeCoefficient <= 1) ||
+                    !(TurbineTotalToTotalEfficiency > 0 && TurbineTotalToTotalEfficiency <= 1) ||
+                    !(TurbineMechanicalEfficiency > .5 && TurbineMechanicalEfficiency <= 1) ||
+                    !(TurbineMaximumExpansionRatio > 1 && double.IsFinite(TurbineMaximumExpansionRatio)))
+                    throw new ArgumentException("Parámetros de turbina fuera del dominio declarado.");
+                TurbineMap?.Validate();
+                break;
             default: throw new ArgumentOutOfRangeException(nameof(Kind));
         }
     }
@@ -100,36 +122,53 @@ public sealed record GasLinkComponent(GasLinkComponentKind Kind)
 /// <summary>One component evaluation at a network stage state (signed mass flow, explicit work/heat).</summary>
 public sealed record GasComponentEvaluation(double MassFlowKgPerS, double WorkIntoGasW, double HeatIntoGasW,
     CompressorDomainStatus DomainStatus, CompressorEvaluation? Compressor, IntercoolerEvaluation? Intercooler,
-    BypassEvaluation? Bypass);
+    BypassEvaluation? Bypass)
+{
+    public double CompressorShaftPowerW { get; init; }
+    public double TurbineGasPowerW { get; init; }
+    public double TurbineShaftPowerW { get; init; }
+    public double MechanicalLossPowerW { get; init; }
+}
 
 /// <summary>Dispatches one link component at one stage state. Pure and stateless, as the integrator requires.</summary>
 public static class GasLinkComponentEvaluator
 {
     public static GasComponentEvaluation Evaluate(GasLinkComponent component, CompressorInlet upstream,
-        CompressorInlet downstream, double engineSpeedRpm)
+        CompressorInlet downstream, double engineSpeedRpm, double? turboShaftSpeedRpm = null)
     {
         component.Validate();
         if (!(engineSpeedRpm >= 0 && double.IsFinite(engineSpeedRpm)))
             throw new ArgumentException("Régimen del motor inválido para el componente de sobrealimentación.");
-        double shaftRpm = component.DriveRatio * engineSpeedRpm;
+        double shaftRpm = component.DriveSource switch
+        {
+            CompressorDriveSource.Crankshaft => component.DriveRatio * engineSpeedRpm,
+            CompressorDriveSource.TurboShaft when turboShaftSpeedRpm is { } turboRpm && turboRpm >= 0 && double.IsFinite(turboRpm)
+                => component.DriveRatio * turboRpm,
+            CompressorDriveSource.TurboShaft => throw new InvalidOperationException(
+                "La evaluación de este compresor requiere el régimen actual del eje turbo."),
+            _ => throw new ArgumentOutOfRangeException(nameof(component.DriveSource))
+        };
         switch (component.Kind)
         {
             case GasLinkComponentKind.CompressorRoots:
             {
                 var evaluation = RootsCompressorModel.Evaluate(component.RootsParameters, upstream, shaftRpm, downstream.PressurePa);
-                return new(evaluation.MassFlowKgPerS, evaluation.GasPowerW, 0, evaluation.DomainStatus, evaluation, null, null);
+                return new GasComponentEvaluation(evaluation.MassFlowKgPerS, evaluation.GasPowerW, 0, evaluation.DomainStatus, evaluation, null, null)
+                    { CompressorShaftPowerW = evaluation.ShaftPowerW, MechanicalLossPowerW = evaluation.MechanicalLossW };
             }
             case GasLinkComponentKind.CompressorScrew:
             {
                 var evaluation = ScrewCompressorModel.Evaluate(component.ScrewParameters, upstream, shaftRpm, downstream.PressurePa);
-                return new(evaluation.MassFlowKgPerS, evaluation.GasPowerW, 0, evaluation.DomainStatus, evaluation, null, null);
+                return new GasComponentEvaluation(evaluation.MassFlowKgPerS, evaluation.GasPowerW, 0, evaluation.DomainStatus, evaluation, null, null)
+                    { CompressorShaftPowerW = evaluation.ShaftPowerW, MechanicalLossPowerW = evaluation.MechanicalLossW };
             }
             case GasLinkComponentKind.CompressorCentrifugal:
             {
                 var model = new CentrifugalCompressorModel(component.Map!,
                     component.MechanicalEfficiency, component.MaximumShaftSpeedRpm > 0 ? component.MaximumShaftSpeedRpm : null);
                 var evaluation = model.Evaluate(upstream, shaftRpm, downstream.PressurePa);
-                return new(evaluation.MassFlowKgPerS, evaluation.GasPowerW, 0, evaluation.DomainStatus, evaluation, null, null);
+                return new GasComponentEvaluation(evaluation.MassFlowKgPerS, evaluation.GasPowerW, 0, evaluation.DomainStatus, evaluation, null, null)
+                    { CompressorShaftPowerW = evaluation.ShaftPowerW, MechanicalLossPowerW = evaluation.MechanicalLossW };
             }
             case GasLinkComponentKind.Intercooler:
             {
@@ -152,6 +191,48 @@ public static class GasLinkComponentEvaluator
                 var evaluation = BypassValveModel.Evaluate(component.BypassParameters, upstream, downstream, engineSpeedRpm);
                 return new(evaluation.MassFlowKgPerS, 0, 0, CompressorDomainStatus.Inside, null, null, evaluation);
             }
+            case GasLinkComponentKind.Turbine:
+            {
+                var turbineInlet = new TurbineInlet(upstream.PressurePa, upstream.TemperatureK,
+                    upstream.Gamma, upstream.GasConstantJPerKgK);
+                if (downstream.PressurePa >= upstream.PressurePa)
+                {
+                    double reverse = NozzleFlow.MassFlow(component.TurbineEffectiveAreaM2 * component.TurbineDischargeCoefficient,
+                        downstream.PressurePa, downstream.TemperatureK, downstream.Gamma,
+                        downstream.GasConstantJPerKgK, upstream.PressurePa);
+                    return new(-reverse, 0, 0, CompressorDomainStatus.ReverseFlow, null, null, null);
+                }
+                double flow;
+                double efficiency = component.TurbineTotalToTotalEfficiency;
+                if (component.TurbineMap is { } map)
+                {
+                    if (turboShaftSpeedRpm is not { } mapSpeed)
+                        throw new InvalidOperationException("La evaluación del mapa de turbina requiere el régimen del eje turbo.");
+                    var mapResult = map.Evaluate(turbineInlet, mapSpeed, downstream.PressurePa);
+                    if (mapResult.DomainStatus != TurbineMapDomainStatus.Inside ||
+                        mapResult.MassFlowKgPerS is not { } mappedFlow || mapResult.IsentropicEfficiency is not { } mappedEfficiency)
+                        return new(0, 0, 0, CompressorDomainStatus.OutsideMap, null, null, null);
+                    flow = mappedFlow;
+                    efficiency = mappedEfficiency;
+                }
+                else
+                {
+                    flow = NozzleFlow.MassFlow(component.TurbineEffectiveAreaM2 * component.TurbineDischargeCoefficient,
+                        upstream.PressurePa, upstream.TemperatureK, upstream.Gamma,
+                        upstream.GasConstantJPerKgK, downstream.PressurePa);
+                }
+                var turbine = new GenericTurbineModel(efficiency, component.TurbineMechanicalEfficiency,
+                    MaximumExpansionRatio: component.TurbineMaximumExpansionRatio);
+                var result = turbine.Evaluate(turbineInlet, downstream.PressurePa, flow);
+                var status = result.DomainStatus == TurbineDomainStatus.Inside
+                    ? CompressorDomainStatus.Inside : CompressorDomainStatus.OutsideMap;
+                return new GasComponentEvaluation(flow, -result.GasPowerW, 0, status, null, null, null)
+                {
+                    TurbineGasPowerW = result.GasPowerW,
+                    TurbineShaftPowerW = result.ShaftPowerW,
+                    MechanicalLossPowerW = result.MechanicalLossW
+                };
+            }
             default: throw new ArgumentOutOfRangeException(nameof(component));
         }
     }
@@ -161,13 +242,30 @@ public static class GasLinkComponentEvaluator
 public sealed record CompressorLinkSummary(string LinkId, GasLinkComponentKind Kind,
     double MassPerCycleKg, double AverageMassFlowKgPerS, double WorkIntoGasJPerCycle,
     double ShaftWorkJPerCycle, double HeatIntoGasJPerCycle, CompressorDomainStatus DomainStatus,
-    string? Detail);
+    string? Detail)
+{
+    public double TurbineShaftWorkJPerCycle { get; init; }
+    public double MechanicalLossJPerCycle { get; init; }
+    public CompressorDriveSource DriveSource { get; init; }
+    public string? TurboShaftId { get; init; }
+}
+
+public sealed record TurboShaftOperatingSummary(string Id, double SpeedRpm,
+    double StoredEnergyJ, double EnergyChangeJ, double CycleMeanNetPowerW)
+{
+    public double BearingLossJPerCycle { get; init; }
+}
 
 /// <summary>Supercharging state of one converged operating point.</summary>
 public sealed record SuperchargingPointSummary(double CompressorWorkJPerCycle, double CompressorPowerW,
     double ShaftPowerW, IReadOnlyList<CompressorLinkSummary> Links, CompressorDomainStatus WorstDomainStatus,
     bool PrescribedMode)
 {
+    public double CrankshaftCompressorWorkJPerCycle { get; init; }
+    public double TurboCompressorWorkJPerCycle { get; init; }
+    public double TurbineShaftWorkJPerCycle { get; init; }
+    public double MechanicalLossJPerCycle { get; init; }
+    public IReadOnlyList<TurboShaftOperatingSummary> TurboShafts { get; init; } = [];
     public static SuperchargingPointSummary Prescribed() => new(0, 0, 0, [],
         CompressorDomainStatus.Inside, true);
     public static SuperchargingPointSummary None => new(0, 0, 0, [], CompressorDomainStatus.Inside, false);

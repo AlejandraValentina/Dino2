@@ -5,9 +5,10 @@ El trabajo de esta rama está en etapa de componentes. La verificación disponib
 - Turbina genérica de gas perfecto con eficiencia declarada; sin geometría ni capacidad aerodinámica.
 - Mapa de turbina CSV/JSON e interpolación estacionaria implementados; sin conjunto comercial o experimental redistribuible incorporado.
 - Sin resolución de flujo pulsante, scrolls dobles, VGT, radial/axial/flujo mixto por geometría, ni transferencia térmica de carcasa/cojinetes.
-- Sin wastegate física acoplada, turbo paralelo/secuencial, intercooler dentro del conjunto turboalimentado ni control de sobrepresión.
-- El eje tiene balance energético, paso temporal por energía y raíz estacionaria para funciones suministradas; exceder el régimen máximo genera un diagnóstico explícito. Todavía no forma parte del estado del ciclo multicilíndrico.
-- `TurboShaft` aún no se habilitó en la ruta de simulación de la red. El compresor 1.5 permanece reutilizable, pero el turbo no es operable end-to-end.
-- Sin campaña integrada 4T/2T/multicilíndrica, persistencia específica de turbinas, UI de turbo, pruebas del portable 1.6, benchmark ni validación experimental absoluta.
+- La ruta 4T acoplada admite actualmente una turbina y un compresor por eje, una bancada/grupo de admisión y una bancada/grupo de escape en el constructor asistido. No hay arquitecturas twin-scroll, por bancada, multiturbina, biturbo paralelo/secuencial ni W12/W16 turbo verificadas.
+- La wastegate no está conectada como derivación física. El bypass 1.5 es para recirculación de admisión y no representa una wastegate.
+- Intercooler y bypass se aceptan en el constructor de turbo, pero todavía no se han validado en una campaña turboalimentada.
+- La integración dinámica del eje en el estado periódico 4T existe. La única ejecución acoplada actual converge periódicamente, pero su punto sintético queda fuera de los dominios Roots y turbina y no demuestra equilibrio operativo aceptado. El solucionador estacionario unidimensional de funciones proporcionadas no certifica estabilidad dinámica.
+- No se ha integrado turbocompresor con la simulación 2T, persistencia de configuraciones de turbo, editor Desktop, gráficas de mapas/eje, pruebas desde portable 1.6, benchmark turbo ni validación experimental absoluta.
 
-Estos límites son bloqueadores respecto de los criterios obligatorios de distribución 1.6; no deben convertirse en una declaración de aceptación funcional.
+Estos límites son bloqueadores respecto de los criterios obligatorios de distribución 1.6; no deben convertirse en una declaración de aceptación funcional ni justificar la generación de un portable final.

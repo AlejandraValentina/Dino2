@@ -57,6 +57,10 @@ try {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build
         if ($LASTEXITCODE -ne 0) { throw 'Multicylinder physical/numerical checks failed' }
     }
+    Invoke-VerifyStage 'Dino2.Multicylinder.Tests.turbo-network' {
+        & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --turbo-network
+        if ($LASTEXITCODE -ne 0) { throw 'Turbo shaft/network checks failed' }
+    }
     Invoke-VerifyStage 'Dino2.Multicylinder.Tests.physical-network' {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --physical-network
         if ($LASTEXITCODE -ne 0) { throw 'Physical network checks failed' }

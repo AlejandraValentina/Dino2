@@ -32,6 +32,10 @@ internal sealed class PhysicalGasCycle
     private readonly (string Id, Node From, Node To, double Area, GasLinkComponent? Component, int ComponentLedger)[] links;
     private readonly CompressorDomainStatus[] componentStatus;
     private readonly string?[] componentDetail;
+    private readonly TurboShaftConfiguration[] turboShafts;
+    private readonly TurboShaftModel[] turboShaftModels;
+    private readonly int[] turboShaftOffsets;
+    private readonly Dictionary<string, int> turboShaftById;
     private readonly (Node? Intake, Node? Exhaust)[] runners;
     private readonly int dimension;
     internal int EndOffset => dimension;
@@ -71,10 +75,20 @@ internal sealed class PhysicalGasCycle
             if (e.Component is not null)
             {
                 componentLedger = ledgerCursor;
-                ledgerCursor += gas.Size + 2;
+                ledgerCursor += gas.Size + 5;
             }
             return (e.Id, from, to, area, e.Component, componentLedger);
         }).ToArray();
+        turboShafts = config.TurboShafts.OrderBy(s => s.Id, StringComparer.Ordinal).ToArray();
+        turboShaftModels = turboShafts.Select(s => new TurboShaftModel(new(s.PolarInertiaKgM2,
+            s.BearingLossTorqueNm, 0, s.MaximumSpeedRpm))).ToArray();
+        turboShaftOffsets = new int[turboShafts.Length];
+        turboShaftById = new(StringComparer.Ordinal);
+        for (int i = 0; i < turboShafts.Length; i++)
+        {
+            turboShaftOffsets[i] = ledgerCursor++;
+            turboShaftById.Add(turboShafts[i].Id, i);
+        }
         dimension = ledgerCursor;
         componentStatus = new CompressorDomainStatus[links.Length];
         componentDetail = new string?[links.Length];
@@ -134,6 +148,13 @@ internal sealed class PhysicalGasCycle
     private Node? Runner(int index, bool intake) => intake ? runners[index].Intake : runners[index].Exhaust;
     internal DuctBoundary? RunnerBoundary(int index, bool intake) => Runner(index, intake)?.Mixed;
 
+    private double TurboSpeed(int index, double energy)
+    {
+        try { return turboShaftModels[index].SpeedAtEnergy(energy); }
+        catch (Exception error) when (error is TurboShaftLimitException or ArgumentOutOfRangeException)
+        { throw new ModelDomainException($"Eje turbo {turboShafts[index].Id}: {error.Message}"); }
+    }
+
     internal void Initialize(double[] state)
     {
         foreach (var node in nodes)
@@ -141,6 +162,8 @@ internal sealed class PhysicalGasCycle
             for (int i = 0; i < node.StateSize; i += gas.Size)
                 node.Seed.CopyTo(state, node.Offset + i);
         }
+        for (int i = 0; i < turboShafts.Length; i++)
+            state[turboShaftOffsets[i]] = turboShaftModels[i].EnergyAt(turboShafts[i].InitialSpeedRpm);
     }
 
     internal void StartCycle(double[] state)
@@ -152,7 +175,7 @@ internal sealed class PhysicalGasCycle
             componentStatus[i] = CompressorDomainStatus.Inside;
             componentDetail[i] = null;
             if (links[i].ComponentLedger >= 0)
-                state.AsSpan(links[i].ComponentLedger, gas.Size + 2).Clear();
+                state.AsSpan(links[i].ComponentLedger, gas.Size + 5).Clear();
         }
     }
 
@@ -183,10 +206,36 @@ internal sealed class PhysicalGasCycle
             double heatGas = finalState[ledger + gas.Size + 1];
             bool isCompressor = component.Kind is GasLinkComponentKind.CompressorRoots
                 or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal;
-            double shaftWork = isCompressor && component.MechanicalEfficiency > 0
-                ? workGas / component.MechanicalEfficiency : 0;
-            summaries.Add(new(links[i].Id, component.Kind, mass, mass * degreesPerSecond / 720,
-                workGas, shaftWork, heatGas, componentStatus[i], componentDetail[i]));
+            double compressorShaftWork = isCompressor ? finalState[ledger + gas.Size + 2] : 0;
+            double turbineShaftWork = component.Kind == GasLinkComponentKind.Turbine ? finalState[ledger + gas.Size + 3] : 0;
+            double mechanicalLoss = finalState[ledger + gas.Size + 4];
+            summaries.Add(new CompressorLinkSummary(links[i].Id, component.Kind, mass, mass * degreesPerSecond / 720,
+                workGas, compressorShaftWork, heatGas, componentStatus[i], componentDetail[i])
+            {
+                TurbineShaftWorkJPerCycle = turbineShaftWork,
+                MechanicalLossJPerCycle = mechanicalLoss,
+                DriveSource = component.DriveSource,
+                TurboShaftId = component.TurboShaftId
+            });
+        }
+        return summaries;
+    }
+
+    internal IReadOnlyList<TurboShaftOperatingSummary> TurboShaftSummaries(double[] initial, double[] final)
+    {
+        var summaries = new TurboShaftOperatingSummary[turboShafts.Length];
+        for (int i = 0; i < turboShafts.Length; i++)
+        {
+            double energy = final[turboShaftOffsets[i]];
+            double change = energy - initial[turboShaftOffsets[i]];
+            double compressorWork = links.Where(link => link.Component?.TurboShaftId == turboShafts[i].Id)
+                .Sum(link => final[link.ComponentLedger + gas.Size + 2]);
+            double turbineWork = links.Where(link => link.Component is { Kind: GasLinkComponentKind.Turbine } component &&
+                    component.TurboShaftId == turboShafts[i].Id)
+                .Sum(link => final[link.ComponentLedger + gas.Size + 3]);
+            summaries[i] = new TurboShaftOperatingSummary(turboShafts[i].Id, TurboSpeed(i, energy), energy, change,
+                change * degreesPerSecond / 720)
+            { BearingLossJPerCycle = turbineWork - compressorWork - change };
         }
         return summaries;
     }
@@ -210,7 +259,7 @@ internal sealed class PhysicalGasCycle
     /// Called inside every integrator stage, hence pure and deterministic per stage state.
     /// </summary>
     private void EvaluateComponent(int linkIndex, GasLinkComponent component, int ledger,
-        Node from, Node to, double[] rates, ref double stable)
+        Node from, Node to, double[] state, double[] rates, ref double stable)
     {
         var upValues = from.Mesh is not null ? from.RightState : from.Mixed.Values;
         var upState = from.Mesh is not null ? from.Right : from.Mixed.State;
@@ -220,7 +269,13 @@ internal sealed class PhysicalGasCycle
             upState.Gamma, upState.GasConstant);
         var downstream = new CompressorInlet(downState.Pressure, downState.Temperature, downState.Density,
             downState.Gamma, downState.GasConstant);
-        var evaluation = GasLinkComponentEvaluator.Evaluate(component, upstream, downstream, degreesPerSecond / 6);
+        double? shaftSpeedRpm = null;
+        if (component.TurboShaftId is { } shaftId && turboShaftById.TryGetValue(shaftId, out int shaftIndex))
+        {
+            shaftSpeedRpm = TurboSpeed(shaftIndex, state[turboShaftOffsets[shaftIndex]]);
+        }
+        var evaluation = GasLinkComponentEvaluator.Evaluate(component, upstream, downstream,
+            degreesPerSecond / 6, shaftSpeedRpm);
         if (StatusRank(evaluation.DomainStatus) > StatusRank(componentStatus[linkIndex]))
         {
             componentStatus[linkIndex] = evaluation.DomainStatus;
@@ -241,10 +296,17 @@ internal sealed class PhysicalGasCycle
         Exchange(from, perDegree, -1, rates);
         Exchange(to, perDegree, 1, rates);
         double externalPerDegree = (evaluation.WorkIntoGasW + evaluation.HeatIntoGasW) / degreesPerSecond;
-        rates[to.Offset + gas.Energy] += externalPerDegree / to.Definition.VolumeM3;
+        if (PhysicalGasNetwork.IsMixed(to.Definition))
+            rates[to.Offset + gas.Energy] += externalPerDegree / to.Definition.VolumeM3;
         for (int k = 0; k < gas.Size; k++) rates[ledger + k] = perDegree[k];
         rates[ledger + gas.Size] = evaluation.WorkIntoGasW / degreesPerSecond;
         rates[ledger + gas.Size + 1] = evaluation.HeatIntoGasW / degreesPerSecond;
+        rates[ledger + gas.Size + 2] = evaluation.CompressorShaftPowerW / degreesPerSecond;
+        rates[ledger + gas.Size + 3] = evaluation.TurbineShaftPowerW / degreesPerSecond;
+        rates[ledger + gas.Size + 4] = evaluation.MechanicalLossPowerW / degreesPerSecond;
+        if (component.TurboShaftId is { } shaft && turboShaftById.TryGetValue(shaft, out int shaftState))
+            rates[turboShaftOffsets[shaftState]] +=
+                (evaluation.TurbineShaftPowerW - evaluation.CompressorShaftPowerW) / degreesPerSecond;
         if (mdot != 0)
         {
             double equivalentArea = Math.Abs(mdot) / (donorState.Density * donorState.SoundSpeed);
@@ -259,6 +321,7 @@ internal sealed class PhysicalGasCycle
     {
         Evaluations++;
         double stable = double.PositiveInfinity;
+        foreach (int offset in turboShaftOffsets) rates[offset] = 0;
         foreach (var node in nodes)
         {
             var values = state.AsSpan(node.Offset, node.StateSize);
@@ -285,7 +348,7 @@ internal sealed class PhysicalGasCycle
             var (linkId, from, to, area, component, componentLedger) = links[linkIndex];
             if (component is not null)
             {
-                EvaluateComponent(linkIndex, component, componentLedger, from, to, rates, ref stable);
+                EvaluateComponent(linkIndex, component, componentLedger, from, to, state, rates, ref stable);
                 continue;
             }
             if (from.Mesh is null)
@@ -323,6 +386,26 @@ internal sealed class PhysicalGasCycle
             }
             rates[node.Ledger + 2 * gas.Size] = heat / degreesPerSecond;
         }
+        for (int i = 0; i < turboShafts.Length; i++)
+        {
+            int offset = turboShaftOffsets[i];
+            double energy = state[offset];
+            double speed = TurboSpeed(i, energy);
+            double lossPower = turboShafts[i].BearingLossTorqueNm * speed * (2 * Math.PI / 60);
+            double netPower = rates[offset] * degreesPerSecond - lossPower;
+            if (energy <= 0 && netPower < 0) netPower = 0;
+            rates[offset] = netPower / degreesPerSecond;
+            double maximumEnergy = turboShaftModels[i].EnergyAt(turboShafts[i].MaximumSpeedRpm);
+            if (netPower > 0)
+            {
+                double margin = maximumEnergy - energy;
+                if (margin <= 0)
+                    throw new ModelDomainException($"Eje turbo {turboShafts[i].Id} alcanzó el límite de régimen.");
+                stable = Math.Min(stable, .8 * margin / netPower);
+            }
+            else if (netPower < 0 && energy > 0)
+                stable = Math.Min(stable, .8 * energy / -netPower);
+        }
         return stable * degreesPerSecond * courant;
     }
 
@@ -331,6 +414,7 @@ internal sealed class PhysicalGasCycle
         foreach (var node in nodes)
             for (int i = 0; i < node.StateSize; i += gas.Size)
                 gas.ValidateMixture(state.AsSpan(node.Offset + i, gas.Size));
+        for (int i = 0; i < turboShafts.Length; i++) _ = TurboSpeed(i, state[turboShaftOffsets[i]]);
     }
 
     internal double PeriodicError(double[] initial, double[] final)
@@ -344,6 +428,12 @@ internal sealed class PhysicalGasCycle
                     i % gas.Size == gas.Momentum ? node.SeedState.Density * node.SeedState.SoundSpeed : node.SeedState.Density;
                 error = Math.Max(error, Math.Abs(initial[index] - final[index]) / (scale + Math.Abs(final[index])));
             }
+        for (int i = 0; i < turboShafts.Length; i++)
+        {
+            int offset = turboShaftOffsets[i];
+            double scale = turboShaftModels[i].EnergyAt(turboShafts[i].MaximumSpeedRpm);
+            error = Math.Max(error, Math.Abs(initial[offset] - final[offset]) / (scale + Math.Abs(final[offset])));
+        }
         return error;
     }
 
@@ -394,7 +484,14 @@ internal sealed class PhysicalGasCycle
                 // excluded from the gas-only residual so the audit closes without ad-hoc terms.
                 double external = final[componentLedger + gas.Size] + final[componentLedger + gas.Size + 1];
                 local[to][gas.Energy] -= external;
-                global[gas.Energy] -= external;
+                if (component.Kind == GasLinkComponentKind.Turbine)
+                {
+                    if (to.StateSize == 0) global[gas.Energy] += external;
+                }
+                else if (component.DriveSource != CompressorDriveSource.TurboShaft)
+                    global[gas.Energy] -= external;
+                if (component.TurboShaftId is not null)
+                    global[gas.Energy] += final[componentLedger + gas.Size + 4];
                 continue;
             }
             int ledger = from.Mesh is not null ? from.Ledger + gas.Size : to.Ledger;
@@ -406,6 +503,17 @@ internal sealed class PhysicalGasCycle
                 local[from][k] += transfer;
                 local[to][k] -= transfer;
             }
+        }
+        for (int i = 0; i < turboShafts.Length; i++)
+        {
+            double energyChange = final[turboShaftOffsets[i]] - initial[turboShaftOffsets[i]];
+            global[gas.Energy] += energyChange;
+            double compressorWork = links.Where(link => link.Component?.TurboShaftId == turboShafts[i].Id)
+                .Sum(link => final[link.ComponentLedger + gas.Size + 2]);
+            double turbineWork = links.Where(link => link.Component is { Kind: GasLinkComponentKind.Turbine } component &&
+                    component.TurboShaftId == turboShafts[i].Id)
+                .Sum(link => final[link.ComponentLedger + gas.Size + 3]);
+            global[gas.Energy] += turbineWork - compressorWork - energyChange;
         }
         for (int i = 0; i < runners.Length; i++)
         {

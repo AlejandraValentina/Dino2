@@ -140,9 +140,15 @@ public sealed record PhysicalGasNetwork(IReadOnlyList<GasNode> Nodes, IReadOnlyL
             if (link.Component is { } component)
             {
                 component.Validate();
-                if (from.Side != GasNetworkSide.Intake || from == to ||
-                    from.Kind == GasNodeKind.Duct || to.Kind == GasNodeKind.Duct || !IsMixed(to))
-                    throw new ArgumentException($"Conexión {link.Id}: el componente de sobrealimentación requiere lado de admisión, extremos no conducto y volumen mixto destino.");
+                bool turbine = component.Kind == GasLinkComponentKind.Turbine;
+                bool compatible = turbine
+                    ? from.Side == GasNetworkSide.Exhaust && to.Side == GasNetworkSide.Exhaust &&
+                      from.Kind is not (GasNodeKind.Duct or GasNodeKind.Boundary) && to.Kind == GasNodeKind.Boundary
+                    : from.Side == GasNetworkSide.Intake && IsMixed(to);
+                if (!compatible || from == to || from.Kind == GasNodeKind.Duct || to.Kind == GasNodeKind.Duct)
+                    throw new ArgumentException(turbine
+                        ? $"Conexión {link.Id}: la turbina requiere una conexión desde un volumen de escape a una frontera de salida del escape."
+                        : $"Conexión {link.Id}: el componente de admisión requiere una frontera/nodo fuente y un volumen mixto destino.");
             }
             else if (from == to || from.Side != to.Side || (from.Duct is null && to.Duct is null))
                 throw new ArgumentException($"Conexión {link.Id}: se requiere un conducto y lados compatibles.");

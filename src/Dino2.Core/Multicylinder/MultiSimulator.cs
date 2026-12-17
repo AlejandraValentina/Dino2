@@ -526,7 +526,17 @@ public static class MultiSimulator
             // cylinders in proportion to their net work so per-cylinder brakes sum to the
             // aggregate brake; the aggregate identity is work - friction - compressor.
             var componentSummaries = physicalNetwork?.ComponentSummaries(state) ?? [];
-            double compressorShaftWork = componentSummaries.Sum(s => s.ShaftWorkJPerCycle);
+            double compressorShaftWork = componentSummaries.Where(s => s.Kind is
+                    GasLinkComponentKind.CompressorRoots or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal)
+                .Sum(s => s.ShaftWorkJPerCycle);
+            double crankCompressorWork = componentSummaries.Where(s => s.DriveSource == CompressorDriveSource.Crankshaft)
+                .Sum(s => s.ShaftWorkJPerCycle);
+            double turboCompressorWork = componentSummaries.Where(s => s.DriveSource == CompressorDriveSource.TurboShaft)
+                .Sum(s => s.ShaftWorkJPerCycle);
+            double turbineShaftWork = componentSummaries.Sum(s => s.TurbineShaftWorkJPerCycle);
+            var shaftSummaries = physicalNetwork?.TurboShaftSummaries(initial, state) ?? [];
+            double turboMechanicalLoss = componentSummaries.Sum(s => s.MechanicalLossJPerCycle) +
+                shaftSummaries.Sum(s => s.BearingLossJPerCycle);
             double totalNetWork = chambers.Sum(c => c.At(state)[6]);
             double work = 0, friction = 0, fresh = 0, fuel = 0, runnerMomentum = 0;
             double interfaceSpecies = 0, interfaceEnergy = 0;
@@ -620,7 +630,7 @@ public static class MultiSimulator
                     amount += inventory[k] * SpeciesThermodynamics.ElementMassFraction(k, element);
                 maxElement = Math.Max(maxElement, Math.Abs(amount));
             }
-            double brake = work - friction - compressorShaftWork, displacement = config.DisplacementM3;
+            double brake = work - friction - crankCompressorWork, displacement = config.DisplacementM3;
             double[] air = [0, 21 * SpeciesThermodynamics.MolecularWeight(1), 79 * SpeciesThermodynamics.MolecularWeight(2), 0, 0];
             double referenceMass = chambers.Sum(c => c.Config.Intake.PressurePa /
                 (c.Config.Intake.TemperatureK * SpeciesThermodynamics.GasConstant(air)) *
@@ -629,8 +639,15 @@ public static class MultiSimulator
                 ? SuperchargingPointSummary.Prescribed()
                 : componentSummaries.Count > 0
                     ? new SuperchargingPointSummary(compressorShaftWork, compressorShaftWork * rpm / 120,
-                        compressorShaftWork * rpm / 120, componentSummaries,
+                        (crankCompressorWork + turboCompressorWork) * rpm / 120, componentSummaries,
                         componentSummaries.MaxBy(s => StatusRank(s.DomainStatus))!.DomainStatus, false)
+                    {
+                        CrankshaftCompressorWorkJPerCycle = crankCompressorWork,
+                        TurboCompressorWorkJPerCycle = turboCompressorWork,
+                        TurbineShaftWorkJPerCycle = turbineShaftWork,
+                        MechanicalLossJPerCycle = turboMechanicalLoss,
+                        TurboShafts = shaftSummaries
+                    }
                     : null;
             var outsideComponentDomain = componentSummaries.Where(s => s.DomainStatus != Supercharging.CompressorDomainStatus.Inside).ToArray();
             var runStatus = outsideComponentDomain.Length == 0 ? MultiStatus.Converged : MultiStatus.OutsideDomain;
@@ -640,7 +657,9 @@ public static class MultiSimulator
             return new(rpm, runStatus, runDetail, residual, cycles, clock.Elapsed.TotalMilliseconds,
                 new(work * rpm / 120, brake * rpm / 120, work / (4 * Math.PI), brake / (4 * Math.PI),
                     work / displacement, brake / displacement, fresh / referenceMass, work, friction, fuel)
-                { CompressorWorkJ = compressorShaftWork, CompressorPowerW = compressorShaftWork * rpm / 120 },
+                { CompressorWorkJ = compressorShaftWork, CompressorPowerW = compressorShaftWork * rpm / 120,
+                    CrankCompressorWorkJ = crankCompressorWork, TurboCompressorWorkJ = turboCompressorWork,
+                    TurbineShaftWorkJ = turbineShaftWork, TurboMechanicalLossJ = turboMechanicalLoss },
                 Array.AsReadOnly(contributions), Array.AsReadOnly(samples.ToArray()),
                 new(mass, maxElement, inventory[gas.Energy], Math.Abs(inventory[2]), interfaceSpecies, interfaceEnergy, runnerMomentum),
                 accepted, rejected, CellEvaluations)
