@@ -9,6 +9,7 @@ using System.Windows.Media;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Studies;
+using Dino2.Core.Supercharging;
 using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 using Microsoft.Win32;
@@ -1053,6 +1054,11 @@ public partial class TwoStrokeWindow : EngineDocument
         if (config.AdvancedExhaust is { } aux) extra += $" · {aux.Auxiliary.Count} escape(s) auxiliar(es)";
         if (config.BoostPorts is { } boosts) extra += $" · {boosts.Count} boost port(s)";
         if (config.Powervalve is not null) extra += " · powervalve";
+        if (config.Supercharging is { } chain)
+            extra += $" · sobrealimentado {chain.Compressor.Kind} ×{chain.Compressor.DriveRatio:G4}" +
+                (chain.Intercooler is null ? "" : " + intercooler");
+        else if (config.Intake.PressurePa > 120000)
+            extra += " · admisión prescrita (sin trabajo de compresor)";
         return $"{config.Geometry.DisplacementM3 * 1e6:F1} cm³ · atrapada {config.TrappedCompressionRatio:F2} · primaria {config.PrimaryCompressionRatio:F2} · " +
             $"{intake} · {TwoStrokeDesktopOptions.Profile(config)}{extra}";
     }
@@ -1099,6 +1105,32 @@ public partial class TwoStrokeWindow : EngineDocument
             if (config.BoostPorts is { } boosts) escape += $" {boosts.Count} boost port(s).";
             if (config.Powervalve is not null) escape += " Powervalve activa.";
             rows.Add(new("Correcta", "Escape", escape, () => goField("Techo de escape")));
+            if (config.Supercharging is { } chain)
+            {
+                rows.Add(new("Correcta", $"Sobrealimentación {chain.Compressor.Kind}",
+                    $"Transmisión ×{chain.Compressor.DriveRatio:G4} · ηmec {chain.Compressor.MechanicalEfficiency:G3}" +
+                    (chain.Intercooler is null ? " · sin intercooler." : $" · intercooler ε={chain.Intercooler.Effectiveness:G3} a {chain.Intercooler.CoolantTemperatureK:F0} K.") +
+                    " Acoplamiento en media sobre la admisión (cárter/plenum); el barrido no se modifica y la potencia absorbida se resta una vez.",
+                    () => goField("Tipo de compresor")));
+                if (chain.Compressor.Kind == GasLinkComponentKind.CompressorCentrifugal &&
+                    chain.Compressor.Map?.Metadata.DataKind == CompressorMapDataKind.Synthetic)
+                    rows.Add(new("Advertencia", "Mapa centrífugo sintético",
+                        "El mapa cargado es sintético (no datos de fabricante): resultados de demostración numérica.", () => goField("Tipo de compresor")));
+                var lastPoint = curve?.Runs.LastOrDefault(r => r.Point?.Supercharging is not null)?.Point;
+                if (lastPoint?.Supercharging is { CouplingConverged: false } uncoupled)
+                    rows.Add(new("Advertencia", "Acoplamiento medio no convergido",
+                        $"{lastPoint.Rpm} RPM: el punto compresor↔motor no cerró en las iteraciones; se reporta el último iterado.", () => goField("Tipo de compresor")));
+                if (lastPoint?.Supercharging?.DomainStatus is { } domainStatus &&
+                    domainStatus != CompressorDomainStatus.Inside)
+                    rows.Add(new("Advertencia", "Compresor fuera del mapa",
+                        $"Último régimen: estado {domainStatus} según el mapa; no se extrapola.", () => goField("Tipo de compresor")));
+            }
+            else if (config.Intake.PressurePa > 120000)
+            {
+                rows.Add(new("Advertencia", "Admisión prescrita sobrealimentada",
+                    $"Admisión a {config.Intake.PressurePa / 1000:F1} kPa sin cadena de compresor: la potencia neta NO incluye el coste de generar esa presión. Declarâ un compresor en Sobrealimentación para potencia neta realista.",
+                    () => goField("Presión admisión")));
+            }
             rows.Add(new("Requiere simulación", "Dominio de la combustión (AFR / oxidación parcial)",
                 "Si la mezcla atrapada resulta demasiado rica, el modelo puede quedar fuera de dominio: solo se determina con el estado calculado al simular. La relación aire/combustible de entrada es " +
                 $"{config.Combustion.AirFuelRatio:G6} kg/kg.", () => goField("Relación aire/combustible")));

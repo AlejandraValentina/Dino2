@@ -7,6 +7,7 @@ using System.Windows.Shapes;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
+using Dino2.Core.Supercharging;
 
 namespace Dino2.Desktop;
 
@@ -64,10 +65,10 @@ internal sealed class PhysicalGasEditor : MahApps.Metro.Controls.MetroWindow
             ("Frontera [K]", nameof(NodeRow.Kelvin)));
         linkGrid = Grid(pages, "Conexiones", links,
             ("ID", nameof(LinkRow.Id)), ("Nodo origen", nameof(LinkRow.From)), ("Puerto origen", nameof(LinkRow.FromPort)),
-            ("Nodo destino", nameof(LinkRow.To)), ("Puerto destino", nameof(LinkRow.ToPort)));
+            ("Nodo destino", nameof(LinkRow.To)), ("Puerto destino", nameof(LinkRow.ToPort)), ("Componente", nameof(LinkRow.ComponentLabel)));
         runnerGrid = Grid(pages, "Ramales de cilindro", runners, ("ID", nameof(RunnerRow.Id)),
             ("Cilindro", nameof(RunnerRow.Cylinder)), ("Lado", nameof(RunnerRow.Side)), ("Volumen", nameof(RunnerRow.Volume)));
-        status.Text = "Editá las filas para añadir o quitar elementos. Start y End son extremos de conducto. Mixed recibe ramales y conductos. Compresores, turbinas e intercoolers quedan reservados.";
+        status.Text = "Editá las filas para añadir o quitar elementos. Start y End son extremos de conducto. Mixed recibe ramales y conductos. Los enlaces con componente (compresor, intercooler, bypass) conservan su componente; parametrizalos desde Sobrealimentación.";
         Draw();
     }
 
@@ -164,8 +165,9 @@ internal sealed class PhysicalGasEditor : MahApps.Metro.Controls.MetroWindow
             bool exhaust = shown.First(n => n.Id == link.From).Side == GasNetworkSide.Exhaust;
             if (exhaust) (from, to) = (to, from);
             Point a = new(from.X + 180, from.Y + 20), b = new(to.X, to.Y + 20);
+            bool isComponent = link.ComponentLabel != "—";
             drawing.Children.Add(new Line { X1 = a.X, Y1 = a.Y, X2 = b.X, Y2 = b.Y,
-                Stroke = Brushes.SlateGray, StrokeThickness = 1.5 });
+                Stroke = isComponent ? Brushes.DarkOrange : Brushes.SlateGray, StrokeThickness = isComponent ? 2.5 : 1.5 });
             Vector arrow = a - b;
             if (arrow.Length == 0) continue;
             arrow.Normalize();
@@ -233,15 +235,21 @@ internal sealed class PhysicalGasEditor : MahApps.Metro.Controls.MetroWindow
 
     public sealed class LinkRow
     {
+        private readonly GasLinkComponent? component;
         public string Id { get; set; } = "";
         public string From { get; set; } = "";
         public GasNodePort FromPort { get; set; }
         public string To { get; set; } = "";
         public GasNodePort ToPort { get; set; }
+        public string ComponentLabel => component?.Kind.ToString() ?? "—";
         public LinkRow() { }
-        internal LinkRow(GasLink link) => (Id, From, FromPort, To, ToPort) =
-            (link.Id, link.From.NodeId, link.From.Port, link.To.NodeId, link.To.Port);
-        internal GasLink Build() => new(Id.Trim(), new(From.Trim(), FromPort), new(To.Trim(), ToPort));
+        internal LinkRow(GasLink link)
+        {
+            (Id, From, FromPort, To, ToPort) =
+                (link.Id, link.From.NodeId, link.From.Port, link.To.NodeId, link.To.Port);
+            component = link.Component;
+        }
+        internal GasLink Build() => new(Id.Trim(), new(From.Trim(), FromPort), new(To.Trim(), ToPort)) { Component = component };
     }
 
     public sealed class RunnerRow

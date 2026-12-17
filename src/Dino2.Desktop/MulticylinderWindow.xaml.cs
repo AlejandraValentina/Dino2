@@ -18,7 +18,9 @@ public partial class MulticylinderWindow : EngineDocument
 {
     private static readonly Brush[] CylinderColors = [Brushes.SteelBlue, Brushes.IndianRed, Brushes.SeaGreen, Brushes.DarkViolet];
     private static readonly EngineParameter[] Parameters = EngineParameter.All
-        .Where(p => p.Key is not ("Lhv" or "LocalTolerance")).ToArray();
+        // Supercharging scalars configure the single-cylinder template; the legacy
+        // multicylinder solver does not use them (use the generalized editor instead).
+        .Where(p => p.Group != "Sobrealimentación" && p.Key is not ("Lhv" or "LocalTolerance")).ToArray();
     private string? projectPath;
     private readonly Dictionary<string, TextBox> engine = [];
     private readonly Dictionary<string, TextBox> collector = [];

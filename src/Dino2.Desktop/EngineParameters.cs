@@ -1,5 +1,6 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Desktop;
@@ -60,8 +61,91 @@ internal sealed record EngineParameter(string Key, string Group, string Label,
         new("AngularStep", "RPM / cálculo", "Paso angular máximo [°]", c => c.Solver.MaximumStepDeg, (c,v) => c with { Solver = c.Solver with { MaximumStepDeg = v } }),
         new("LocalTolerance", "RPM / cálculo", "Tolerancia local relativa", c => c.Solver.RelativeTolerance, (c,v) => c with { Solver = c.Solver with { RelativeTolerance = v } }),
         new("PeriodicTolerance", "RPM / cálculo", "Tolerancia entre ciclos", c => c.Solver.PeriodicTolerance, (c,v) => c with { Solver = c.Solver with { PeriodicTolerance = v } }),
-        new("Cycles", "RPM / cálculo", "Máximo de ciclos", c => c.Solver.MaximumCycles, (c,v) => c with { Solver = c.Solver with { MaximumCycles = (int)v } }, Integer:true)
+        new("Cycles", "RPM / cálculo", "Máximo de ciclos", c => c.Solver.MaximumCycles, (c,v) => c with { Solver = c.Solver with { MaximumCycles = (int)v } }, Integer:true),
+        new("SuperKind", "Sobrealimentación", "Tipo · 0 atmosférico/prescrito · 1 Roots · 2 tornillo · 3 centrífugo",
+            c => c.Supercharging?.Compressor.Kind switch
+            {
+                GasLinkComponentKind.CompressorRoots => 1,
+                GasLinkComponentKind.CompressorScrew => 2,
+                GasLinkComponentKind.CompressorCentrifugal => 3,
+                _ => 0
+            },
+            (c, v) => SetSuperKind(c, (int)v), Integer: true),
+        new("SuperDriveRatio", "Sobrealimentación", "Relación de transmisión (eje/motor)",
+            c => c.Supercharging?.Compressor.DriveRatio ?? 2,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { DriveRatio = v } } }),
+        new("SuperDisplacement", "Sobrealimentación", "Cilindrada del compresor [L/rev]",
+            c => c.Supercharging?.Compressor.DisplacementM3PerRev ?? 2.2e-4,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { DisplacementM3PerRev = v } } }, 1000),
+        new("SuperLeakage", "Sobrealimentación", "Fuga equivalente Cd·A [mm²]",
+            c => c.Supercharging?.Compressor.EffectiveLeakageAreaM2 ?? 4e-6,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { EffectiveLeakageAreaM2 = v } } }, 1e6),
+        new("SuperVi", "Sobrealimentación", "Vi interna (tornillo)",
+            c => c.Supercharging?.Compressor.BuiltInVolumeRatio is > 0 ? c.Supercharging.Compressor.BuiltInVolumeRatio : 2.6,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { BuiltInVolumeRatio = v } } }),
+        new("SuperMechEff", "Sobrealimentación", "Rendimiento mecánico",
+            c => c.Supercharging?.Compressor.MechanicalEfficiency ?? .95,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { MechanicalEfficiency = v } } }),
+        new("SuperIcEff", "Sobrealimentación", "Efectividad intercooler · 0 sin intercooler",
+            c => c.Supercharging?.Intercooler?.Effectiveness ?? 0,
+            (c, v) => SetSuperIntercooler(c, v)),
+        new("SuperCoolantT", "Sobrealimentación", "Refrigerante intercooler [K]",
+            c => c.Supercharging?.Intercooler?.CoolantTemperatureK ?? 300,
+            (c, v) => c.Supercharging?.Intercooler is null ? c : c with
+            {
+                Supercharging = c.Supercharging with { Intercooler = c.Supercharging.Intercooler with { CoolantTemperatureK = v } }
+            })
     ];
+
+    private static FourStrokeConfiguration SetSuperKind(FourStrokeConfiguration c, int kind)
+    {
+        if (kind == 0) return c with { Supercharging = null };
+        var wanted = kind switch
+        {
+            1 => GasLinkComponentKind.CompressorRoots,
+            2 => GasLinkComponentKind.CompressorScrew,
+            3 => GasLinkComponentKind.CompressorCentrifugal,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), "Tipo de sobrealimentación fuera de 0–3.")
+        };
+        var compressor = c.Supercharging?.Compressor.Kind == wanted
+            ? c.Supercharging.Compressor
+            : wanted switch
+            {
+                GasLinkComponentKind.CompressorRoots => new GasLinkComponent(wanted)
+                {
+                    DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 2.2e-4,
+                    EffectiveLeakageAreaM2 = 4e-6, Provenance = "Desktop (grupo Sobrealimentación)"
+                },
+                GasLinkComponentKind.CompressorScrew => new GasLinkComponent(wanted)
+                {
+                    DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 2.4e-4,
+                    EffectiveLeakageAreaM2 = 2e-6, BuiltInVolumeRatio = 2.6,
+                    Provenance = "Desktop (grupo Sobrealimentación)"
+                },
+                _ => new GasLinkComponent(wanted)
+                {
+                    DriveRatio = 20, MechanicalEfficiency = .97,
+                    Map = SyntheticCompressorMap.Generate(140000, .05, 1.9, .72), MaximumShaftSpeedRpm = 150000,
+                    Provenance = "Desktop (mapa sintético por defecto)"
+                }
+            };
+        return c with { Supercharging = new(compressor, c.Supercharging?.Intercooler) };
+    }
+
+    private static FourStrokeConfiguration SetSuperIntercooler(FourStrokeConfiguration c, double effectiveness)
+    {
+        if (c.Supercharging is null) return c;
+        if (effectiveness == 0) return c with { Supercharging = c.Supercharging with { Intercooler = null } };
+        var intercooler = c.Supercharging.Intercooler ?? new GasLinkComponent(GasLinkComponentKind.Intercooler)
+        {
+            CoolantTemperatureK = 300, FaceAreaM2 = .02, PressureLossCoefficient = 2,
+            Provenance = "Desktop (grupo Sobrealimentación)"
+        };
+        return c with
+        {
+            Supercharging = c.Supercharging with { Intercooler = intercooler with { Effectiveness = effectiveness } }
+        };
+    }
 
     private static IEnumerable<EngineParameter> DuctParameters()
     {

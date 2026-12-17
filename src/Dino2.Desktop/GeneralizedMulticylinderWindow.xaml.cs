@@ -7,6 +7,7 @@ using System.Windows.Shapes;
 using System.Threading;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Multicylinder;
+using Dino2.Core.Supercharging;
 using Dino2.Storage;
 using Microsoft.Win32;
 
@@ -143,6 +144,27 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
         }
     }
 
+    private void EditSupercharging_Click(object sender, RoutedEventArgs e)
+    {
+        if (configuration is null || !RunButton.IsEnabled) return;
+        try
+        {
+            var editor = new SuperchargingEditor(configuration) { Owner = this };
+            if (editor.ShowDialog() != true || editor.Result is null) return;
+            configuration = editor.Result;
+            configuration.Validate();
+            lastResult = null;
+            Populate();
+            string mode = configuration.PrescribedBoost is not null ? "admisión prescrita (sin trabajo de compresor)"
+                : configuration.HasSupercharging ? "compresor mecánico en red gaseosa" : "atmosférico";
+            StatusText.Text = $"Sobrealimentación aplicada: {mode}.";
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
+        {
+            StatusText.Text = error.Message;
+        }
+    }
+
     private void Grouping_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (populating || configuration is null || configuration.PhysicalNetwork is not null) return;
@@ -236,7 +258,14 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
             _ => a.PinMode.ToString()
         };
         ArchitectureTitle.Text = $"{layout} · {a.Count} cilindros · {pins} · ciclo {a.CyclePeriodDeg}°";
-        SummaryText.Text = $"Cilindrada total: {configuration.DisplacementM3 * 1e6:F1} cm³\n" +
+        string supercharging = configuration.PrescribedBoost is { } pb
+            ? $"Sobrealimentación: admisión prescrita {pb.PressurePa / 1000:F1} kPa abs ({pb.GaugePressurePa / 1000:F2} bar man.) a {pb.TemperatureK:F0} K — sin trabajo de compresor; potencia neta no realista en este modo.\n"
+            : configuration.PhysicalNetwork?.Links.Any(l => l.Component is not null) == true
+                ? "Sobrealimentación: " + string.Join("; ", configuration.PhysicalNetwork.Links
+                    .Where(l => l.Component is not null)
+                    .Select(l => $"{l.Id} {l.Component!.Kind} ×{l.Component.DriveRatio:G4}")) + "\n"
+                : "Sobrealimentación: atmosférico.\n";
+        SummaryText.Text = supercharging + $"Cilindrada total: {configuration.DisplacementM3 * 1e6:F1} cm³\n" +
             $"Bancadas: {string.Join(", ", a.Cylinders.Select(x => x.BankId).Distinct())}\n" +
             $"Filas: {string.Join(", ", a.Cylinders.Select(x => x.RowId).Distinct())}\n" +
             $"Orden de encendido: {string.Join(" → ", a.FiringOrder().Select(i => $"C{i}"))}\n" +
@@ -366,7 +395,29 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
         {
             configuration.Validate();
             var intervals = configuration.Architecture.FiringIntervalsDeg();
-            StatusText.Text = $"Modelo válido · {configuration.Count} cilindros · {configuration.IntakeGroups.Count} grupos de admisión / {configuration.ExhaustGroups.Count} de escape · encendidos {intervals.Min():G5}–{intervals.Max():G5}°.";
+            string extra = "";
+            if (configuration.PrescribedBoost is not null)
+                extra += " Advertencia: admisión prescrita — la potencia neta no incluye el trabajo de generar la presión.";
+            if (configuration.PhysicalNetwork is { } network)
+            {
+                foreach (var link in network.Links.Where(l => l.Component is not null))
+                {
+                    var component = link.Component!;
+                    if (component.Kind == GasLinkComponentKind.CompressorCentrifugal && component.Map is { } map)
+                    {
+                        if (map.Metadata.DataKind == CompressorMapDataKind.Synthetic)
+                            extra += $" Advertencia: {link.Id} usa un mapa SINTÉTICO (no datos de fabricante).";
+                        double maxShaft = configuration.TemplateCylinder.Speeds.Values().Max() * component.DriveRatio;
+                        if (maxShaft > map.MaximumSpeedRpm)
+                            extra += $" Advertencia: {link.Id} puede superar la velocidad corregida máxima del mapa ({maxShaft:F0} > {map.MaximumSpeedRpm:F0} RPM de eje).";
+                        if (component.MaximumShaftSpeedRpm > 0 && maxShaft > component.MaximumShaftSpeedRpm)
+                            extra += $" Advertencia: {link.Id} puede exceder su régimen máximo declarado.";
+                    }
+                    if (component.Kind == GasLinkComponentKind.CompressorRoots)
+                        extra += $" Nota: {link.Id} (Roots) sin compresión interna; dominio lumped habitual PR≤3.";
+                }
+            }
+            StatusText.Text = $"Modelo válido · {configuration.Count} cilindros · {configuration.IntakeGroups.Count} grupos de admisión / {configuration.ExhaustGroups.Count} de escape · encendidos {intervals.Min():G5}–{intervals.Max():G5}°.{extra}";
         }
         catch (ArgumentException error) { StatusText.Text = "Modelo inválido: " + error.Message; }
     }
@@ -519,8 +570,27 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
             MultiStatus.NumericalFailure => "Fallo numérico",
             _ => p.Status.ToString()
         };
+        string extra = "";
+        if (p.Supercharging is { } summary)
+        {
+            if (summary.PrescribedMode)
+                extra += "\nAdmisión prescrita: la potencia neta NO incluye el coste del compresor (modo de referencia).";
+            else if (summary.Links.Count > 0)
+            {
+                var plenums = p.Cycle.FirstOrDefault()?.NetworkNodes?
+                    .Where(kv => kv.Key.Contains("Intake") && !kv.Key.EndsWith("boundary") && !kv.Key.Contains("duct"))
+                    .Select(kv => kv.Key).ToArray() ?? [];
+                string boostText = plenums.Length > 0
+                    ? $" · admisión media {p.Cycle.Average(s => plenums.Average(id => s.NetworkNodes![id].PressurePa)) / 1000:F1} kPa a {p.Cycle.Average(s => plenums.Average(id => s.NetworkNodes![id].TemperatureK)):F1} K"
+                    : "";
+                extra += $"\nCompresor: trabajo al eje {summary.CompressorWorkJPerCycle:F2} J/ciclo · {summary.CompressorPowerW / 1000:F2} kW absorbidos" +
+                    $"{boostText} · estado del punto: {summary.WorstDomainStatus}" +
+                    (summary.WorstDomainStatus != CompressorDomainStatus.Inside
+                        ? " (fuera del dominio del mapa en parte del ciclo: ver editor)" : "");
+            }
+        }
         return $"{status} · {p.Rpm} RPM · {p.Cycles} ciclos · error de periodicidad {p.PeriodicError:G4}\n" +
-            $"Potencia al eje {m.BrakePowerW / 1000:F2} kW · par {m.BrakeTorqueNm:F2} N·m · BMEP {m.BmepPa / 1e5:F2} bar · consumo {m.FuelKgPerCycle:G5} kg/ciclo";
+            $"Potencia al eje {m.BrakePowerW / 1000:F2} kW · par {m.BrakeTorqueNm:F2} N·m · BMEP {m.BmepPa / 1e5:F2} bar · consumo {m.FuelKgPerCycle:G5} kg/ciclo{extra}";
     }
 
     private static double Number(TextBox box)

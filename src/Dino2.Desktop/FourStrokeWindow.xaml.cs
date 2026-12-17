@@ -184,6 +184,7 @@ public partial class FourStrokeWindow : EngineDocument
         ResultPresentation.SetColumns(ResultGrid,
             ("Rpm", "RPM", null), ("Estado", "Periodicidad y dominio", null), ("Diagnóstico", "Detalle", null),
             ("Indicada_neta_kW", "Indicada neta [kW]", "G6"), ("Cigüeñal_kW", "Cigüeñal [kW]", "G6"),
+            ("Compresor_kW", "Compresor [kW]", "G6"),
             ("Par_indicado_Nm", "Par indicado [N·m]", "G6"), ("Par_cigüeñal_Nm", "Par al cigüeñal [N·m]", "G6"),
             ("BMEP_bar", "BMEP [bar]", "G6"), ("Plausibilidad", "Plausibilidad", null),
             ("Eficiencia_volumétrica", "Llenado", "P2"), ("Eficiencia_indicada", "Rendimiento indicado", "P2"),
@@ -793,7 +794,8 @@ public partial class FourStrokeWindow : EngineDocument
             return new { Rpm = rpm, Estado = status, Plausibilidad = p is null ? "—" :
                 p.BrakePowerW < 0 ? "Potencia negativa · revisar carga y fricción" : "Sin señal de potencia negativa",
                 Indicada_neta_kW = p?.IndicatedPowerW / 1000,
-                Cigüeñal_kW = p?.BrakePowerW / 1000, Par_indicado_Nm = p?.IndicatedTorqueNm,
+                Cigüeñal_kW = p?.BrakePowerW / 1000, Compresor_kW = p?.Supercharging?.ShaftPowerW / 1000,
+                Par_indicado_Nm = p?.IndicatedTorqueNm,
                 Par_cigüeñal_Nm = p?.BrakeTorqueNm, BMEP_bar = p?.BmepPa / 1e5, Eficiencia_volumétrica = p?.VolumetricEfficiency,
                 Eficiencia_indicada = p?.IndicatedEfficiency, Eficiencia_cigüeñal = p?.BrakeEfficiency, Ciclos = p?.Cycles,
                 Combustión_extrapolada = p?.Chemistry is { } chem ? chem.FlameCorrelationExtrapolated ? "Sí" : "No" : "—",
@@ -1107,7 +1109,11 @@ public partial class FourStrokeWindow : EngineDocument
         {
             var c = ReadConfiguration(false);
             string ducts = c.Ducts is null ? "sin conductos 1D" : "conductos 1D";
-            return $"{c.Geometry.DisplacementM3 * 1e6:F1} cm³ · {SelectedComboText(ModelFamily)} · {SelectedComboText(BurnLawChoice)} · válvulas {c.IntakeValve.Count}×Ø{c.IntakeValve.DiameterM * 1000:F0} / {c.ExhaustValve.Count}×Ø{c.ExhaustValve.DiameterM * 1000:F0} · {ducts}";
+            string boost = c.Supercharging is { } chain
+                ? $" · sobrealimentado {chain.Compressor.Kind} ×{chain.Compressor.DriveRatio:G4}" +
+                  (chain.Intercooler is null ? "" : " + intercooler")
+                : c.Intake.PressurePa > 120000 ? " · admisión prescrita (sin trabajo de compresor)" : "";
+            return $"{c.Geometry.DisplacementM3 * 1e6:F1} cm³ · {SelectedComboText(ModelFamily)} · {SelectedComboText(BurnLawChoice)} · válvulas {c.IntakeValve.Count}×Ø{c.IntakeValve.DiameterM * 1000:F0} / {c.ExhaustValve.Count}×Ø{c.ExhaustValve.DiameterM * 1000:F0} · {ducts}{boost}";
         }
         catch (ArgumentException) { return ""; }
     }
@@ -1165,6 +1171,30 @@ public partial class FourStrokeWindow : EngineDocument
                 : new("Correcta", "Combustión", $"Modelo: {SelectedComboText(BurnLawChoice)}.", () => Go("Spark")));
             rows.Add(new("Requiere simulación", "Dominio y periodicidad por régimen",
                 "La extrapolación química y la convergencia periódica solo se conocen con el estado calculado en cada RPM.", null));
+            if (config.Supercharging is { } chain)
+            {
+                rows.Add(new("Correcta", $"Sobrealimentación {chain.Compressor.Kind}",
+                    $"Transmisión ×{chain.Compressor.DriveRatio:G4} · ηmec {chain.Compressor.MechanicalEfficiency:G3}" +
+                    (chain.Intercooler is null ? " · sin intercooler." : $" · intercooler ε={chain.Intercooler.Effectiveness:G3} a {chain.Intercooler.CoolantTemperatureK:F0} K.") +
+                    " Acoplamiento en media calculado; la potencia absorbida se resta una vez del eje.", () => Go("SuperKind")));
+                if (chain.Compressor.Kind == Dino2.Core.Supercharging.GasLinkComponentKind.CompressorCentrifugal &&
+                    chain.Compressor.Map?.Metadata.DataKind == Dino2.Core.Supercharging.CompressorMapDataKind.Synthetic)
+                    rows.Add(new("Advertencia", "Mapa centrífugo sintético",
+                        "El mapa cargado es sintético (no datos de fabricante): los resultados son de demostración numérica.", () => Go("SuperKind")));
+                var lastCoupled = CurrentResult?.Points.LastOrDefault(p => p.Supercharging is not null);
+                if (lastCoupled?.Supercharging is { } lastSummary && !lastSummary.CouplingConverged)
+                    rows.Add(new("Advertencia", "Acoplamiento medio no convergido",
+                        $"{lastCoupled.Rpm} RPM: el punto compresor↔motor no cerró en las iteraciones (error >2 %); el punto se reporta con el mejor iterado.", null));
+                if (lastCoupled?.Supercharging?.DomainStatus is { } status &&
+                    status != Dino2.Core.Supercharging.CompressorDomainStatus.Inside)
+                    rows.Add(new("Advertencia", "Compresor fuera del mapa",
+                        $"Último régimen: estado {status} según el mapa; no se extrapola.", null));
+            }
+            else if (config.Intake.PressurePa > 120000)
+            {
+                rows.Add(new("Advertencia", "Admisión prescrita sobrealimentada",
+                    $"Depósito de admisión a {config.Intake.PressurePa / 1000:F1} kPa sin cadena de compresor: la potencia neta NO incluye el trabajo de generar esa presión. Para potencia neta realista, declarâ un compresor en Sobrealimentación.", () => Go("IntakePressure")));
+            }
         }
         if (CurrentResult is { } result)
         {

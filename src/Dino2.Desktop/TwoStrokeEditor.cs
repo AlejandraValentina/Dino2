@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
 using Dino2.Core.TwoStroke;
 
 namespace Dino2.Desktop;
@@ -358,6 +359,75 @@ public partial class TwoStrokeWindow
             (c,v) => c with { DryMotoring = Integer(v) != 0 });
         Add(numerics, "Boca embridada (0 libre, 1 embridada)", c => c.Numerics.RadiationFlanged ? 1 : 0,
             (c,v) => c with { Numerics = c.Numerics with { RadiationFlanged = Integer(v) != 0 } });
+        const string boost = "Sobrealimentación";
+        Add(boost, "Tipo de compresor · 0 atmosférico/prescrito · 1 Roots · 2 tornillo · 3 centrífugo",
+            c => c.Supercharging?.Compressor.Kind switch
+            {
+                GasLinkComponentKind.CompressorRoots => 1,
+                GasLinkComponentKind.CompressorScrew => 2,
+                GasLinkComponentKind.CompressorCentrifugal => 3,
+                _ => 0
+            },
+            (c, v) => SetSuperKind2T(c, Integer(v)));
+        Add(boost, "Relación de transmisión del compresor",
+            c => c.Supercharging?.Compressor.DriveRatio ?? 2,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { DriveRatio = v } } });
+        Add(boost, "Cilindrada del compresor [L/rev]",
+            c => c.Supercharging?.Compressor.DisplacementM3PerRev * 1000 ?? .06,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { DisplacementM3PerRev = v / 1000 } } });
+        Add(boost, "Fuga equivalente Cd·A [mm²]",
+            c => c.Supercharging?.Compressor.EffectiveLeakageAreaM2 * 1e6 ?? 2,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { EffectiveLeakageAreaM2 = v / 1e6 } } });
+        Add(boost, "Relación volumétrica interna Vi (tornillo)",
+            c => c.Supercharging?.Compressor.BuiltInVolumeRatio is > 0 ? c.Supercharging.Compressor.BuiltInVolumeRatio : 2.6,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { BuiltInVolumeRatio = v } } });
+        Add(boost, "Rendimiento mecánico del compresor",
+            c => c.Supercharging?.Compressor.MechanicalEfficiency ?? .95,
+            (c, v) => c.Supercharging is null ? c : c with { Supercharging = c.Supercharging with { Compressor = c.Supercharging.Compressor with { MechanicalEfficiency = v } } });
+        Add(boost, "Efectividad del intercooler · 0 sin intercooler",
+            c => c.Supercharging?.Intercooler?.Effectiveness ?? 0,
+            (c, v) => SetSuperIntercooler2T(c, v));
+        Add(boost, "Temperatura del refrigerante [K]",
+            c => c.Supercharging?.Intercooler?.CoolantTemperatureK ?? 300,
+            (c, v) => c.Supercharging?.Intercooler is null ? c : c with
+            { Supercharging = c.Supercharging with { Intercooler = c.Supercharging.Intercooler with { CoolantTemperatureK = v } } });
         return fields;
+    }
+
+    private static TwoStrokeConfiguration SetSuperKind2T(TwoStrokeConfiguration c, int kind)
+    {
+        if (kind == 0) return c with { Supercharging = null };
+        var wanted = kind switch
+        {
+            1 => GasLinkComponentKind.CompressorRoots,
+            2 => GasLinkComponentKind.CompressorScrew,
+            3 => GasLinkComponentKind.CompressorCentrifugal,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), "Tipo de sobrealimentación fuera de 0–3.")
+        };
+        var compressor = c.Supercharging?.Compressor.Kind == wanted
+            ? c.Supercharging.Compressor
+            : wanted switch
+            {
+                GasLinkComponentKind.CompressorRoots => new GasLinkComponent(wanted)
+                { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 6e-5, EffectiveLeakageAreaM2 = 2e-6, Provenance = "Desktop (grupo Sobrealimentación)" },
+                GasLinkComponentKind.CompressorScrew => new GasLinkComponent(wanted)
+                { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = 6.5e-5, EffectiveLeakageAreaM2 = 1e-6, BuiltInVolumeRatio = 2.6, Provenance = "Desktop (grupo Sobrealimentación)" },
+                _ => new GasLinkComponent(wanted)
+                {
+                    DriveRatio = 20, MechanicalEfficiency = .97,
+                    Map = SyntheticCompressorMap.Generate(140000, .03, 1.9, .72), MaximumShaftSpeedRpm = 150000,
+                    Provenance = "Desktop (mapa sintético por defecto)"
+                }
+            };
+        return c with { Supercharging = new(compressor, c.Supercharging?.Intercooler) };
+    }
+
+    private static TwoStrokeConfiguration SetSuperIntercooler2T(TwoStrokeConfiguration c, double effectiveness)
+    {
+        if (c.Supercharging is null) return c;
+        if (effectiveness == 0) return c with { Supercharging = c.Supercharging with { Intercooler = null } };
+        var intercooler = c.Supercharging.Intercooler ?? new GasLinkComponent(GasLinkComponentKind.Intercooler)
+        { CoolantTemperatureK = 300, FaceAreaM2 = .01, PressureLossCoefficient = 2, Provenance = "Desktop (grupo Sobrealimentación)" };
+        return c with { Supercharging = c.Supercharging with { Intercooler = intercooler with { Effectiveness = effectiveness } } };
     }
 }

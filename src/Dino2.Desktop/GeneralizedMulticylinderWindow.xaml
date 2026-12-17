@@ -59,6 +59,7 @@
             <ComboBoxItem Content="Por bancada" Tag="ByBank"/><ComboBoxItem Content="Por fila" Tag="ByRow"/>
           </ComboBox>
           <Button x:Name="EditNetworkButton" Content="Editar red gaseosa…" Click="EditNetwork_Click" Margin="3,8"/>
+          <Button x:Name="EditSuperchargingButton" Content="Sobrealimentación…" Click="EditSupercharging_Click" Margin="3,8"/>
           <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Margin="4,12,4,5"/>
         </StackPanel>
       </ScrollViewer>
