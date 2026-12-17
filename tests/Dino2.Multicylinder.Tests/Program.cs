@@ -1262,6 +1262,27 @@ static void TurboNetworkSmoke()
         point.Supercharging?.TurboShafts.Single().SpeedRpm,
         "L4 turbo guarda y recupera el resultado periódico y el estado del eje");
     File.Delete(path);
+
+    var pairs = new[] { "A", "B" }.Select(id => new TurbochargerPair(
+        new TurboShaftConfiguration("turbo-" + id, .00015, .0005, 30000, 220000),
+        compressor with { DisplacementM3PerRev = .00004 },
+        turbine with { TurbineEffectiveAreaM2 = .0001 },
+        wastegate with { GeometricAreaM2 = .0004 })).ToArray();
+    var biturbo = TurbocompressorNetworkBuilder.ApplyParallelTurbos(l4, pairs, intercooler);
+    var biPoint = MultiSimulator.Run(biturbo).Points.Single();
+    Console.WriteLine(FormattableString.Invariant(
+        $"L4-BITURBO: status={biPoint.Status} periodic={biPoint.PeriodicError:G6} brakeW={biPoint.Metrics?.BrakePowerW:G9} shafts={biPoint.Supercharging?.TurboShafts.Count} domain={biPoint.Supercharging?.WorstDomainStatus} balanceE={biPoint.Balance?.TotalEnergyJ:E3} detail={biPoint.Detail}"));
+    foreach (var rotor in biPoint.Supercharging?.TurboShafts ?? [])
+        Console.WriteLine(FormattableString.Invariant($"  {rotor.Id}: rpm={rotor.SpeedRpm:G8} meanResidual={rotor.CycleMeanNetPowerW:G8} W"));
+    Require(biPoint.Status == MultiStatus.Converged && biPoint.Supercharging is
+        { TurboShafts.Count: 2, WorstDomainStatus: CompressorDomainStatus.Inside } &&
+        biPoint.Supercharging.TurboShafts.All(s => s.SpeedRpm is > 0 and <= 220000 && Math.Abs(s.CycleMeanNetPowerW) < 1) &&
+        biPoint.Supercharging.Links.Count(l => l.Kind == GasLinkComponentKind.CompressorRoots) == 2 &&
+        biPoint.Supercharging.Links.Count(l => l.Kind == GasLinkComponentKind.Turbine) == 2 &&
+        biPoint.Supercharging.Links.Count(l => l.Kind == GasLinkComponentKind.Wastegate) == 2 &&
+        biPoint.Supercharging.Links.Count(l => l.Kind == GasLinkComponentKind.Intercooler) == 1 &&
+        Math.Abs(biPoint.Balance!.TotalEnergyJ) < 2e-6,
+        $"L4 biturbo paralelo: periodicidad, dos ejes, dominio y conservación ({biPoint.Detail})");
 }
 
 if (args is ["--supercharging-engines"] or ["--supercharging-engines-full"])
