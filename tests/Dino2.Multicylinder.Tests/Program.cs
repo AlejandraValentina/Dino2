@@ -1227,7 +1227,14 @@ static void TurboNetworkSmoke()
     Require(turboWithWastegate.PhysicalNetwork!.Links.Any(l => l.Component?.Kind == GasLinkComponentKind.Wastegate) &&
         turboWithWastegate.PhysicalNetwork.Links.Count(l => l.To.NodeId == "Exhaust-exhaust-all-boundary") == 2,
         "Wastegate: rama paralela física desde colector a frontera de escape");
-    var point = MultiSimulator.Run(turbo).Points.Single();
+    string path = Path.Combine(Path.GetTempPath(), $"dino2-turbo-{Guid.NewGuid():N}.d4m");
+    GeneralizedFourStrokeFiles.Save(path, new(turbo));
+    var restored = GeneralizedFourStrokeFiles.Load(path);
+    Require(restored.Current.TurboShafts.SequenceEqual(turbo.TurboShafts) &&
+        restored.Current.PhysicalNetwork!.Links.SequenceEqual(turbo.PhysicalNetwork!.Links),
+        "L4 turbo guarda y reabre componentes, wastegate, intercooler y eje");
+    var run = MultiSimulator.Run(restored.Current);
+    var point = run.Points.Single();
     Console.WriteLine(FormattableString.Invariant(
         $"L4-TURBO: status={point.Status} periodic={point.PeriodicError:G6} cycles={point.Cycles} brakeW={point.Metrics?.BrakePowerW:G9} compTurboJ={point.Metrics?.TurboCompressorWorkJ:G9} turbineJ={point.Metrics?.TurbineShaftWorkJ:G9} lossJ={point.Metrics?.TurboMechanicalLossJ:G9} balanceE={point.Balance?.TotalEnergyJ:E3} detail={point.Detail}"));
     if (point.Cycle.FirstOrDefault()?.NetworkNodes is { } networkSamples)
@@ -1249,6 +1256,12 @@ static void TurboNetworkSmoke()
         $"L4 turbo: balance medio del eje {point.Supercharging.TurboShafts[0].CycleMeanNetPowerW:G6} W");
     Require(Math.Abs(point.Balance!.TotalEnergyJ) < 2e-6,
         $"L4 turbo: conservación de energía global {point.Balance.TotalEnergyJ:E3}");
+    GeneralizedFourStrokeFiles.Save(path, new(restored.Current) { LastResult = run });
+    var reopened = GeneralizedFourStrokeFiles.Load(path);
+    Require(reopened.LastResult?.Points.Single().Supercharging?.TurboShafts.Single().SpeedRpm ==
+        point.Supercharging?.TurboShafts.Single().SpeedRpm,
+        "L4 turbo guarda y recupera el resultado periódico y el estado del eje");
+    File.Delete(path);
 }
 
 if (args is ["--supercharging-engines"] or ["--supercharging-engines-full"])
