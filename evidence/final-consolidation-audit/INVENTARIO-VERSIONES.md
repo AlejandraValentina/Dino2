@@ -31,3 +31,9 @@ el de `main` (mismo código que el de la rama; difiere el commit de
 `RELEASE.json` al ser posterior el cierre documental). La verificación
 completa (integridad interna, arranque fuera del repositorio y caso
 representativo) se documenta en `REGRESION.md`.
+
+## Consolidación Dino2 1.5
+
+- `main` estaba en `f44eda2`, ancestro de `feature/dino2-1.5-supercharging`; la integración `git merge --ff-only` lo llevó a `05dc769`. Los commits de evidencia `9da85c7` y `05dc769` quedan después de la etiqueta del código publicado.
+- Etiqueta local `v1.5.0` en `fd5538b`, revisión exacta del portable 1.5. No se hizo push.
+- Portable preservado: `artifacts/dino2-1.5-final/distribucion/Dino2-1.5-win-x64.zip`; SHA-256 `82E92DF9DC9DA0F9C2F35CA751C0EDD34B1F07E860A66953290E5031913A8382`.
