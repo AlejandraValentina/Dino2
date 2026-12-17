@@ -1,0 +1,42 @@
+L4-MAPPED rpm=4000 status=Converged periodic=9.52513E-06 cycles=178 shaft=148092.08 residualW=0.986586 brakeW=79985.89 mass=-1.009E-017 energy=-3.553E-012 steps=257743/0 evaluations=32991104 ms=43003 detail=
+  CompressorCentrifugal domain=Inside kg/s=0.087973295 compressorJ=240.80036 turbineJ=0 heatJ=0
+    end: inletPa=100000 outletPa=196252.6 inletK=320 outletNodeK=400.79032 correctedRpm=140529.06 correctedKg/s=0.095952324 ratio=1.962526 eta=0.744285 opening=
+  Intercooler domain=Inside kg/s=0.087972838 compressorJ=0 turbineJ=0 heatJ=-219.16842
+    end: inletPa=196252.6 outletPa=195412.84 inletK=400.79032 outletNodeK=339.9694 correctedRpm= correctedKg/s= ratio= eta= opening=
+  Turbine domain=Inside kg/s=0.042530722 compressorJ=0 turbineJ=241.29521 heatJ=0
+    end: inletPa=208020.64 outletPa=105000 inletK=1352.8347 outletNodeK=800 correctedRpm=68346.892 correctedKg/s=0.042803306 ratio=1.981149 eta=0.74 opening=
+  Wastegate domain=Inside kg/s=0.045440528 compressorJ=0 turbineJ=0 heatJ=0
+    end: inletPa=208020.64 outletPa=105000 inletK=1352.8347 outletNodeK=800 correctedRpm= correctedKg/s= ratio= eta= opening=0.480206
+  Exhaust-exhaust-all Pa=218274.86 K=1366.1423
+  Exhaust-exhaust-all-boundary Pa=105000 K=800
+  Intake-intake-all Pa=196787.85 K=340.38914
+  Intake-intake-all-boundary Pa=100000 K=320
+  charge-Intake-intake-all Pa=197621.9 K=401.49001
+L4-MAPPED rpm=3500 status=Converged periodic=9.05536E-06 cycles=152 shaft=145651.26 residualW=0.844268 brakeW=78643.399 mass=4.563E-018 energy=-1.043E-011 steps=221311/0 evaluations=28327808 ms=36055 detail=
+  CompressorCentrifugal domain=Inside kg/s=0.082590974 compressorJ=255.22278 turbineJ=0 heatJ=0
+    end: inletPa=100000 outletPa=195894.15 inletK=320 outletNodeK=399.85845 correctedRpm=138212.89 correctedKg/s=0.090076066 ratio=1.9589415 eta=0.750131 opening=
+  Intercooler domain=Inside kg/s=0.082590592 compressorJ=0 turbineJ=0 heatJ=-232.80756
+    end: inletPa=195894.15 outletPa=195219.89 inletK=399.85845 outletNodeK=338.04168 correctedRpm= correctedKg/s= ratio= eta= opening=
+  Turbine domain=Inside kg/s=0.041841739 compressorJ=0 turbineJ=255.77471 heatJ=0
+    end: inletPa=201637.08 outletPa=105000 inletK=1313.3533 outletNodeK=800 correctedRpm=68223.307 correctedKg/s=0.042168954 ratio=1.9203532 eta=0.74 opening=
+  Wastegate domain=Inside kg/s=0.040747426 compressorJ=0 turbineJ=0 heatJ=0
+    end: inletPa=201637.08 outletPa=105000 inletK=1313.3533 outletNodeK=800 correctedRpm= correctedKg/s= ratio= eta= opening=0.416371
+  Exhaust-exhaust-all Pa=212740.74 K=1330.6297
+  Exhaust-exhaust-all-boundary Pa=105000 K=800
+  Intake-intake-all Pa=196448.23 K=338.41726
+  Intake-intake-all-boundary Pa=100000 K=320
+  charge-Intake-intake-all Pa=197180.46 K=400.51285
+L4-MAPPED rpm=3750 status=Converged periodic=9.08754E-06 cycles=161 shaft=146794.15 residualW=0.893824 brakeW=79601.056 mass=-1.489E-018 energy=-3.240E-012 steps=233127/0 evaluations=29840256 ms=36966 detail=
+  CompressorCentrifugal domain=Inside kg/s=0.085404102 compressorJ=247.76863 turbineJ=0 heatJ=0
+    end: inletPa=100000 outletPa=195839.52 inletK=320 outletNodeK=400.29729 correctedRpm=139297.42 correctedKg/s=0.093155588 ratio=1.9583952 eta=0.745816 opening=
+  Intercooler domain=Inside kg/s=0.085403697 compressorJ=0 turbineJ=0 heatJ=-225.76899
+    end: inletPa=195839.52 outletPa=195082.84 inletK=400.29729 outletNodeK=339.01348 correctedRpm= correctedKg/s= ratio= eta= opening=
+  Turbine domain=Inside kg/s=0.042228376 compressorJ=0 turbineJ=248.28917 heatJ=0
+    end: inletPa=204898.14 outletPa=105000 inletK=1332.9342 outletNodeK=800 correctedRpm=68251.736 correctedKg/s=0.042493015 ratio=1.9514109 eta=0.74 opening=
+  Wastegate domain=Inside kg/s=0.043173851 compressorJ=0 turbineJ=0 heatJ=0
+    end: inletPa=204898.14 outletPa=105000 inletK=1332.9342 outletNodeK=800 correctedRpm= correctedKg/s= ratio= eta= opening=0.448981
+  Exhaust-exhaust-all Pa=215609.37 K=1348.0975
+  Exhaust-exhaust-all-boundary Pa=105000 K=800
+  Intake-intake-all Pa=196393.72 K=339.41383
+  Intake-intake-all-boundary Pa=100000 K=320
+  charge-Intake-intake-all Pa=197178.23 K=400.98058

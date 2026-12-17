@@ -1285,6 +1285,65 @@ static void TurboNetworkSmoke()
         $"L4 biturbo paralelo: periodicidad, dos ejes, dominio y conservación ({biPoint.Detail})");
 }
 
+static void MappedTurboChecks()
+{
+    var compressorMap = SyntheticCompressorMap.Generate(150000, .12, 2.3, .78);
+    double[] ratios = [1.00001, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+    var turbineMap = new TurbineMap(new("Sintético Dino2", "L4 acoplado", "Fixture numérico", "2026",
+        TurbineMapDataKind.Synthetic, 101325, 288.15, TurbineMapOutletConvention.TotalPressure,
+        "Sin datos medidos"), new[] { 1000.0, 40000, 80000, 150000 }.Select(speed => new TurbineSpeedLine(speed,
+        ratios.Select(ratio => new TurbineMapPoint(ratio,
+            .043 * Math.Sqrt(Math.Min(1, (ratio - 1) / .85)), .74)).ToArray())).ToArray());
+    var compressor = new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
+    { Map = compressorMap, MechanicalEfficiency = .96 };
+    var turbine = new GasLinkComponent(GasLinkComponentKind.Turbine)
+    { TurbineMap = turbineMap, TurbineEffectiveAreaM2 = .0002, TurbineMechanicalEfficiency = .95 };
+    var intercooler = new GasLinkComponent(GasLinkComponentKind.Intercooler)
+    { Effectiveness = .75, CoolantTemperatureK = 300, FaceAreaM2 = .002, PressureLossCoefficient = 1.5 };
+    var wastegate = new GasLinkComponent(GasLinkComponentKind.Wastegate)
+    { OpeningMode = BypassOpeningMode.PressureProportional, GeometricAreaM2 = .0004,
+        DischargeCoefficient = .75, TargetPressurePa = 160000, PressureGainPerPa = 1e-5 };
+    foreach (int rpm in new[] { 4000, 3500, 3750 })
+    {
+        var l4 = GasTemplate(GeneralizedTemplates.Inline(4), GasGrouping.Common, GasGrouping.Common, rpm: rpm);
+        l4 = l4 with { Cylinders = l4.Cylinders.Select(c => c with
+            { Solver = c.Solver with { MaximumCycles = 200, PeriodicTolerance = 1e-5 } }).ToArray() };
+        var config = TurbocompressorNetworkBuilder.ApplySingleTurbo(l4,
+            new("centrifugal", .00003, .001, 120000, 150000), compressor, turbine, intercooler, wastegate: wastegate);
+        var point = MultiSimulator.Run(config).Points.Single();
+        var rotor = point.Supercharging?.TurboShafts.Single();
+        Console.WriteLine(FormattableString.Invariant($"L4-MAPPED rpm={rpm} status={point.Status} periodic={point.PeriodicError:G6} cycles={point.Cycles} shaft={rotor?.SpeedRpm:G8} residualW={rotor?.CycleMeanNetPowerW:G6} brakeW={point.Metrics?.BrakePowerW:G8} mass={point.Balance?.MassKg:E3} energy={point.Balance?.TotalEnergyJ:E3} steps={point.AcceptedSteps}/{point.RejectedSteps} evaluations={point.CellEvaluations} ms={point.ElapsedMilliseconds:F0} detail={point.Detail}"));
+        foreach (var link in point.Supercharging?.Links ?? [])
+        {
+            Console.WriteLine(FormattableString.Invariant($"  {link.Kind} domain={link.DomainStatus} kg/s={link.AverageMassFlowKgPerS:G8} compressorJ={link.ShaftWorkJPerCycle:G8} turbineJ={link.TurbineShaftWorkJPerCycle:G8} heatJ={link.HeatIntoGasJPerCycle:G8} {link.Detail}"));
+            if (link.EndOfCycle is { } sample)
+                Console.WriteLine(FormattableString.Invariant($"    end: inletPa={sample.InletPressurePa:G8} outletPa={sample.OutletPressurePa:G8} inletK={sample.InletTemperatureK:G8} outletNodeK={sample.OutletTemperatureK:G8} correctedRpm={sample.CorrectedSpeedRpm:G8} correctedKg/s={sample.CorrectedMassFlowKgPerS:G8} ratio={sample.PressureRatio:G8} eta={sample.IsentropicEfficiency:G6} opening={sample.OpeningFraction:G6}"));
+        }
+        if (point.Cycle.Count > 0)
+            foreach (var (id, _) in point.Cycle[0].NetworkNodes!)
+                Console.WriteLine(FormattableString.Invariant($"  {id} Pa={point.Cycle.Average(s => s.NetworkNodes![id].PressurePa):G8} K={point.Cycle.Average(s => s.NetworkNodes![id].TemperatureK):G8}"));
+        Require(point.Status == MultiStatus.Converged && point.Supercharging!.WorstDomainStatus == CompressorDomainStatus.Inside &&
+            point.PeriodicError < 1e-5 && rotor is { SpeedRpm: > 0 and < 150000 } && Math.Abs(rotor.CycleMeanNetPowerW) < 1 &&
+            point.Metrics is { BrakePowerW: > 0, CrankCompressorWorkJ: 0, TurboCompressorWorkJ: > 0, TurbineShaftWorkJ: > 0 } &&
+            Math.Abs(point.Balance!.MassKg) < 2e-12 && Math.Abs(point.Balance.TotalEnergyJ) < 2e-6,
+            $"L4 centrífugo a {rpm} rpm: periodicidad, dominio, potencia y conservación");
+        var components = point.Supercharging!.Links;
+        foreach (var kind in new[] { GasLinkComponentKind.CompressorCentrifugal, GasLinkComponentKind.Turbine })
+            Require(components.Single(l => l.Kind == kind).EndOfCycle is
+                { DomainStatus: CompressorDomainStatus.Inside, CorrectedSpeedRpm: > 0, CorrectedMassFlowKgPerS: > 0,
+                  PressureRatio: > 1, IsentropicEfficiency: > 0 and <= 1 }, $"{kind}: punto operativo cubierto");
+        Require(components.Single(l => l.Kind == GasLinkComponentKind.Wastegate).MassPerCycleKg > 0 &&
+            components.Single(l => l.Kind == GasLinkComponentKind.Intercooler).HeatIntoGasJPerCycle < 0,
+            "Wastegate con derivación activa e intercooler con extracción de calor");
+    }
+}
+
+if (args is ["--mapped-turbo"])
+{
+    MappedTurboChecks();
+    return;
+}
+
 if (args is ["--supercharging-engines"] or ["--supercharging-engines-full"])
 {
     SuperchargingEngineChecks(args[0] == "--supercharging-engines-full");

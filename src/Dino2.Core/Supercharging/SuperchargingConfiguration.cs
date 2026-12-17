@@ -131,6 +131,9 @@ public sealed record GasComponentEvaluation(double MassFlowKgPerS, double WorkIn
     public double TurbineGasPowerW { get; init; }
     public double TurbineShaftPowerW { get; init; }
     public double MechanicalLossPowerW { get; init; }
+    public TurbineMapEvaluation? TurbineMapPoint { get; init; }
+    public TurbineEvaluation? Turbine { get; init; }
+    public string? Detail => Compressor?.Detail ?? TurbineMapPoint?.Detail;
 }
 
 /// <summary>Dispatches one link component at one stage state. Pure and stateless, as the integrator requires.</summary>
@@ -212,14 +215,16 @@ public static class GasLinkComponentEvaluator
                 }
                 double flow;
                 double efficiency = component.TurbineTotalToTotalEfficiency;
+                TurbineMapEvaluation? mapResult = null;
                 if (component.TurbineMap is { } map)
                 {
                     if (turboShaftSpeedRpm is not { } mapSpeed)
                         throw new InvalidOperationException("La evaluación del mapa de turbina requiere el régimen del eje turbo.");
-                    var mapResult = map.Evaluate(turbineInlet, mapSpeed, downstream.PressurePa);
+                    mapResult = map.Evaluate(turbineInlet, mapSpeed, downstream.PressurePa);
                     if (mapResult.DomainStatus != TurbineMapDomainStatus.Inside ||
                         mapResult.MassFlowKgPerS is not { } mappedFlow || mapResult.IsentropicEfficiency is not { } mappedEfficiency)
-                        return new(0, 0, 0, CompressorDomainStatus.OutsideMap, null, null, null);
+                        return new(0, 0, 0, CompressorDomainStatus.OutsideMap, null, null, null)
+                            { TurbineMapPoint = mapResult };
                     flow = mappedFlow;
                     efficiency = mappedEfficiency;
                 }
@@ -238,7 +243,9 @@ public static class GasLinkComponentEvaluator
                 {
                     TurbineGasPowerW = result.GasPowerW,
                     TurbineShaftPowerW = result.ShaftPowerW,
-                    MechanicalLossPowerW = result.MechanicalLossW
+                    MechanicalLossPowerW = result.MechanicalLossW,
+                    TurbineMapPoint = mapResult,
+                    Turbine = result
                 };
             }
             default: throw new ArgumentOutOfRangeException(nameof(component));
@@ -256,7 +263,15 @@ public sealed record CompressorLinkSummary(string LinkId, GasLinkComponentKind K
     public double MechanicalLossJPerCycle { get; init; }
     public CompressorDriveSource DriveSource { get; init; }
     public string? TurboShaftId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public GasComponentOperatingSample? EndOfCycle { get; init; }
 }
+
+/// <summary>Instantaneous component state at the end of the reported cycle.</summary>
+public sealed record GasComponentOperatingSample(double InletPressurePa, double OutletPressurePa,
+    double InletTemperatureK, double OutletTemperatureK, double MassFlowKgPerS,
+    CompressorDomainStatus DomainStatus, double? CorrectedSpeedRpm, double? CorrectedMassFlowKgPerS,
+    double? PressureRatio, double? IsentropicEfficiency, double? OpeningFraction);
 
 public sealed record TurboShaftOperatingSummary(string Id, double SpeedRpm,
     double StoredEnergyJ, double EnergyChangeJ, double CycleMeanNetPowerW)

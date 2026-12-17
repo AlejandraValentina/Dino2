@@ -11,7 +11,7 @@ namespace Dino2.Desktop;
 public partial class GeneralizedMulticylinderWindow
 {
     private sealed record Signal(string Name, string Unit, string Axis);
-    private sealed record PlotTarget(string Name, int[] Cylinders, string? NetworkId = null, bool Intake = false);
+    private sealed record PlotTarget(string Name, int[] Cylinders, string? NetworkId = null, bool Intake = false, string? ShaftId = null);
     private static readonly Brush[] PlotColors = [Brushes.RoyalBlue, Brushes.DarkOrange, Brushes.SeaGreen,
         Brushes.DarkMagenta, Brushes.Firebrick, Brushes.DarkCyan, Brushes.SaddleBrown, Brushes.SlateGray];
     private const string AngleAxis = "Ángulo de cigüeñal [°]";
@@ -28,7 +28,11 @@ public partial class GeneralizedMulticylinderWindow
         new("Par instantáneo indicado", "N·m", AngleAxis), new("Par de inercia", "N·m", AngleAxis),
         new("Encendidos", "Cilindro", AngleAxis), new("Armónicos de fuerza de inercia", "N", "Orden"),
         new("Potencia absorbida por compresor", "kW", "RPM"), new("Presión media de admisión", "bar", "RPM"),
-        new("Temperatura media de admisión", "K", "RPM"), new("Mapa del compresor centrífugo", "PR [-]", "Caudal corregido [kg/s]")
+        new("Temperatura media de admisión", "K", "RPM"), new("Mapa del compresor centrífugo", "PR [-]", "Caudal corregido [kg/s]"),
+        new("Mapa de turbina", "Caudal corregido [kg/s]", "Relación de expansión"),
+        new("Rendimiento de turbina", "η [-]", "Relación de expansión"), new("Régimen del turbo", "RPM", "RPM"),
+        new("Contrapresión media", "bar", "RPM"), new("Potencia de turbina", "kW", "RPM"),
+        new("Balance del eje turbo", "W", "RPM")
     ];
 
     private void InitializePlots()
@@ -55,6 +59,7 @@ public partial class GeneralizedMulticylinderWindow
             targets.AddRange(network.Nodes.Select(n => new PlotTarget(n.Id, [], n.Id)));
         targets.AddRange(configuration.IntakeGroups.Select(g => new PlotTarget(g.Id, [], g.Id, true)));
         targets.AddRange(configuration.ExhaustGroups.Select(g => new PlotTarget(g.Id, [], g.Id)));
+        targets.AddRange(configuration.TurboShafts.Select(s => new PlotTarget($"Turbo {s.Id}", [], ShaftId: s.Id)));
         populating = true;
         PlotTargetBox.ItemsSource = targets;
         PlotTargetBox.SelectedItem = targets.FirstOrDefault(t => t.Name == target) ?? targets[0];
@@ -106,7 +111,82 @@ public partial class GeneralizedMulticylinderWindow
         bool whole = indices.Length == architecture.Count;
         var point = lastResult?.Points.FirstOrDefault(p => p.Rpm == (PlotRpmBox.SelectedItem as int? ?? -1));
         int metric = SignalBox.SelectedIndex;
-        if (metric is >= 20 and <= 22 && lastResult is not null && whole)
+        var shaftId = target.ShaftId ?? (configuration.TurboShafts.Count == 1 ? configuration.TurboShafts[0].Id : null);
+        if (metric is 23 or 24 or 25 && configuration.PhysicalNetwork is { } network)
+        {
+            var kind = metric == 23 ? GasLinkComponentKind.CompressorCentrifugal : GasLinkComponentKind.Turbine;
+            var link = network.Links.FirstOrDefault(l => l.Component?.Kind == kind && l.Component.TurboShaftId == shaftId);
+            if (link?.Component?.Map is { } compressorMap)
+            {
+                foreach (var line in compressorMap.Lines)
+                    Add($"{line.CorrectedSpeedRpm / 1000:F0} krpm corr.",
+                        line.Points.Select(pt => new Point(pt.CorrectedFlowKgPerS, pt.PressureRatio)));
+                Add("Surge", compressorMap.Lines.Select(l => new Point(l.Points[0].CorrectedFlowKgPerS, l.Points[0].PressureRatio)));
+                Add("Choke", compressorMap.Lines.Select(l => new Point(l.Points[^1].CorrectedFlowKgPerS, l.Points[^1].PressureRatio)));
+                PlotStatus.Text = $"{compressorMap.Metadata.Manufacturer} {compressorMap.Metadata.Model} ({compressorMap.Metadata.DataKind}). Punto al final del ciclo.";
+            }
+            else if (link?.Component?.TurbineMap is { } turbineMap)
+            {
+                foreach (var line in turbineMap.Lines)
+                    Add($"{line.CorrectedSpeedRpm / 1000:F0} krpm corr.", line.Points.Select(pt => new Point(pt.ExpansionRatio,
+                        metric == 24 ? pt.CorrectedMassFlowKgPerS : pt.IsentropicEfficiency)));
+                PlotStatus.Text = $"{turbineMap.Metadata.Manufacturer} {turbineMap.Metadata.Model} ({turbineMap.Metadata.DataKind}). Punto al final del ciclo.";
+            }
+            else PlotStatus.Text = "Seleccione un turbo con mapa desde el selector de componente.";
+            if (link is not null && lines.Count > 0)
+                foreach (var operatingPoint in lastResult?.Points ?? [])
+                {
+                    var summary = operatingPoint.Supercharging?.Links.FirstOrDefault(l => l.LinkId == link.Id);
+                    if (metric == 23 && shaftId is null && summary is { EndOfCycle: null } &&
+                        link.Component?.Map is { } archivedMap && operatingPoint.Cycle.FirstOrDefault()?.NetworkNodes is { } nodes &&
+                        nodes.ContainsKey(link.From.NodeId) && nodes.ContainsKey(link.To.NodeId))
+                    {
+                        var samples = operatingPoint.Cycle;
+                        double inletPa = samples.Average(s => s.NetworkNodes![link.From.NodeId].PressurePa);
+                        double inletK = samples.Average(s => s.NetworkNodes![link.From.NodeId].TemperatureK);
+                        double outletPa = samples.Average(s => s.NetworkNodes![link.To.NodeId].PressurePa);
+                        double correctedFlow = summary.AverageMassFlowKgPerS * Math.Sqrt(inletK / archivedMap.Metadata.ReferenceTemperatureK)
+                            / (inletPa / archivedMap.Metadata.ReferencePressurePa);
+                        Add($"{operatingPoint.Rpm} RPM media ({summary.DomainStatus})", [new Point(correctedFlow, outletPa / inletPa)], true);
+                    }
+                    if (summary?.EndOfCycle is not { PressureRatio: { } ratio, CorrectedMassFlowKgPerS: { } flow } sample) continue;
+                    double? ordinate = metric == 25 ? sample.IsentropicEfficiency : flow;
+                    if (ordinate is { } y)
+                        Add($"{operatingPoint.Rpm} RPM ({summary.DomainStatus})",
+                            [metric == 23 ? new Point(flow, ratio) : new Point(ratio, y)], markers: true);
+                }
+            GeneralizedPlot.SetLines(lines);
+            return;
+        }
+        if ((metric is >= 26 and <= 29 || metric is >= 20 and <= 22 && target.ShaftId is not null) &&
+            lastResult is not null && shaftId is not null)
+        {
+            var links = configuration.PhysicalNetwork?.Links;
+            string? Node(GasLinkComponentKind kind) => links?.FirstOrDefault(l =>
+                l.Component?.Kind == kind && l.Component.TurboShaftId == shaftId)?.From.NodeId;
+            string? intake = links?.FirstOrDefault(l => l.Component is { DriveSource: CompressorDriveSource.TurboShaft } c &&
+                c.TurboShaftId == shaftId)?.To.NodeId;
+            string? exhaust = Node(GasLinkComponentKind.Turbine);
+            Add($"Turbo {shaftId}", lastResult.Points.Select(p =>
+            {
+                var rotor = p.Supercharging?.TurboShafts.FirstOrDefault(s => s.Id == shaftId);
+                var components = p.Supercharging?.Links.Where(l => l.TurboShaftId == shaftId);
+                double Mean(string? id, Func<GasNodeSample, double> value) => id is not null &&
+                    p.Cycle.FirstOrDefault()?.NetworkNodes?.ContainsKey(id) == true
+                    ? p.Cycle.Average(s => value(s.NetworkNodes![id])) : double.NaN;
+                return new Point(p.Rpm, metric switch
+                {
+                    20 => components?.Sum(l => l.ShaftWorkJPerCycle) * p.Rpm / 120000 ?? double.NaN,
+                    21 => Mean(intake, n => n.PressurePa / 1e5),
+                    22 => Mean(intake, n => n.TemperatureK),
+                    26 => rotor?.SpeedRpm ?? double.NaN,
+                    27 => Mean(exhaust, n => n.PressurePa / 1e5),
+                    28 => components?.Sum(l => l.TurbineShaftWorkJPerCycle) * p.Rpm / 120000 ?? double.NaN,
+                    _ => rotor?.CycleMeanNetPowerW ?? double.NaN
+                });
+            }));
+        }
+        else if (metric is >= 20 and <= 22 && lastResult is not null && whole)
         {
             double MeanNode(GeneralizedMultiPoint point, Func<string, bool> filter, Func<GasNodeSample, double> select)
             {
@@ -123,38 +203,6 @@ public partial class GeneralizedMulticylinderWindow
                 _ => MeanNode(p, id => id.Contains("Intake") && !id.EndsWith("boundary") && !id.Contains("duct"),
                     n => n.TemperatureK)
             })));
-        }
-        else if (metric == 23 && lastResult is not null && configuration.PhysicalNetwork is { } network)
-        {
-            var link = network.Links.FirstOrDefault(l => l.Component?.Kind == GasLinkComponentKind.CompressorCentrifugal);
-            if (link?.Component?.Map is { } map)
-            {
-                foreach (var line in map.Lines)
-                    Add($"{line.CorrectedSpeedRpm / 1000:F0} krpm corr.",
-                        line.Points.Select(pt => new Point(pt.CorrectedFlowKgPerS, pt.PressureRatio)));
-                Add("Surge", map.Lines.Select(l => new Point(l.Points[0].CorrectedFlowKgPerS, l.Points[0].PressureRatio)), markers: true);
-                Add("Choke", map.Lines.Select(l => new Point(l.Points[^1].CorrectedFlowKgPerS, l.Points[^1].PressureRatio)), markers: true);
-                foreach (var opPoint in lastResult.Points.Where(p => p.Supercharging is not null))
-                {
-                    var summary = opPoint.Supercharging!.Links.FirstOrDefault(
-                        s => s.Kind == GasLinkComponentKind.CompressorCentrifugal);
-                    if (summary is null || opPoint.Cycle.FirstOrDefault()?.NetworkNodes is not { } firstNodes) continue;
-                    string boundaryId = firstNodes.Keys.FirstOrDefault(k => k.EndsWith("-boundary") && k.Contains("Intake")) ?? "";
-                    string plenumId = firstNodes.Keys.FirstOrDefault(k => k.Contains("Intake") && !k.EndsWith("boundary") && !k.Contains("duct")) ?? "";
-                    if (boundaryId.Length == 0 || plenumId.Length == 0) continue;
-                    double pB = opPoint.Cycle.Average(s => s.NetworkNodes![boundaryId].PressurePa);
-                    double tB = opPoint.Cycle.Average(s => s.NetworkNodes![boundaryId].TemperatureK);
-                    double pP = opPoint.Cycle.Average(s => s.NetworkNodes![plenumId].PressurePa);
-                    double mdotCorr = summary.AverageMassFlowKgPerS
-                        * Math.Sqrt(tB / map.Metadata.ReferenceTemperatureK) / (pB / map.Metadata.ReferencePressurePa);
-                    Add($"{opPoint.Rpm} RPM ({summary.DomainStatus})",
-                        [new Point(mdotCorr, pP / pB)], markers: true);
-                }
-                PlotStatus.Text = $"Mapa {map.Metadata.Manufacturer} {map.Metadata.Model} ({map.Metadata.DataKind}); " +
-                    "puntos de funcionamiento medios por régimen. Clic derecho para exportar datos.";
-                GeneralizedPlot.SetLines(lines);
-                return;
-            }
         }
         else if (metric < 4 && lastResult is not null && indices.Length > 0 && (metric != 3 || whole))
         {

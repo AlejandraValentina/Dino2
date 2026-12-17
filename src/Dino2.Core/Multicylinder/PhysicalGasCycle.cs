@@ -215,10 +215,36 @@ internal sealed class PhysicalGasCycle
                 TurbineShaftWorkJPerCycle = turbineShaftWork,
                 MechanicalLossJPerCycle = mechanicalLoss,
                 DriveSource = component.DriveSource,
-                TurboShaftId = component.TurboShaftId
+                TurboShaftId = component.TurboShaftId,
+                EndOfCycle = SampleComponent(component, link.From, link.To, finalState)
             });
         }
         return summaries;
+    }
+
+    private double? ShaftSpeed(GasLinkComponent component, double[] state) =>
+        component.TurboShaftId is { } id && turboShaftById.TryGetValue(id, out int index)
+            ? TurboSpeed(index, state[turboShaftOffsets[index]]) : null;
+
+    private static CompressorInlet ComponentInlet(GasState value) => new(value.Pressure,
+        value.Temperature, value.Density, value.Gamma, value.GasConstant);
+
+    private GasComponentOperatingSample SampleComponent(GasLinkComponent component, Node from, Node to, double[] state)
+    {
+        GasState Decode(Node node) => node.StateSize == 0 ? node.SeedState :
+            gas.Decode(state.AsSpan(node.Offset, gas.Size));
+        var up = Decode(from);
+        var down = Decode(to);
+        var evaluation = GasLinkComponentEvaluator.Evaluate(component, ComponentInlet(up), ComponentInlet(down),
+            degreesPerSecond / 6, ShaftSpeed(component, state));
+        var compressor = evaluation.Compressor;
+        var turbine = evaluation.Turbine;
+        var turbineMap = evaluation.TurbineMapPoint;
+        return new(up.Pressure, down.Pressure, up.Temperature, down.Temperature, evaluation.MassFlowKgPerS,
+            evaluation.DomainStatus, compressor?.CorrectedSpeedRpm ?? turbineMap?.CorrectedSpeedRpm,
+            compressor?.CorrectedMassFlowKgPerS ?? (turbineMap?.MassFlowKgPerS is not null ? turbineMap.CorrectedMassFlowKgPerS : null),
+            compressor is not null ? down.Pressure / up.Pressure : turbine?.ExpansionRatio,
+            compressor?.IsentropicEfficiency ?? turbine?.TotalToTotalEfficiency, evaluation.Bypass?.OpeningFraction);
     }
 
     internal IReadOnlyList<TurboShaftOperatingSummary> TurboShaftSummaries(double[] initial, double[] final)
@@ -265,21 +291,12 @@ internal sealed class PhysicalGasCycle
         var upState = from.Mesh is not null ? from.Right : from.Mixed.State;
         var downValues = to.Mixed.Values;
         var downState = to.Mixed.State;
-        var upstream = new CompressorInlet(upState.Pressure, upState.Temperature, upState.Density,
-            upState.Gamma, upState.GasConstant);
-        var downstream = new CompressorInlet(downState.Pressure, downState.Temperature, downState.Density,
-            downState.Gamma, downState.GasConstant);
-        double? shaftSpeedRpm = null;
-        if (component.TurboShaftId is { } shaftId && turboShaftById.TryGetValue(shaftId, out int shaftIndex))
-        {
-            shaftSpeedRpm = TurboSpeed(shaftIndex, state[turboShaftOffsets[shaftIndex]]);
-        }
-        var evaluation = GasLinkComponentEvaluator.Evaluate(component, upstream, downstream,
-            degreesPerSecond / 6, shaftSpeedRpm);
+        var evaluation = GasLinkComponentEvaluator.Evaluate(component, ComponentInlet(upState), ComponentInlet(downState),
+            degreesPerSecond / 6, ShaftSpeed(component, state));
         if (StatusRank(evaluation.DomainStatus) > StatusRank(componentStatus[linkIndex]))
         {
             componentStatus[linkIndex] = evaluation.DomainStatus;
-            componentDetail[linkIndex] = evaluation.Compressor?.Detail;
+            componentDetail[linkIndex] = evaluation.Detail;
         }
         double mdot = evaluation.MassFlowKgPerS;
         bool forward = mdot >= 0;
