@@ -1020,6 +1020,154 @@ static void SuperchargingChecks()
     Console.WriteLine("PASS sobrealimentación: componentes analíticos, mapas, intercooler, bypass y transmisión.");
 }
 
+static GeneralizedFourStrokeConfiguration Supercharged(GeneralizedFourStrokeConfiguration historical,
+    Func<GasLinkComponent> compressor, bool intercooler = false, bool bypass = false)
+{
+    var graph = PhysicalGasNetwork.FromGroups(historical);
+    var plenums = graph.Nodes.Where(n => n.Kind == GasNodeKind.Plenum && n.Side == GasNetworkSide.Intake).ToArray();
+    var nodes = graph.Nodes.ToList();
+    var links = graph.Links.ToList();
+    foreach (var plenum in plenums)
+    {
+        string boundaryId = plenum.Id + "-boundary", ductId = plenum.Id + "-duct";
+        nodes.RemoveAll(n => n.Id == ductId);
+        links.RemoveAll(l => l.To.NodeId == ductId || l.From.NodeId == ductId);
+        var component = compressor();
+        if (!intercooler)
+        {
+            links.Add(new GasLink($"comp-{plenum.Id}", new(boundaryId, GasNodePort.Mixed),
+                new(plenum.Id, GasNodePort.Mixed)) { Component = component });
+        }
+        else
+        {
+            string boostNode = $"boost-{plenum.Id}";
+            nodes.Add(new GasNode(boostNode, GasNetworkSide.Intake, GasNodeKind.Volume, plenum.VolumeM3));
+            links.Add(new GasLink($"comp-{plenum.Id}", new(boundaryId, GasNodePort.Mixed),
+                new(boostNode, GasNodePort.Mixed)) { Component = component });
+            links.Add(new GasLink($"ic-{plenum.Id}", new(boostNode, GasNodePort.Mixed),
+                new(plenum.Id, GasNodePort.Mixed))
+            {
+                Component = new(GasLinkComponentKind.Intercooler)
+                {
+                    IntercoolerKind = IntercoolerModelKind.Effectiveness, Effectiveness = .75,
+                    CoolantTemperatureK = 300, FaceAreaM2 = .06, PressureLossCoefficient = 1.5
+                }
+            });
+            if (bypass)
+                links.Add(new GasLink($"bp-{plenum.Id}", new(boostNode, GasNodePort.Mixed),
+                    new(plenum.Id, GasNodePort.Mixed))
+                {
+                    Component = new(GasLinkComponentKind.BypassRecirculation)
+                    {
+                        OpeningMode = BypassOpeningMode.PressureProportional, GeometricAreaM2 = .0004,
+                        DischargeCoefficient = .7, TargetPressurePa = 200000, PressureGainPerPa = 3e-6,
+                        BaseFraction = 0, Provenance = "genérico de prueba"
+                    }
+                });
+        }
+    }
+    var rebuilt = new PhysicalGasNetwork([.. nodes], [.. links], graph.Runners);
+    return rebuilt.Attach(historical);
+}
+
+static (double PressurePa, double TemperatureK) PlenumMean(GeneralizedMultiPoint point, string plenumId)
+{
+    var samples = point.Cycle.Select(s => s.NetworkNodes![plenumId]).ToArray();
+    return (samples.Average(s => s.PressurePa), samples.Average(s => s.TemperatureK));
+}
+
+static void SuperchargingEngineChecks(bool full)
+{
+    static GasLinkComponent Roots(double displacement = .00065) => new(GasLinkComponentKind.CompressorRoots)
+    { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = displacement, EffectiveLeakageAreaM2 = 1e-5, Provenance = "genérico de prueba" };
+    var l4 = GasTemplate(GeneralizedTemplates.Inline(4), GasGrouping.Common, GasGrouping.Common);
+    var atmospheric = RunGeneralized(PhysicalGasNetwork.FromGroups(l4).Attach(l4), "L4 físico atmosférico");
+    void Report(string label, GeneralizedMultiPoint point, string plenumId)
+    {
+        var (p, t) = PlenumMean(point, plenumId);
+        var s = point.Supercharging!;
+        Console.WriteLine(FormattableString.Invariant(
+            $"{label}: boostMeanPa={p:F0} plenumMeanK={t:F2} compWorkJ={point.Metrics!.CompressorWorkJ:G9} compPowerW={point.Metrics.CompressorPowerW:G9} brakeW={point.Metrics.BrakePowerW:G9} atmBrakeW={atmospheric.Metrics!.BrakePowerW:G9} worst={s.WorstDomainStatus} links={s.Links.Count}"));
+        foreach (var link in s.Links)
+            Console.WriteLine(FormattableString.Invariant(
+                $"  {link.LinkId} kind={link.Kind} massCycleKg={link.MassPerCycleKg:G9} avgMdot={link.AverageMassFlowKgPerS:G9} WgasJ={link.WorkIntoGasJPerCycle:G9} WshaftJ={link.ShaftWorkJPerCycle:G9} heatJ={link.HeatIntoGasJPerCycle:G9} status={link.DomainStatus} detail={link.Detail}"));
+    }
+    // Roots (Case B): pressure emerges from the coupled plenum; shaft work booked once.
+    var rootsPoint = RunGeneralized(Supercharged(l4, () => Roots()), "L4 Roots");
+    Require(rootsPoint.Metrics!.CompressorWorkJ > 0 && rootsPoint.Metrics.CompressorPowerW > 0, "Roots: trabajo absorbido positivo");
+    Require(Math.Abs(rootsPoint.Metrics.BrakePowerW -
+        (rootsPoint.Metrics.NetWorkJ - rootsPoint.Metrics.FrictionWorkJ - rootsPoint.Metrics.CompressorWorkJ) * 4000 / 120) < 1e-6,
+        "Roots: potencia neta = indicada − fricción − compresor (una sola vez)");
+    Require(rootsPoint.Supercharging is { WorstDomainStatus: CompressorDomainStatus.Inside }, "Roots: punto dentro del mapa/dominio");
+    var (rootsP, rootsT) = PlenumMean(rootsPoint, "Intake-intake-all");
+    Require(rootsP > 115000, $"Roots: sobrepresión emergente en plenum {rootsP:F0} Pa");
+    Require(rootsPoint.Metrics.BrakePowerW > atmospheric.Metrics!.BrakePowerW * 1.1, "Roots: potencia neta supera a la atmosférica");
+    Report("L4-ROOTS", rootsPoint, "Intake-intake-all");
+    // Roots + intercooler (Case A/B): outlet temperature falls, heat ledger is negative into gas.
+    var icPoint = RunGeneralized(Supercharged(l4, () => Roots(), intercooler: true), "L4 Roots+intercooler");
+    var (_, icT) = PlenumMean(icPoint, "Intake-intake-all");
+    Require(icT < rootsT - 5, $"Intercooler: plenum más frío ({icT:F1} < {rootsT:F1} K)");
+    Require(icPoint.Supercharging!.Links.Any(l => l.Kind == GasLinkComponentKind.Intercooler && l.HeatIntoGasJPerCycle < 0),
+        "Intercooler: calor extraído registrado en el ledger");
+    Report("L4-ROOTS-IC", icPoint, "Intake-intake-all");
+    // Screw + IC + pressure-controlled bypass (Case B): bypass acts on area, pressure emerges.
+    var screwPoint = RunGeneralized(Supercharged(l4, () => new GasLinkComponent(GasLinkComponentKind.CompressorScrew)
+    { DriveRatio = 2, MechanicalEfficiency = .95, DisplacementM3PerRev = .0007, BuiltInVolumeRatio = 2.2, EffectiveLeakageAreaM2 = 5e-6, Provenance = "genérico de prueba" },
+        intercooler: true, bypass: true), "L4 tornillo+IC+bypass");
+    Require(screwPoint.Supercharging!.Links.Any(l => l.Kind == GasLinkComponentKind.CompressorScrew && l.WorkIntoGasJPerCycle > 0),
+        "Tornillo: trabajo al gas positivo");
+    var (screwP, _) = PlenumMean(screwPoint, "Intake-intake-all");
+    Require(screwP > 115000 && screwP < 260000, $"Tornillo+bypass: presión regulada físicamente {screwP:F0} Pa");
+    Require(screwPoint.Supercharging!.Links.Single(l => l.Kind == GasLinkComponentKind.BypassRecirculation).MassPerCycleKg > -5e-4,
+        "Tornillo+bypass: sin recirculación inversa neta apreciable con el área declarada");
+    Report("L4-SCREW-IC-BP", screwPoint, "Intake-intake-all");
+    // Centrifugal (Case B) on the labelled synthetic map + intercooler.
+    var centrifugal = Supercharged(l4, () => new GasLinkComponent(GasLinkComponentKind.CompressorCentrifugal)
+    { DriveRatio = 22, MechanicalEfficiency = .97, Map = SyntheticCompressorMap.Generate(), MaximumShaftSpeedRpm = 130000, Provenance = "mapa sintético de prueba" },
+        intercooler: true);
+    var centPoint = RunGeneralized(centrifugal, "L4 centrífugo+IC");
+    var (centP, _) = PlenumMean(centPoint, "Intake-intake-all");
+    Require(centP > 110000, $"Centrífugo: sobrepresión emergente {centP:F0} Pa");
+    Require(centPoint.Supercharging!.Links.Any(l => l.Kind == GasLinkComponentKind.CompressorCentrifugal && l.AverageMassFlowKgPerS > 0),
+        "Centrífugo: caudal entregado positivo");
+    Report("L4-CENT-IC", centPoint, "Intake-intake-all");
+    // V8 with one compressor per bank (Case C): each compressor booked exactly once.
+    var v8 = GasTemplate(GeneralizedTemplates.Vee(8, 90), GasGrouping.ByBank, GasGrouping.ByBank);
+    var v8Point = RunGeneralized(Supercharged(v8, () => Roots()), "V8 Roots por bancada");
+    var v8Links = v8Point.Supercharging!.Links.Where(l => l.Kind == GasLinkComponentKind.CompressorRoots).ToArray();
+    Require(v8Links.Length == 2 && v8Point.Metrics!.CompressorWorkJ > 0, "V8: dos compresores, trabajo total único");
+    Require(Math.Abs(v8Point.Metrics!.CompressorWorkJ - v8Links.Sum(l => l.ShaftWorkJPerCycle)) < 1e-9,
+        "V8: suma de ejes = trabajo de compresor agregado");
+    Report("V8-ROOTS-BANK", v8Point, "Intake-intake-B1");
+    // Prescribed reference mode (Case A/B boundary): no compressor work is booked.
+    var prescribedConfig = l4 with { PrescribedBoost = new(185000, 320, 101325, .004, .02) };
+    var prescribedPoint = RunGeneralized(prescribedConfig, "L4 admisión prescrita");
+    Require(prescribedPoint.Supercharging is { PrescribedMode: true } && prescribedPoint.Metrics!.CompressorWorkJ == 0 &&
+        prescribedPoint.Metrics!.CompressorPowerW == 0, "Prescrito: modo etiquetado sin trabajo de compresor");
+    Require(Math.Abs(prescribedPoint.Metrics!.BrakePowerW -
+        (prescribedPoint.Metrics!.NetWorkJ - prescribedPoint.Metrics!.FrictionWorkJ) * 4000 / 120) < 1e-6,
+        "Prescrito: freno sin sustracción de compresor (limitación declarada)");
+    Console.WriteLine(FormattableString.Invariant($"L4-PRESCRIBED: junctionMeanPa={prescribedPoint.Cycle.Average(s => s.IntakeByGroup.Values.First().JunctionPa):F0} brakeW={prescribedPoint.Metrics.BrakePowerW:G9}"));
+    if (full)
+    {
+        var w12 = GasTemplate(GeneralizedTemplates.W12(), GasGrouping.ByRow, GasGrouping.ByRow);
+        var w12Point = RunGeneralized(Supercharged(w12, () => Roots(.00035)), "W12 Roots por fila");
+        Require(w12Point.Metrics!.CompressorWorkJ > 0, "W12: trabajo de compresor positivo");
+        Report("W12-ROOTS-ROW", w12Point, "Intake-intake-R1");
+        var w16 = GasTemplate(GeneralizedTemplates.W16(), GasGrouping.ByBank, GasGrouping.ByRow);
+        var w16Point = RunGeneralized(Supercharged(w16, () => Roots(.00065)), "W16 Roots por bancada");
+        Require(w16Point.Metrics!.CompressorWorkJ > 0 && w16Point.Status == MultiStatus.Converged, "W16: arquitectura conservada con sobrealimentación");
+        Report("W16-ROOTS-BANK", w16Point, "Intake-intake-B1");
+    }
+    Console.WriteLine("PASS motores sobrealimentados: L4 Roots/tornillo/centrífugo, intercooler, bypass, V8 por bancada y modo prescrito.");
+}
+
+if (args is ["--supercharging-engines"] or ["--supercharging-engines-full"])
+{
+    SuperchargingEngineChecks(args[0] == "--supercharging-engines-full");
+    return;
+}
+
 if (args is ["--supercharging"])
 {
     SuperchargingChecks();

@@ -1,5 +1,6 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
 
 namespace Dino2.Core.Multicylinder;
 
@@ -12,7 +13,12 @@ public sealed record GasNode(string Id, GasNetworkSide Side, GasNodeKind Kind,
     double? BoundaryAirFuelRatio = null);
 
 public sealed record GasPort(string NodeId, GasNodePort Port);
-public sealed record GasLink(string Id, GasPort From, GasPort To);
+public sealed record GasLink(string Id, GasPort From, GasPort To)
+{
+    /// <summary>Optional physical component (compressor/intercooler/bypass) replacing the Riemann flux of this link.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public GasLinkComponent? Component { get; init; }
+}
 public sealed record GasRunnerLink(string Id, string CylinderId, GasNetworkSide Side, string VolumeId);
 
 /// <summary>
@@ -131,7 +137,14 @@ public sealed record PhysicalGasNetwork(IReadOnlyList<GasNode> Nodes, IReadOnlyL
                 throw new ArgumentException("ID de conexión ausente o duplicado.");
             var from = Resolve(link.From, GasNodePort.End, link.Id);
             var to = Resolve(link.To, GasNodePort.Start, link.Id);
-            if (from == to || from.Side != to.Side || (from.Duct is null && to.Duct is null))
+            if (link.Component is { } component)
+            {
+                component.Validate();
+                if (from.Side != GasNetworkSide.Intake || from == to ||
+                    from.Kind == GasNodeKind.Duct || to.Kind == GasNodeKind.Duct || !IsMixed(to))
+                    throw new ArgumentException($"Conexión {link.Id}: el componente de sobrealimentación requiere lado de admisión, extremos no conducto y volumen mixto destino.");
+            }
+            else if (from == to || from.Side != to.Side || (from.Duct is null && to.Duct is null))
                 throw new ArgumentException($"Conexión {link.Id}: se requiere un conducto y lados compatibles.");
             if (to.EntranceAreaRatio is not null)
                 throw new ArgumentException($"Conexión {link.Id}: la corrección de entrada requiere el extremo Start del conducto.");

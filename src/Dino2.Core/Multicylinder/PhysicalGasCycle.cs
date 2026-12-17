@@ -1,4 +1,6 @@
+using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Core.Multicylinder;
@@ -27,7 +29,9 @@ internal sealed class PhysicalGasCycle
     private readonly GasEquation gas;
     private readonly double degreesPerSecond, courant;
     private readonly Node[] nodes;
-    private readonly (Node From, Node To, double Area)[] links;
+    private readonly (string Id, Node From, Node To, double Area, GasLinkComponent? Component, int ComponentLedger)[] links;
+    private readonly CompressorDomainStatus[] componentStatus;
+    private readonly string?[] componentDetail;
     private readonly (Node? Intake, Node? Exhaust)[] runners;
     private readonly int dimension;
     internal int EndOffset => dimension;
@@ -54,17 +58,26 @@ internal sealed class PhysicalGasCycle
             offset += node.StateSize + (mesh is null ? 0 : 2 * gas.Size + 1);
         }
         nodes = byId.Values.ToArray();
-        dimension = offset;
         Cells = nodes.Sum(n => n.Mesh?.Cells ?? 0);
+        int ledgerCursor = offset;
         links = graph.Links.OrderBy(e => e.Id, StringComparer.Ordinal).Select(e =>
         {
             var from = byId[e.From.NodeId];
             var to = byId[e.To.NodeId];
-            double area = from.Mesh?.ValveArea ?? to.Mesh!.ReservoirArea;
+            double area = from.Mesh?.ValveArea ?? to.Mesh?.ReservoirArea ?? 0;
             from.ConnectedArea += area;
             to.ConnectedArea += area;
-            return (from, to, area);
+            int componentLedger = -1;
+            if (e.Component is not null)
+            {
+                componentLedger = ledgerCursor;
+                ledgerCursor += gas.Size + 2;
+            }
+            return (e.Id, from, to, area, e.Component, componentLedger);
         }).ToArray();
+        dimension = ledgerCursor;
+        componentStatus = new CompressorDomainStatus[links.Length];
+        componentDetail = new string?[links.Length];
 
         var byRunner = graph.Runners.ToDictionary(e => (e.CylinderId, e.Side), e => byId[e.VolumeId]);
         runners = new (Node?, Node?)[config.Count];
@@ -80,7 +93,7 @@ internal sealed class PhysicalGasCycle
         }
 
         var adjacent = nodes.ToDictionary(n => n, _ => new List<Node>());
-        foreach (var (from, to, _) in links)
+        foreach (var (_, from, to, _, _, _) in links)
         {
             adjacent[from].Add(to);
             adjacent[to].Add(from);
@@ -101,6 +114,9 @@ internal sealed class PhysicalGasCycle
             bool intake = node.Definition.Side == GasNetworkSide.Intake;
             var boundary = seedBoundary[node].Definition;
             var reservoir = boundary.Reservoir!;
+            if (intake && config.PrescribedBoost is { } prescribed)
+                reservoir = new Reservoir(prescribed.PressurePa * (1 - prescribed.IntakePressureLossFraction),
+                    prescribed.TemperatureK);
             double afr = boundary.BoundaryAirFuelRatio ?? prototype.Combustion.AirFuelRatio;
             var mixture = intake ? SpeciesThermodynamics.FreshMixture(afr) : SpeciesThermodynamics.ExhaustMixture(afr);
             Array.Resize(ref mixture, gas.SpeciesCount);
@@ -131,6 +147,48 @@ internal sealed class PhysicalGasCycle
     {
         foreach (var node in nodes)
             if (node.Mesh is not null) state.AsSpan(node.Ledger, 2 * gas.Size + 1).Clear();
+        for (int i = 0; i < links.Length; i++)
+        {
+            componentStatus[i] = CompressorDomainStatus.Inside;
+            componentDetail[i] = null;
+            if (links[i].ComponentLedger >= 0)
+                state.AsSpan(links[i].ComponentLedger, gas.Size + 2).Clear();
+        }
+    }
+
+    private static int StatusRank(CompressorDomainStatus status) => status switch
+    {
+        CompressorDomainStatus.Inside => 0,
+        CompressorDomainStatus.ReverseFlow => 1,
+        CompressorDomainStatus.Surge or CompressorDomainStatus.Choke => 2,
+        _ => 3
+    };
+
+    internal CompressorDomainStatus WorstComponentStatus => componentStatus.Length == 0
+        ? CompressorDomainStatus.Inside
+        : componentStatus.MaxBy(StatusRank);
+
+    /// <summary>Per-cycle component ledger summaries (mass, work into gas, heat into gas) at the converged state.</summary>
+    internal IReadOnlyList<CompressorLinkSummary> ComponentSummaries(double[] finalState)
+    {
+        var summaries = new List<CompressorLinkSummary>();
+        for (int i = 0; i < links.Length; i++)
+        {
+            var link = links[i];
+            if (link.Component is not { } component || link.ComponentLedger < 0) continue;
+            int ledger = link.ComponentLedger;
+            double mass = 0;
+            for (int k = 0; k < gas.SpeciesCount; k++) mass += finalState[ledger + k];
+            double workGas = finalState[ledger + gas.Size];
+            double heatGas = finalState[ledger + gas.Size + 1];
+            bool isCompressor = component.Kind is GasLinkComponentKind.CompressorRoots
+                or GasLinkComponentKind.CompressorScrew or GasLinkComponentKind.CompressorCentrifugal;
+            double shaftWork = isCompressor && component.MechanicalEfficiency > 0
+                ? workGas / component.MechanicalEfficiency : 0;
+            summaries.Add(new(links[i].Id, component.Kind, mass, mass * degreesPerSecond / 720,
+                workGas, shaftWork, heatGas, componentStatus[i], componentDetail[i]));
+        }
+        return summaries;
     }
 
     private void Exchange(Node node, ReadOnlySpan<double> fluxPerDegree, double sign, double[] rates)
@@ -144,6 +202,57 @@ internal sealed class PhysicalGasCycle
     internal void ExchangeRunner(int index, bool intake, ReadOnlySpan<double> fluxPerDegree, double[] rates)
     {
         if (Runner(index, intake) is { } volume) Exchange(volume, fluxPerDegree, -1, rates);
+    }
+
+    /// <summary>
+    /// Zero-state component link: signed conservative advection with the donor state plus an
+    /// explicit work/heat source on the downstream mixed volume, booked to the link ledger.
+    /// Called inside every integrator stage, hence pure and deterministic per stage state.
+    /// </summary>
+    private void EvaluateComponent(int linkIndex, GasLinkComponent component, int ledger,
+        Node from, Node to, double[] rates, ref double stable)
+    {
+        var upValues = from.Mesh is not null ? from.RightState : from.Mixed.Values;
+        var upState = from.Mesh is not null ? from.Right : from.Mixed.State;
+        var downValues = to.Mixed.Values;
+        var downState = to.Mixed.State;
+        var upstream = new CompressorInlet(upState.Pressure, upState.Temperature, upState.Density,
+            upState.Gamma, upState.GasConstant);
+        var downstream = new CompressorInlet(downState.Pressure, downState.Temperature, downState.Density,
+            downState.Gamma, downState.GasConstant);
+        var evaluation = GasLinkComponentEvaluator.Evaluate(component, upstream, downstream, degreesPerSecond / 6);
+        if (StatusRank(evaluation.DomainStatus) > StatusRank(componentStatus[linkIndex]))
+        {
+            componentStatus[linkIndex] = evaluation.DomainStatus;
+            componentDetail[linkIndex] = evaluation.Compressor?.Detail;
+        }
+        double mdot = evaluation.MassFlowKgPerS;
+        bool forward = mdot >= 0;
+        var donorValues = forward ? upValues : downValues;
+        var donorState = forward ? upState : downState;
+        Span<double> flux = stackalloc double[gas.Size];
+        Span<double> perDegree = stackalloc double[gas.Size];
+        for (int k = 0; k < gas.Size; k++) flux[k] = 0;
+        for (int k = 0; k < gas.SpeciesCount; k++)
+            flux[k] = mdot * donorValues[k] / donorState.Density;
+        flux[gas.Tag] = mdot * donorValues[gas.Tag] / donorState.Density;
+        flux[gas.Energy] = mdot * (donorState.Energy + donorState.Pressure) / donorState.Density;
+        for (int k = 0; k < gas.Size; k++) perDegree[k] = flux[k] / degreesPerSecond;
+        Exchange(from, perDegree, -1, rates);
+        Exchange(to, perDegree, 1, rates);
+        double externalPerDegree = (evaluation.WorkIntoGasW + evaluation.HeatIntoGasW) / degreesPerSecond;
+        rates[to.Offset + gas.Energy] += externalPerDegree / to.Definition.VolumeM3;
+        for (int k = 0; k < gas.Size; k++) rates[ledger + k] = perDegree[k];
+        rates[ledger + gas.Size] = evaluation.WorkIntoGasW / degreesPerSecond;
+        rates[ledger + gas.Size + 1] = evaluation.HeatIntoGasW / degreesPerSecond;
+        if (mdot != 0)
+        {
+            double equivalentArea = Math.Abs(mdot) / (donorState.Density * donorState.SoundSpeed);
+            if (PhysicalGasNetwork.IsMixed(to.Definition) && equivalentArea > 0)
+                stable = Math.Min(stable, to.Definition.VolumeM3 / (equivalentArea * downState.SoundSpeed));
+            if (PhysicalGasNetwork.IsMixed(from.Definition) && equivalentArea > 0)
+                stable = Math.Min(stable, from.Definition.VolumeM3 / (equivalentArea * upState.SoundSpeed));
+        }
     }
 
     internal double Evaluate(double[] state, double[] rates)
@@ -171,8 +280,14 @@ internal sealed class PhysicalGasCycle
 
         Span<double> flux = stackalloc double[gas.Size];
         Span<double> perDegree = stackalloc double[gas.Size];
-        foreach (var (from, to, area) in links)
+        for (int linkIndex = 0; linkIndex < links.Length; linkIndex++)
         {
+            var (linkId, from, to, area, component, componentLedger) = links[linkIndex];
+            if (component is not null)
+            {
+                EvaluateComponent(linkIndex, component, componentLedger, from, to, rates, ref stable);
+                continue;
+            }
             if (from.Mesh is null)
                 ReservoirBoundary.Flux(gas, from.Definition.BoundaryMode, from.Mixed.Values, from.Mixed.State,
                     to.LeftState, to.Left, flux, entranceAreaRatio: from.Definition.EntranceAreaRatio);
@@ -263,8 +378,25 @@ internal sealed class PhysicalGasCycle
                 balance[gas.Energy] -= final[node.Ledger + 2 * gas.Size];
             for (int k = 0; k < gas.Size; k++) global[k] += balance[k];
         }
-        foreach (var (from, to, _) in links)
+        foreach (var (_, from, to, _, component, componentLedger) in links)
         {
+            if (component is not null)
+            {
+                for (int k = 0; k < gas.Size; k++)
+                {
+                    double transfer = final[componentLedger + k];
+                    if (from.StateSize == 0) global[k] -= transfer;
+                    if (to.StateSize == 0) global[k] += transfer;
+                    local[from][k] += transfer;
+                    local[to][k] -= transfer;
+                }
+                // External work/heat booked on the destination volume (duct-heat pattern):
+                // excluded from the gas-only residual so the audit closes without ad-hoc terms.
+                double external = final[componentLedger + gas.Size] + final[componentLedger + gas.Size + 1];
+                local[to][gas.Energy] -= external;
+                global[gas.Energy] -= external;
+                continue;
+            }
             int ledger = from.Mesh is not null ? from.Ledger + gas.Size : to.Ledger;
             for (int k = 0; k < gas.Size; k++)
             {

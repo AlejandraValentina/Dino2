@@ -1,4 +1,5 @@
 using Dino2.Core.FourStroke;
+using Dino2.Core.Supercharging;
 
 namespace Dino2.Core.Multicylinder;
 
@@ -33,6 +34,11 @@ public sealed record GeneralizedFourStrokeConfiguration(
     public GeneralizedGasNetwork? GasNetwork { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PhysicalGasNetwork? PhysicalNetwork { get; init; }
+    /// <summary>Prescribed intake boundary (reference mode, §5): imposes intake pressure/temperature; books no compressor work.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PrescribedBoost? PrescribedBoost { get; init; }
+    public bool HasSupercharging => PrescribedBoost is not null ||
+        (PhysicalNetwork?.Links.Any(l => l.Component is not null) ?? false);
     public int Count => Architecture.Count;
     public double DisplacementM3 => Cylinders.Sum(c => c.Geometry.DisplacementM3);
     public FourStrokeConfiguration TemplateCylinder => Cylinders[0];
@@ -135,6 +141,9 @@ public sealed record GeneralizedFourStrokeConfiguration(
             if (assignment.ExhaustGroupId is { } exhaust && !exhaustIds.Contains(exhaust))
                 throw new ArgumentException($"Grupo de escape inexistente: {exhaust}.");
         }
+        PrescribedBoost?.Validate();
+        if (PrescribedBoost is not null && PhysicalNetwork?.Links.Any(l => l.Component is not null) == true)
+            throw new ArgumentException("La admisión prescrita y los componentes físicos de sobrealimentación son modos excluyentes.");
         if (PhysicalNetwork is not null)
         {
             if (GasNetwork is not null || IntakeGroups.Count != 0 || ExhaustGroups.Count != 0)
@@ -167,7 +176,11 @@ public sealed record GeneralizedManifoldSample(double CrankAngleDeg, double Indi
 public sealed record GeneralizedMultiPoint(int Rpm, MultiStatus Status, string? Detail, double PeriodicError,
     int Cycles, double ElapsedMilliseconds, MultiMetrics? Metrics, IReadOnlyList<CylinderContribution> Cylinders,
     IReadOnlyList<GeneralizedManifoldSample> Cycle, MultiBalance? Balance, long AcceptedSteps = 0,
-    long RejectedSteps = 0, long CellEvaluations = 0);
+    long RejectedSteps = 0, long CellEvaluations = 0)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SuperchargingPointSummary? Supercharging { get; init; }
+}
 
 /// <summary>Result of a generalized 4T multicylinder sweep.</summary>
 public sealed record GeneralizedMultiResult(GeneralizedFourStrokeConfiguration Configuration,

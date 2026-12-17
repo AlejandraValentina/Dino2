@@ -25,7 +25,13 @@ public sealed record MultiPoint(int Rpm, MultiStatus Status, string? Detail, dou
 
 public sealed record MultiMetrics(double IndicatedPowerW, double BrakePowerW, double IndicatedTorqueNm,
     double BrakeTorqueNm, double ImepPa, double BmepPa, double VolumetricEfficiency, double NetWorkJ,
-    double FrictionWorkJ, double FuelKgPerCycle);
+    double FrictionWorkJ, double FuelKgPerCycle)
+{
+    /// <summary>Compressor shaft work per cycle [J] (0 in atmospheric and prescribed modes; prescribed books no work).</summary>
+    public double CompressorWorkJ { get; init; }
+    /// <summary>Compressor shaft power [W] = CompressorWorkJ · rpm/120 (4T).</summary>
+    public double CompressorPowerW { get; init; }
+}
 
 public sealed record MultiResult(MultiConfiguration Configuration, IReadOnlyList<MultiPoint> Points,
     double ElapsedMilliseconds)

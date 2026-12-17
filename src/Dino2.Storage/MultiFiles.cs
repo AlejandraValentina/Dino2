@@ -122,11 +122,12 @@ public static class MultiFiles
             if (p.Metrics is not { } metrics || p.Balance is not { } balance) continue;
             double omega = p.Rpm * Math.PI / 30, frequency = p.Rpm / 120.0, displacement = configuration.DisplacementM3;
             if (!Close(metrics.IndicatedPowerW, metrics.NetWorkJ * frequency) ||
-                !Close(metrics.BrakePowerW, (metrics.NetWorkJ - metrics.FrictionWorkJ) * frequency) ||
+                !Close(metrics.BrakePowerW, (metrics.NetWorkJ - metrics.FrictionWorkJ - metrics.CompressorWorkJ) * frequency) ||
                 !Close(metrics.IndicatedPowerW, metrics.IndicatedTorqueNm * omega) ||
                 !Close(metrics.BrakePowerW, metrics.BrakeTorqueNm * omega) ||
                 !Close(metrics.ImepPa, metrics.NetWorkJ / displacement) ||
-                !Close(metrics.BmepPa, (metrics.NetWorkJ - metrics.FrictionWorkJ) / displacement) ||
+                !Close(metrics.BmepPa, (metrics.NetWorkJ - metrics.FrictionWorkJ - metrics.CompressorWorkJ) / displacement) ||
+                !Close(metrics.CompressorPowerW, metrics.CompressorWorkJ * frequency) ||
                 !Close(metrics.IndicatedPowerW, p.Cylinders.Sum(c => c.IndicatedPowerW)) ||
                 !Close(metrics.BrakePowerW, p.Cylinders.Sum(c => c.BrakePowerW)) ||
                 metrics.VolumetricEfficiency < 0 || metrics.FuelKgPerCycle < 0 || metrics.FrictionWorkJ < 0 ||

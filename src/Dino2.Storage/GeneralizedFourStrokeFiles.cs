@@ -40,7 +40,8 @@ public static class GeneralizedFourStrokeFiles
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
             {
-                var document = new Document(project.Current.PhysicalNetwork is null ? 2 : 3,
+                var document = new Document(project.Current.HasSupercharging ? 4
+                    : project.Current.PhysicalNetwork is null ? 2 : 3,
                     GeneralizedFourStrokeConfiguration.ModelId, project,
                     ProjectIntegrity.Digest(project, Options));
                 JsonSerializer.Serialize(stream, document, Options);
@@ -58,11 +59,19 @@ public static class GeneralizedFourStrokeFiles
     {
         using var stream = File.OpenRead(path);
         var document = JsonSerializer.Deserialize<Document>(stream, Options);
-        if (document is not { SchemaVersion: 1 or 2 or 3, Model: GeneralizedFourStrokeConfiguration.ModelId,
+        if (document is not { SchemaVersion: 1 or 2 or 3 or 4, Model: GeneralizedFourStrokeConfiguration.ModelId,
                 Project: { Current: not null } project })
             throw new InvalidDataException("Archivo de configuración 4T generalizado o versión incompatible.");
-        if ((document.SchemaVersion == 3) != (project.Current.PhysicalNetwork is not null))
-            throw new InvalidDataException("La versión del proyecto no coincide con su topología gaseosa.");
+        bool topologyMatches = document.SchemaVersion switch
+        {
+            1 => project.Current.PhysicalNetwork is null && !project.Current.HasSupercharging,
+            2 => project.Current.PhysicalNetwork is null && !project.Current.HasSupercharging,
+            3 => project.Current.PhysicalNetwork is not null && !project.Current.HasSupercharging,
+            4 => project.Current.HasSupercharging,
+            _ => false
+        };
+        if (!topologyMatches)
+            throw new InvalidDataException("La versión del proyecto no coincide con su topología gaseosa ni con su sobrealimentación.");
         ProjectIntegrity.Check(project, document.Integrity, true, Options, stream, "project");
         Validate(project);
         return project;

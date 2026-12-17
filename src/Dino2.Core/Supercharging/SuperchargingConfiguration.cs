@@ -157,6 +157,22 @@ public static class GasLinkComponentEvaluator
     }
 }
 
+/// <summary>Per-cycle integrated diagnostics of one network component link (from its ledger).</summary>
+public sealed record CompressorLinkSummary(string LinkId, GasLinkComponentKind Kind,
+    double MassPerCycleKg, double AverageMassFlowKgPerS, double WorkIntoGasJPerCycle,
+    double ShaftWorkJPerCycle, double HeatIntoGasJPerCycle, CompressorDomainStatus DomainStatus,
+    string? Detail);
+
+/// <summary>Supercharging state of one converged operating point.</summary>
+public sealed record SuperchargingPointSummary(double CompressorWorkJPerCycle, double CompressorPowerW,
+    double ShaftPowerW, IReadOnlyList<CompressorLinkSummary> Links, CompressorDomainStatus WorstDomainStatus,
+    bool PrescribedMode)
+{
+    public static SuperchargingPointSummary Prescribed() => new(0, 0, 0, [],
+        CompressorDomainStatus.Inside, true);
+    public static SuperchargingPointSummary None => new(0, 0, 0, [], CompressorDomainStatus.Inside, false);
+}
+
 /// <summary>
 /// Prescribed intake pressure mode (reference/sensitivity boundary condition, §5):
 /// absolute intake pressure and temperature imposed at the engine inlet boundary.

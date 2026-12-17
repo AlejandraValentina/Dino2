@@ -61,6 +61,10 @@ try {
         & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --supercharging
         if ($LASTEXITCODE -ne 0) { throw 'Supercharging component checks failed' }
     }
+    Invoke-VerifyStage 'Dino2.Multicylinder.Tests.supercharging-engines' {
+        & $dotnetExe run --project tests/Dino2.Multicylinder.Tests -c Release --no-build -- --supercharging-engines
+        if ($LASTEXITCODE -ne 0) { throw 'Supercharged engine checks failed' }
+    }
     if (!$SkipDesktop) {
         Invoke-VerifyStage 'Dino2.Desktop.Tests' {
             & $dotnetExe run --project tests/Dino2.Desktop.Tests -c Release --no-build

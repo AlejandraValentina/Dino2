@@ -143,7 +143,9 @@ public sealed record BypassEvaluation(double MassFlowKgPerS, double OpeningFract
 /// Bypass/recirculation valve as a compressible orifice between two volumes. Flow is signed
 /// (reverse flow is carried with the downstream donor state) and uses the same Saint-Venant
 /// nozzle function as the compressor leakage paths. The opening acts on the physical area;
-/// pressure never jumps to a setpoint — the downstream volume dynamics decide the pressure.
+/// pressure never jumps to a setpoint — the volume dynamics decide the pressure. The
+/// pressure-proportional mode senses the upstream (high-side/discharge) pressure, as a
+/// relief/recirculation valve does; the sensed pressure is the second OpeningFractionAt input.
 /// </summary>
 public static class BypassValveModel
 {
@@ -153,7 +155,7 @@ public static class BypassValveModel
         parameters.Validate();
         upstream.Validate();
         downstream.Validate();
-        double fraction = parameters.OpeningFractionAt(engineSpeedRpm, downstream.PressurePa);
+        double fraction = parameters.OpeningFractionAt(engineSpeedRpm, upstream.PressurePa);
         double area = parameters.GeometricAreaM2 * parameters.DischargeCoefficient * fraction;
         double mdot = upstream.PressurePa >= downstream.PressurePa
             ? NozzleFlow.MassFlow(area, upstream.PressurePa, upstream.TemperatureK, upstream.Gamma,

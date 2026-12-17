@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Core.Multicylinder;
@@ -196,8 +197,12 @@ public static class MultiSimulator
                     double runnerArea = members.Sum(c => Area(intakeSide
                         ? c.Config.Ducts!.Intake.ReservoirDiameterM
                         : c.Config.Ducts!.Exhaust.ReservoirDiameterM)) / members.Length;
+                    var reservoir = intakeSide ? first.Intake : first.Exhaust;
+                    if (intakeSide && config.PrescribedBoost is { } prescribed)
+                        reservoir = new Reservoir(prescribed.PressurePa * (1 - prescribed.IntakePressureLossFraction),
+                            prescribed.TemperatureK);
                     volumes[g] = new(groups[g].Side, gas, ducts.Scheme,
-                        intakeSide ? first.Intake : first.Exhaust, mixture, tag, runnerArea,
+                        reservoir, mixture, tag, runnerArea,
                         members.Length, degreesPerSecond,
                         intakeSide ? ducts.IntakeBoundary : ducts.ExhaustBoundary,
                         entranceAreaRatio: intakeSide ? ducts.IntakeEntranceAreaRatio : ducts.ExhaustEntranceAreaRatio);
@@ -499,6 +504,14 @@ public static class MultiSimulator
 
         private static double Normalized(double a, double b, double scale) => Math.Abs(a - b) / (scale + Math.Abs(b));
 
+        private static int StatusRank(Supercharging.CompressorDomainStatus status) => status switch
+        {
+            Supercharging.CompressorDomainStatus.Inside => 0,
+            Supercharging.CompressorDomainStatus.ReverseFlow => 1,
+            Supercharging.CompressorDomainStatus.Surge or Supercharging.CompressorDomainStatus.Choke => 2,
+            _ => 3
+        };
+
         private long CellEvaluations => chambers.Sum(c => c.Model.Ducts!.CellEvaluations) +
             ((intakeVolumes.Sum(v => v.Cells)) + (exhaustVolumes.Sum(v => v.Cells))) * (long)chambers[0].Model.Evaluations +
             (physicalNetwork is { } network ? network.Cells * network.Evaluations : 0);
@@ -509,6 +522,12 @@ public static class MultiSimulator
         private GeneralizedMultiPoint Finish()
         {
             var contributions = new CylinderContribution[chambers.Length];
+            // Compressor shaft work (once per compressor, from its ledger) is allocated to
+            // cylinders in proportion to their net work so per-cylinder brakes sum to the
+            // aggregate brake; the aggregate identity is work - friction - compressor.
+            var componentSummaries = physicalNetwork?.ComponentSummaries(state) ?? [];
+            double compressorShaftWork = componentSummaries.Sum(s => s.ShaftWorkJPerCycle);
+            double totalNetWork = chambers.Sum(c => c.At(state)[6]);
             double work = 0, friction = 0, fresh = 0, fuel = 0, runnerMomentum = 0;
             double interfaceSpecies = 0, interfaceEnergy = 0;
             Span<double> inventory = stackalloc double[gas.Size];
@@ -522,8 +541,11 @@ public static class MultiSimulator
                 double loss = LossModels.FrictionMep(chamber.Config.Friction, chamber.PeakPressure,
                     2 * chamber.Config.Geometry.StrokeM * rpm / 60) * chamber.Config.Geometry.DisplacementM3;
                 var totals = chamber.IntakeTotals(state);
+                double compressorShare = compressorShaftWork == 0 ? 0
+                    : Math.Abs(totalNetWork) > 0 ? compressorShaftWork * b[6] / totalNetWork
+                    : compressorShaftWork / chambers.Length;
                 contributions[i] = new(i + 1, chamber.Phase, b[6], b[7], loss, b[6] * rpm / 120,
-                    (b[6] - loss) * rpm / 120, chamber.FreshAtClose, totals[0], totals[1], chamber.Model.SocResidual,
+                    (b[6] - loss - compressorShare) * rpm / 120, chamber.FreshAtClose, totals[0], totals[1], chamber.Model.SocResidual,
                     chamber.PeakPressure, chamber.PeakTemperature, chamber.Periodic, chamber.Model.ExtrapolatedCorrelation,
                     Array.AsReadOnly(chamber.Trace.ToArray()));
                 work += b[6]; friction += loss; fresh += chamber.FreshAtClose; fuel += b[10];
@@ -598,17 +620,26 @@ public static class MultiSimulator
                     amount += inventory[k] * SpeciesThermodynamics.ElementMassFraction(k, element);
                 maxElement = Math.Max(maxElement, Math.Abs(amount));
             }
-            double brake = work - friction, displacement = config.DisplacementM3;
+            double brake = work - friction - compressorShaftWork, displacement = config.DisplacementM3;
             double[] air = [0, 21 * SpeciesThermodynamics.MolecularWeight(1), 79 * SpeciesThermodynamics.MolecularWeight(2), 0, 0];
             double referenceMass = chambers.Sum(c => c.Config.Intake.PressurePa /
                 (c.Config.Intake.TemperatureK * SpeciesThermodynamics.GasConstant(air)) *
                 c.Config.Geometry.DisplacementM3);
+            var supercharging = config.PrescribedBoost is not null
+                ? SuperchargingPointSummary.Prescribed()
+                : componentSummaries.Count > 0
+                    ? new SuperchargingPointSummary(compressorShaftWork, compressorShaftWork * rpm / 120,
+                        compressorShaftWork * rpm / 120, componentSummaries,
+                        componentSummaries.MaxBy(s => StatusRank(s.DomainStatus))!.DomainStatus, false)
+                    : null;
             return new(rpm, MultiStatus.Converged, null, residual, cycles, clock.Elapsed.TotalMilliseconds,
                 new(work * rpm / 120, brake * rpm / 120, work / (4 * Math.PI), brake / (4 * Math.PI),
-                    work / displacement, brake / displacement, fresh / referenceMass, work, friction, fuel),
+                    work / displacement, brake / displacement, fresh / referenceMass, work, friction, fuel)
+                { CompressorWorkJ = compressorShaftWork, CompressorPowerW = compressorShaftWork * rpm / 120 },
                 Array.AsReadOnly(contributions), Array.AsReadOnly(samples.ToArray()),
                 new(mass, maxElement, inventory[gas.Energy], Math.Abs(inventory[2]), interfaceSpecies, interfaceEnergy, runnerMomentum),
-                accepted, rejected, CellEvaluations);
+                accepted, rejected, CellEvaluations)
+            { Supercharging = supercharging };
         }
     }
 }
