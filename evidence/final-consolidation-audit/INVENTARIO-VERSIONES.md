@@ -37,3 +37,10 @@ representativo) se documenta en `REGRESION.md`.
 - `main` estaba en `f44eda2`, ancestro de `feature/dino2-1.5-supercharging`; la integración `git merge --ff-only` lo llevó a `05dc769`. Los commits de evidencia `9da85c7` y `05dc769` quedan después de la etiqueta del código publicado.
 - Etiqueta local `v1.5.0` en `fd5538b`, revisión exacta del portable 1.5. No se hizo push.
 - Portable preservado: `artifacts/dino2-1.5-final/distribucion/Dino2-1.5-win-x64.zip`; SHA-256 `82E92DF9DC9DA0F9C2F35CA751C0EDD34B1F07E860A66953290E5031913A8382`.
+
+## Consolidación Dino2 1.6
+
+- `main` era ancestro de `feature/dino2-1.6-turbocharging`; integración por `git merge --ff-only` hasta `a0e862f`. Se preservan en `main` los commits de evidencia y verificación posteriores al portable.
+- Etiqueta local `v1.6.0` sobre `bb0edcb9eade286f8a028e391b937672cb31d1f1`, commit exacto del portable. No se hizo push.
+- Portable verificado: `artifacts/dino2-1.6-final/distribucion/Dino2-1.6-win-x64.zip`; SHA-256 `DD02CC19D0EF036B0AE7CDA749CE61FBBC1ABCF6B40482F330AA6170ABBA8CE8`.
+- La evidencia final permanece en `evidence/dino2-1.6-turbocharging/`; la regresión completa y el smoke portable terminan con `VERIFY_EXIT_CODE=0`.
