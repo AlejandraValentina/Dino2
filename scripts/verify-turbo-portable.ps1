@@ -50,14 +50,14 @@ $fixture = (Resolve-Path -LiteralPath (Join-Path $target 'examples/turbo-l4-mapp
 $savedProject = Join-Path $target 'L4-turbo-verificado.d4m'
 $process = Start-Process -FilePath $exe -WorkingDirectory $target -PassThru -WindowStyle Hidden
 $ui = [System.Windows.Automation.AutomationElement]
-function Wait-Value([scriptblock]$Read, [string]$Label, [int]$Seconds = 25) {
+function Wait-Value([scriptblock]$Read, [string]$Description, [int]$Seconds = 25) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         $value = & $Read
         if ($value) { return $value }
         Start-Sleep -Milliseconds 150
     } while ($timer.Elapsed.TotalSeconds -lt $Seconds)
-    throw "No se encontró $Label."
+    throw "No se encontró $Description."
 }
 function Find-Control($Root, [string]$Key, [switch]$ByName) {
     $property = if ($ByName) { $ui::NameProperty } else { $ui::AutomationIdProperty }
@@ -88,13 +88,18 @@ function Choose-File($Button, [string]$Path, [string]$Expected) {
     [DialogWindows]::Confirm($dialog, $confirm)
     $null = Wait-Value { (Find-Control $editor 'StatusText').Current.Name.StartsWith($Expected) } $Expected
 }
-function Show-Plot([string]$Label) {
+function Show-Plot([string]$Label, [int]$Index) {
     $combo = Find-Control $editor 'SignalBox'
-    $dropDown = $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-    $dropDown.Expand()
-    Select-Item (Wait-Value { Find-Control $combo $Label -ByName } $Label)
-    $dropDown.Collapse()
-    $null = Wait-Value { (Find-Control $editor 'PlotStatus').Current.Name.StartsWith('Mapa ') } "datos en $Label"
+    # Navigate the live combo and verify the requested plot by its rendered caption.
+    $shellInput = New-Object -ComObject WScript.Shell
+    if (!$shellInput.AppActivate($process.Id)) { throw 'No se pudo activar la aplicación extraída.' }
+    $combo.SetFocus()
+    $shellInput.SendKeys("{HOME}{DOWN $Index}")
+    $null = Wait-Value {
+        $plot = Find-Control $editor 'GeneralizedPlot'
+        $plot -and $plot.Current.Name.StartsWith($Label) -and
+            (Find-Control $editor 'PlotStatus').Current.Name.StartsWith('Mapa ')
+    } "datos en $Label"
     Write-Output "PASS $Label"
 }
 try {
@@ -125,8 +130,8 @@ try {
     } 'el L4 turbo periódico' 240
     Write-Output "PASS L4 turbo | $result"
     Select-Item (Find-Control $editor 'Gráficas' -ByName)
-    Show-Plot 'Mapa del compresor centrífugo'
-    Show-Plot 'Mapa de turbina'
+    Show-Plot 'Mapa del compresor centrífugo' 23
+    Show-Plot 'Mapa de turbina' 24
     Choose-File (Find-Control $editor 'Guardar como…' -ByName) $savedProject 'Proyecto guardado'
     Choose-File (Find-Control $editor 'Abrir…' -ByName) $savedProject 'Proyecto reabierto'
     Select-Item (Find-Control $editor 'Turbocompresores' -ByName)

@@ -9,4 +9,4 @@
 
 La evidencia corresponde a verificación numérica. La validación experimental absoluta, VGT, secuencial, twin-scroll aerodinámico, carcasa, CFD interno y transitorio completo de motor y turbo quedan como investigación. [Límites](LIMITACIONES-CIENTIFICAS.md)
 
-La verificación del ejecutable extraído tiene su propio registro de distribución. [Distribución](DISTRIBUCION.md)
+**Distribución aprobada.** El portable `Dino2-1.6-win-x64.zip` contiene el runtime, el manifiesto y el commit exacto `bb0edcb9eade286f8a028e391b937672cb31d1f1`. Su ejecutable extraído pasó la simulación L4, la consulta de ambos mapas y el guardado y reapertura de resultados. [Distribución](DISTRIBUCION.md) · [Registro del portable](verify-portable.log)

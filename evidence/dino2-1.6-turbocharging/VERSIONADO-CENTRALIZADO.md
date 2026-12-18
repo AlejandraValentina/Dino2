@@ -6,4 +6,4 @@ Desktop consulta la versión del ensamblado en `ProductVersion`. El pie lateral 
 
 `scripts/publish-portable.ps1` deriva carpeta, ZIP y `RELEASE.json` del valor central y no incrementa la versión. `scripts/verify-version-consistency.ps1`, integrado a `scripts/verify.ps1`, compara fuente, ejecutable y presentación de Desktop; con `-PortablePath` también contrasta nombre y versión de `RELEASE.json`. El publicador y verificador históricos de 1.5 permanecen inalterados para preservar su reproducibilidad.
 
-Verificación local: compilación Release completa sin advertencias; el ejecutable indicó `1.6.0.0` y la comprobación mostró `Dino2 1.6`. La prueba del ZIP 1.6 se hará en la etapa de distribución, después de aceptación funcional.
+La compilación Release terminó sin advertencias. El ejecutable y el `RELEASE.json` del portable final indican `1.6.0.0`. La aplicación extraída mostró `Dino2 1.6` y el `ProductVersion` confirmó el commit de compilación. [Registro del portable](verify-portable.log)

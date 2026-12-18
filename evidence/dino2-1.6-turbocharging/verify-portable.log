@@ -1,0 +1,14 @@
+PASS SHA-256 DD02CC19D0EF036B0AE7CDA749CE61FBBC1ABCF6B40482F330AA6170ABBA8CE8 | manifiesto 515 archivos | commit bb0edcb9eade286f8a028e391b937672cb31d1f1 | versión 1.6.0.0
+PASS interfaz Dino2 1.6 | Dino2 · 1.6.0.0 · Inicio
+PASS L4 turbo | Convergido · 4000 RPM · 178 ciclos · error de periodicidad 9,525E-06
+Potencia al eje 79,99 kW · par 190,95 N·m · BMEP 14,92 bar · consumo 0,0001646 kg/ciclo
+Compresor: trabajo al eje 240,80 J/ciclo · 8,03 kW absorbidos · admisión media 197,2 kPa a 370,9 K · estado del punto: Inside
+Turbo: turbina 241,30 J/ciclo · compresor 240,80 J/ciclo · ejes [turbo-1: 148092 rpm · residuo medio 0,987 W]
+PASS Mapa del compresor centrífugo
+PASS Mapa de turbina
+PASS guardado y reapertura | C:\Users\ageribon.MIDES\AppData\Local\Temp\Dino2-1.6-verify-bd8bbe02-c470-4d3d-ac8b-57633436354a\L4-turbo-verificado.d4m | 148092 RPM · residuo medio 0,98659 W · cojinetes 15,509 W · Δ energía 0,029598 J
+PASS runtime incluido | C:\Users\ageribon.MIDES\AppData\Local\Temp\Dino2-1.6-verify-bd8bbe02-c470-4d3d-ac8b-57633436354a\coreclr.dll
+PASS portable ejecutado fuera del repositorio | C:\Users\ageribon.MIDES\AppData\Local\Temp\Dino2-1.6-verify-bd8bbe02-c470-4d3d-ac8b-57633436354a
+VERIFY_EXIT_CODE=0
+PASS ZIP final | E:\dino2-consolidated\artifacts\dino2-1.6-final\distribucion\Dino2-1.6-win-x64.zip | SHA-256 DD02CC19D0EF036B0AE7CDA749CE61FBBC1ABCF6B40482F330AA6170ABBA8CE8
+PASS version-consistency configured=1.6.0.0 executable=1.6.0.0 desktop=Dino2 1.6
