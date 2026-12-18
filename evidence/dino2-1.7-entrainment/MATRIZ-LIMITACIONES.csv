@@ -6,8 +6,8 @@ E04,Núcleo termodinámico dos zonas,VERIFICADO EN BANCO Y 4T MONO,MODELO-DOS-ZO
 E05,Estado global al encendido,VERIFICADO EN 4T; 2T PENDIENTE,ADAPTADOR-4T.md; VALIDACION-4T-1500RPM.csv,integrar en SOC del anfitrión 2T
 E06,Correlación laminar gasolina/residual,DOMINIO IMPLEMENTADO Y RECHAZADO FUERA DE RANGO,VELOCIDAD-LAMINAR.md; GEOMETRIA-DE-LLAMA.md,validar con mezclas/datos independientes antes de motor
 E07,Turbulencia y kernel,EXPERIMENTAL CON PARÁMETROS DECLARADOS,TURBULENCIA.md,identificar parámetros y núcleo con evidencia
-E08,2T mono fase cerrada,ACOPLADO NUMÉRICAMENTE; COMBUSTIÓN INCOMPLETA AL EVO,VALIDACION-MOTORES-2T.md; ADAPTADOR-2T.md,verificar interfaces adicionales y comparar con datos de motor
-E09,4T encendido,ACOPLADO NUMÉRICAMENTE; CASO INCOMPLETO AL EVO,VALIDACION-MOTORES-4T.md; REFINAMIENTO-4T.json,datos de motor independientes y punto con combustión completa dentro de dominio
+E08,2T mono fase cerrada,REFERENCIA INCOMPLETA; REPRESENTATIVO NO ACEPTADO POR DOMINIO,VALIDACION-MOTORES-2T.md; VALIDACION-MOTORES-REPRESENTATIVOS.md; CIERRE-2T-CORRELACION-1977.json,obtener caso 2T dentro de dominio sin alterar distribución; después refinar y validar balances
+E09,4T encendido,REFERENCIA INCOMPLETA; PUNTO SINTÉTICO CA10/50/90 ALCANZADO,VALIDACION-MOTORES-4T.md; VALIDACION-MOTORES-REPRESENTATIVOS.md; VALIDACION-4T-1500RPM-REPRESENTATIVO.csv,refinar el cierre representativo e inicialización y contrastar con datos independientes
 E10,Multicilindro,BLOQUEADO,MULTICILINDRICOS.md,estado independiente por cilindro verificado
 E11,Sobrealimentación,DOMINIO NO VERIFICADO,SOBREALIMENTACION.md,casos dentro del dominio de correlaciones
 E12,Datos experimentales,NO VALIDADO,VALIDACION-EXPERIMENTAL.md,dataset crudo reproducible e independiente

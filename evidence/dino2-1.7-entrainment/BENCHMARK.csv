@@ -1,6 +1,8 @@
 caso,modelo,tiempo_ms,memoria_bytes,ciclos,pasos,evaluaciones,rechazados,coste_geometria_ms,coste_termo_ms,residuo,estado
 2T mono 3000rpm,entrainment-two-zone,19472,,38,54493,,2190,,,6.79e-8,NUMERICALLY COUPLED; incomplete at EVO
 4T mono 1500rpm,entrainment-two-zone,5517,,7,7337,56628,3304,,,6.35e-8,NUMERICALLY COUPLED; incomplete burn to EVO
+4T synthetic EVO500,laminar-surface-pending-v1,,,9,11765,,6313,not isolated,not isolated,−7.42e-7 J,CA10/50/90 reached; synthetic numerical point; see VALIDACION-MOTORES-REPRESENTATIVOS.md
+2T mono 3000rpm,laminar-surface + Metghalchi1977,NA,NA,NA,NA,NA,NA,NA,NA,NA,REJECTED: Tu=752.538 K exceeds published 750 K limit; no extrapolation
 L4,entrainment,,,,,,,,,,NOT RUN - no integrado
 V8,entrainment,,,,,,,,,,NOT RUN - no integrado
 W12/W16,entrainment,,,,,,,,,,NOT RUN - no integrado

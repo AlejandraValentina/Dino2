@@ -1,4 +1,4 @@
-# Dictamen de Dino2 1.7 — integración entrainment
+# Dictamen de Dino2 1.7 — maduración física de entrainment
 
 ## Resultado de implementación
 
@@ -6,12 +6,12 @@ Se corrigieron las inconsistencias de inventario Me/Mb, volumen de la zona incor
 
 Se integró una combustión de dos zonas acoplada al paso aceptado del integrador real en monocilíndrico reactivo 4T y en el anfitrión real 2T, en commits independientes `2c92779` y `f1aeede`. Ambos caminos son opt-in con identificadores propios; Wiebe/MK existentes permanecen disponibles, los valores predeterminados no cambian y no se ofrece selector Desktop.
 
-Las dos configuraciones de aceptación convergieron periódicamente y conservaron masa, especies NASA, elementos y energía dentro de los residuos indicados en `VALIDACION-MOTORES-4T.md` y `VALIDACION-MOTORES-2T.md`. Hay refinamiento temporal/geométrico 4T, rechazos adaptativos, trazas de zonas reales, comparación con Wiebe/MK y combustión observada después del primer contacto de pared. En el CSV comparativo, CA se informa como ángulo absoluto de cigüeñal en 4T y como ATDC en 2T.
+Las referencias B3/B4 convergieron periódicamente, pero ambas terminaban con combustión incompleta; se conservan sin alteración funcional como regresiones. C1 añade trazas de tasa e inventario, dos opciones explícitas de burn-up, una opción laminar 1977 con dominio propio y cierres correlacionados de turbulencia/escala para 4T. La formulación superficial es una simplificación empírica; no se presenta como implementación exacta de Blizard–Keck/Tabaczynski. C2 añade diagnósticos de reunión conservativa y un punto 4T sintético que alcanza CA10/50/90 con EVO 500°. La evidencia y sus configuraciones están en `VALIDACION-MOTORES-REPRESENTATIVOS.md`.
 
 ## Límites de alcance
 
-Ambos puntos de motor aceptados numéricamente resultan incompletos al EVO. CA50/CA90 son no disponibles cuando la masa de combustible objetivo no se consume. El caso 4T usa EVO 450° para mantenerse dentro del dominio laminar hasta el cierre; el caso 2T conserva combustible pendiente al abrir escape. No se fuerza combustión completa.
+El punto 4T nuevo es aceptación numérica sintética, no validación experimental: conserva parámetros proxy y no ha pasado todavía una matriz completa de refinamiento/variación de inicialización para este cierre. El motor 2T representativo sigue sin aceptar; las corridas con el cierre alternativo alcanzan el límite de 750 K y se rechazan. Los puntos históricos de 4T/2T siguen incompletos y sus CA50/CA90 permanecen NA. No se fuerza combustión completa.
 
-La suma de calor Hohenberg se divide por fracción volumétrica de zonas; la entropía y los saltos T/p de la mezcla instantánea al reunir zonas aún no se cuantifican. Correlaciones turbulentas y de transferencia térmica tienen parámetros estimados y no validación experimental. Las rutas no verificadas se rechazan: 4T con conductos/sobrealimentación/oxidación parcial/equilibrio; 2T con Blair/jet-bulk, transfers independientes, boost ports, escape avanzado, termodinámica de equilibrio, paredes medidas o sobrealimentación.
+La suma de calor Hohenberg se divide por fracción volumétrica de zonas. La reunión conserva masa y energía, con saltos de presión y entropía congelada cuantificados en `TRANSICIONES-TERMODINAMICAS.md`; no se añade energía para eliminarlos. La temperatura de la mezcla entrained no es una temperatura independiente de la submasa pendiente. Correlaciones turbulentas y transferencia térmica mantienen limitaciones declaradas. C3 (Blair, multicilindro y sobrealimentación) y C4 (Desktop, persistencia y distribución) no están aceptados ni iniciados: dependen de un punto 2T aceptado y de refinamientos adicionales. La matriz de bloqueos permanece explícita.
 
-La regresión integral posterior al último cambio funcional terminó con código 0; incluye las suites 4T/2T, multicilindro, Desktop y CLI. El detalle y los conteos quedan en `REGRESION.md`. No se modificó main, Design Tools, OpenFOAM ni proyectos V4 externos. No se hizo push, distribución portable, selector Desktop ni integración multicilindro de entrainment.
+La regresión integral posterior al último cambio funcional terminó con código 0 y Desktop habilitado; el resumen está en `REGRESION.md` y la salida completa en `verify-C1-C2-full.log`. No se modificó main, Design Tools, OpenFOAM ni proyectos V4 externos. No se hizo push ni se generó distribución portable, selector Desktop o integración multicilindro de entrainment.

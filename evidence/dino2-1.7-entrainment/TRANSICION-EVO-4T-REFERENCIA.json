@@ -1,0 +1,17 @@
+{
+  "VolumeM3": 0.0003119577901234995,
+  "MassKg": 0.00047355205453991026,
+  "EnergyBeforeJ": -159.16089628589083,
+  "EnergyAfterJ": -159.16089628589083,
+  "PressureBeforePa": 525726.7792212924,
+  "PressureAfterPa": 530313.8761954125,
+  "UnburnedTemperatureBeforeK": 525.024372573412,
+  "BurnedTemperatureBeforeK": 1450.793632006091,
+  "MixedTemperatureAfterK": 1244.9926957964078,
+  "EntropyBeforeJK": 2.1493401882854832,
+  "EntropyAfterJK": 2.1949423947192033,
+  "PressureJumpPa": 4587.096974120126,
+  "PressureJumpFraction": 0.008725248846776541,
+  "EnergyResidualJ": 0,
+  "EntropyChangeJK": 0.04560220643372004
+}

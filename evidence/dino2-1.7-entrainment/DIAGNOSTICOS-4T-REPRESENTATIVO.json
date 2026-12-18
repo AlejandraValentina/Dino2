@@ -1,0 +1,33 @@
+{
+  "Ca10": 382.3700626148393,
+  "Ca50": 418.62293880033116,
+  "Ca90": 489.29973170528314,
+  "FuelConsumedKg": 2.5354564087967713E-05,
+  "ModelLimitations": "Dos zonas acopladas entre SOC y EVO; calor de pared Hohenberg repartido por fracci\u00F3n de volumen. Mezcla instant\u00E1nea conservativa en EVO; correlaci\u00F3n y geometr\u00EDa declaradas en evidencia.",
+  "NetWorkJ": 229.6055806286187,
+  "PeakPressurePa": 1136789.2662496334,
+  "EnergyResidualJ": -7.421643886118545E-07,
+  "MaximumSpeciesResidualKg": 8.434529095631708E-19,
+  "MaximumElementResidualKg": 8.434529095631708E-19,
+  "PeriodicError": 1.137949772357552E-06,
+  "Cycles": 9,
+  "AcceptedSteps": 11765,
+  "RejectedSteps": 6313,
+  "EntrainmentReunion": {
+    "VolumeM3": 0.0004479300046007564,
+    "MassKg": 0.0004633692815444541,
+    "EnergyBeforeJ": -455.0567180128791,
+    "EnergyAfterJ": -455.0567180128791,
+    "PressureBeforePa": 622874.6982399296,
+    "PressureAfterPa": 622874.6982450964,
+    "UnburnedTemperatureBeforeK": 515.4912502326742,
+    "BurnedTemperatureBeforeK": 2080.1617978100894,
+    "MixedTemperatureAfterK": 2080.161796415826,
+    "EntropyBeforeJK": 2.458241175985409,
+    "EntropyAfterJK": 2.4582411763460907,
+    "PressureJumpPa": 5.166744813323021E-06,
+    "PressureJumpFraction": 8.294998701862192E-12,
+    "EnergyResidualJ": 0,
+    "EntropyChangeJK": 3.606817067236534E-10
+  }
+}
