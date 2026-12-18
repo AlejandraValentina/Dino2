@@ -24,6 +24,9 @@ internal static class ShellSmoke
         static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
             new[] { root }.Concat(LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(Logical));
 
+        var productVersion = typeof(ShellWindow).Assembly.GetName().Version ?? new Version(0, 0, 0, 0);
+        string fullVersion = productVersion.ToString();
+        string sidebarVersion = $"Dino2 {productVersion.Major}.{productVersion.Minor}";
         var shell = new ShellWindow(() => true) { Width = 1440, Height = 850 };
         try
         {
@@ -60,13 +63,13 @@ internal static class ShellSmoke
             var bore = (TextBox)four.FindName("Field_Bore");
             Check(Window.GetWindow(bore) == shell && four.DialogOwner == shell && bore.ActualHeight > 0,
                 "los controles alojados se muestran y los diálogos pertenecen al shell");
-            Check(shell.Title == $"{four.Title} · 1.6.0.0" &&
-                  ((TextBlock)shell.FindName("NavFooter")).Text == "Dino2 1.6",
+            Check(shell.Title == $"{four.Title} · {fullVersion}" &&
+                  ((TextBlock)shell.FindName("NavFooter")).Text == sidebarVersion,
                 "el título y el pie del shell derivan la versión del ensamblado");
 
             foreach (var (key, value) in new[] { ("RpmStart", "3000"), ("RpmEnd", "3000"), ("RpmStep", "1000") })
                 ((TextBox)four.FindName("Field_" + key)).Text = value;
-            Check(shell.Entries[0].IsDirty && shell.Title.Contains('*') && shell.Title.EndsWith("1.6.0.0"),
+            Check(shell.Entries[0].IsDirty && shell.Title.Contains('*') && shell.Title.EndsWith(fullVersion),
                 "la edición marca el motor con cambios sin guardar");
 
             var nav = (ListBox)shell.FindName("EngineNav");
@@ -94,7 +97,7 @@ internal static class ShellSmoke
                 var document = shell.Select(i);
                 await Idle();
                 Check(document.GetType() == expected[i] && workspace.Content == document.HostedRoot &&
-                      document.DialogOwner == shell && !document.IsVisible && shell.Title == $"{document.Title} · 1.6.0.0",
+                      document.DialogOwner == shell && !document.IsVisible && shell.Title == $"{document.Title} · {fullVersion}",
                     $"navega a {shell.Entries[i].Label}");
                 if (document is CalibrationWindow calibration)
                 {

@@ -2,6 +2,7 @@ using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.TwoStroke;
+using Dino2.Core.Combustion;
 
 /// <summary>Comprobaciones Dino2 1.3: powervalve, escapes avanzados, boost, arquitectura, entrainment, knock, barrido geométrico y biblioteca Cd.</summary>
 public static class Stage13Checks
@@ -28,6 +29,43 @@ public static class Stage13Checks
 
     public static void Register(Action<string, Action> check)
     {
+        check("1.7 entrainment components: confined sphere geometry and conservative two-step burn-up", () =>
+        {
+            const double r = .01;
+            var large = new CylindricalChamber(.1, .1);
+            var full = ConfinedFlameGeometry.Evaluate(large, new SphericalFlame(0, 0, .05, r), 128);
+            Near(full.FrontAreaM2, 4 * Math.PI * r * r, 2e-7, "full sphere area");
+            Near(full.SweptVolumeM3, 4 * Math.PI * r * r * r / 3, 2e-7, "full sphere volume");
+            var half = ConfinedFlameGeometry.Evaluate(large, new SphericalFlame(0, 0, 0, r), 128);
+            Near(half.FrontAreaM2, 2 * Math.PI * r * r, 2e-7, "hemisphere area at piston plane");
+            Near(half.SweptVolumeM3, 2 * Math.PI * r * r * r / 3, 2e-7, "hemisphere volume at piston plane");
+            var clippedChamber = new CylindricalChamber(.01, .1);
+            var clippedFlame = new SphericalFlame(0, 0, .05, r);
+            var sideClipped = ConfinedFlameGeometry.Evaluate(clippedChamber, clippedFlame, 64);
+            var refined = ConfinedFlameGeometry.Evaluate(clippedChamber, clippedFlame, 256);
+            var reference = ConfinedFlameGeometry.Evaluate(clippedChamber, clippedFlame, 2048);
+            Assert(sideClipped.FrontAreaM2 > 0 && sideClipped.FrontAreaM2 < full.FrontAreaM2,
+                "bore clipping retains only the in-chamber flame surface");
+            Assert(Math.Abs(refined.FrontAreaM2 - reference.FrontAreaM2) <
+                    Math.Abs(sideClipped.FrontAreaM2 - reference.FrontAreaM2) &&
+                Math.Abs(refined.SweptVolumeM3 - reference.SweptVolumeM3) <
+                    Math.Abs(sideClipped.SweptVolumeM3 - reference.SweptVolumeM3),
+                "geometric integral converges toward a separately refined reference");
+            var offset = ConfinedFlameGeometry.Evaluate(large, new(.045, 0, .05, r), 128);
+            Assert(offset.SweptVolumeM3 < full.SweptVolumeM3, "off-center flame is clipped by the bore");
+
+            const double total = .01, rate = .002, tau = .25, dt = .5;
+            var state = new EntrainmentMassState(total, 0, 0).Advance(dt, rate, tau);
+            double expectedEntrained = rate * dt;
+            double expectedBurned = rate * (dt - tau * (1 - Math.Exp(-dt / tau)));
+            Near(state.EntrainedKg, expectedEntrained, 1e-14, "constant entrainment mass");
+            Near(state.BurnedKg, expectedBurned, 1e-14, "exact first-order burn-up");
+            var exhausted = new EntrainmentMassState(.001, .0009, .0002).Advance(1, .001, .1);
+            Assert(exhausted.EntrainedKg == exhausted.AvailableKg && exhausted.BurnedKg <= exhausted.EntrainedKg &&
+                exhausted.BurnedKg > .00099 && exhausted.PendingBurnKg >= 0,
+                "available mixture exhausts monotonically without instant conversion");
+        });
+
         check("1.3 powervalve: ley por régimen, ventana efectiva y CR atrapada", () =>
         {
             var valve = new Powervalve(4000, 8000, 0.45);

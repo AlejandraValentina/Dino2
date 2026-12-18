@@ -991,6 +991,8 @@ Check("Reed modal bank reports structural frequency, damping and contact guard",
 
 DesignToolsChecks.Register(Check);
 Stage13Checks.Register(Check);
+if (args is ["--dino2-1.7-components"])
+    checks.RemoveAll(test => test.Name != "1.7 entrainment components: confined sphere geometry and conservative two-step burn-up");
 
 int failures = 0;
 try
