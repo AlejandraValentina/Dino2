@@ -2,7 +2,7 @@ using Dino2.Core.FourStroke;
 
 namespace Dino2.Core.Thermochemistry;
 
-public enum BurnLaw { PrescribedWiebe, ConditionScaledWiebe }
+public enum BurnLaw { PrescribedWiebe, ConditionScaledWiebe, EntrainmentTwoZone }
 public enum ProductChemistry { Frozen, ClosedCycleEquilibrium }
 public enum EvidenceStatus { Estimated, Calibrated }
 public sealed record ParameterEvidence(EvidenceStatus Status, string Source, string CalibrationDataset, string ApplicableRange)
@@ -22,11 +22,15 @@ public sealed record ThermochemicalOptions(BurnLaw BurnLaw, double ReferenceTemp
     ProductChemistry Products = ProductChemistry.Frozen)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dino2.Core.Combustion.EntrainmentCouplingParameters? Entrainment { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public RestrictedOxidationOptions? PartialOxidation { get; init; }
     public const string ModelId = "four-stroke-isooctane-frozen-v2";
     public const string EquilibriumModelId = "four-stroke-isooctane-equilibrium-v3";
+    public const string EntrainmentModelId = "four-stroke-isooctane-entrainment-two-zone-v1";
     public bool UsesEquilibrium => Products == ProductChemistry.ClosedCycleEquilibrium;
-    public string Identifier => UsesEquilibrium ? EquilibriumModelId : ModelId;
+    public bool UsesEntrainment => BurnLaw == BurnLaw.EntrainmentTwoZone;
+    public string Identifier => UsesEntrainment ? EntrainmentModelId : UsesEquilibrium ? EquilibriumModelId : ModelId;
     public static FourStrokeConfiguration EquilibriumExample => Example with
     {
         Thermochemistry = Default with { Products = ProductChemistry.ClosedCycleEquilibrium }
@@ -41,6 +45,14 @@ public sealed record ThermochemicalOptions(BurnLaw BurnLaw, double ReferenceTemp
     {
         if (!Enum.IsDefined(Products) || !Enum.IsDefined(BurnLaw) || CombustionEvidence is null || HeatTransferEvidence is null || FrictionEvidence is null)
             throw new ArgumentException("Opciones termoquímicas incompletas.");
+        if (UsesEntrainment)
+        {
+            Entrainment?.Validate();
+            if (Entrainment is null || UsesEquilibrium || PartialOxidation is not null || c.Ducts is not null || c.Supercharging is not null)
+                throw new ArgumentException("Entrainment requiere parámetros explícitos, especies congeladas, iso-octano y motor atmosférico sin conductos ni oxidación parcial.");
+        }
+        else if (Entrainment is not null)
+            throw new ArgumentException("Los parámetros entrainment requieren BurnLaw.EntrainmentTwoZone.");
         CombustionEvidence.Validate(); HeatTransferEvidence.Validate(); FrictionEvidence.Validate();
         double phi = SpeciesThermodynamics.StoichiometricAfr / c.Combustion.AirFuelRatio;
         if (PartialOxidation is { } partial)

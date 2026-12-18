@@ -1,0 +1,29 @@
+{
+  "baseCase": {
+    "NetWorkJ": 79.4747666282789,
+    "PeakPressurePa": 1049667.8181649076,
+    "Cycles": 7,
+    "AcceptedSteps": 7337,
+    "RejectedSteps": 3304,
+    "ElapsedMilliseconds": 5371.1129,
+    "RhsEvaluations": 56628
+  },
+  "temporal": {
+    "NetWorkJ": 79.47474159793273,
+    "PeakPressurePa": 1049805.819412654,
+    "Cycles": 7,
+    "AcceptedSteps": 12034,
+    "RejectedSteps": 3157,
+    "ElapsedMilliseconds": 5504.9367,
+    "RhsEvaluations": 106668
+  },
+  "geometry": {
+    "NetWorkJ": 79.47687425339227,
+    "PeakPressurePa": 1049667.9491234845,
+    "Cycles": 7,
+    "AcceptedSteps": 7616,
+    "RejectedSteps": 3999,
+    "ElapsedMilliseconds": 11019.6788,
+    "RhsEvaluations": 56724
+  }
+}

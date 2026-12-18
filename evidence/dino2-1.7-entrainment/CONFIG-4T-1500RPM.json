@@ -1,0 +1,104 @@
+{
+  "Geometry": {
+    "BoreM": 0.08,
+    "StrokeM": 0.08,
+    "RodLengthM": 0.135,
+    "CompressionRatio": 6,
+    "DisplacementM3": 0.0004021238596594936
+  },
+  "Intake": {
+    "PressurePa": 100000,
+    "TemperatureK": 320
+  },
+  "Exhaust": {
+    "PressurePa": 105000,
+    "TemperatureK": 800
+  },
+  "IntakeValve": {
+    "DiameterM": 0.032,
+    "MaximumLiftM": 0.008,
+    "Count": 1,
+    "DischargeCoefficient": 0.7,
+    "OpensDeg": -10,
+    "ClosesDeg": 220
+  },
+  "ExhaustValve": {
+    "DiameterM": 0.028,
+    "MaximumLiftM": 0.007,
+    "Count": 1,
+    "DischargeCoefficient": 0.7,
+    "OpensDeg": 450,
+    "ClosesDeg": 730
+  },
+  "Combustion": {
+    "SparkAdvanceDeg": 20,
+    "IgnitionDelayS": 0.0003,
+    "DurationS": 0.002,
+    "AirFuelRatio": 15.033440717137054,
+    "LowerHeatingValueJPerKg": 44650141.231121376,
+    "HeatReleaseEfficiency": 0.98,
+    "WiebeExponent": 2,
+    "DurationDeg": null
+  },
+  "Thermal": {
+    "WallTemperatureK": 450,
+    "HohenbergMultiplier": 1
+  },
+  "Friction": {
+    "ConstantPa": 50000,
+    "PeakPressureFactor": 0.006,
+    "SpeedPaPerMPerS": 9000,
+    "SpeedSquaredPaPerM2PerS2": 45
+  },
+  "Speeds": {
+    "Start": 1500,
+    "End": 1500,
+    "Step": 1
+  },
+  "Solver": {
+    "MaximumStepDeg": 1,
+    "RelativeTolerance": 2E-06,
+    "PeriodicTolerance": 2E-05,
+    "MaximumCycles": 40
+  },
+  "Thermochemistry": {
+    "BurnLaw": 2,
+    "ReferenceTemperatureK": 650,
+    "ReferencePressurePa": 2000000,
+    "ReferenceResidualFraction": 0.05,
+    "ReferenceMeanPistonSpeedMPerS": 8,
+    "ReferenceBoreM": 0.08,
+    "TurbulenceToPistonSpeed": 0.3,
+    "CombustionEvidence": {
+      "Status": 0,
+      "Source": "Metghalchi-Keck 1982 \u002B duraci\u00F3n de referencia y turbulencia asumidas",
+      "CalibrationDataset": "",
+      "ApplicableRange": "Iso-octano; phi 0.8\u20131; sin validaci\u00F3n de motor"
+    },
+    "HeatTransferEvidence": {
+      "Status": 0,
+      "Source": "Hohenberg 1979; multiplicador transferido, no calibrado",
+      "CalibrationDataset": "",
+      "ApplicableRange": "Correlaci\u00F3n de otro tipo de motor; sin rango validado propio"
+    },
+    "FrictionEvidence": {
+      "Status": 0,
+      "Source": "Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen",
+      "CalibrationDataset": "",
+      "ApplicableRange": "Sin ensayos de fricci\u00F3n del motor objetivo"
+    },
+    "ReferenceEquivalenceRatio": 1,
+    "Products": 0,
+    "Entrainment": {
+      "TurbulenceToMeanPistonSpeed": 0.3,
+      "IntegralScaleToBore": 0.05,
+      "KernelRadiusToBore": 0.03,
+      "GeometryIntervals": 32
+    },
+    "UsesEquilibrium": false,
+    "UsesEntrainment": true,
+    "Identifier": "four-stroke-isooctane-entrainment-two-zone-v1"
+  },
+  "Ducts": null,
+  "ModelIdentifier": "four-stroke-isooctane-entrainment-two-zone-v1"
+}

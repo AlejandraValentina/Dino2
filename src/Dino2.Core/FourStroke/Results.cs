@@ -30,7 +30,14 @@ public sealed record FourStrokePoint(int Rpm, double IndicatedPowerW, double Bra
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Supercharging.EngineSuperchargingSummary? Supercharging { get; init; }
     public Thermochemistry.ReactiveDiagnostics? Chemistry { get; init; }
+    public IReadOnlyList<EntrainmentTraceSample>? EntrainmentTrace { get; init; }
 }
+
+public sealed record EntrainmentTraceSample(double AngleDeg, double PressurePa, double UnburnedTemperatureK,
+    double BurnedTemperatureK, double UnburnedVolumeM3, double EntrainedZoneVolumeM3,
+    double EntrainedMassKg, double BurnedMassKg, double BurnRateKgPerS,
+    double FlameAreaM2, double FlameRadiusM, bool TouchesHead, bool TouchesPiston,
+    bool TouchesLiner, double PistonWorkJ, double WallHeatJ, double FuelConsumedKg);
 
 public sealed record DuctDiagnostics(double MassResidualKg, double MaximumSpeciesResidualKg, double EnergyResidualJ,
     double PeriodicError, long CellEvaluations, double MomentumResidualNs = 0);

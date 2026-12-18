@@ -397,6 +397,72 @@ Test("Open reactive cycle closes mass, all species, elements and total energy", 
     Assert(d.Ca10Deg<d.Ca50Deg&&d.Ca50Deg<d.Ca90Deg,"Burn phasing unordered");
     Console.WriteLine($"Reactive 3000: W={p.NetWorkJ:R}J Pb={p.BrakePowerW:R}W Tpeak={p.PeakTemperatureK:F2}K duration={d.BurnDurationDeg:F3}deg");
 });
+Test("4T entrainment is coupled from global SOC through conservative EVO reunion", () =>
+{
+    var options = c.Thermochemistry! with
+    {
+        BurnLaw = BurnLaw.EntrainmentTwoZone,
+        Entrainment = new(.3, .05, .03, 32)
+    };
+    var config = one with
+    {
+        Geometry = one.Geometry with { CompressionRatio = 6 },
+        ExhaustValve = one.ExhaustValve with { OpensDeg = 450 },
+        Speeds = new(1500, 1500, 1), Thermochemistry = options,
+        Solver = c.Solver with { MaximumStepDeg = 1, RelativeTolerance = 2e-6, PeriodicTolerance = 2e-5, MaximumCycles = 40 }
+    };
+    var result = ReactiveSimulator.Simulate(config, 1500);
+    Assert(result.EntrainmentTrace is { Count: > 2 }, "No accepted two-zone trace was recorded");
+    var trace = result.EntrainmentTrace!;
+    Assert(trace.All(x => x.PressurePa > 0 && x.UnburnedTemperatureK > 0 && x.BurnedTemperatureK > 0), "Invalid zonal state");
+    Assert(trace[^1].BurnedMassKg > trace[0].BurnedMassKg, "The flame did not consume any fresh entrained parcel");
+    int firstContact = trace.ToList().FindIndex(x => x.TouchesHead || x.TouchesPiston || x.TouchesLiner);
+    Assert(firstContact >= 0 && trace.Skip(firstContact + 1).Any(x => x.BurnedMassKg > trace[firstContact].BurnedMassKg),
+        "No continued combustion was observed after wall contact");
+    Near(result.EnergyResidualJ, 0, 2e-6);
+    Near(result.Chemistry!.MaximumSpeciesResidualKg, 0, 2e-9);
+    Assert(double.IsNaN(result.Chemistry.Ca50Deg) || (result.Chemistry.Ca10Deg < result.Chemistry.Ca50Deg && result.Chemistry.Ca50Deg < result.Chemistry.Ca90Deg),
+        "Mass burn phases are not ordered or explicitly unavailable");
+    Save("entrainment-4t-1500rpm.json", config);
+    var rows = new List<string> { "angle_deg,pressure_Pa,T_unburned_K,T_entrained_K,V_unburned_m3,V_entrained_m3,Me_kg,Mb_kg,burn_rate_kg_s,flame_area_m2,flame_radius_m,touches_head,touches_piston,touches_liner,work_J,wall_heat_J,fuel_consumed_kg" };
+    foreach (var x in trace)
+        rows.Add(string.Join(",", new object[] { x.AngleDeg, x.PressurePa, x.UnburnedTemperatureK,
+            x.BurnedTemperatureK, x.UnburnedVolumeM3, x.EntrainedZoneVolumeM3, x.EntrainedMassKg, x.BurnedMassKg,
+            x.BurnRateKgPerS, x.FlameAreaM2, x.FlameRadiusM, x.TouchesHead, x.TouchesPiston, x.TouchesLiner,
+            x.PistonWorkJ, x.WallHeatJ, x.FuelConsumedKg }.Select(v => v is double d ? d.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : v.ToString())));
+    File.WriteAllLines(Path.Combine(output, "entrainment-4t-1500rpm.csv"), rows);
+    Assert(result.PeriodicError < config.Solver.PeriodicTolerance, "Entrainment cycles did not converge periodically");
+    Assert(result.RejectedSteps > 0, "Adaptive comparison did not reject any trial step");
+    var temporal = ReactiveSimulator.Simulate(config with
+    {
+        Solver = config.Solver with { MaximumStepDeg = .5, RelativeTolerance = 2e-6, PeriodicTolerance = 2e-5 }
+    }, 1500);
+    var geometric = ReactiveSimulator.Simulate(config with
+    {
+        Thermochemistry = options with { Entrainment = options.Entrainment! with { GeometryIntervals = 64 } }
+    }, 1500);
+    Near(temporal.NetWorkJ, result.NetWorkJ, Math.Max(.2, .01 * Math.Abs(result.NetWorkJ)));
+    Near(geometric.NetWorkJ, result.NetWorkJ, Math.Max(.2, .02 * Math.Abs(result.NetWorkJ)));
+    Save("entrainment-4t-refinement.json", new
+    {
+        baseCase = new { result.NetWorkJ, result.PeakPressurePa, result.Cycles, result.AcceptedSteps, result.RejectedSteps, result.ElapsedMilliseconds, result.RhsEvaluations },
+        temporal = new { temporal.NetWorkJ, temporal.PeakPressurePa, temporal.Cycles, temporal.AcceptedSteps, temporal.RejectedSteps, temporal.ElapsedMilliseconds, temporal.RhsEvaluations },
+        geometry = new { geometric.NetWorkJ, geometric.PeakPressurePa, geometric.Cycles, geometric.AcceptedSteps, geometric.RejectedSteps, geometric.ElapsedMilliseconds, geometric.RhsEvaluations }
+    });
+    Save("entrainment-4t-diagnostics.json", new
+    {
+        result.Chemistry.MaximumSpeciesResidualKg, result.Chemistry.MaximumElementResidualKg,
+        result.Chemistry.FuelConsumedKg, result.Chemistry.BurnDurationDeg,
+        result.Chemistry.SocTemperatureK, result.Chemistry.SocPressurePa, result.Chemistry.SocResidualFraction,
+        Ca10Deg = double.IsFinite(result.Chemistry.Ca10Deg) ? result.Chemistry.Ca10Deg : (double?)null,
+        Ca50Deg = double.IsFinite(result.Chemistry.Ca50Deg) ? result.Chemistry.Ca50Deg : (double?)null,
+        Ca90Deg = double.IsFinite(result.Chemistry.Ca90Deg) ? result.Chemistry.Ca90Deg : (double?)null,
+        result.Chemistry.FlameCorrelationExtrapolated, result.Chemistry.ModelLimitations,
+        result.EnergyResidualJ, result.PeriodicError, result.Cycles, result.AcceptedSteps, result.RejectedSteps,
+        result.ElapsedMilliseconds, result.RhsEvaluations, result.NetWorkJ, result.PeakPressurePa
+    });
+    Console.WriteLine($"ENTRAINMENT4T rpm={result.Rpm} cycles={result.Cycles} accepted={result.AcceptedSteps} rejected={result.RejectedSteps} burn={result.Chemistry.FuelConsumedKg:R}kg CA50={result.Chemistry.Ca50Deg:R}deg dE={result.EnergyResidualJ:R}J elapsed={result.ElapsedMilliseconds:F1}ms rhs={result.RhsEvaluations}");
+});
 Test("Temporal and cycle convergence; independent p dV quadrature", () =>
 {
     var grid=new List<object>();
@@ -529,6 +595,8 @@ Test("Coupled 1D conservation, periodicity, refinement, reproducibility and geom
 Test("MUSCL integration, A/B resolution, motored pressure ratio and explicit nonconvergence", DuctClosureChecks.Regression);
 if (args is ["--two-zone-thermo-only"])
     tests.RemoveAll(test => !test.Item1.StartsWith("Two-zone ", StringComparison.Ordinal));
+if (args is ["--entrainment-only"])
+    tests.RemoveAll(test => !test.Item1.StartsWith("4T entrainment ", StringComparison.Ordinal));
 int failures=0;
 foreach(var(name,action)in tests)
 {

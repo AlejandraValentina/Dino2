@@ -1,6 +1,6 @@
 caso,modelo,tiempo_ms,memoria_bytes,ciclos,pasos,evaluaciones,rechazados,coste_geometria_ms,coste_termo_ms,residuo,estado
 2T mono,entrainment,,,,,,,,,,NOT RUN - no integrado
-4T mono,entrainment,,,,,,,,,,NOT RUN - no integrado
+4T mono 1500rpm,entrainment-two-zone,5371,,7,7337,56628,3304,,,6.35e-8,NUMERICALLY COUPLED; incomplete burn to EVO
 L4,entrainment,,,,,,,,,,NOT RUN - no integrado
 V8,entrainment,,,,,,,,,,NOT RUN - no integrado
 W12/W16,entrainment,,,,,,,,,,NOT RUN - no integrado

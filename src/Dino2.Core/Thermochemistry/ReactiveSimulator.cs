@@ -2,6 +2,7 @@ using Dino2.Core.GasDynamics;
 using System.Diagnostics;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Numerics;
+using Dino2.Core.Combustion;
 
 namespace Dino2.Core.Thermochemistry;
 
@@ -55,6 +56,12 @@ public static class ReactiveSimulator
             trace.Clear(); trace.Add(eq.Sample(0, y, 0));
             if (pressureFrames is not null) pressureFrames.Add(eq.Ducts!.ObservePressure(0, y));
             double angle = 0, step = c.Solver.MaximumStepDeg, consumed = 0, freshAirRetained = 0;
+            TwoZoneState? entrainmentState = null;
+            var entrainmentTrace = new List<EntrainmentTraceSample>();
+            double entrainmentConsumed = 0, entrainmentFuelLimit = 0, entrainmentResidual = 0;
+            double entrainmentInitialFuel = 0;
+            double entrainmentSocT = 0, entrainmentSocP = 0;
+            bool entrainmentExtrapolated = false;
             double nextSample = .5;
             double resolvedPeakPressure = 0, resolvedPeakTemperature = 0;
             bool measureEveryStep = c.Ducts?.Scheme == DuctScheme.Muscl;
@@ -73,9 +80,28 @@ public static class ReactiveSimulator
                     double error = double.PositiveInfinity;
                     string? rejectedState = null;
                     ModelDomainException? interfaceDomain = null;
+                    ReactiveEntrainmentStep? entrainmentCandidate = null;
                     try
                     {
-                        if (eq.Ducts is not null)
+                        if (entrainmentState is not null)
+                        {
+                            entrainmentCandidate = ReactiveEntrainmentAdapter.Advance(c, rpm, entrainmentState,
+                                angle, step, c.Solver.RelativeTolerance, entrainmentResidual,
+                                entrainmentInitialFuel);
+                            error = entrainmentCandidate.Error;
+                            if (error <= 1)
+                            {
+                                Array.Copy(y, refined, n);
+                                for (int i = 0; i < eq.SpeciesCount; i++)
+                                    refined[ReactiveCylinder.MassIndex(i)] = entrainmentCandidate.State.UnburnedSpeciesKg[i] +
+                                        entrainmentCandidate.State.BurnedSpeciesKg[i];
+                                refined[5] = entrainmentCandidate.State.UnburnedInternalEnergyJ +
+                                    entrainmentCandidate.State.BurnedInternalEnergyJ;
+                                refined[6] += entrainmentCandidate.PistonWorkJ;
+                                refined[8] += entrainmentCandidate.WallHeatJ;
+                            }
+                        }
+                        else if (eq.Ducts is not null)
                         {
                             if (CoupledStep(eq, angle, ref step, y, half, full, refined))
                             {
@@ -107,9 +133,19 @@ public static class ReactiveSimulator
                         }
                     }
                     catch (NumericalStateException exception) { rejectedState = exception.Message; }
+                    catch (ArgumentException exception) when (entrainmentState is not null) { rejectedState = exception.Message; }
                     catch (ModelDomainException exception) when (eq.Ducts is not null) { interfaceDomain = exception; }
                     if (error <= 1)
                     {
+                        if (entrainmentCandidate is not null)
+                        {
+                            entrainmentState = entrainmentCandidate.State;
+                            entrainmentConsumed = entrainmentState.BurnedMassKg;
+                            entrainmentTrace.Add(entrainmentCandidate.Sample);
+                            resolvedPeakPressure = Math.Max(resolvedPeakPressure, entrainmentCandidate.Sample.PressurePa);
+                            resolvedPeakTemperature = Math.Max(resolvedPeakTemperature,
+                                Math.Max(entrainmentCandidate.Sample.UnburnedTemperatureK, entrainmentCandidate.Sample.BurnedTemperatureK));
+                        }
                         (y, refined) = (refined, y); angle += step; accepted++;
                         if (eq.Ducts is null || angle >= nextSample - 1e-9 || angle >= boundary - 1e-9)
                         {
@@ -132,15 +168,49 @@ public static class ReactiveSimulator
                 if (Math.Abs(boundary - c.IntakeValve.ClosesDeg) < 1e-8) freshAirRetained = y[11];
                 if (boundary == eq.BurnStart)
                 {
-                    eq.BeginReaction(y);
-                    burnEnd = eq.BurnStart + eq.BurnDuration;
-                    events.Add(burnEnd);
-                    if (eq.Ducts is not null && eq.TargetFuel > 0) y[11] = 0; // End of fresh-air tagging for this firing.
+                    if (c.Thermochemistry!.UsesEntrainment)
+                    {
+                        if (eq.Ducts is not null) throw new ModelDomainException("Entrainment 4T no admite conductos durante la fase cerrada.");
+                        var charge = new double[eq.SpeciesCount];
+                        eq.PhysicalSpecies(boundary, y, charge);
+                        double volume = SliderCrank.At(c.Geometry, boundary).VolumeM3;
+                        double temperature = SpeciesThermodynamics.Temperature(charge, y[5]);
+                        double chamberArea = Math.PI * c.Geometry.BoreM * c.Geometry.BoreM / 4;
+                        double height = volume / chamberArea;
+                        double kernel = c.Thermochemistry.Entrainment!.KernelRadiusToBore * c.Geometry.BoreM;
+                        entrainmentState = TwoZoneState.InitializeWithKernel(charge, temperature, volume,
+                            new(c.Geometry.BoreM, height), Math.Max(0, height - Math.Min(kernel, .001)), c.Thermochemistry.Entrainment);
+                        entrainmentFuelLimit = Math.Min(charge[0], charge[1] / -SpeciesThermodynamics.ReactionMassRatio(1));
+                        entrainmentInitialFuel = charge[0];
+                        double mass = SpeciesThermodynamics.TotalMass(charge);
+                        entrainmentResidual = Math.Clamp((charge[3] + charge[4]) / Math.Max(mass, 1e-30), 0, .2);
+                        entrainmentSocT = temperature;
+                        entrainmentSocP = mass * SpeciesThermodynamics.GasConstant(charge) * temperature / volume;
+                        entrainmentExtrapolated = !ConditionedBurn.IsWithinPracticalRange(temperature,
+                            entrainmentSocP, SpeciesThermodynamics.StoichiometricAfr / c.Combustion.AirFuelRatio,
+                            entrainmentResidual);
+                        if (entrainmentFuelLimit <= 0) throw new ModelDomainException("No existe inventario reactivo al encendido.");
+                    }
+                    else
+                    {
+                        eq.BeginReaction(y);
+                        burnEnd = eq.BurnStart + eq.BurnDuration;
+                        events.Add(burnEnd);
+                        if (eq.Ducts is not null && eq.TargetFuel > 0) y[11] = 0;
+                    }
                 }
                 if (boundary == burnEnd) consumed += eq.CommitReaction(y);
+                if (Math.Abs(boundary - c.ExhaustValve.OpensDeg) < 1e-8 && entrainmentState is not null)
+                {
+                    // Conservative reunion: global masses and energy already equal the sums of both zones.
+                    entrainmentState.Validate();
+                    entrainmentState = null;
+                }
                 if (boundary == c.ExhaustValve.OpensDeg) eq.FreezeProducts(boundary, y, extents);
                 if (boundary == ivo || (boundary == 720 && ivo == 0)) y[11] = 0;
             }
+            if (c.Thermochemistry!.UsesEntrainment)
+                consumed = Math.Max(0, initial[0] + y[ReactiveCylinder.FlowIndex(0)] - y[0]);
             periodic = Math.Abs(y[11] - initialTag) / (1e-7 + Math.Abs(y[11]));
             for (int i = 0; i < 6; i++) periodic = Math.Max(periodic, Math.Abs(y[i] - initial[i]) / (scales[i] + Math.Abs(y[i])));
             for (int i = 5; i < eq.SpeciesCount; i++)
@@ -185,7 +255,9 @@ public static class ReactiveSimulator
             double brake = y[6] - friction, fuelEnergy = y[10] * SpeciesThermodynamics.LowerHeatingValue;
             double[] air = [0, 21 * SpeciesThermodynamics.MolecularWeight(1), 79 * SpeciesThermodynamics.MolecularWeight(2), 0, 0];
             double rhoAir = c.Intake.PressurePa / (SpeciesThermodynamics.GasConstant(air) * c.Intake.TemperatureK);
-            double Phase(double fraction) => eq.BurnStart + eq.BurnDuration * ConditionedBurn.PhaseAtFraction(fraction, c.Combustion.WiebeExponent);
+            double Phase(double fraction) => c.Thermochemistry!.UsesEntrainment
+                ? EntrainmentPhase(entrainmentTrace, fraction * entrainmentFuelLimit)
+                : eq.BurnStart + eq.BurnDuration * ConditionedBurn.PhaseAtFraction(fraction, c.Combustion.WiebeExponent);
             return new(rpm, y[6] * rpm / 120, brake * rpm / 120, y[6] / (4 * Math.PI), brake / (4 * Math.PI), y[6] - y[7], y[7], y[6], friction,
                 brake / c.Geometry.DisplacementM3, freshAirRetained / (rhoAir * c.Geometry.DisplacementM3),
                 fuelEnergy > 0 ? y[6] / fuelEnergy : double.NaN, fuelEnergy > 0 ? brake / fuelEnergy : double.NaN,
@@ -195,16 +267,36 @@ public static class ReactiveSimulator
             {
                 GasDynamics = ductDiagnostics,
                 DuctPressure = pressureFrames?.AsReadOnly(),
-                Chemistry = new(speciesResiduals.Max(Math.Abs), maxElement, consumed, eq.BurnDuration, eq.SocT, eq.SocP, eq.SocResidual,
-                    Phase(.1), Phase(.5), Phase(.9), eq.ExtrapolatedCorrelation,
-                    c.Thermochemistry.PartialOxidation is not null
+                Chemistry = new(speciesResiduals.Max(Math.Abs), maxElement, consumed,
+                    c.Thermochemistry.UsesEntrainment && entrainmentTrace.Count > 1
+                        ? entrainmentTrace[^1].AngleDeg - entrainmentTrace[0].AngleDeg : eq.BurnDuration,
+                    c.Thermochemistry.UsesEntrainment ? entrainmentSocT : eq.SocT,
+                    c.Thermochemistry.UsesEntrainment ? entrainmentSocP : eq.SocP,
+                    c.Thermochemistry.UsesEntrainment ? entrainmentResidual : eq.SocResidual,
+                    Phase(.1), Phase(.5), Phase(.9), c.Thermochemistry.UsesEntrainment ? entrainmentExtrapolated : eq.ExtrapolatedCorrelation,
+                    c.Thermochemistry.UsesEntrainment
+                    ? "Dos zonas acopladas entre SOC y EVO; calor de pared Hohenberg repartido por fracción de volumen. Mezcla instantánea conservativa en EVO; correlación y geometría declaradas en evidencia."
+                    : c.Thermochemistry.PartialOxidation is not null
                     ? "Oxidación parcial UV con fracción reaccionada Wiebe prescrita; energía de formación conservada. Fase y consumo requieren datos independientes."
                     : c.Thermochemistry.UsesEquilibrium
                     ? "Equilibrio UV reducido CO/H2 de inicio de combustión a apertura de escape; composición transportada fuera de ese intervalo. Sin radicales, NO ni cinética. Pérdidas requieren evidencia propia."
-                    : "Productos congelados, sin disociación; iso-octano vaporizado; Wiebe prescrita o escalada, sin propagación de llama. Parámetros de pérdidas requieren evidencia propia.")
+                    : "Productos congelados, sin disociación; iso-octano vaporizado; Wiebe prescrita o escalada, sin propagación de llama. Parámetros de pérdidas requieren evidencia propia."),
+                EntrainmentTrace = c.Thermochemistry.UsesEntrainment ? entrainmentTrace.AsReadOnly() : null
             };
         }
         throw new CycleConvergenceException($"{rpm} RPM: no convergió la composición y energía en {c.Solver.MaximumCycles} ciclos (residual {periodic:E3}).");
+    }
+    private static double EntrainmentPhase(IReadOnlyList<EntrainmentTraceSample> trace, double target)
+    {
+        if (target <= 0 || trace.Count == 0 || trace[^1].FuelConsumedKg < target) return double.NaN;
+        for (int i = 1; i < trace.Count; i++)
+            if (trace[i].FuelConsumedKg >= target)
+            {
+                double f = (target - trace[i - 1].FuelConsumedKg) /
+                    Math.Max(1e-30, trace[i].FuelConsumedKg - trace[i - 1].FuelConsumedKg);
+                return trace[i - 1].AngleDeg + f * (trace[i].AngleDeg - trace[i - 1].AngleDeg);
+            }
+        return double.NaN;
     }
     // Two FV stages use exactly the same valve flux for both subsystems.
     private static bool CoupledStep(ReactiveCylinder cylinder, double angle, ref double step,

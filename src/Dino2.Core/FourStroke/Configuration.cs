@@ -202,7 +202,7 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
     public string? OperatingPointError(int rpm)
     {
         var start = Combustion.CrankIgnition(rpm);
-        bool prescribed = Thermochemistry?.BurnLaw != Core.Thermochemistry.BurnLaw.ConditionScaledWiebe;
+        bool prescribed = Thermochemistry?.BurnLaw is not (Core.Thermochemistry.BurnLaw.ConditionScaledWiebe or Core.Thermochemistry.BurnLaw.EntrainmentTwoZone);
         return start <= IntakeValve.ClosesDeg || start >= ExhaustValve.OpensDeg ||
             (prescribed && start + Combustion.CrankDuration(rpm) >= ExhaustValve.OpensDeg)
             ? $"A {rpm} RPM la combustión sale del intervalo con válvulas cerradas. Revisá avance, duración y distribución."

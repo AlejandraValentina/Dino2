@@ -164,7 +164,7 @@ public static class TwoZoneThermodynamics
         double massU = SpeciesThermodynamics.TotalMass(state.UnburnedSpeciesKg);
         double massB = SpeciesThermodynamics.TotalMass(state.BurnedSpeciesKg);
         double rateE = massU <= MinimumZoneMassKg ? 0 : forcing.EntrainmentRateKgPerS;
-        if (state.EntrainedMassKg >= state.AvailableMassKg - 1e-12 * Math.Max(1e-12, state.AvailableMassKg)) rateE = 0;
+        if (state.EntrainedMassKg >= state.AvailableMassKg - 1e-9 * Math.Max(1e-12, state.AvailableMassKg)) rateE = 0;
         double pending = SpeciesThermodynamics.TotalMass(state.PendingFreshSpeciesKg);
         double rateB = pending > MinimumZoneMassKg ? pending / forcing.BurnUpTimeS : 0;
         double fuelFraction = pending > MinimumZoneMassKg ? state.PendingFreshSpeciesKg[0] / pending : 0;
@@ -247,23 +247,33 @@ public static class TwoZoneThermodynamics
 
     /// <summary>One classical RK4 step. Caller controls accepted/rejected steps and refinement.</summary>
     public static TwoZoneState AdvanceRk4(TwoZoneState state, TwoZoneForcing forcing, double dtSeconds)
+        => AdvanceRk4Variable(state, (_, _) => forcing, dtSeconds);
+
+    /// <summary>RK4 step with state/time dependent cylinder and entrainment forcing at every stage.</summary>
+    public static TwoZoneState AdvanceRk4Variable(TwoZoneState state,
+        Func<double, TwoZoneState, TwoZoneForcing> forcingAt, double dtSeconds)
     {
-        ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(forcing);
-        state.Validate(); forcing.Validate();
+        ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(forcingAt);
+        state.Validate();
         if (!double.IsFinite(dtSeconds) || dtSeconds <= 0) throw new ArgumentOutOfRangeException(nameof(dtSeconds));
-        double[] y = Pack(state), k1 = Evaluate(state, forcing), k2, k3, k4;
-        k2 = Evaluate(Unpack(Add(y, k1, dtSeconds / 2), state), AtTime(forcing, dtSeconds, .5));
-        k3 = Evaluate(Unpack(Add(y, k2, dtSeconds / 2), state), AtTime(forcing, dtSeconds, .5));
-        k4 = Evaluate(Unpack(Add(y, k3, dtSeconds), state), AtTime(forcing, dtSeconds, 1));
+        double[] y = Pack(state);
+        var f1 = forcingAt(0, state); f1.Validate();
+        double[] k1 = Evaluate(state, f1);
+        var s2 = Unpack(Add(y, k1, dtSeconds / 2), state);
+        var f2 = forcingAt(dtSeconds / 2, s2); f2.Validate();
+        double[] k2 = Evaluate(s2, f2);
+        var s3 = Unpack(Add(y, k2, dtSeconds / 2), state);
+        var f3 = forcingAt(dtSeconds / 2, s3); f3.Validate();
+        double[] k3 = Evaluate(s3, f3);
+        var s4 = Unpack(Add(y, k3, dtSeconds), state);
+        var f4 = forcingAt(dtSeconds, s4); f4.Validate();
+        double[] k4 = Evaluate(s4, f4);
         for (int i = 0; i < y.Length; i++) y[i] += dtSeconds / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
         var next = Unpack(y, state);
         next.Validate();
-        _ = Resolve(next, forcing.VolumeM3 + forcing.VolumeRateM3PerS * dtSeconds);
+        _ = Resolve(next, f4.VolumeM3);
         return next;
     }
-
-    private static TwoZoneForcing AtTime(TwoZoneForcing forcing, double dt, double fraction) =>
-        forcing with { VolumeM3 = forcing.VolumeM3 + forcing.VolumeRateM3PerS * dt * fraction };
 
     private static double[] Add(double[] state, double[] rate, double dt)
     {
