@@ -246,6 +246,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeCombustionPhases? CombustionPhases { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<EntrainmentTraceSample>? EntrainmentTrace { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeNumericalAudit? NumericalAudit { get; init; }
     [JsonIgnore]
     public IReadOnlyList<Dino2.Core.GasDynamics.DuctPressureFrame>? DuctPressure { get; init; }

@@ -1,9 +1,17 @@
-# Dictamen de Dino2 1.7 — Ronda B
+# Dictamen de Dino2 1.7 — integración entrainment
 
-**Ronda B queda parcialmente implementada; 1.7 no está aceptada.** Se entregó B1 (núcleo termoquímico de dos zonas) y B2 (acoplamiento de geometría confinada, estado de zonas y velocidad de incorporación) como componentes reutilizables, con banco automatizado y conservación de masa/especies/energía verificada. Los radios requeridos menores al volumen del kernel declarado y los estados fuera del dominio se rechazan explícitamente.
+## Resultado de implementación
 
-La aceptación como motor sigue bloqueada. No se implementaron adaptadores B3 4T ni B4 2T dentro de los integradores reales. En 4T, `ReactiveSimulator` acepta un estado global de especies/energía, integra intercambio por válvulas/ductos y realiza eventos de reacción analítica Wiebe; alojar las zonas exige ampliar el estado transaccional de cada etapa adaptativa, el flujo de admisión/escape, eventos y residuos periódicos. Un subsolver de combustión aislado o una curva impuesta no cumplirían el contrato físico. En 2T, además, la combustión necesita transferir masa, energía y especies por las zonas cuando abren lumbreras y coordinarlo con el gran estado periódico de barrido/ductos.
+Se corrigieron las inconsistencias de inventario Me/Mb, volumen de la zona incorporada, contacto de camisa y kernel semilla en el commit B1/B2 `1953e1b`.
 
-No se reportan resultados de motor entrainment: CA10/50/90, contacto físico de pared, periodicidad, comparación cuantitativa, persistencia Desktop o validación experimental. Wiebe sigue como predeterminada; MK y modelos existentes no se sustituyen. Se conserva el bloqueo histórico 2T y no se genera portable 1.7.
+Se integró una combustión de dos zonas acoplada al paso aceptado del integrador real en monocilíndrico reactivo 4T y en el anfitrión real 2T, en commits independientes `2c92779` y (B4 se completa al cierre de esta ejecución). Ambos caminos son opt-in con identificadores propios; Wiebe/MK existentes permanecen disponibles, los valores predeterminados no cambian y no se ofrece selector Desktop.
 
-La verificación focalizada de B1/B2 está en `two-zone-focused.log`; la regresión completa con Desktop habilitado, después del último cambio funcional, está en `verify-full.log`. Este dictamen es de implementación y verificación numérica de componentes, no de validez experimental ni de motor.
+Las dos configuraciones de aceptación convergieron periódicamente y conservaron masa, especies NASA, elementos y energía dentro de los residuos indicados en `VALIDACION-MOTORES-4T.md` y `VALIDACION-MOTORES-2T.md`. Hay refinamiento temporal/geométrico 4T, rechazos adaptativos, trazas de zonas reales, comparación con Wiebe/MK y combustión observada después del primer contacto de pared.
+
+## Límites de alcance
+
+Ambos puntos de motor aceptados numéricamente resultan incompletos al EVO. CA50/CA90 son no disponibles cuando la masa de combustible objetivo no se consume. El caso 4T usa EVO 450° para mantenerse dentro del dominio laminar hasta el cierre; el caso 2T conserva combustible pendiente al abrir escape. No se fuerza combustión completa.
+
+La suma de calor Hohenberg se divide por fracción volumétrica de zonas; la entropía y los saltos T/p de la mezcla instantánea al reunir zonas aún no se cuantifican. Correlaciones turbulentas y de transferencia térmica tienen parámetros estimados y no validación experimental. Las rutas no verificadas se rechazan: 4T con conductos/sobrealimentación/oxidación parcial/equilibrio; 2T con Blair/jet-bulk, transfers independientes, boost ports, escape avanzado, termodinámica de equilibrio, paredes medidas o sobrealimentación.
+
+No se modificó main, Design Tools, OpenFOAM ni proyectos V4 externos. No se hizo push, distribución portable, selector Desktop ni multicilindro. La regresión integral posterior al último cambio funcional debe quedar registrada en `REGRESION.md`.

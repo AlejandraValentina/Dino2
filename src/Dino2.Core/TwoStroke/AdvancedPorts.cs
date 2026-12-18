@@ -169,3 +169,18 @@ public sealed record TwoStrokeEntrainmentCombustion(double TurbulenceCoefficient
             throw new ArgumentException("Opciones de entrainment fuera de rango (C_turb 0–5, λ/B 0,005–1).");
     }
 }
+
+/// <summary>Research-only coupled two-zone combustion in the closed trapped-charge window.</summary>
+public sealed record TwoStrokeTwoZoneEntrainment(double TurbulenceToMeanPistonSpeed,
+    double IntegralScaleToBore, double KernelRadiusToBore, int GeometryIntervals = 32,
+    double RelativeTolerance = 2e-6)
+{
+    public void Validate()
+    {
+        if (!double.IsFinite(TurbulenceToMeanPistonSpeed + IntegralScaleToBore + KernelRadiusToBore + RelativeTolerance) ||
+            TurbulenceToMeanPistonSpeed is < 0 or > 2 || IntegralScaleToBore is <= 0 or > 1 ||
+            KernelRadiusToBore is <= 0 or > .2 || GeometryIntervals is < 8 or > 4096 ||
+            RelativeTolerance is < 1e-10 or > 1e-3)
+            throw new ArgumentException("Parámetros 2T entrainment fuera de rango.");
+    }
+}

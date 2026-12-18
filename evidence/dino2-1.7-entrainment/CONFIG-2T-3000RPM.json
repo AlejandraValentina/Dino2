@@ -1,0 +1,106 @@
+{
+  "Geometry": {
+    "BoreM": 0.054,
+    "StrokeM": 0.0545,
+    "RodLengthM": 0.11,
+    "CompressionRatio": 6,
+    "DisplacementM3": 0.00012481704692344928
+  },
+  "CrankcaseMinimumM3": 0.00018,
+  "Intake": {
+    "PressurePa": 100000,
+    "TemperatureK": 320
+  },
+  "Tail": {
+    "PressurePa": 100000,
+    "TemperatureK": 300
+  },
+  "Reed": {
+    "ThroatM2": 0.00049,
+    "PerimeterM": 0.11,
+    "LimitM": 0.004,
+    "StiffnessNPerM": 850,
+    "OpeningPressurePa": 40,
+    "Cd": 0.7
+  },
+  "Transfer": {
+    "RoofM": 0.043,
+    "HeightM": 0.011,
+    "WidthM": 0.052,
+    "ThroatM2": 0.0008,
+    "Cd": 0.73,
+    "MaximumGeometricAreaM2": 0.0005719999999999998
+  },
+  "Exhaust": {
+    "RoofM": 0.031,
+    "HeightM": 0.022,
+    "WidthM": 0.036,
+    "ThroatM2": 0.0008,
+    "Cd": 0.74,
+    "MaximumGeometricAreaM2": 0.0007919999999999998
+  },
+  "IntakeDuct": {
+    "LengthM": 0.14,
+    "ReservoirDiameterM": 0.031,
+    "ValveDiameterM": 0.031,
+    "Cells": 12,
+    "Wall": null
+  },
+  "Expansion": {
+    "InletDiameterM": 0.035,
+    "HeaderM": 0.17,
+    "DiffuserM": 0.27,
+    "BellyDiameterM": 0.085,
+    "BellyM": 0.13,
+    "ConeM": 0.2,
+    "StingerDiameterM": 0.018,
+    "StingerM": 0.13,
+    "Cells": 32,
+    "Wall": null,
+    "LengthM": 0.9
+  },
+  "FreshExtractionRatio": 1,
+  "Combustion": {
+    "AdvanceDeg": 19,
+    "DelayS": 0.00016,
+    "DurationS": 0.0011,
+    "AirFuelRatio": 15.033440717137054,
+    "BurnFraction": 0.96,
+    "WiebeExponent": 2,
+    "ProductEquilibrium": false,
+    "DurationDeg": null
+  },
+  "Thermal": {
+    "WallTemperatureK": 440,
+    "HohenbergMultiplier": 1
+  },
+  "Friction": {
+    "ConstantPa": 42000,
+    "PeakPressureFactor": 0.004,
+    "SpeedPaPerMPerS": 4500,
+    "SpeedSquaredPaPerM2PerS2": 45
+  },
+  "Speeds": {
+    "Start": 3000,
+    "End": 3000,
+    "Step": 1
+  },
+  "Numerics": {
+    "MaximumStepDeg": 0.5,
+    "Courant": 0.44,
+    "PeriodicTolerance": 2E-05,
+    "MaximumCycles": 60,
+    "Scheme": 1,
+    "Exterior": 1
+  },
+  "TwoZoneEntrainment": {
+    "TurbulenceToMeanPistonSpeed": 0.3,
+    "IntegralScaleToBore": 0.05,
+    "KernelRadiusToBore": 0.03,
+    "GeometryIntervals": 24,
+    "RelativeTolerance": 2E-05
+  },
+  "Revision": "two-stroke-ssprk2-passive-limiter-v2-pressure-boundary-ports-v4-entrainment-two-zone-v1",
+  "TrappedCompressionRatio": 3.8440366972477076,
+  "PrimaryCompressionRatio": 1.693428038463607
+}

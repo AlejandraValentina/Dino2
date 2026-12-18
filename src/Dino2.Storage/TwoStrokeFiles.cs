@@ -255,6 +255,13 @@ public static partial class TwoStrokeFiles
             csv.WriteLine();
         }
         CsvProvenance(csv, provenance, "provenance");
+        if (point.EntrainmentTrace is { } entrainment)
+        {
+            var rows = new List<string> { "angle_deg,pressure_Pa,T_unburned_K,T_entrained_K,V_unburned_m3,V_entrained_m3,Me_kg,Mb_kg,burn_rate_kg_s,flame_area_m2,flame_radius_m,touches_head,touches_piston,touches_liner,work_J,wall_heat_J,fuel_consumed_kg" };
+            rows.AddRange(entrainment.Select(s => FormattableString.Invariant(
+                $"{s.AngleDeg:R},{s.PressurePa:R},{s.UnburnedTemperatureK:R},{s.BurnedTemperatureK:R},{s.UnburnedVolumeM3:R},{s.EntrainedZoneVolumeM3:R},{s.EntrainedMassKg:R},{s.BurnedMassKg:R},{s.BurnRateKgPerS:R},{s.FlameAreaM2:R},{s.FlameRadiusM:R},{s.TouchesHead},{s.TouchesPiston},{s.TouchesLiner},{s.PistonWorkJ:R},{s.WallHeatJ:R},{s.FuelConsumedKg:R}")));
+            File.WriteAllLines(path + ".entrainment.csv", rows);
+        }
     }
 
     public static void ExportExhaustPressure(string path, TwoStrokeSweep sweep)

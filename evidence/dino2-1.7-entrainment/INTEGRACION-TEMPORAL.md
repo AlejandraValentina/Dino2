@@ -11,4 +11,4 @@ En 4T el integrador conserva el estado global y usa un `TwoZoneState` inmutable 
 
 Los eventos SOC y EVO dividen exactamente la integración. En SOC se transfiere kernel conservativamente. En EVO la composición global vuelve a ser la suma de especies y energía NASA de ambas zonas; la resolución de una temperatura global representa mezcla instantánea y no recibe calor compensatorio. Los resultados de refinamiento temporal y geométrico se encuentran en `REFINAMIENTO-4T.json`.
 
-El núcleo 2T aún no está integrado a `TwoStrokeIntegration`; no se declara verificado B4 ni se reutiliza el antiguo selector de banco 1.3.
+En 2T el mismo paso zonal se integra dentro de `TwoStrokeIntegration`; el host mantiene sus inventarios de species NASA y Uc. La comparación adaptativa usa un control relativo explícito en `TwoStrokeTwoZoneEntrainment`. La integración se habilita solo en la fase cerrada SOC–EVO y rechaza el paso si los flujos medidos de transfer/escape no son nulos. Al EVO se deja de evolucionar el subestado zonal antes del próximo paso con intercambio.

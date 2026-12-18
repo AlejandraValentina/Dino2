@@ -14,7 +14,7 @@ public sealed record EntrainmentMassState(double AvailableKg, double EntrainedKg
     {
         if (!double.IsFinite(AvailableKg) || !double.IsFinite(EntrainedKg) || !double.IsFinite(BurnedKg) ||
             AvailableKg < 0 || BurnedKg < 0 || BurnedKg > EntrainedKg || EntrainedKg > AvailableKg)
-            throw new ArgumentException("Entrainment mass must satisfy 0 ≤ burned ≤ entrained ≤ available.");
+            throw new ArgumentException($"Entrainment mass must satisfy 0 ≤ burned ≤ entrained ≤ available (Mb={BurnedKg:R}, Me={EntrainedKg:R}, Mavail={AvailableKg:R}).");
     }
 
     /// <summary>

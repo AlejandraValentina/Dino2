@@ -1,6 +1,7 @@
 using Dino2.Core.FourStroke;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Combustion;
 
 namespace Dino2.Core.TwoStroke;
 
@@ -102,6 +103,11 @@ public sealed partial class TwoStrokeSimulator
                 ? Array.Empty<(string Duct, double Advective, double Acoustic)>()
                 : new (string Duct, double Advective, double Acoustic)[2 + (transferDucts is not null ? c.IndependentTransfers!.Paths.Count : 0) + (exhaustBranches?.Count ?? 0)];
             var samples = new List<TwoStrokeSample>();
+            TwoZoneState? entrainmentState = null;
+            var entrainmentTrace = new List<EntrainmentTraceSample>();
+            double[]? entrainmentInitialSpecies = null;
+            double entrainmentInitialFuel = 0, entrainmentFuelLimit = 0, entrainmentResidual = 0;
+            double[]? entrainmentReactionDelta = null;
             var cdDomain = observeCycleEnergy && cdFaceNames.Length > 0
                 ? cdFaceNames.ToDictionary(face => face, face => new TwoStrokeCdDomain(face, 0, 0, false))
                 : null;
@@ -163,8 +169,10 @@ public sealed partial class TwoStrokeSimulator
                     CycleFlux energyIncrement = default;
                     string? cause = null;
                     ModelDomainException? interfaceDomain = null;
+                    TwoStrokeEntrainmentStep? entrainmentCandidate = null;
                     while (true)
                     {
+                        entrainmentCandidate = null;
                         if (++attempts > c.Numerics.EffectiveMaximumStepAttempts)
                             throw new WorkBudgetExceededException(
                                 $"Se agotó el presupuesto configurable de {c.Numerics.EffectiveMaximumStepAttempts:N0} intentos de paso 2T en {rpm} RPM, ciclo {cycle}, ángulo {angle:G7}°. Se conserva la última sección EVO completa.",
@@ -259,6 +267,32 @@ public sealed partial class TwoStrokeSimulator
                                     candidate[ReedEnergySignedCorrectionIndex] += correction;
                                 }
                             }
+                            if (entrainmentState is not null)
+                            {
+                                if (Math.Max(Math.Abs(first.TransferKgPerS), Math.Abs(last.TransferKgPerS)) > 1e-10 ||
+                                    Math.Max(Math.Abs(first.ExhaustOutKgPerS), Math.Abs(last.ExhaustOutKgPerS)) > 1e-10)
+                                    throw new ModelDomainException("Entrainment 2T requiere flujo de transfer y escape nulo desde SOC hasta EVO.");
+                                entrainmentCandidate = AdvanceEntrainment(entrainmentState, angle, h,
+                                    entrainmentResidual, entrainmentInitialFuel);
+                                if (entrainmentCandidate.Error > 1)
+                                {
+                                    cause = $"error local entrainment={entrainmentCandidate.Error:G5}";
+                                    h *= Math.Clamp(.9 * Math.Pow(1 / entrainmentCandidate.Error, .2), .2, .8);
+                                    rejected++;
+                                    continue;
+                                }
+                                entrainmentCandidate.State.Validate();
+                                for (int i = 0; i < N; i++)
+                                {
+                                    candidate[i] = 0;
+                                    candidate[Old + i] = entrainmentCandidate.State.UnburnedSpeciesKg[i] +
+                                        entrainmentCandidate.State.BurnedSpeciesKg[i];
+                                }
+                                candidate[Uc] = entrainmentCandidate.State.UnburnedInternalEnergyJ +
+                                    entrainmentCandidate.State.BurnedInternalEnergyJ;
+                                candidate[Wc] = state[Wc] + entrainmentCandidate.PistonWorkJ;
+                                candidate[Q] = state[Q] + entrainmentCandidate.WallHeatJ;
+                            }
                             if (HasRadiatingExhaust) CorrectRadiationEnergy(state, candidate);
                             ProjectReedContact(candidate);
                             ValidateAccepted(angle + h, candidate);
@@ -269,6 +303,14 @@ public sealed partial class TwoStrokeSimulator
                     }
 
                     (state, candidate) = (candidate, state);
+                    if (entrainmentCandidate is not null)
+                    {
+                        entrainmentState = entrainmentCandidate.State;
+                        entrainmentTrace.Add(entrainmentCandidate.Sample);
+                        peakP = Math.Max(peakP, entrainmentCandidate.Sample.PressurePa);
+                        peakT = Math.Max(peakT, Math.Max(entrainmentCandidate.Sample.UnburnedTemperatureK,
+                            entrainmentCandidate.Sample.BurnedTemperatureK));
+                    }
                     supportReactionImpulse += supportImpulseIncrement;
                     if (observeCycleEnergy) cycleFlux += energyIncrement;
                     peakP = Math.Max(peakP, Math.Max(first.CylinderPressurePa, last.CylinderPressurePa));
@@ -343,7 +385,37 @@ public sealed partial class TwoStrokeSimulator
                             knockSocT / SliderCrank.At(c.Geometry, soc).VolumeM3;
                         knockGammaU = SpeciesThermodynamics.Gamma(trappedNow, knockSocT);
                     }
-                    burning = burnFuel > 0;
+                    if (c.TwoZoneEntrainment is { } zoneParameters)
+                    {
+                        var charge = state.AsSpan(Old, N);
+                        double trappedMass = SpeciesThermodynamics.TotalMass(charge);
+                        double temperature = SpeciesThermodynamics.Temperature(charge, state[Uc]);
+                        double volume = SliderCrank.At(c.Geometry, soc).VolumeM3;
+                        double height = volume / (Math.PI * c.Geometry.BoreM * c.Geometry.BoreM / 4);
+                        double kernel = zoneParameters.KernelRadiusToBore * c.Geometry.BoreM;
+                        entrainmentInitialSpecies = charge.ToArray();
+                        entrainmentInitialFuel = charge[0];
+                        entrainmentFuelLimit = Math.Min(charge[0], charge[1] / -SpeciesThermodynamics.ReactionMassRatio(1));
+                        entrainmentResidual = Math.Clamp((charge[3] + charge[4]) / Math.Max(1e-30, trappedMass), 0, .2);
+                        entrainmentState = TwoZoneState.InitializeWithKernel(charge, temperature, volume,
+                            new(c.Geometry.BoreM, height), Math.Max(0, height - Math.Min(kernel, .001)),
+                            new(zoneParameters.TurbulenceToMeanPistonSpeed, zoneParameters.IntegralScaleToBore,
+                                zoneParameters.KernelRadiusToBore, zoneParameters.GeometryIntervals));
+                        entrainmentReactionDelta = new double[N];
+                        burnFuel = entrainmentFuelLimit;
+                        burning = false;
+                    }
+                    else burning = burnFuel > 0;
+                }
+
+                if (Math.Abs(end - (open + 360)) < 1e-9 && entrainmentState is not null)
+                {
+                    entrainmentState.Validate();
+                    for (int i = 0; i < N; i++)
+                        entrainmentReactionDelta![i] = state[Old + i] - entrainmentInitialSpecies![i];
+                    burnFuel = Math.Max(0, entrainmentInitialFuel - state[Old]);
+                    entrainmentState = null;
+                    burning = false;
                 }
 
                 Evaluate(angle, state, k1, out var sample);
@@ -359,7 +431,7 @@ public sealed partial class TwoStrokeSimulator
             CylinderComposition(open + 360, state, finalVolume, composition, out _);
             for (int i = 0; i < N; i++)
             {
-                chemistry[i] = composition[i] - state[Old + i];
+                chemistry[i] = entrainmentReactionDelta is null ? composition[i] - state[Old + i] : entrainmentReactionDelta[i];
                 state[Old + i] = composition[i];
             }
             double final = Inventory(state, finalInventory, out double finalMarker);
@@ -492,7 +564,10 @@ public sealed partial class TwoStrokeSimulator
                         zoneNegativeReadCount, zoneNegativeMassReadSumKg, zoneMaximumNegativeReadKg,
                         acceptedZoneProjectionCount, acceptedZoneProjectedMassKg, maximumAcceptedZoneProjectionKg,
                         projectedFreshMarkerKg, projectedZoneSpeciesKg),
-                    CombustionPhases = burnFuel > 0 ? CombustionPhaseAngles() : null,
+                    CombustionPhases = burnFuel > 0 ? c.TwoZoneEntrainment is not null
+                        ? EntrainmentPhaseAngles(entrainmentFuelLimit, entrainmentTrace)
+                        : CombustionPhaseAngles() : null,
+                    EntrainmentTrace = c.TwoZoneEntrainment is null ? null : entrainmentTrace.AsReadOnly(),
                     KnockIntegral = knockIndex >= 0 ? state[knockIndex] : null,
                     ExhaustBranchMassKg = c.AdvancedExhaust is null ? null
                         : state.AsSpan(headerOffset + Width, exhaustPathPorts.Count).ToArray(),

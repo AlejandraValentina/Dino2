@@ -441,6 +441,9 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     /// <summary>Combustión cuasidemensional por entrainment (1.3, experimental). Nulo = Wiebe/turbulenta MK histórica.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeEntrainmentCombustion? EntrainmentCombustion { get; init; }
+    /// <summary>Coupled thermochemical two-zone mode, separate from the historical 1.3 bank-only selector.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeTwoZoneEntrainment? TwoZoneEntrainment { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeChamberWalls? ChamberWalls { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -499,6 +502,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (BoostPorts is null ? "" : "-boost-ports-v2") +
         (Knock is null ? "" : "-knock-livengoodwu-v1-experimental") +
         (EntrainmentCombustion is null ? "" : "-entrainment-bench-only-v2") +
+        (TwoZoneEntrainment is null ? "" : "-entrainment-two-zone-v1") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
         (Expansion.DiffuserSegments is null && Expansion.ConeSegments is null ? "" : "-expansion-segments-v1") +
         (IntakeDuct.InteriorSections is not null ||
@@ -687,6 +691,13 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Powervalve?.Validate();
         Knock?.Validate();
         EntrainmentCombustion?.Validate();
+        TwoZoneEntrainment?.Validate();
+        if (TwoZoneEntrainment is not null && (EntrainmentCombustion is not null || TurbulentCombustion is not null ||
+            DryMotoring || Combustion.PartialOxidation is not null || Combustion.ProductEquilibrium ||
+            ChamberWalls is not null || CylinderHeatTransfer is not null || BoostPorts is not null ||
+            AdvancedExhaust is not null || IndependentTransfers is not null || Scavenging is not null || UsesBlairScavenging ||
+            Supercharging is not null || Turbocharging is not null))
+            throw new ArgumentException("TwoZoneEntrainment 2T requiere carga húmeda NASA congelada, transferencia Hohenberg y conductos/auxiliares de cilindro desactivados durante el tramo cerrado.");
         if (EntrainmentCombustion is not null && TurbulentCombustion is not null)
             throw new ArgumentException("El entrainment cuasidemensional (1.3) y la duración turbulenta MK (1.2) son excluyentes; declare uno solo.");
         if (AdvancedExhaust is { } advanced)
@@ -1012,8 +1023,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             throw new ModelDomainException($"{rpm} RPM: la oxidación parcial de mezclas ricas está fuera de dominio del modelo 2T.");
         double opening = FirstExhaustOpening(rpm);
         double start = 360 - Combustion.AdvanceDeg + 6 * rpm * Combustion.DelayS;
-        double end = start + Combustion.CrankDuration(rpm);
-        if (start <= 360 - opening || end >= 360 + opening)
+        double end = TwoZoneEntrainment is not null ? 360 + opening : start + Combustion.CrankDuration(rpm);
+        if (start <= 360 - opening || end >= 360 + opening + 1e-10)
             throw new ModelDomainException(
                 $"A {rpm} RPM, la combustión prevista ({start:F2}–{end:F2}°) sale del tramo con lumbreras cerradas ({360 - opening:F2}–{360 + opening:F2}°).");
         if (TransferCombustionWindowError(start,end) is { } error)

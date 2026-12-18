@@ -4,6 +4,7 @@ using Dino2.Core.FourStroke;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.Supercharging;
 using Dino2.Core.Combustion;
+using Dino2.Core.TwoStroke;
 using Dino2.Storage;
 
 string output = "artifacts/stage2"; Directory.CreateDirectory(output);
@@ -443,6 +444,23 @@ Test("4T entrainment is coupled from global SOC through conservative EVO reunion
     }, 1500);
     Near(temporal.NetWorkJ, result.NetWorkJ, Math.Max(.2, .01 * Math.Abs(result.NetWorkJ)));
     Near(geometric.NetWorkJ, result.NetWorkJ, Math.Max(.2, .02 * Math.Abs(result.NetWorkJ)));
+    var wiebe = ReactiveSimulator.Simulate(config with
+    {
+        Thermochemistry = options with { BurnLaw = BurnLaw.PrescribedWiebe, Entrainment = null }
+    }, 1500);
+    var mk = ReactiveSimulator.Simulate(config with
+    {
+        Thermochemistry = options with { BurnLaw = BurnLaw.ConditionScaledWiebe, Entrainment = null }
+    }, 1500);
+    static string PhaseValue(double value) => double.IsFinite(value)
+        ? value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "NA";
+    File.WriteAllLines(Path.Combine(output, "entrainment-comparison.csv"), new[]
+    {
+        "engine,model,rpm,indicated_work_J,peak_pressure_Pa,fuel_consumed_kg,ca10_deg,ca50_deg,ca90_deg,cycles",
+        $"4T,Wiebe,{wiebe.Rpm},{PhaseValue(wiebe.NetWorkJ)},{PhaseValue(wiebe.PeakPressurePa)},{PhaseValue(wiebe.Chemistry!.FuelConsumedKg)},{PhaseValue(wiebe.Chemistry.Ca10Deg)},{PhaseValue(wiebe.Chemistry.Ca50Deg)},{PhaseValue(wiebe.Chemistry.Ca90Deg)},{wiebe.Cycles}",
+        $"4T,MK-condition-scaled,{mk.Rpm},{PhaseValue(mk.NetWorkJ)},{PhaseValue(mk.PeakPressurePa)},{PhaseValue(mk.Chemistry!.FuelConsumedKg)},{PhaseValue(mk.Chemistry.Ca10Deg)},{PhaseValue(mk.Chemistry.Ca50Deg)},{PhaseValue(mk.Chemistry.Ca90Deg)},{mk.Cycles}",
+        $"4T,Entrainment-two-zone,{result.Rpm},{PhaseValue(result.NetWorkJ)},{PhaseValue(result.PeakPressurePa)},{PhaseValue(result.Chemistry.FuelConsumedKg)},{PhaseValue(result.Chemistry.Ca10Deg)},{PhaseValue(result.Chemistry.Ca50Deg)},{PhaseValue(result.Chemistry.Ca90Deg)},{result.Cycles}"
+    });
     Save("entrainment-4t-refinement.json", new
     {
         baseCase = new { result.NetWorkJ, result.PeakPressurePa, result.Cycles, result.AcceptedSteps, result.RejectedSteps, result.ElapsedMilliseconds, result.RhsEvaluations },
@@ -462,6 +480,64 @@ Test("4T entrainment is coupled from global SOC through conservative EVO reunion
         result.ElapsedMilliseconds, result.RhsEvaluations, result.NetWorkJ, result.PeakPressurePa
     });
     Console.WriteLine($"ENTRAINMENT4T rpm={result.Rpm} cycles={result.Cycles} accepted={result.AcceptedSteps} rejected={result.RejectedSteps} burn={result.Chemistry.FuelConsumedKg:R}kg CA50={result.Chemistry.Ca50Deg:R}deg dE={result.EnergyResidualJ:R}J elapsed={result.ElapsedMilliseconds:F1}ms rhs={result.RhsEvaluations}");
+});
+Test("2T entrainment participates in periodic host integration and reunites before EVO", () =>
+{
+    var basis = TwoStrokeConfiguration.RecoveryExample;
+    var config = basis with
+    {
+        Geometry = basis.Geometry with { CompressionRatio = 6 },
+        Speeds = new(3000, 3000, 1),
+        Combustion = basis.Combustion with { ProductEquilibrium = false },
+        TwoZoneEntrainment = new(.3, .05, .03, 24, 2e-5),
+        Numerics = basis.Numerics with { MaximumStepDeg = .5, MaximumCycles = 60, PeriodicTolerance = 2e-5 }
+    };
+    var watch = Stopwatch.StartNew();
+    var result = TwoStrokeSimulator.Simulate(config, 3000);
+    watch.Stop();
+    Assert(result.EntrainmentTrace is { Count: > 2 }, "No accepted two-zone samples were returned");
+    var trace = result.EntrainmentTrace!;
+    Assert(trace.Any(x => x.BurnedMassKg > 0), "2T entrainment did not burn fresh mass");
+    int firstContact = trace.ToList().FindIndex(x => x.TouchesHead || x.TouchesPiston || x.TouchesLiner);
+    Assert(firstContact >= 0 && trace.Skip(firstContact + 1).Any(x => x.BurnedMassKg > trace[firstContact].BurnedMassKg),
+        "2T combustion did not continue after the first wall contact");
+    Near(result.Balance.EnergyJ, 0, 1e-4);
+    Near(result.Balance.MassKg, 0, 1e-8);
+    Assert(result.Balance.SpeciesKg.ToArray().Max(Math.Abs) < 1e-8, "2T species ledger did not close");
+    Assert(new[] { result.Balance.CarbonKg, result.Balance.HydrogenKg, result.Balance.OxygenKg, result.Balance.NitrogenKg }.Max(Math.Abs) < 1e-8,
+        "2T elements did not close");
+    Assert(result.PeriodicError < config.Numerics.PeriodicTolerance, "2T entrainment did not reach periodicity");
+    Assert(result.FuelBurnedKg >= 0 && result.FuelBurnedKg <= trace[^1].FuelConsumedKg + 1e-8,
+        "Combustion inventory was not reconciled at EVO");
+    Assert(double.IsFinite(result.CombustionPhases?.Ca10DegAtdc ?? double.NaN) &&
+        !double.IsFinite(result.CombustionPhases?.Ca50DegAtdc ?? double.NaN),
+        "The incomplete 2T burn must retain CA10 and report CA50 unavailable");
+    var wiebe2 = TwoStrokeSimulator.Simulate(config with { TwoZoneEntrainment = null }, 3000);
+    var mk2 = TwoStrokeSimulator.Simulate(config with { TwoZoneEntrainment = null, TurbulentCombustion = new(.3) }, 3000);
+    string Phase(double value) => double.IsFinite(value)
+        ? value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "NA";
+    File.WriteAllLines(Path.Combine(output, "entrainment-2t-comparison.csv"), new[]
+    {
+        "engine,model,rpm,indicated_work_J,fuel_consumed_kg,ca10_deg,ca50_deg,ca90_deg,cycles",
+        $"2T,Wiebe,{wiebe2.Rpm},{Phase(wiebe2.CylinderWorkJ)},{Phase(wiebe2.FuelBurnedKg)},{Phase(wiebe2.CombustionPhases?.Ca10DegAtdc ?? double.NaN)},{Phase(wiebe2.CombustionPhases?.Ca50DegAtdc ?? double.NaN)},{Phase(wiebe2.CombustionPhases?.Ca90DegAtdc ?? double.NaN)},{wiebe2.Cycles}",
+        $"2T,MK-turbulent,{mk2.Rpm},{Phase(mk2.CylinderWorkJ)},{Phase(mk2.FuelBurnedKg)},{Phase(mk2.CombustionPhases?.Ca10DegAtdc ?? double.NaN)},{Phase(mk2.CombustionPhases?.Ca50DegAtdc ?? double.NaN)},{Phase(mk2.CombustionPhases?.Ca90DegAtdc ?? double.NaN)},{mk2.Cycles}",
+        $"2T,Entrainment-two-zone,{result.Rpm},{Phase(result.CylinderWorkJ)},{Phase(result.FuelBurnedKg)},{Phase(result.CombustionPhases?.Ca10DegAtdc ?? double.NaN)},{Phase(result.CombustionPhases?.Ca50DegAtdc ?? double.NaN)},{Phase(result.CombustionPhases?.Ca90DegAtdc ?? double.NaN)},{result.Cycles}"
+    });
+    Save("entrainment-2t-3000rpm.json", config);
+    Save("entrainment-2t-diagnostics.json", new
+    {
+        result.Rpm, result.Cycles, result.Steps, result.TotalAcceptedSteps, result.TotalRejectedSteps,
+        result.PeriodicError, result.FuelBurnedKg, result.NetFreshExhaustKg,
+        ElapsedMilliseconds = watch.Elapsed.TotalMilliseconds,
+        result.FreshTrappedKg, result.FreshDeliveredKg, result.TrappingEfficiency,
+        result.ScavengingEfficiency, result.ChargingEfficiency, result.CylinderWorkJ, result.WallHeatJ,
+        result.Balance,
+        Ca10Deg = double.IsFinite(result.CombustionPhases?.Ca10DegAtdc ?? double.NaN) ? result.CombustionPhases!.Ca10DegAtdc : (double?)null,
+        Ca50Deg = double.IsFinite(result.CombustionPhases?.Ca50DegAtdc ?? double.NaN) ? result.CombustionPhases!.Ca50DegAtdc : (double?)null,
+        Ca90Deg = double.IsFinite(result.CombustionPhases?.Ca90DegAtdc ?? double.NaN) ? result.CombustionPhases!.Ca90DegAtdc : (double?)null
+    });
+    TwoStrokeFiles.ExportTrace(Path.Combine(output, "entrainment-2t-3000rpm.csv"), result);
+    Console.WriteLine($"ENTRAINMENT2T rpm={result.Rpm} cycles={result.Cycles} steps={result.Steps} rejected={result.TotalRejectedSteps} fuel={result.FuelBurnedKg:R}kg CA10={result.CombustionPhases?.Ca10DegAtdc:R}deg CA50={result.CombustionPhases?.Ca50DegAtdc:R}deg dE={result.Balance.EnergyJ:R}J elapsed={watch.Elapsed.TotalMilliseconds:F1}ms");
 });
 Test("Temporal and cycle convergence; independent p dV quadrature", () =>
 {
@@ -597,6 +673,8 @@ if (args is ["--two-zone-thermo-only"])
     tests.RemoveAll(test => !test.Item1.StartsWith("Two-zone ", StringComparison.Ordinal));
 if (args is ["--entrainment-only"])
     tests.RemoveAll(test => !test.Item1.StartsWith("4T entrainment ", StringComparison.Ordinal));
+if (args is ["--two-stroke-entrainment-only"])
+    tests.RemoveAll(test => !test.Item1.StartsWith("2T entrainment ", StringComparison.Ordinal));
 int failures=0;
 foreach(var(name,action)in tests)
 {
