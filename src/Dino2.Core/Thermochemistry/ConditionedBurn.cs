@@ -4,6 +4,33 @@ namespace Dino2.Core.Thermochemistry;
 
 public static class ConditionedBurn
 {
+    public static bool IsWithinMetghalchi1977IsooctaneRange(double temperature, double pressure,
+        double phi, double residual) =>
+        double.IsFinite(temperature) && temperature is >= 298 and <= 750 &&
+        double.IsFinite(pressure) && pressure is >= .4 * 101325 and <= 40 * 101325 &&
+        double.IsFinite(phi) && Math.Abs(phi - 1) <= 1e-10 &&
+        double.IsFinite(residual) && residual is >= 0 and <= .2;
+
+    /// <summary>
+    /// Stoichiometric iso-octane/air fit from Metghalchi's MIT thesis, Tables 7/9.
+    /// Residual parameters at measured fractions 0, 0.10 and 0.20 are linearly
+    /// interpolated. This is a distinct correlation from the 1982 fit below.
+    /// </summary>
+    public static double Metghalchi1977IsooctaneSpeed(double temperature, double pressure,
+        double phi, double residual)
+    {
+        if (!IsWithinMetghalchi1977IsooctaneRange(temperature, pressure, phi, residual))
+            throw new ArgumentOutOfRangeException(nameof(temperature),
+                "Metghalchi 1977 iso-octane fit requires 298–750 K, 0.4–40 atm, phi=1 and residual 0–0.2.");
+        double[,] fit = { { .2700, 2.26, -.18 }, { .2371, 1.99, -.23 }, { .1850, 2.39, -.37 } };
+        double position = residual * 10;
+        int lower = Math.Min(1, (int)Math.Floor(position));
+        double fraction = Math.Clamp(position - lower, 0, 1);
+        double Interpolate(int column) => fit[lower, column] + fraction * (fit[lower + 1, column] - fit[lower, column]);
+        double s0 = Interpolate(0), alpha = Interpolate(1), beta = Interpolate(2);
+        return s0 * Math.Pow(temperature / 298, alpha) * Math.Pow(pressure / 101325, beta);
+    }
+
     // Metghalchi & Keck 1982, equations 16-18, Table 3A, iso-octane.
     // Practical fit range identified in scientific audit AC-05: 350-700 K,
     // 1-50 atm; dilution data at phi=1. The algebraic reference at 298 K

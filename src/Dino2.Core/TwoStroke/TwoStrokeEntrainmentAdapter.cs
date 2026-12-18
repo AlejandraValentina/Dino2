@@ -28,9 +28,10 @@ public sealed partial class TwoStrokeSimulator
             var coupling = EntrainmentTwoZoneCoupler.Evaluate(state, piston.VolumeM3, chamber, center,
                 SpeciesThermodynamics.StoichiometricAfr / c.Combustion.AirFuelRatio,
                 residualFraction, meanSpeed, new(settings.TurbulenceToMeanPistonSpeed,
-                    settings.IntegralScaleToBore, settings.KernelRadiusToBore, settings.GeometryIntervals));
+                    settings.IntegralScaleToBore, settings.KernelRadiusToBore, settings.GeometryIntervals,
+                    settings.BurningFormulation, settings.LaminarCorrelation));
             if (coupling.Status != EntrainmentCouplingStatus.InsideDomain)
-                throw new ModelDomainException($"Entrainment 2T fuera de dominio a {localAngle:F4}°: {coupling.Status}; Tu={point.UnburnedTemperatureK:G6} K, p={point.PressurePa:G6} Pa, phi={SpeciesThermodynamics.StoichiometricAfr / c.Combustion.AirFuelRatio:G5}, residuo={residualFraction:G5}.");
+                throw new ModelDomainException($"Entrainment 2T fuera de dominio a {localAngle:F4}°: {coupling.Status}; Tu={point.UnburnedTemperatureK:G6} K, p={point.PressurePa:G6} Pa, phi={SpeciesThermodynamics.StoichiometricAfr / c.Combustion.AirFuelRatio:G5}, residuo={residualFraction:G5}, correlación={settings.LaminarCorrelation}.");
             double bulk = (point.UnburnedTemperatureK * point.UnburnedVolumeM3 +
                 point.BurnedTemperatureK * point.BurnedVolumeM3) / piston.VolumeM3;
             double wall = c.Thermal.HohenbergMultiplier * LossModels.HeatTransferCoefficient(
@@ -38,8 +39,11 @@ public sealed partial class TwoStrokeSimulator
                 (bulk - c.Thermal.WallTemperatureK);
             double qU = -wall * point.UnburnedVolumeM3 / piston.VolumeM3;
             double qB = -wall * point.BurnedVolumeM3 / piston.VolumeM3;
+            double laminarBurnRate = settings.BurningFormulation ==
+                EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder
+                ? coupling.UnburnedDensityKgPerM3 * coupling.FlameAreaM2 * coupling.LaminarSpeedMPerS : 0;
             return new(piston.VolumeM3, piston.VolumeDerivativeM3PerDeg * dps,
-                qU, qB, coupling.EntrainmentRateKgPerS, coupling.BurnUpTimeS);
+                qU, qB, coupling.EntrainmentRateKgPerS, coupling.BurnUpTimeS, laminarBurnRate);
         }
 
         var full = TwoZoneThermodynamics.AdvanceRk4Variable(accepted, Force, dt);
@@ -72,14 +76,34 @@ public sealed partial class TwoStrokeSimulator
             Math.Max(1e-9, volumeEnd / (Math.PI * c.Geometry.BoreM * c.Geometry.BoreM / 4) - Math.Min(.001, settings.KernelRadiusToBore * c.Geometry.BoreM)),
             SpeciesThermodynamics.StoichiometricAfr / c.Combustion.AirFuelRatio, residualFraction,
             meanSpeed, new(settings.TurbulenceToMeanPistonSpeed, settings.IntegralScaleToBore,
-                settings.KernelRadiusToBore, settings.GeometryIntervals));
+                settings.KernelRadiusToBore, settings.GeometryIntervals, settings.BurningFormulation,
+                settings.LaminarCorrelation));
         double burnRate = TwoZoneThermodynamics.Evaluate(half, endForce)[3 * count + 3];
+        double pendingMass = SpeciesThermodynamics.TotalMass(half.PendingFreshSpeciesKg);
+        double fuelRate = pendingMass > 1e-14 ? burnRate * half.PendingFreshSpeciesKg[0] / pendingMass : 0;
+        double oxygenRemaining = half.UnburnedSpeciesKg[1] + half.BurnedSpeciesKg[1];
         var sample = new EntrainmentTraceSample(angle + stepDeg, finalPoint.PressurePa,
             finalPoint.UnburnedTemperatureK, finalPoint.BurnedTemperatureK,
             finalPoint.UnburnedVolumeM3, finalPoint.BurnedVolumeM3, half.EntrainedMassKg,
             half.BurnedMassKg, burnRate, finalCoupling.FlameAreaM2, finalCoupling.FlameRadiusM,
             finalCoupling.TouchesHead, finalCoupling.TouchesPiston, finalCoupling.TouchesLiner,
-            work, heat, Math.Max(0, initialFuelKg - half.UnburnedSpeciesKg[0] - half.BurnedSpeciesKg[0]));
+            work, heat, Math.Max(0, initialFuelKg - half.UnburnedSpeciesKg[0] - half.BurnedSpeciesKg[0]))
+        {
+            AvailableMassKg = half.AvailableMassKg,
+            PendingMassKg = pendingMass,
+            AvailableFuelKg = initialFuelKg,
+            RemainingOxygenKg = oxygenRemaining,
+            UnburnedDensityKgPerM3 = finalCoupling.UnburnedDensityKgPerM3,
+            LaminarSpeedMPerS = finalCoupling.LaminarSpeedMPerS,
+            TurbulenceIntensityMPerS = finalCoupling.TurbulenceSpeedMPerS,
+            EffectiveFlameSpeedMPerS = finalCoupling.EffectiveFlameSpeedMPerS,
+            IntegralScaleM = finalCoupling.IntegralScaleM,
+            BurnUpTimeS = finalCoupling.BurnUpTimeS,
+            EntrainmentRateKgPerS = finalCoupling.EntrainmentRateKgPerS,
+            FuelConsumptionRateKgPerS = fuelRate,
+            ChemicalHeatReleaseW = fuelRate * SpeciesThermodynamics.LowerHeatingValue,
+            CorrelationDomain = finalCoupling.Status.ToString()
+        };
         return new(half, error, work, heat, sample);
     }
 

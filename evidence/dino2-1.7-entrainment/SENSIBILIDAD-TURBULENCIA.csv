@@ -1,0 +1,4 @@
+case,C_turb,lambda_over_bore,status,fuel_consumed_kg,CA10_deg,CA50_deg,CA90_deg,work_J,peak_pressure_Pa,energy_residual_J,periodic_error,reason
+C_turb=0.15,0.15,0.05,Periodic,2.3427029599719612E-05,388.27040023433983,436.40388248850763,NA,178.95472010550347,1096468.9052718198,-2.0606374562248675E-06,1.838261606249546E-05,
+C_turb=0.60,0.6,0.05,RejectedOutsideCorrelationDomain,NA,NA,NA,NA,NA,NA,NA,NA,"Entrainment fuera de dominio a 413,0745°: OutsideCorrelationDomain; Tu=743,15 K, p=1,39984E+06 Pa, phi=1, residuo=0,014248, correlación=MetghalchiKeck1982Isooctane."
+lambda/B=0.025,0.3,0.025,RejectedOutsideCorrelationDomain,NA,NA,NA,NA,NA,NA,NA,NA,"Entrainment fuera de dominio a 453,7583°: OutsideCorrelationDomain; Tu=731,024 K, p=912399 Pa, phi=1, residuo=0,020904, correlación=MetghalchiKeck1982Isooctane."

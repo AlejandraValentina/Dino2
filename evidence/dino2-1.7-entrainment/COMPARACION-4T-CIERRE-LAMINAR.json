@@ -1,0 +1,25 @@
+{
+  "legacy": {
+    "FuelConsumedKg": 9.956016329839747E-06,
+    "Ca10": 411.86579814073684,
+    "Ca50": null,
+    "Ca90": null,
+    "NetWorkJ": 79.4747666282789,
+    "PeakPressurePa": 1049667.8181649076,
+    "EnergyResidualJ": 6.347661951622285E-08,
+    "PeriodicError": 9.601600517088301E-06
+  },
+  "candidate": {
+    "FuelConsumedKg": 2.106524140015927E-05,
+    "Ca10": 382.4615274663652,
+    "Ca50": 418.8218649185876,
+    "Ca90": null,
+    "NetWorkJ": 209.3248131231649,
+    "PeakPressurePa": 1137495.0971193863,
+    "EnergyResidualJ": 2.8743812663378776E-08,
+    "PeriodicError": 6.785545068509417E-07,
+    "Cycles": 6,
+    "AcceptedSteps": 7533,
+    "RejectedSteps": 4036
+  }
+}

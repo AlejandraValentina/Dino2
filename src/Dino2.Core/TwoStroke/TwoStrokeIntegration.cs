@@ -104,6 +104,7 @@ public sealed partial class TwoStrokeSimulator
                 : new (string Duct, double Advective, double Acoustic)[2 + (transferDucts is not null ? c.IndependentTransfers!.Paths.Count : 0) + (exhaustBranches?.Count ?? 0)];
             var samples = new List<TwoStrokeSample>();
             TwoZoneState? entrainmentState = null;
+            TwoZoneReunionDiagnostics? entrainmentReunion = null;
             var entrainmentTrace = new List<EntrainmentTraceSample>();
             double[]? entrainmentInitialSpecies = null;
             double entrainmentInitialFuel = 0, entrainmentFuelLimit = 0, entrainmentResidual = 0;
@@ -411,6 +412,8 @@ public sealed partial class TwoStrokeSimulator
                 if (Math.Abs(end - (open + 360)) < 1e-9 && entrainmentState is not null)
                 {
                     entrainmentState.Validate();
+                    entrainmentReunion = TwoZoneThermodynamics.MeasureConservativeReunion(entrainmentState,
+                        SliderCrank.At(c.Geometry, end).VolumeM3);
                     for (int i = 0; i < N; i++)
                         entrainmentReactionDelta![i] = state[Old + i] - entrainmentInitialSpecies![i];
                     burnFuel = Math.Max(0, entrainmentInitialFuel - state[Old]);
@@ -568,6 +571,7 @@ public sealed partial class TwoStrokeSimulator
                         ? EntrainmentPhaseAngles(entrainmentFuelLimit, entrainmentTrace)
                         : CombustionPhaseAngles() : null,
                     EntrainmentTrace = c.TwoZoneEntrainment is null ? null : entrainmentTrace.AsReadOnly(),
+                    EntrainmentReunion = entrainmentReunion,
                     KnockIntegral = knockIndex >= 0 ? state[knockIndex] : null,
                     ExhaustBranchMassKg = c.AdvancedExhaust is null ? null
                         : state.AsSpan(headerOffset + Width, exhaustPathPorts.Count).ToArray(),

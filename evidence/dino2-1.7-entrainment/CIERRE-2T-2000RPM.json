@@ -1,0 +1,4 @@
+{
+  "Status": "BaselineRejectedOutsideCorrelationDomain",
+  "reason": "2000 RPM, ciclo 7, 350,8057\u00B0: Entrainment 2T fuera de dominio a 350,8057\u00B0: OutsideCorrelationDomain; Tu=750 K, p=571758 Pa, phi=1, residuo=0,032109, correlaci\u00F3n=Metghalchi1977ThesisIsooctaneStoichiometric."
+}

@@ -1,4 +1,5 @@
 using Dino2.Core.GasDynamics;
+using Dino2.Core.Combustion;
 using System.Text.Json.Serialization;
 
 namespace Dino2.Core.TwoStroke;
@@ -175,12 +176,15 @@ public sealed record TwoStrokeTwoZoneEntrainment(double TurbulenceToMeanPistonSp
     double IntegralScaleToBore, double KernelRadiusToBore, int GeometryIntervals = 32,
     double RelativeTolerance = 2e-6)
 {
+    public EntrainmentBurningFormulation BurningFormulation { get; init; } = EntrainmentBurningFormulation.PendingFirstOrder;
+    public LaminarFlameSpeedCorrelation LaminarCorrelation { get; init; } = LaminarFlameSpeedCorrelation.MetghalchiKeck1982Isooctane;
+
     public void Validate()
     {
         if (!double.IsFinite(TurbulenceToMeanPistonSpeed + IntegralScaleToBore + KernelRadiusToBore + RelativeTolerance) ||
             TurbulenceToMeanPistonSpeed is < 0 or > 2 || IntegralScaleToBore is <= 0 or > 1 ||
             KernelRadiusToBore is <= 0 or > .2 || GeometryIntervals is < 8 or > 4096 ||
-            RelativeTolerance is < 1e-10 or > 1e-3)
+            RelativeTolerance is < 1e-10 or > 1e-3 || !Enum.IsDefined(BurningFormulation) || !Enum.IsDefined(LaminarCorrelation))
             throw new ArgumentException("Parámetros 2T entrainment fuera de rango.");
     }
 }

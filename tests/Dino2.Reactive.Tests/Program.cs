@@ -339,6 +339,17 @@ Test("Laminar correlation and conditioned duration respond to temperature, press
     Assert(ConditionedBurn.DurationSeconds(c,6000,600,2e6,.05)<ConditionedBurn.DurationSeconds(c,3000,600,2e6,.05), "No RPM dependence of burn duration");
     Assert(ConditionedBurn.DurationSeconds(c with{Combustion=c.Combustion with{AirFuelRatio=SpeciesThermodynamics.StoichiometricAfr/.8}},3000,600,2e6,.05)>
         ConditionedBurn.DurationSeconds(c,3000,600,2e6,.05),"Reference normalization canceled the lean-mixture flame-speed response");
+    Assert(ConditionedBurn.IsWithinMetghalchi1977IsooctaneRange(715,6e5,1,.05),
+        "Documented 1977 stoichiometric fit rejected its measured temperature range");
+    Assert(!ConditionedBurn.IsWithinPracticalRange(715,6e5,1,.05),
+        "The 1982 correlation's conservative practical domain must remain unchanged");
+    double early = ConditionedBurn.Metghalchi1977IsooctaneSpeed(715,6e5,1,.05);
+    Assert(early > 0 && double.IsFinite(early), "1977 fit returned an invalid flame speed");
+    Near(ConditionedBurn.Metghalchi1977IsooctaneSpeed(298,101325,1,0), .27, 1e-12);
+    Near(ConditionedBurn.Metghalchi1977IsooctaneSpeed(298,101325,1,.1), .2371, 1e-12);
+    Near(ConditionedBurn.Metghalchi1977IsooctaneSpeed(298,101325,1,.2), .185, 1e-12);
+    Reject(() => ConditionedBurn.Metghalchi1977IsooctaneSpeed(751,6e5,1,.05));
+    Reject(() => ConditionedBurn.Metghalchi1977IsooctaneSpeed(715,6e5,.99,.05));
     double[] phi = [.8,1,1.2], measured = [.1925,.2700,.2763];
     Save("published-correlation-reproduction.json", phi.Select((f,i)=>new { phi=f, publishedFitReferenceSpeed=measured[i], implementedCorrelationSpeed=ConditionedBurn.LaminarSpeed(298,101325,f,0),
         note="Same-paper fitted data, NOT independent engine validation" }).ToArray());
@@ -425,15 +436,22 @@ Test("4T entrainment is coupled from global SOC through conservative EVO reunion
     Assert(double.IsNaN(result.Chemistry.Ca50Deg) || (result.Chemistry.Ca10Deg < result.Chemistry.Ca50Deg && result.Chemistry.Ca50Deg < result.Chemistry.Ca90Deg),
         "Mass burn phases are not ordered or explicitly unavailable");
     Save("entrainment-4t-1500rpm.json", config);
-    var rows = new List<string> { "angle_deg,pressure_Pa,T_unburned_K,T_entrained_K,V_unburned_m3,V_entrained_m3,Me_kg,Mb_kg,burn_rate_kg_s,flame_area_m2,flame_radius_m,touches_head,touches_piston,touches_liner,work_J,wall_heat_J,fuel_consumed_kg" };
+    var rows = new List<string> { "angle_deg,pressure_Pa,T_unburned_K,T_entrained_K,V_unburned_m3,V_entrained_m3,Me_kg,Mb_kg,burn_rate_kg_s,flame_area_m2,flame_radius_m,touches_head,touches_piston,touches_liner,work_J,wall_heat_J,fuel_consumed_kg,available_mass_kg,pending_mass_kg,available_fuel_kg,remaining_oxygen_kg,rho_unburned_kg_m3,laminar_speed_m_s,turbulence_intensity_m_s,effective_flame_speed_m_s,integral_scale_m,burnup_time_s,entrainment_rate_kg_s,fuel_consumption_rate_kg_s,chemical_heat_release_W,correlation_domain" };
     foreach (var x in trace)
         rows.Add(string.Join(",", new object[] { x.AngleDeg, x.PressurePa, x.UnburnedTemperatureK,
             x.BurnedTemperatureK, x.UnburnedVolumeM3, x.EntrainedZoneVolumeM3, x.EntrainedMassKg, x.BurnedMassKg,
             x.BurnRateKgPerS, x.FlameAreaM2, x.FlameRadiusM, x.TouchesHead, x.TouchesPiston, x.TouchesLiner,
-            x.PistonWorkJ, x.WallHeatJ, x.FuelConsumedKg }.Select(v => v is double d ? d.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : v.ToString())));
+            x.PistonWorkJ, x.WallHeatJ, x.FuelConsumedKg, x.AvailableMassKg, x.PendingMassKg,
+            x.AvailableFuelKg, x.RemainingOxygenKg, x.UnburnedDensityKgPerM3, x.LaminarSpeedMPerS,
+            x.TurbulenceIntensityMPerS, x.EffectiveFlameSpeedMPerS, x.IntegralScaleM, x.BurnUpTimeS,
+            x.EntrainmentRateKgPerS, x.FuelConsumptionRateKgPerS, x.ChemicalHeatReleaseW,
+            x.CorrelationDomain }.Select(v => v is double d ? d.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : v.ToString())));
     File.WriteAllLines(Path.Combine(output, "entrainment-4t-1500rpm.csv"), rows);
     Assert(result.PeriodicError < config.Solver.PeriodicTolerance, "Entrainment cycles did not converge periodically");
     Assert(result.RejectedSteps > 0, "Adaptive comparison did not reject any trial step");
+    Assert(result.EntrainmentReunion is not null && Math.Abs(result.EntrainmentReunion.EnergyResidualJ) < 1e-12,
+        "4T zone reunion diagnostics were not recorded conservatively");
+    Save("entrainment-4t-reunion.json", result.EntrainmentReunion!);
     var temporal = ReactiveSimulator.Simulate(config with
     {
         Solver = config.Solver with { MaximumStepDeg = .5, RelativeTolerance = 2e-6, PeriodicTolerance = 2e-5 }
@@ -480,6 +498,142 @@ Test("4T entrainment is coupled from global SOC through conservative EVO reunion
         result.ElapsedMilliseconds, result.RhsEvaluations, result.NetWorkJ, result.PeakPressurePa
     });
     Console.WriteLine($"ENTRAINMENT4T rpm={result.Rpm} cycles={result.Cycles} accepted={result.AcceptedSteps} rejected={result.RejectedSteps} burn={result.Chemistry.FuelConsumedKg:R}kg CA50={result.Chemistry.Ca50Deg:R}deg dE={result.EnergyResidualJ:R}J elapsed={result.ElapsedMilliseconds:F1}ms rhs={result.RhsEvaluations}");
+    var laminarSurface = ReactiveSimulator.Simulate(config with
+    {
+        Thermochemistry = options with { Entrainment = options.Entrainment! with
+            { BurningFormulation = EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder } }
+    }, 1500);
+    Assert(laminarSurface.PeriodicError < config.Solver.PeriodicTolerance, "Laminar-surface variant lost periodicity");
+    Near(laminarSurface.EnergyResidualJ, 0, 2e-6);
+    Assert(laminarSurface.Chemistry!.MaximumSpeciesResidualKg < 2e-9 &&
+        laminarSurface.Chemistry.MaximumElementResidualKg < 2e-9,
+        "Laminar-surface variant broke species or element conservation");
+    Assert(laminarSurface.Chemistry!.FuelConsumedKg > result.Chemistry.FuelConsumedKg,
+        "Laminar-surface contribution did not increase actual fuel consumption");
+    Save("entrainment-4t-laminar-surface-comparison.json", new
+    {
+        legacy = new { result.Chemistry.FuelConsumedKg,
+            Ca10 = double.IsFinite(result.Chemistry.Ca10Deg) ? result.Chemistry.Ca10Deg : (double?)null,
+            Ca50 = double.IsFinite(result.Chemistry.Ca50Deg) ? result.Chemistry.Ca50Deg : (double?)null,
+            Ca90 = double.IsFinite(result.Chemistry.Ca90Deg) ? result.Chemistry.Ca90Deg : (double?)null,
+            result.NetWorkJ, result.PeakPressurePa, result.EnergyResidualJ, result.PeriodicError },
+        candidate = new { laminarSurface.Chemistry!.FuelConsumedKg,
+            Ca10 = double.IsFinite(laminarSurface.Chemistry.Ca10Deg) ? laminarSurface.Chemistry.Ca10Deg : (double?)null,
+            Ca50 = double.IsFinite(laminarSurface.Chemistry.Ca50Deg) ? laminarSurface.Chemistry.Ca50Deg : (double?)null,
+            Ca90 = double.IsFinite(laminarSurface.Chemistry.Ca90Deg) ? laminarSurface.Chemistry.Ca90Deg : (double?)null,
+            laminarSurface.NetWorkJ,
+            laminarSurface.PeakPressurePa, laminarSurface.EnergyResidualJ, laminarSurface.PeriodicError,
+            laminarSurface.Cycles, laminarSurface.AcceptedSteps, laminarSurface.RejectedSteps }
+    });
+    var candidateRows = new List<string> { "angle_deg,Me_kg,Mb_kg,pending_kg,fuel_consumed_kg,laminar_speed_m_s,uT_m_s,integral_scale_m,tau_s,entrainment_rate_kg_s,burn_rate_kg_s,chemical_heat_release_W" };
+    candidateRows.AddRange(laminarSurface.EntrainmentTrace!.Select(x => string.Join(",", new[] { x.AngleDeg,
+        x.EntrainedMassKg, x.BurnedMassKg, x.PendingMassKg, x.FuelConsumedKg, x.LaminarSpeedMPerS,
+        x.TurbulenceIntensityMPerS, x.IntegralScaleM, x.BurnUpTimeS, x.EntrainmentRateKgPerS,
+        x.BurnRateKgPerS, x.ChemicalHeatReleaseW }.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))));
+    File.WriteAllLines(Path.Combine(output, "entrainment-4t-laminar-surface.csv"), candidateRows);
+    Console.WriteLine($"ENTRAINMENT4T laminar-surface fuel={laminarSurface.Chemistry.FuelConsumedKg:R}kg CA50={laminarSurface.Chemistry.Ca50Deg:R}deg dE={laminarSurface.EnergyResidualJ:R}J");
+    var conventionalEvo = ReactiveSimulator.Simulate(config with
+    {
+        ExhaustValve = config.ExhaustValve with { OpensDeg = 500 },
+        Thermochemistry = options with { Entrainment = options.Entrainment! with
+            { BurningFormulation = EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder } }
+    }, 1500);
+    Save("entrainment-4t-conventional-evo.json", new
+    {
+        Ca10 = double.IsFinite(conventionalEvo.Chemistry!.Ca10Deg) ? conventionalEvo.Chemistry.Ca10Deg : (double?)null,
+        Ca50 = double.IsFinite(conventionalEvo.Chemistry.Ca50Deg) ? conventionalEvo.Chemistry.Ca50Deg : (double?)null,
+        Ca90 = double.IsFinite(conventionalEvo.Chemistry.Ca90Deg) ? conventionalEvo.Chemistry.Ca90Deg : (double?)null,
+        conventionalEvo.Chemistry.FuelConsumedKg, conventionalEvo.Chemistry.ModelLimitations,
+        conventionalEvo.NetWorkJ, conventionalEvo.PeakPressurePa, conventionalEvo.EnergyResidualJ,
+        conventionalEvo.Chemistry.MaximumSpeciesResidualKg, conventionalEvo.Chemistry.MaximumElementResidualKg,
+        conventionalEvo.PeriodicError, conventionalEvo.Cycles, conventionalEvo.AcceptedSteps, conventionalEvo.RejectedSteps,
+        conventionalEvo.EntrainmentReunion
+    });
+    Save("entrainment-4t-conventional-evo.json.config.json", config with
+    {
+        ExhaustValve = config.ExhaustValve with { OpensDeg = 500 },
+        Thermochemistry = options with { Entrainment = options.Entrainment! with
+            { BurningFormulation = EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder } }
+    });
+    var evoRows = new List<string> { "angle_deg,Me_kg,Mb_kg,pending_kg,fuel_consumed_kg,laminar_speed_m_s,uT_m_s,integral_scale_m,tau_s,entrainment_rate_kg_s,burn_rate_kg_s,chemical_heat_release_W" };
+    evoRows.AddRange(conventionalEvo.EntrainmentTrace!.Select(x => string.Join(",", new[] { x.AngleDeg,
+        x.EntrainedMassKg, x.BurnedMassKg, x.PendingMassKg, x.FuelConsumedKg, x.LaminarSpeedMPerS,
+        x.TurbulenceIntensityMPerS, x.IntegralScaleM, x.BurnUpTimeS, x.EntrainmentRateKgPerS,
+        x.BurnRateKgPerS, x.ChemicalHeatReleaseW }.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))));
+    File.WriteAllLines(Path.Combine(output, "entrainment-4t-conventional-evo.csv"), evoRows);
+    Console.WriteLine($"ENTRAINMENT4T EVO500 fuel={conventionalEvo.Chemistry.FuelConsumedKg:R}kg CA50={conventionalEvo.Chemistry.Ca50Deg:R}deg CA90={conventionalEvo.Chemistry.Ca90Deg:R}deg dE={conventionalEvo.EnergyResidualJ:R}J");
+    var turbulenceCorrelatedOptions = options with { Entrainment = options.Entrainment! with
+    {
+        BurningFormulation = EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder,
+        LaminarCorrelation = LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric,
+        TurbulenceCorrelation = TurbulenceSpeedCorrelation.MetghalchiKeck1982InletFlow,
+        IntegralLengthModel = IntegralLengthCorrelation.MetghalchiKeck1982ValveLiftDensity
+    } };
+    try
+    {
+        var correlationBased = ReactiveSimulator.Simulate(config with
+        {
+            ExhaustValve = config.ExhaustValve with { OpensDeg = 500 },
+            Thermochemistry = options with { Entrainment = turbulenceCorrelatedOptions.Entrainment }
+        }, 1500);
+        Save("entrainment-4t-correlated-closure.json", new
+        {
+            Status = "Periodic",
+            Ca10 = double.IsFinite(correlationBased.Chemistry!.Ca10Deg) ? correlationBased.Chemistry.Ca10Deg : (double?)null,
+            Ca50 = double.IsFinite(correlationBased.Chemistry.Ca50Deg) ? correlationBased.Chemistry.Ca50Deg : (double?)null,
+            Ca90 = double.IsFinite(correlationBased.Chemistry.Ca90Deg) ? correlationBased.Chemistry.Ca90Deg : (double?)null,
+            correlationBased.Chemistry.FuelConsumedKg, correlationBased.NetWorkJ, correlationBased.PeakPressurePa,
+            correlationBased.EnergyResidualJ, correlationBased.Chemistry.MaximumSpeciesResidualKg,
+            correlationBased.Chemistry.MaximumElementResidualKg, correlationBased.PeriodicError,
+            correlationBased.Cycles, correlationBased.AcceptedSteps, correlationBased.RejectedSteps
+        });
+        Save("entrainment-4t-correlated-closure.json.config.json", config with
+        {
+            ExhaustValve = config.ExhaustValve with { OpensDeg = 500 },
+            Thermochemistry = options with { Entrainment = turbulenceCorrelatedOptions.Entrainment }
+        });
+        Console.WriteLine($"ENTRAINMENT4T correlation-based fuel={correlationBased.Chemistry.FuelConsumedKg:R}kg CA50={correlationBased.Chemistry.Ca50Deg:R}deg CA90={correlationBased.Chemistry.Ca90Deg:R}deg dE={correlationBased.EnergyResidualJ:R}J");
+    }
+    catch (ModelDomainException exception)
+    {
+        Save("entrainment-4t-correlated-closure.json", new { Status = "RejectedOutsideCorrelationDomain", reason = exception.Message });
+        Console.WriteLine($"ENTRAINMENT4T correlation-based closure blocked: {exception.Message}");
+    }
+    var turbulenceSensitivity = new (string Name, EntrainmentCouplingParameters Parameters)[]
+    {
+        ("C_turb=0.15", options.Entrainment! with { TurbulenceToMeanPistonSpeed = .15 }),
+        ("C_turb=0.60", options.Entrainment! with { TurbulenceToMeanPistonSpeed = .60 }),
+        ("lambda/B=0.025", options.Entrainment! with { IntegralScaleToBore = .025 })
+    };
+    var sensitivityRows = new List<string> { "case,C_turb,lambda_over_bore,status,fuel_consumed_kg,CA10_deg,CA50_deg,CA90_deg,work_J,peak_pressure_Pa,energy_residual_J,periodic_error,reason" };
+    foreach (var (name, parameters) in turbulenceSensitivity)
+    {
+        try
+        {
+            var point = ReactiveSimulator.Simulate(config with
+            {
+                ExhaustValve = config.ExhaustValve with { OpensDeg = 500 },
+                Thermochemistry = options with { Entrainment = parameters with
+                    { BurningFormulation = EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder } }
+            }, 1500);
+            sensitivityRows.Add(string.Join(",", name, parameters.TurbulenceToMeanPistonSpeed.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                parameters.IntegralScaleToBore.ToString("R", System.Globalization.CultureInfo.InvariantCulture), "Periodic",
+                point.Chemistry!.FuelConsumedKg.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                PhaseValue(point.Chemistry.Ca10Deg), PhaseValue(point.Chemistry.Ca50Deg), PhaseValue(point.Chemistry.Ca90Deg),
+                point.NetWorkJ.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                point.PeakPressurePa.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                point.EnergyResidualJ.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                point.PeriodicError.ToString("R", System.Globalization.CultureInfo.InvariantCulture), ""));
+        }
+        catch (ModelDomainException exception)
+        {
+            sensitivityRows.Add(string.Join(",", name, parameters.TurbulenceToMeanPistonSpeed.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                parameters.IntegralScaleToBore.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                "RejectedOutsideCorrelationDomain", "NA", "NA", "NA", "NA", "NA", "NA", "NA", "NA",
+                $"\"{exception.Message.Replace("\"", "'")}\""));
+        }
+    }
+    File.WriteAllLines(Path.Combine(output, "entrainment-4t-turbulence-sensitivity.csv"), sensitivityRows);
 });
 Test("2T entrainment participates in periodic host integration and reunites before EVO", () =>
 {
@@ -509,6 +663,9 @@ Test("2T entrainment participates in periodic host integration and reunites befo
     Assert(result.PeriodicError < config.Numerics.PeriodicTolerance, "2T entrainment did not reach periodicity");
     Assert(result.FuelBurnedKg >= 0 && result.FuelBurnedKg <= trace[^1].FuelConsumedKg + 1e-8,
         "Combustion inventory was not reconciled at EVO");
+    Assert(result.EntrainmentReunion is not null && Math.Abs(result.EntrainmentReunion.EnergyResidualJ) < 1e-12,
+        "2T zone reunion diagnostics were not recorded conservatively");
+    Save("entrainment-2t-reunion.json", result.EntrainmentReunion!);
     Assert(double.IsFinite(result.CombustionPhases?.Ca10DegAtdc ?? double.NaN) &&
         !double.IsFinite(result.CombustionPhases?.Ca50DegAtdc ?? double.NaN),
         "The incomplete 2T burn must retain CA10 and report CA50 unavailable");
@@ -538,6 +695,96 @@ Test("2T entrainment participates in periodic host integration and reunites befo
     });
     TwoStrokeFiles.ExportTrace(Path.Combine(output, "entrainment-2t-3000rpm.csv"), result);
     Console.WriteLine($"ENTRAINMENT2T rpm={result.Rpm} cycles={result.Cycles} steps={result.Steps} rejected={result.TotalRejectedSteps} fuel={result.FuelBurnedKg:R}kg CA10={result.CombustionPhases?.Ca10DegAtdc:R}deg CA50={result.CombustionPhases?.Ca50DegAtdc:R}deg dE={result.Balance.EnergyJ:R}J elapsed={watch.Elapsed.TotalMilliseconds:F1}ms");
+    try
+    {
+        var laminarSurface2 = TwoStrokeSimulator.Simulate(config with
+        {
+            TwoZoneEntrainment = config.TwoZoneEntrainment! with
+                { BurningFormulation = EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder,
+                    LaminarCorrelation = LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric }
+        }, 3000);
+        Assert(laminarSurface2.PeriodicError < config.Numerics.PeriodicTolerance, "2T laminar-surface variant lost periodicity");
+        Assert(laminarSurface2.FuelBurnedKg > result.FuelBurnedKg,
+            "2T laminar-surface contribution did not increase actual fuel consumption");
+        Save("entrainment-2t-laminar-surface-comparison.json", new
+        {
+            Status = "Periodic",
+            baselineFuelKg = result.FuelBurnedKg,
+            candidateFuelKg = laminarSurface2.FuelBurnedKg,
+            Ca10 = double.IsFinite(laminarSurface2.CombustionPhases?.Ca10DegAtdc ?? double.NaN) ? laminarSurface2.CombustionPhases!.Ca10DegAtdc : (double?)null,
+            Ca50 = double.IsFinite(laminarSurface2.CombustionPhases?.Ca50DegAtdc ?? double.NaN) ? laminarSurface2.CombustionPhases!.Ca50DegAtdc : (double?)null,
+            Ca90 = double.IsFinite(laminarSurface2.CombustionPhases?.Ca90DegAtdc ?? double.NaN) ? laminarSurface2.CombustionPhases!.Ca90DegAtdc : (double?)null,
+            laminarSurface2.CylinderWorkJ, laminarSurface2.Balance.EnergyJ, laminarSurface2.PeriodicError,
+            laminarSurface2.Cycles, laminarSurface2.TotalAcceptedSteps, laminarSurface2.TotalRejectedSteps
+        });
+        TwoStrokeFiles.ExportTrace(Path.Combine(output, "entrainment-2t-laminar-surface.csv"), laminarSurface2);
+        Console.WriteLine($"ENTRAINMENT2T laminar-surface fuel={laminarSurface2.FuelBurnedKg:R}kg CA50={laminarSurface2.CombustionPhases?.Ca50DegAtdc:R}deg dE={laminarSurface2.Balance.EnergyJ:R}J");
+    }
+    catch (ModelDomainException exception)
+    {
+        Save("entrainment-2t-laminar-surface-comparison.json", new
+        {
+            Status = "RejectedOutsideCorrelationDomain",
+            baselineFuelKg = result.FuelBurnedKg,
+            reason = exception.Message
+        });
+        Console.WriteLine($"ENTRAINMENT2T laminar-surface blocked by declared domain: {exception.Message}");
+    }
+    var lowerSpeedConfig = config with
+    {
+        Speeds = new(2000, 2000, 1),
+        TwoZoneEntrainment = config.TwoZoneEntrainment! with
+            { LaminarCorrelation = LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric }
+    };
+    TwoStrokePoint lowerSpeedBase;
+    try { lowerSpeedBase = TwoStrokeSimulator.Simulate(lowerSpeedConfig, 2000); }
+    catch (ModelDomainException exception)
+    {
+        Save("entrainment-2t-2000rpm-comparison.json", new
+        {
+            Status = "BaselineRejectedOutsideCorrelationDomain",
+            reason = exception.Message
+        });
+        Console.WriteLine($"ENTRAINMENT2T 2000rpm baseline blocked by declared domain: {exception.Message}");
+        return;
+    }
+    try
+    {
+        var lowerSpeedCandidate = TwoStrokeSimulator.Simulate(lowerSpeedConfig with
+        {
+            TwoZoneEntrainment = lowerSpeedConfig.TwoZoneEntrainment! with
+            {
+                BurningFormulation = EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder,
+                LaminarCorrelation = LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric
+            }
+        }, 2000);
+        Save("entrainment-2t-2000rpm-comparison.json", new
+        {
+            baseline = new { lowerSpeedBase.FuelBurnedKg,
+                Ca10 = double.IsFinite(lowerSpeedBase.CombustionPhases?.Ca10DegAtdc ?? double.NaN) ? lowerSpeedBase.CombustionPhases!.Ca10DegAtdc : (double?)null,
+                Ca50 = double.IsFinite(lowerSpeedBase.CombustionPhases?.Ca50DegAtdc ?? double.NaN) ? lowerSpeedBase.CombustionPhases!.Ca50DegAtdc : (double?)null,
+                Ca90 = double.IsFinite(lowerSpeedBase.CombustionPhases?.Ca90DegAtdc ?? double.NaN) ? lowerSpeedBase.CombustionPhases!.Ca90DegAtdc : (double?)null,
+                lowerSpeedBase.CylinderWorkJ, lowerSpeedBase.Balance.EnergyJ, lowerSpeedBase.PeriodicError },
+            candidate = new { lowerSpeedCandidate.FuelBurnedKg,
+                Ca10 = double.IsFinite(lowerSpeedCandidate.CombustionPhases?.Ca10DegAtdc ?? double.NaN) ? lowerSpeedCandidate.CombustionPhases!.Ca10DegAtdc : (double?)null,
+                Ca50 = double.IsFinite(lowerSpeedCandidate.CombustionPhases?.Ca50DegAtdc ?? double.NaN) ? lowerSpeedCandidate.CombustionPhases!.Ca50DegAtdc : (double?)null,
+                Ca90 = double.IsFinite(lowerSpeedCandidate.CombustionPhases?.Ca90DegAtdc ?? double.NaN) ? lowerSpeedCandidate.CombustionPhases!.Ca90DegAtdc : (double?)null,
+                lowerSpeedCandidate.CylinderWorkJ, lowerSpeedCandidate.Balance.EnergyJ, lowerSpeedCandidate.PeriodicError,
+                lowerSpeedCandidate.Cycles, lowerSpeedCandidate.TotalAcceptedSteps, lowerSpeedCandidate.TotalRejectedSteps }
+        });
+        TwoStrokeFiles.ExportTrace(Path.Combine(output, "entrainment-2t-2000rpm.csv"), lowerSpeedCandidate);
+        Console.WriteLine($"ENTRAINMENT2T 2000rpm baseline={lowerSpeedBase.FuelBurnedKg:R}kg candidate={lowerSpeedCandidate.FuelBurnedKg:R}kg CA50={lowerSpeedCandidate.CombustionPhases?.Ca50DegAtdc:R}deg CA90={lowerSpeedCandidate.CombustionPhases?.Ca90DegAtdc:R}deg");
+    }
+    catch (ModelDomainException exception)
+    {
+        Save("entrainment-2t-2000rpm-comparison.json", new
+        {
+            Status = "RejectedOutsideCorrelationDomain",
+            baselineFuelKg = lowerSpeedBase.FuelBurnedKg,
+            reason = exception.Message
+        });
+        Console.WriteLine($"ENTRAINMENT2T 2000rpm candidate blocked by declared domain: {exception.Message}");
+    }
 });
 Test("Temporal and cycle convergence; independent p dV quadrature", () =>
 {

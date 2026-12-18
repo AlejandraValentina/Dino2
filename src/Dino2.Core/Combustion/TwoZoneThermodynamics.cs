@@ -94,6 +94,17 @@ public sealed record TwoZoneOperatingPoint(double PressurePa, double UnburnedTem
     double TotalVolumeM3, double TotalInternalEnergyJ, double MassResidualKg,
     double VolumeResidualM3, double PressureResidualPa);
 
+public sealed record TwoZoneReunionDiagnostics(double VolumeM3, double MassKg, double EnergyBeforeJ,
+    double EnergyAfterJ, double PressureBeforePa, double PressureAfterPa,
+    double UnburnedTemperatureBeforeK, double BurnedTemperatureBeforeK, double MixedTemperatureAfterK,
+    double EntropyBeforeJK, double EntropyAfterJK)
+{
+    public double PressureJumpPa => PressureAfterPa - PressureBeforePa;
+    public double PressureJumpFraction => PressureJumpPa / PressureBeforePa;
+    public double EnergyResidualJ => EnergyAfterJ - EnergyBeforeJ;
+    public double EntropyChangeJK => EntropyAfterJK - EntropyBeforeJK;
+}
+
 /// <summary>
 /// Closed-cylinder forcing for a single accepted time step. Heat terms are
 /// positive into the indicated zone. Entrainment transfers unburned mixture
@@ -101,13 +112,15 @@ public sealed record TwoZoneOperatingPoint(double PressurePa, double UnburnedTem
 /// </summary>
 public sealed record TwoZoneForcing(double VolumeM3, double VolumeRateM3PerS,
     double HeatToUnburnedW = 0, double HeatToBurnedW = 0,
-    double EntrainmentRateKgPerS = 0, double BurnUpTimeS = 1e-3)
+    double EntrainmentRateKgPerS = 0, double BurnUpTimeS = 1e-3,
+    double LaminarBurnRateKgPerS = 0)
 {
     public void Validate()
     {
         if (!double.IsFinite(VolumeM3) || VolumeM3 <= 0 || !double.IsFinite(VolumeRateM3PerS) ||
-            !double.IsFinite(HeatToUnburnedW + HeatToBurnedW + EntrainmentRateKgPerS + BurnUpTimeS) ||
-            EntrainmentRateKgPerS < 0 || BurnUpTimeS <= 0)
+            !double.IsFinite(HeatToUnburnedW + HeatToBurnedW + EntrainmentRateKgPerS + BurnUpTimeS + LaminarBurnRateKgPerS) ||
+            EntrainmentRateKgPerS < 0 || BurnUpTimeS <= 0 || LaminarBurnRateKgPerS < 0 ||
+            LaminarBurnRateKgPerS > EntrainmentRateKgPerS + 1e-12 * Math.Max(1, EntrainmentRateKgPerS))
             throw new ArgumentException("Invalid two-zone forcing.");
     }
 }
@@ -147,6 +160,33 @@ public static class TwoZoneThermodynamics
             state.UnburnedInternalEnergyJ + state.BurnedInternalEnergyJ, massResidual, volumeResidual, pu - pb);
     }
 
+    public static TwoZoneReunionDiagnostics MeasureConservativeReunion(TwoZoneState state, double volumeM3)
+    {
+        var before = Resolve(state, volumeM3);
+        var species = new double[state.UnburnedSpeciesKg.Length];
+        for (int i = 0; i < species.Length; i++) species[i] = state.UnburnedSpeciesKg[i] + state.BurnedSpeciesKg[i];
+        double energy = state.UnburnedInternalEnergyJ + state.BurnedInternalEnergyJ;
+        double mass = SpeciesThermodynamics.TotalMass(species);
+        double mixedTemperature = SpeciesThermodynamics.Temperature(species, energy,
+            (before.UnburnedTemperatureK + before.BurnedTemperatureK) / 2);
+        double pressureAfter = mass * SpeciesThermodynamics.GasConstant(species) * mixedTemperature / volumeM3;
+        static double ZoneEntropy(double[] masses, double temperature, double pressure)
+        {
+            double mass = SpeciesThermodynamics.TotalMass(masses);
+            if (mass <= 0) return 0;
+            var fractions = new double[SpeciesThermodynamics.ExtendedCount];
+            for (int i = 0; i < masses.Length; i++) fractions[i] = masses[i] / mass;
+            return mass * SpeciesThermodynamics.FrozenEntropy(fractions, temperature, pressure);
+        }
+        double entropyBefore = ZoneEntropy(state.UnburnedSpeciesKg, before.UnburnedTemperatureK, before.PressurePa) +
+            ZoneEntropy(state.BurnedSpeciesKg, before.BurnedTemperatureK, before.PressurePa);
+        var mixedFractions = new double[SpeciesThermodynamics.ExtendedCount];
+        for (int i = 0; i < species.Length; i++) mixedFractions[i] = species[i] / mass;
+        double entropyAfter = mass * SpeciesThermodynamics.FrozenEntropy(mixedFractions, mixedTemperature, pressureAfter);
+        return new(volumeM3, mass, energy, energy, before.PressurePa, pressureAfter,
+            before.UnburnedTemperatureK, before.BurnedTemperatureK, mixedTemperature, entropyBefore, entropyAfter);
+    }
+
     /// <summary>Returns the derivative of species masses, zone energies and Me/Mb.</summary>
     public static double[] Evaluate(TwoZoneState state, TwoZoneForcing forcing)
     {
@@ -166,15 +206,20 @@ public static class TwoZoneThermodynamics
         double rateE = massU <= MinimumZoneMassKg ? 0 : forcing.EntrainmentRateKgPerS;
         if (state.EntrainedMassKg >= state.AvailableMassKg - 1e-9 * Math.Max(1e-12, state.AvailableMassKg)) rateE = 0;
         double pending = SpeciesThermodynamics.TotalMass(state.PendingFreshSpeciesKg);
-        double rateB = pending > MinimumZoneMassKg ? pending / forcing.BurnUpTimeS : 0;
-        double fuelFraction = pending > MinimumZoneMassKg ? state.PendingFreshSpeciesKg[0] / pending : 0;
+        double rateB = (pending > MinimumZoneMassKg ? pending / forcing.BurnUpTimeS : 0) +
+            forcing.LaminarBurnRateKgPerS;
+        double sourceMass = pending > MinimumZoneMassKg ? pending : massU;
+        double fuelFraction = sourceMass > MinimumZoneMassKg
+            ? (pending > MinimumZoneMassKg ? state.PendingFreshSpeciesKg[0] : state.UnburnedSpeciesKg[0]) / sourceMass : 0;
         double oxygenPerFuel = -SpeciesThermodynamics.ReactionMassRatio(1);
         if (rateB > 0 && fuelFraction > 0 && massB > MinimumZoneMassKg)
         {
             double fuelB = state.BurnedSpeciesKg[0];
             double oxygenB = state.BurnedSpeciesKg[1];
-            rateB = Math.Min(rateB, Math.Max(0, fuelB) / (fuelFraction * forcing.BurnUpTimeS));
-            rateB = Math.Min(rateB, Math.Max(0, oxygenB) / (fuelFraction * oxygenPerFuel * forcing.BurnUpTimeS));
+            rateB = Math.Min(rateB, Math.Max(0, fuelB) / (fuelFraction * forcing.BurnUpTimeS) +
+                forcing.LaminarBurnRateKgPerS);
+            rateB = Math.Min(rateB, Math.Max(0, oxygenB) /
+                (fuelFraction * oxygenPerFuel * forcing.BurnUpTimeS) + forcing.LaminarBurnRateKgPerS);
         }
         else rateB = 0;
 
@@ -184,8 +229,10 @@ public static class TwoZoneThermodynamics
             double transfer = rateE * y;
             dmU[i] -= transfer;
             dmB[i] += transfer;
-            double pendingFraction = pending > MinimumZoneMassKg ? state.PendingFreshSpeciesKg[i] / pending : 0;
-            dmPending[i] += transfer - rateB * pendingFraction;
+            double reactingFraction = pending > MinimumZoneMassKg
+                ? state.PendingFreshSpeciesKg[i] / pending
+                : (massU > MinimumZoneMassKg ? state.UnburnedSpeciesKg[i] / massU : 0);
+            dmPending[i] += transfer - rateB * reactingFraction;
         }
         double fuelRate = rateB * fuelFraction;
         for (int i = 0; i < count; i++)

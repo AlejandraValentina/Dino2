@@ -1,0 +1,5 @@
+{
+  "Status": "RejectedOutsideCorrelationDomain",
+  "baselineFuelKg": 1.337717528859522E-06,
+  "reason": "3000 RPM, ciclo 5, 343,88\u00B0: Entrainment 2T fuera de dominio a 343,8800\u00B0: OutsideCorrelationDomain; Tu=752,538 K, p=653978 Pa, phi=1, residuo=0,030639, correlaci\u00F3n=Metghalchi1977ThesisIsooctaneStoichiometric."
+}

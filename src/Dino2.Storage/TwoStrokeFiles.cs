@@ -257,9 +257,9 @@ public static partial class TwoStrokeFiles
         CsvProvenance(csv, provenance, "provenance");
         if (point.EntrainmentTrace is { } entrainment)
         {
-            var rows = new List<string> { "angle_deg,pressure_Pa,T_unburned_K,T_entrained_K,V_unburned_m3,V_entrained_m3,Me_kg,Mb_kg,burn_rate_kg_s,flame_area_m2,flame_radius_m,touches_head,touches_piston,touches_liner,work_J,wall_heat_J,fuel_consumed_kg" };
+            var rows = new List<string> { "angle_deg,pressure_Pa,T_unburned_K,T_entrained_K,V_unburned_m3,V_entrained_m3,Me_kg,Mb_kg,burn_rate_kg_s,flame_area_m2,flame_radius_m,touches_head,touches_piston,touches_liner,work_J,wall_heat_J,fuel_consumed_kg,available_mass_kg,pending_mass_kg,available_fuel_kg,remaining_oxygen_kg,rho_unburned_kg_m3,laminar_speed_m_s,turbulence_intensity_m_s,effective_flame_speed_m_s,integral_scale_m,burnup_time_s,entrainment_rate_kg_s,fuel_consumption_rate_kg_s,chemical_heat_release_W,correlation_domain" };
             rows.AddRange(entrainment.Select(s => FormattableString.Invariant(
-                $"{s.AngleDeg:R},{s.PressurePa:R},{s.UnburnedTemperatureK:R},{s.BurnedTemperatureK:R},{s.UnburnedVolumeM3:R},{s.EntrainedZoneVolumeM3:R},{s.EntrainedMassKg:R},{s.BurnedMassKg:R},{s.BurnRateKgPerS:R},{s.FlameAreaM2:R},{s.FlameRadiusM:R},{s.TouchesHead},{s.TouchesPiston},{s.TouchesLiner},{s.PistonWorkJ:R},{s.WallHeatJ:R},{s.FuelConsumedKg:R}")));
+                $"{s.AngleDeg:R},{s.PressurePa:R},{s.UnburnedTemperatureK:R},{s.BurnedTemperatureK:R},{s.UnburnedVolumeM3:R},{s.EntrainedZoneVolumeM3:R},{s.EntrainedMassKg:R},{s.BurnedMassKg:R},{s.BurnRateKgPerS:R},{s.FlameAreaM2:R},{s.FlameRadiusM:R},{s.TouchesHead},{s.TouchesPiston},{s.TouchesLiner},{s.PistonWorkJ:R},{s.WallHeatJ:R},{s.FuelConsumedKg:R},{s.AvailableMassKg:R},{s.PendingMassKg:R},{s.AvailableFuelKg:R},{s.RemainingOxygenKg:R},{s.UnburnedDensityKgPerM3:R},{s.LaminarSpeedMPerS:R},{s.TurbulenceIntensityMPerS:R},{s.EffectiveFlameSpeedMPerS:R},{s.IntegralScaleM:R},{s.BurnUpTimeS:R},{s.EntrainmentRateKgPerS:R},{s.FuelConsumptionRateKgPerS:R},{s.ChemicalHeatReleaseW:R},{s.CorrelationDomain}")));
             File.WriteAllLines(path + ".entrainment.csv", rows);
         }
     }

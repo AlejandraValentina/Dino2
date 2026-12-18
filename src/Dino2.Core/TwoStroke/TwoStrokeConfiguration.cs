@@ -2,6 +2,7 @@ using Dino2.Core.FourStroke;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
+using Dino2.Core.Combustion;
 using System.Text.Json.Serialization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -503,6 +504,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Knock is null ? "" : "-knock-livengoodwu-v1-experimental") +
         (EntrainmentCombustion is null ? "" : "-entrainment-bench-only-v2") +
         (TwoZoneEntrainment is null ? "" : "-entrainment-two-zone-v1") +
+        (TwoZoneEntrainment?.BurningFormulation == EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder ? "-laminar-surface-pending-v1" : "") +
+        (TwoZoneEntrainment?.LaminarCorrelation == LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric ? "-mk1977-stoich-v1" : "") +
         (Expansion.Restriction is null ? "" : "-localized-restriction-v1") +
         (Expansion.DiffuserSegments is null && Expansion.ConeSegments is null ? "" : "-expansion-segments-v1") +
         (IntakeDuct.InteriorSections is not null ||

@@ -2,15 +2,45 @@ using Dino2.Core.Thermochemistry;
 
 namespace Dino2.Core.Combustion;
 
-public sealed record EntrainmentCouplingParameters(double TurbulenceToMeanPistonSpeed,
-    double IntegralScaleToBore, double KernelRadiusToBore, int GeometryIntervals = 128)
+public enum EntrainmentBurningFormulation
 {
+    PendingFirstOrder = 0,
+    LaminarSurfacePlusPendingFirstOrder = 1
+}
+
+public enum LaminarFlameSpeedCorrelation
+{
+    MetghalchiKeck1982Isooctane = 0,
+    Metghalchi1977ThesisIsooctaneStoichiometric = 1
+}
+
+public enum TurbulenceSpeedCorrelation
+{
+    MeanPistonSpeedMultiplier = 0,
+    MetghalchiKeck1982InletFlow = 1
+}
+
+public enum IntegralLengthCorrelation
+{
+    FixedBoreFraction = 0,
+    MetghalchiKeck1982ValveLiftDensity = 1
+}
+
+public sealed record EntrainmentCouplingParameters(double TurbulenceToMeanPistonSpeed,
+    double IntegralScaleToBore, double KernelRadiusToBore, int GeometryIntervals = 128,
+    EntrainmentBurningFormulation BurningFormulation = EntrainmentBurningFormulation.PendingFirstOrder,
+    LaminarFlameSpeedCorrelation LaminarCorrelation = LaminarFlameSpeedCorrelation.MetghalchiKeck1982Isooctane)
+{
+    public TurbulenceSpeedCorrelation TurbulenceCorrelation { get; init; } = TurbulenceSpeedCorrelation.MeanPistonSpeedMultiplier;
+    public IntegralLengthCorrelation IntegralLengthModel { get; init; } = IntegralLengthCorrelation.FixedBoreFraction;
+
     public void Validate()
     {
         if (!double.IsFinite(TurbulenceToMeanPistonSpeed) || TurbulenceToMeanPistonSpeed < 0 ||
             !double.IsFinite(IntegralScaleToBore) || IntegralScaleToBore <= 0 ||
             !double.IsFinite(KernelRadiusToBore) || KernelRadiusToBore <= 0 ||
-            GeometryIntervals is < 8 or > 4096)
+            GeometryIntervals is < 8 or > 4096 || !Enum.IsDefined(BurningFormulation) ||
+            !Enum.IsDefined(LaminarCorrelation) || !Enum.IsDefined(TurbulenceCorrelation) || !Enum.IsDefined(IntegralLengthModel))
             throw new ArgumentException("Invalid declared entrainment coupling parameters.");
     }
 }
@@ -35,7 +65,8 @@ public static class EntrainmentTwoZoneCoupler
 {
     public static EntrainmentCouplingResult Evaluate(TwoZoneState state, double totalVolumeM3,
         CylindricalChamber chamber, double flameCenterHeightM, double equivalenceRatio,
-        double residualFraction, double meanPistonSpeedMPerS, EntrainmentCouplingParameters parameters)
+        double residualFraction, double meanPistonSpeedMPerS, EntrainmentCouplingParameters parameters,
+        double? turbulenceSpeedOverrideMPerS = null, double? integralScaleOverrideM = null)
     {
         ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(chamber);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -49,18 +80,36 @@ public static class EntrainmentTwoZoneCoupler
         double rho = massU > 1e-14 ? massU / point.UnburnedVolumeM3 : 0;
         if (!double.IsFinite(rho) || rho < 0)
             throw new InvalidOperationException("Invalid unburned-zone density.");
-        if (!ConditionedBurn.IsWithinPracticalRange(point.UnburnedTemperatureK, point.PressurePa,
-                equivalenceRatio, residualFraction))
+        bool inCorrelationDomain = parameters.LaminarCorrelation switch
+        {
+            LaminarFlameSpeedCorrelation.MetghalchiKeck1982Isooctane =>
+                ConditionedBurn.IsWithinPracticalRange(point.UnburnedTemperatureK, point.PressurePa,
+                    equivalenceRatio, residualFraction),
+            LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric =>
+                ConditionedBurn.IsWithinMetghalchi1977IsooctaneRange(point.UnburnedTemperatureK,
+                    point.PressurePa, equivalenceRatio, residualFraction),
+            _ => false
+        };
+        if (!inCorrelationDomain)
             return new(EntrainmentCouplingStatus.OutsideCorrelationDomain, rho, double.NaN, double.NaN,
                 double.NaN, parameters.IntegralScaleToBore * chamber.BoreM, double.NaN, double.NaN,
                 double.NaN, double.NaN, double.NaN, double.NaN, false, false, false);
 
         double flameTemperature = massU > 1e-14 ? point.UnburnedTemperatureK : point.BurnedTemperatureK;
-        double sl = ConditionedBurn.LaminarSpeed(flameTemperature, point.PressurePa,
-            equivalenceRatio, residualFraction);
-        double turbulence = parameters.TurbulenceToMeanPistonSpeed * meanPistonSpeedMPerS;
+        double sl = parameters.LaminarCorrelation switch
+        {
+            LaminarFlameSpeedCorrelation.MetghalchiKeck1982Isooctane =>
+                ConditionedBurn.LaminarSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction),
+            LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric =>
+                ConditionedBurn.Metghalchi1977IsooctaneSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction),
+            _ => throw new ArgumentOutOfRangeException(nameof(parameters.LaminarCorrelation))
+        };
+        if ((turbulenceSpeedOverrideMPerS is double ut && (!double.IsFinite(ut) || ut < 0)) ||
+            (integralScaleOverrideM is double lt && (!double.IsFinite(lt) || lt <= 0)))
+            throw new ArgumentOutOfRangeException(nameof(turbulenceSpeedOverrideMPerS));
+        double turbulence = turbulenceSpeedOverrideMPerS ?? parameters.TurbulenceToMeanPistonSpeed * meanPistonSpeedMPerS;
         double flameSpeed = sl + turbulence;
-        double scale = parameters.IntegralScaleToBore * chamber.BoreM;
+        double scale = integralScaleOverrideM ?? parameters.IntegralScaleToBore * chamber.BoreM;
         double tau = scale / sl;
         double target = point.BurnedVolumeM3;
         double fullVolume = Math.PI * chamber.BoreM * chamber.BoreM / 4 * chamber.HeightM;

@@ -57,6 +57,7 @@ public static class ReactiveSimulator
             if (pressureFrames is not null) pressureFrames.Add(eq.Ducts!.ObservePressure(0, y));
             double angle = 0, step = c.Solver.MaximumStepDeg, consumed = 0, freshAirRetained = 0;
             TwoZoneState? entrainmentState = null;
+            TwoZoneReunionDiagnostics? entrainmentReunion = null;
             var entrainmentTrace = new List<EntrainmentTraceSample>();
             double entrainmentConsumed = 0, entrainmentFuelLimit = 0, entrainmentResidual = 0;
             double entrainmentInitialFuel = 0;
@@ -204,6 +205,8 @@ public static class ReactiveSimulator
                 {
                     // Conservative reunion: global masses and energy already equal the sums of both zones.
                     entrainmentState.Validate();
+                    entrainmentReunion = TwoZoneThermodynamics.MeasureConservativeReunion(entrainmentState,
+                        SliderCrank.At(c.Geometry, boundary).VolumeM3);
                     entrainmentState = null;
                 }
                 if (boundary == c.ExhaustValve.OpensDeg) eq.FreezeProducts(boundary, y, extents);
@@ -281,7 +284,8 @@ public static class ReactiveSimulator
                     : c.Thermochemistry.UsesEquilibrium
                     ? "Equilibrio UV reducido CO/H2 de inicio de combustión a apertura de escape; composición transportada fuera de ese intervalo. Sin radicales, NO ni cinética. Pérdidas requieren evidencia propia."
                     : "Productos congelados, sin disociación; iso-octano vaporizado; Wiebe prescrita o escalada, sin propagación de llama. Parámetros de pérdidas requieren evidencia propia."),
-                EntrainmentTrace = c.Thermochemistry.UsesEntrainment ? entrainmentTrace.AsReadOnly() : null
+                EntrainmentTrace = c.Thermochemistry.UsesEntrainment ? entrainmentTrace.AsReadOnly() : null,
+                EntrainmentReunion = entrainmentReunion
             };
         }
         throw new CycleConvergenceException($"{rpm} RPM: no convergió la composición y energía en {c.Solver.MaximumCycles} ciclos (residual {periodic:E3}).");

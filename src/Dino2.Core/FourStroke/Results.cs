@@ -31,13 +31,30 @@ public sealed record FourStrokePoint(int Rpm, double IndicatedPowerW, double Bra
     public Supercharging.EngineSuperchargingSummary? Supercharging { get; init; }
     public Thermochemistry.ReactiveDiagnostics? Chemistry { get; init; }
     public IReadOnlyList<EntrainmentTraceSample>? EntrainmentTrace { get; init; }
+    public Dino2.Core.Combustion.TwoZoneReunionDiagnostics? EntrainmentReunion { get; init; }
 }
 
 public sealed record EntrainmentTraceSample(double AngleDeg, double PressurePa, double UnburnedTemperatureK,
     double BurnedTemperatureK, double UnburnedVolumeM3, double EntrainedZoneVolumeM3,
     double EntrainedMassKg, double BurnedMassKg, double BurnRateKgPerS,
     double FlameAreaM2, double FlameRadiusM, bool TouchesHead, bool TouchesPiston,
-    bool TouchesLiner, double PistonWorkJ, double WallHeatJ, double FuelConsumedKg);
+    bool TouchesLiner, double PistonWorkJ, double WallHeatJ, double FuelConsumedKg)
+{
+    public double AvailableMassKg { get; init; }
+    public double PendingMassKg { get; init; }
+    public double AvailableFuelKg { get; init; }
+    public double RemainingOxygenKg { get; init; }
+    public double UnburnedDensityKgPerM3 { get; init; }
+    public double LaminarSpeedMPerS { get; init; }
+    public double TurbulenceIntensityMPerS { get; init; }
+    public double EffectiveFlameSpeedMPerS { get; init; }
+    public double IntegralScaleM { get; init; }
+    public double BurnUpTimeS { get; init; }
+    public double EntrainmentRateKgPerS { get; init; }
+    public double FuelConsumptionRateKgPerS { get; init; }
+    public double ChemicalHeatReleaseW { get; init; }
+    public string CorrelationDomain { get; init; } = "unknown";
+}
 
 public sealed record DuctDiagnostics(double MassResidualKg, double MaximumSpeciesResidualKg, double EnergyResidualJ,
     double PeriodicError, long CellEvaluations, double MomentumResidualNs = 0);

@@ -30,7 +30,13 @@ public sealed record ThermochemicalOptions(BurnLaw BurnLaw, double ReferenceTemp
     public const string EntrainmentModelId = "four-stroke-isooctane-entrainment-two-zone-v1";
     public bool UsesEquilibrium => Products == ProductChemistry.ClosedCycleEquilibrium;
     public bool UsesEntrainment => BurnLaw == BurnLaw.EntrainmentTwoZone;
-    public string Identifier => UsesEntrainment ? EntrainmentModelId : UsesEquilibrium ? EquilibriumModelId : ModelId;
+    public string Identifier => UsesEntrainment
+        ? EntrainmentModelId +
+          (Entrainment?.BurningFormulation == Dino2.Core.Combustion.EntrainmentBurningFormulation.LaminarSurfacePlusPendingFirstOrder ? "-laminar-surface-pending-v1" : "") +
+          (Entrainment?.LaminarCorrelation == Dino2.Core.Combustion.LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric ? "-mk1977-stoich-v1" : "") +
+          (Entrainment?.TurbulenceCorrelation == Dino2.Core.Combustion.TurbulenceSpeedCorrelation.MetghalchiKeck1982InletFlow ? "-mk82-inlet-ut-v1" : "") +
+          (Entrainment?.IntegralLengthModel == Dino2.Core.Combustion.IntegralLengthCorrelation.MetghalchiKeck1982ValveLiftDensity ? "-mk82-valve-length-v1" : "")
+        : UsesEquilibrium ? EquilibriumModelId : ModelId;
     public static FourStrokeConfiguration EquilibriumExample => Example with
     {
         Thermochemistry = Default with { Products = ProductChemistry.ClosedCycleEquilibrium }
