@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <VersionPrefix>1.6.0</VersionPrefix>
+    <VersionPrefix>1.7.0</VersionPrefix>
     <Version>$(VersionPrefix)</Version>
     <Dino2ProductVersion>$(Version).0</Dino2ProductVersion>
     <AssemblyVersion>$(Dino2ProductVersion)</AssemblyVersion>
