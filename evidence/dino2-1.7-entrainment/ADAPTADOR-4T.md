@@ -18,4 +18,5 @@ La evidencia reproducible aceptada está en `CONFIG-4T-1500RPM.json`, `VALIDACIO
 | Pasos aceptados/rechazados | 7337/3304 | 12034/3157 | 7616/3999 |
 | Residuo energía final [J] | 6,35×10⁻⁸ | — | — |
 
-El trabajo difiere 0,000032 % al refinar paso y 0,00265 % al refinar cuadratura geométrica. La ejecución base tardó 5371 ms para siete ciclos y contabilizó 56628 evaluaciones del RHS del host. Ese contador no incluye llamadas internas de geometría; no se midió su coste aislado. No se hicieron campañas multicilindro. El estado alcanzó contacto con culata desde la primera muestra, luego con pistón/camisa, y Mb siguió creciendo después del contacto inicial.
+El trabajo difiere 0,000032 % al refinar paso y 0,00265 % al refinar cuadratura geométrica. La ejecución base tardó 5517 ms para siete ciclos y contabilizó 56628 evaluaciones del RHS del host. Ese contador no incluye llamadas internas de geometría; no se midió su coste aislado. No se hicieron campañas multicilindro. El estado alcanzó contacto con culata desde la primera muestra, luego con pistón/camisa, y Mb siguió creciendo después del contacto inicial.
+

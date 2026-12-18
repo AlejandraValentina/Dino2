@@ -5,7 +5,7 @@
     "Cycles": 7,
     "AcceptedSteps": 7337,
     "RejectedSteps": 3304,
-    "ElapsedMilliseconds": 5371.1129,
+    "ElapsedMilliseconds": 5517.1246,
     "RhsEvaluations": 56628
   },
   "temporal": {
@@ -14,7 +14,7 @@
     "Cycles": 7,
     "AcceptedSteps": 12034,
     "RejectedSteps": 3157,
-    "ElapsedMilliseconds": 5504.9367,
+    "ElapsedMilliseconds": 5683.3937,
     "RhsEvaluations": 106668
   },
   "geometry": {
@@ -23,7 +23,7 @@
     "Cycles": 7,
     "AcceptedSteps": 7616,
     "RejectedSteps": 3999,
-    "ElapsedMilliseconds": 11019.6788,
+    "ElapsedMilliseconds": 11336.6961,
     "RhsEvaluations": 56724
   }
 }
