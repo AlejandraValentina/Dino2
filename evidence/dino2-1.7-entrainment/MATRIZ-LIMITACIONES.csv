@@ -1,15 +1,15 @@
 id,capacidad,estado,evidencia,condición_para_habilitar
 E01,Consolidación 1.6,VERIFICADO,CONSOLIDACION-1.6.md,completado
-E02,Geometría esfera confinada,VERIFICACIÓN DE COMPONENTE,GEOMETRIA-DE-LLAMA.md; VALIDACION-COMPONENTES.md,validar tolerancia espacial y geometrías representativas
-E03,Incorporación y consumo de masas,VERIFICACIÓN DE COMPONENTE,BALANCES.md; VALIDACION-COMPONENTES.md,acoplar a etapas aceptadas del integrador
-E04,Estado termodinámico de dos zonas,BLOQUEADO,MODELO-DOS-ZONAS.md,conservar volumen presión especies energía y transferencia entre zonas
-E05,Estado no quemado instantáneo,BLOQUEADO,AUDITORIA-ENTRAINMENT-1.3.md,derivar de la solución acoplada
-E06,Correlación laminar gasolina/residual,INCOMPLETA,VELOCIDAD-LAMINAR.md,confirmar fuente primaria dominio y base molar/masa
-E07,Turbulencia y kernel,EXPERIMENTAL,TURBULENCIA.md,parámetros identificables medidos o calibración trazable
-E08,2T encendido,BLOQUEADO,VALIDACION-MOTORES-2T.md,integración conservativa en ventana con escape y barrido
-E09,4T encendido,BLOQUEADO,VALIDACION-MOTORES-4T.md,integración de zonas y balances con casos convergidos
+E02,Geometría esfera confinada,VERIFICACIÓN DE COMPONENTE B1/B2,GEOMETRIA-DE-LLAMA.md; VALIDACION-COMPONENTES.md,completar propagación en traza de motor y refinamiento
+E03,Incorporación y consumo de masas,VERIFICACIÓN DE COMPONENTE; integración temporal pendiente,BALANCES.md; INTEGRACION-TEMPORAL.md,usar actualización extensiva con rollback del integrador
+E04,Núcleo termodinámico dos zonas,VERIFICACIÓN DE BANCO; motor bloqueado,MODELO-DOS-ZONAS.md; two-zone-focused.log,adaptar e integrar vector de estado al host 4T y validar banco completo
+E05,Estado no quemado instantáneo,PARCIAL EN BANCO,AUDITORIA-ENTRAINMENT-1.3.md; MODELO-DOS-ZONAS.md,alimentar desde estado instantáneo del motor
+E06,Correlación laminar gasolina/residual,DOMINIO IMPLEMENTADO Y RECHAZADO FUERA DE RANGO,VELOCIDAD-LAMINAR.md; GEOMETRIA-DE-LLAMA.md,validar con mezclas/datos independientes antes de motor
+E07,Turbulencia y kernel,EXPERIMENTAL CON PARÁMETROS DECLARADOS,TURBULENCIA.md,identificar parámetros y núcleo con evidencia
+E08,2T encendido,BLOQUEADO,VALIDACION-MOTORES-2T.md,integración conservativa que cierre al abrir escape
+E09,4T encendido,BLOQUEADO,VALIDACION-MOTORES-4T.md,integración a ReactiveSimulator y pruebas de periodicidad/refinamiento
 E10,Multicilindro,BLOQUEADO,MULTICILINDRICOS.md,estado independiente por cilindro verificado
 E11,Sobrealimentación,DOMINIO NO VERIFICADO,SOBREALIMENTACION.md,casos dentro del dominio de correlaciones
-E12,Datos experimentales,NOT VALIDATED,VALIDACION-EXPERIMENTAL.md,dataset crudo reproducible e independiente
-E13,Desktop/persistencia,BLOQUEADO,DESKTOP.md; PERSISTENCIA.md,modelo acoplado aceptado y trazas de solver
+E12,Datos experimentales,NO VALIDADO,VALIDACION-EXPERIMENTAL.md,dataset crudo reproducible e independiente
+E13,Desktop/persistencia,BLOQUEADO,DESKTOP.md; PERSISTENCIA.md,modelo de motor acoplado aceptado y trazas de solver
 E14,Distribución 1.7,NO APLICA,DICTAMEN-FINAL.md,solo al aprobar criterios obligatorios

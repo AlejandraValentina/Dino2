@@ -1,7 +1,9 @@
-# Dictamen de Dino2 1.7
+# Dictamen de Dino2 1.7 — Ronda B
 
-**No aceptar entrainment como modelo de motor. Conservar explícitamente bloqueado y clasificado como investigación.**
+**Ronda B queda parcialmente implementada; 1.7 no está aceptada.** Se entregó B1 (núcleo termoquímico de dos zonas) y B2 (acoplamiento de geometría confinada, estado de zonas y velocidad de incorporación) como componentes reutilizables, con banco automatizado y conservación de masa/especies/energía verificada. Los radios requeridos menores al volumen del kernel declarado y los estados fuera del dominio se rechazan explícitamente.
 
-Se consolidó 1.6 y se implementaron componentes verificables de geometría confinada y balance incremental de masa. Todavía faltan los criterios obligatorios que constituyen el modelo: dos zonas acopladas, estado no quemado instantáneo, energía/especies/transferencia térmica, integración dentro de estados aceptados, un caso aceptado 4T y otro 2T, adaptadores multicilíndricos, Desktop/persistencia, benchmark y validación experimental. Sin ellos un resultado periódico o una comparación a Wiebe no puede aceptarse como capacidad predictiva.
+La aceptación como motor sigue bloqueada. No se implementaron adaptadores B3 4T ni B4 2T dentro de los integradores reales. En 4T, `ReactiveSimulator` acepta un estado global de especies/energía, integra intercambio por válvulas/ductos y realiza eventos de reacción analítica Wiebe; alojar las zonas exige ampliar el estado transaccional de cada etapa adaptativa, el flujo de admisión/escape, eventos y residuos periódicos. Un subsolver de combustión aislado o una curva impuesta no cumplirían el contrato físico. En 2T, además, la combustión necesita transferir masa, energía y especies por las zonas cuando abren lumbreras y coordinarlo con el gran estado periódico de barrido/ductos.
 
-Wiebe queda predeterminada. MK y Wiebe conservan sus rutas verificadas. El banco histórico no se desbloquea ni se convierte en una curva Wiebe. No se genera portable 1.7 porque incumple criterios mínimos de distribución.
+No se reportan resultados de motor entrainment: CA10/50/90, contacto físico de pared, periodicidad, comparación cuantitativa, persistencia Desktop o validación experimental. Wiebe sigue como predeterminada; MK y modelos existentes no se sustituyen. Se conserva el bloqueo histórico 2T y no se genera portable 1.7.
+
+La verificación focalizada de B1/B2 está en `two-zone-focused.log`; la regresión completa con Desktop habilitado, después del último cambio funcional, está en `verify-full.log`. Este dictamen es de implementación y verificación numérica de componentes, no de validez experimental ni de motor.

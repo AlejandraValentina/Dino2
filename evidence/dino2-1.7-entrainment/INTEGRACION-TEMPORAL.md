@@ -1,5 +1,7 @@
 # Integración temporal
 
-El componente de masa resuelve exactamente en cada paso la ecuación lineal `dMb/dt=(Me-Mb)/tau` si `Me` crece linealmente a una tasa constante. Si se agota la mezcla disponible, separa el subintervalo con incorporación del subintervalo sin aporte. El tiempo se expresa en segundos y los ángulos se convierten con `dt=dCA/(6 RPM)` únicamente en el adaptador anfitrión, aún pendiente.
+`TwoZoneThermodynamics.AdvanceRk4` implementa un paso explícito RK4 y actualiza el volumen impuesto en cada etapa. El llamador conserva el estado original si una etapa viola positividad o los límites extensivos, y debe reducir el paso; aún no existe un controlador adaptativo ni un objeto de paso aceptado/rechazado/checkpoint del entrainment.
 
-La prueba analítica compara masa quemada con `r[t-tau(1-exp(-t/tau))]`. No hay todavía integración adaptativa dentro de los integradores ODE de 2T/4T, ni rechazo/rollback de estado de entrainment, checkpoint o periodicidad acoplados. Por tanto no se declara convergencia temporal del motor.
+Las pruebas comparan pasos de 2e-5, 1e-5 y 5e-6 s para un estado reactivo fijo y verifican que el resultado fino se acerca al más fino. La compresión adiabática usa 100 pasos y concuerda con la integral independiente de presión por cambio de volumen; también se verifica energía durante expansión con reacción. Estos son resultados del banco, no convergencia temporal de motor.
+
+No hay rollback transaccional integrado en `ReactiveSimulator` ni en el ciclo 2T. Su RK por ángulo y sus sistemas acoplados tienen estado y eventos propios. Checkpoint, periodicidad, subpasos y reproducibilidad del nuevo estado deben implementarse en cada adaptador antes de aceptación.

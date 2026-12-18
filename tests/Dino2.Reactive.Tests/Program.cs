@@ -3,6 +3,7 @@ using System.Text.Json;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.Supercharging;
+using Dino2.Core.Combustion;
 using Dino2.Storage;
 
 string output = "artifacts/stage2"; Directory.CreateDirectory(output);
@@ -182,6 +183,105 @@ Test("Closed constant-volume reaction conserves total chemical energy without ex
         cases.Add(new { initialTemperatureK=t, totalSpecificEnergy=energy, productTemperatureK=burnedT, fresh, products });
     }
     Save("constant-volume.json",cases);
+});
+Test("Two-zone common pressure, interzone transfer, reaction and RK4 refinement", () =>
+{
+    double[] fresh = SpeciesThermodynamics.FreshMixture(c.Combustion.AirFuelRatio).Select(x => x * .001).ToArray();
+    double volume = fresh.Select((m,i) => m / SpeciesThermodynamics.MolecularWeight(i)).Sum() *
+        TwoZoneThermodynamics.UniversalGasConstantJPerMolK * 500 / 101325;
+    var initial = TwoZoneState.Initialize(fresh, 500);
+    var p0 = TwoZoneThermodynamics.Resolve(initial, volume);
+    Near(p0.PressurePa, 101325, 1e-7);
+    Near(p0.UnburnedVolumeM3 + p0.BurnedVolumeM3, volume, 1e-15);
+
+    // Adiabatic compression: closed composition and energy, p follows T and V.
+    var compressed = initial;
+    const int compressionSteps = 100;
+    double dt = 1e-5, vdot = -volume * .1, compressionWork = 0;
+    for (int i=0;i<compressionSteps;i++)
+    {
+        var beforePoint = TwoZoneThermodynamics.Resolve(compressed, volume + vdot*i*dt);
+        compressed = TwoZoneThermodynamics.AdvanceRk4(compressed, new(volume + vdot*i*dt, vdot), dt);
+        var afterPoint = TwoZoneThermodynamics.Resolve(compressed, volume + vdot*(i+1)*dt);
+        compressionWork -= (beforePoint.PressurePa + afterPoint.PressurePa) * .5 * vdot * dt;
+    }
+    var pc = TwoZoneThermodynamics.Resolve(compressed, volume + vdot*compressionSteps*dt);
+    Near(compressed.UnburnedInternalEnergyJ-initial.UnburnedInternalEnergyJ, compressionWork, 2e-7);
+    Assert(pc.PressurePa > p0.PressurePa && pc.UnburnedTemperatureK > 500, "Adiabatic compression did not raise p and T.");
+
+    // Start with an explicitly accounted entrained parcel at the same temperature.
+    double entrained = .0001;
+    double[] parcel = fresh.Select(x => x * entrained / fresh.Sum()).ToArray();
+    double[] remainder = fresh.Zip(parcel, (a,b) => a-b).ToArray();
+    var two = new TwoZoneState(.001, entrained, 0, remainder,
+        SpeciesThermodynamics.Energy(remainder, 500), parcel, SpeciesThermodynamics.Energy(parcel, 500));
+    two.Validate();
+    double e0 = two.UnburnedInternalEnergyJ + two.BurnedInternalEnergyJ;
+    double[] totals0 = two.UnburnedSpeciesKg.Zip(two.BurnedSpeciesKg, (a,b)=>a+b).ToArray();
+    var transfer = TwoZoneThermodynamics.AdvanceRk4(two, new(volume,0,EntrainmentRateKgPerS:1e-4,BurnUpTimeS:1e9),1e-5);
+    Near(transfer.UnburnedInternalEnergyJ+transfer.BurnedInternalEnergyJ,e0,1e-8);
+    for(int i=0;i<totals0.Length;i++) Near(transfer.UnburnedSpeciesKg[i]+transfer.BurnedSpeciesKg[i],totals0[i],1e-14);
+    transfer.Validate();
+    for(int e=0;e<4;e++)
+    {
+        double before=Enumerable.Range(0,5).Sum(i=>totals0[i]*SpeciesThermodynamics.ElementMassFraction(i,e));
+        double after=Enumerable.Range(0,5).Sum(i=>(transfer.UnburnedSpeciesKg[i]+transfer.BurnedSpeciesKg[i])*SpeciesThermodynamics.ElementMassFraction(i,e));
+        Near(after,before,1e-14);
+    }
+
+    var reacting = TwoZoneThermodynamics.AdvanceRk4(two, new(volume,0,BurnUpTimeS:1e-4),1e-5);
+    var pr = TwoZoneThermodynamics.Resolve(reacting,volume);
+    Near(reacting.UnburnedInternalEnergyJ+reacting.BurnedInternalEnergyJ,e0,1e-7);
+    Assert(pr.PressurePa > p0.PressurePa && reacting.BurnedSpeciesKg[0] < parcel[0], "Formation-energy reaction did not raise pressure/consume fuel.");
+    reacting.Validate();
+
+    var expanding=two; double work=0, vdotReaction=volume*.05, h=1e-6;
+    double startEnergy=two.UnburnedInternalEnergyJ+two.BurnedInternalEnergyJ;
+    for(int i=0;i<10;i++)
+    {
+        double v=volume+vdotReaction*i*h;
+        double pBefore=TwoZoneThermodynamics.Resolve(expanding,v).PressurePa;
+        expanding=TwoZoneThermodynamics.AdvanceRk4(expanding,new(v,vdotReaction,BurnUpTimeS:1e-4),h);
+        double pAfter=TwoZoneThermodynamics.Resolve(expanding,v+vdotReaction*h).PressurePa;
+        work+=(pBefore+pAfter)*.5*vdotReaction*h;
+    }
+    Near(expanding.UnburnedInternalEnergyJ+expanding.BurnedInternalEnergyJ-startEnergy,-work,3e-7);
+
+    TwoZoneState Integrate(double h, int n)
+    {
+        var result=two;
+        for(int i=0;i<n;i++) result=TwoZoneThermodynamics.AdvanceRk4(result,new(volume,0,BurnUpTimeS:1e-4),h);
+        return result;
+    }
+    var coarse=Integrate(2e-5,5); var fine=Integrate(1e-5,10); var reference=Integrate(5e-6,20);
+    Assert(Math.Abs(fine.BurnedSpeciesKg[0]-reference.BurnedSpeciesKg[0]) <
+        Math.Abs(coarse.BurnedSpeciesKg[0]-reference.BurnedSpeciesKg[0]),
+        "RK4 temporal refinement did not converge toward the finest step.");
+});
+Test("Two-zone flame geometry couples pending fresh volume and flags correlation limits", () =>
+{
+    double[] fresh=SpeciesThermodynamics.FreshMixture(SpeciesThermodynamics.StoichiometricAfr).Select(x=>x*.001).ToArray();
+    double entrained=.0001;
+    double[] parcel=fresh.Select(x=>x*entrained/fresh.Sum()).ToArray();
+    double[] remainder=fresh.Zip(parcel,(a,b)=>a-b).ToArray();
+    var state=new TwoZoneState(.001,entrained,0,remainder,SpeciesThermodynamics.Energy(remainder,500),
+        parcel,SpeciesThermodynamics.Energy(parcel,500));
+    var chamber=new CylindricalChamber(.08,.04);
+    double volume=fresh.Select((m,i)=>m/SpeciesThermodynamics.MolecularWeight(i)).Sum()*
+        TwoZoneThermodynamics.UniversalGasConstantJPerMolK*500/2e6;
+    var coupled=EntrainmentTwoZoneCoupler.Evaluate(state,volume,chamber,.02,1,0,5,
+        new(.1,.05,.001,32));
+    Assert(coupled.Status==EntrainmentCouplingStatus.InsideDomain,"In-domain flame geometry rejected.");
+    Assert(coupled.EntrainmentRateKgPerS>0&&coupled.FlameAreaM2>0&&coupled.FlameRadiusM>0,"No front entrainment.");
+    Near(coupled.TargetEnclosedVolumeM3,entrained/coupled.UnburnedDensityKgPerM3+
+        TwoZoneThermodynamics.Resolve(state,volume).BurnedVolumeM3,1e-12);
+    Assert(Math.Abs(coupled.GeometricVolumeResidualM3)<2e-7*volume,"Flame-volume inverse failed to close.");
+    var outside=EntrainmentTwoZoneCoupler.Evaluate(state,volume,chamber,.02,.7,0,5,new(.1,.05,.001,32));
+    Assert(outside.Status==EntrainmentCouplingStatus.OutsideCorrelationDomain,"Out-of-range phi was not exposed.");
+    var noKernel=TwoZoneState.Initialize(fresh,500);
+    var missingKernel=EntrainmentTwoZoneCoupler.Evaluate(noKernel,volume,chamber,.02,1,0,5,new(.1,.05,.001,32));
+    Assert(missingKernel.Status==EntrainmentCouplingStatus.GeometryNotRepresentable,
+        "A zero-mass state was silently assigned a finite kernel volume.");
 });
 Test("Laminar correlation and conditioned duration respond to temperature, pressure, dilution and RPM", () =>
 {
@@ -381,6 +481,8 @@ if (args is ["--closure"]) { DuctClosureChecks.Run(); return 0; }
 if (args is ["--coupled-only"]) { DuctEngineChecks.Run(); Console.WriteLine("PASS coupled duct study"); return 0; }
 Test("Coupled 1D conservation, periodicity, refinement, reproducibility and geometry A/B", DuctEngineChecks.Run);
 Test("MUSCL integration, A/B resolution, motored pressure ratio and explicit nonconvergence", DuctClosureChecks.Regression);
+if (args is ["--two-zone-thermo-only"])
+    tests.RemoveAll(test => !test.Item1.StartsWith("Two-zone ", StringComparison.Ordinal));
 int failures=0;
 foreach(var(name,action)in tests)
 {
