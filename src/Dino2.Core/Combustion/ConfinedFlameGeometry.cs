@@ -38,8 +38,21 @@ public sealed record ConfinedFlameGeometryResult(double FrontAreaM2, double Swep
         double.IsFinite(SweptVolumeM3) && SweptVolumeM3 >= 0;
 }
 
+public sealed record FlameWallContacts(bool Head, bool Piston, bool Liner);
+
 public static class ConfinedFlameGeometry
 {
+    public static FlameWallContacts Contacts(CylindricalChamber chamber, SphericalFlame flame, double toleranceM)
+    {
+        ArgumentNullException.ThrowIfNull(chamber); ArgumentNullException.ThrowIfNull(flame);
+        chamber.Validate(); flame.Validate();
+        if (!double.IsFinite(toleranceM) || toleranceM < 0) throw new ArgumentOutOfRangeException(nameof(toleranceM));
+        double radialExtent = Math.Sqrt(flame.XCenterM * flame.XCenterM + flame.YCenterM * flame.YCenterM) + flame.RadiusM;
+        return new(flame.ZCenterM + flame.RadiusM >= chamber.HeightM - toleranceM,
+            flame.ZCenterM - flame.RadiusM <= toleranceM,
+            radialExtent >= chamber.BoreM / 2 - toleranceM);
+    }
+
     /// <summary>
     /// Integrates sphere area and volume clipped by the bore and both end planes.
     /// Doubling midpoint quadrature provides an a-posteriori refinement estimate.

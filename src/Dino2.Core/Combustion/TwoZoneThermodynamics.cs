@@ -10,7 +10,7 @@ namespace Dino2.Core.Combustion;
 /// </summary>
 public sealed record TwoZoneState(double AvailableMassKg, double EntrainedMassKg, double BurnedMassKg,
     double[] UnburnedSpeciesKg, double UnburnedInternalEnergyJ,
-    double[] BurnedSpeciesKg, double BurnedInternalEnergyJ)
+    double[] BurnedSpeciesKg, double BurnedInternalEnergyJ, double[] PendingFreshSpeciesKg)
 {
     public EntrainmentMassState EntrainmentMass => new(AvailableMassKg, EntrainedMassKg, BurnedMassKg);
 
@@ -24,25 +24,64 @@ public sealed record TwoZoneState(double AvailableMassKg, double EntrainedMassKg
         if (!(mass > 0) || fresh.Any(x => !double.IsFinite(x) || x < 0))
             throw new ArgumentException("Initial fresh-zone species masses must be nonnegative with positive total mass.");
         return new(mass, 0, 0, fresh, SpeciesThermodynamics.Energy(fresh, temperatureK),
-            new double[fresh.Length], 0);
+            new double[fresh.Length], 0, new double[fresh.Length]);
+    }
+
+    /// <summary>
+    /// Seeds a finite unburned kernel by transferring its clipped spherical
+    /// inventory from the global fresh state. No ignition heat or burned mass is
+    /// added. The requested kernel must fit within the available fresh charge.
+    /// </summary>
+    public static TwoZoneState InitializeWithKernel(ReadOnlySpan<double> speciesKg, double temperatureK,
+        double totalVolumeM3, CylindricalChamber chamber, double centerHeightM,
+        EntrainmentCouplingParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(chamber); ArgumentNullException.ThrowIfNull(parameters);
+        chamber.Validate(); parameters.Validate();
+        if (!double.IsFinite(centerHeightM) || centerHeightM < 0 || centerHeightM > chamber.HeightM)
+            throw new ArgumentOutOfRangeException(nameof(centerHeightM));
+        var state = Initialize(speciesKg, temperatureK);
+        double radius = parameters.KernelRadiusToBore * chamber.BoreM;
+        var kernel = ConfinedFlameGeometry.Evaluate(chamber,
+            new(0, 0, centerHeightM, radius), parameters.GeometryIntervals);
+        var point = TwoZoneThermodynamics.Resolve(state, totalVolumeM3);
+        double rho = SpeciesThermodynamics.TotalMass(speciesKg) / point.TotalVolumeM3;
+        double parcelMass = rho * kernel.SweptVolumeM3;
+        if (!(parcelMass > 0) || parcelMass >= state.AvailableMassKg)
+            throw new NumericalStateException("El núcleo geométrico requiere más masa que la mezcla fresca disponible.");
+        double fraction = parcelMass / state.AvailableMassKg;
+        var parcel = speciesKg.ToArray().Select(x => x * fraction).ToArray();
+        var remainder = state.UnburnedSpeciesKg.Zip(parcel, (a, b) => a - b).ToArray();
+        return state with
+        {
+            EntrainedMassKg = parcelMass,
+            UnburnedSpeciesKg = remainder,
+            UnburnedInternalEnergyJ = SpeciesThermodynamics.Energy(remainder, temperatureK),
+            BurnedSpeciesKg = parcel,
+            BurnedInternalEnergyJ = SpeciesThermodynamics.Energy(parcel, temperatureK),
+            PendingFreshSpeciesKg = parcel
+        };
     }
 
     public void Validate()
     {
         EntrainmentMass.Validate();
         if (UnburnedSpeciesKg is null || BurnedSpeciesKg is null ||
+            PendingFreshSpeciesKg is null || PendingFreshSpeciesKg.Length != UnburnedSpeciesKg.Length ||
             UnburnedSpeciesKg.Length != BurnedSpeciesKg.Length ||
             UnburnedSpeciesKg.Length is not (SpeciesThermodynamics.Count or SpeciesThermodynamics.ExtendedCount) ||
             !double.IsFinite(UnburnedInternalEnergyJ) || !double.IsFinite(BurnedInternalEnergyJ))
             throw new ArgumentException("Invalid two-zone species/energy state.");
-        if (UnburnedSpeciesKg.Concat(BurnedSpeciesKg).Any(x => !double.IsFinite(x) || x < 0))
+        if (UnburnedSpeciesKg.Concat(BurnedSpeciesKg).Concat(PendingFreshSpeciesKg).Any(x => !double.IsFinite(x) || x < 0))
             throw new ArgumentException("Two-zone species masses must be finite and nonnegative.");
         double unburned = SpeciesThermodynamics.TotalMass(UnburnedSpeciesKg);
         double burned = SpeciesThermodynamics.TotalMass(BurnedSpeciesKg);
+        double pending = SpeciesThermodynamics.TotalMass(PendingFreshSpeciesKg);
         double scale = Math.Max(AvailableMassKg, 1e-12);
         if (Math.Abs(unburned - (AvailableMassKg - EntrainedMassKg)) > 2e-9 * scale ||
-            Math.Abs(burned - EntrainedMassKg) > 2e-9 * scale)
-            throw new ArgumentException("Zone inventories must match unentrained and entrained mass.");
+            Math.Abs(burned - EntrainedMassKg) > 2e-9 * scale ||
+            Math.Abs(pending - (EntrainedMassKg - BurnedMassKg)) > 2e-9 * scale)
+            throw new ArgumentException("Zone inventories must match unentrained, entrained and pending fresh mass.");
         if ((unburned == 0 && UnburnedInternalEnergyJ != 0) ||
             (burned == 0 && BurnedInternalEnergyJ != 0))
             throw new ArgumentException("An empty zone cannot carry internal energy.");
@@ -116,20 +155,21 @@ public static class TwoZoneThermodynamics
         state.Validate(); forcing.Validate();
         var point = Resolve(state, forcing.VolumeM3);
         int count = state.UnburnedSpeciesKg.Length;
-        int dimension = 2 * count + 4;
+        int dimension = 3 * count + 4;
         var derivative = new double[dimension];
         Span<double> dmU = stackalloc double[SpeciesThermodynamics.ExtendedCount];
         Span<double> dmB = stackalloc double[SpeciesThermodynamics.ExtendedCount];
+        Span<double> dmPending = stackalloc double[SpeciesThermodynamics.ExtendedCount];
 
         double massU = SpeciesThermodynamics.TotalMass(state.UnburnedSpeciesKg);
         double massB = SpeciesThermodynamics.TotalMass(state.BurnedSpeciesKg);
         double rateE = massU <= MinimumZoneMassKg ? 0 : forcing.EntrainmentRateKgPerS;
         if (state.EntrainedMassKg >= state.AvailableMassKg - 1e-12 * Math.Max(1e-12, state.AvailableMassKg)) rateE = 0;
-        double pending = Math.Max(0, state.EntrainedMassKg - state.BurnedMassKg);
-        double rateB = pending / forcing.BurnUpTimeS;
-        double fuelFraction = massU > MinimumZoneMassKg ? state.UnburnedSpeciesKg[0] / massU : 0;
+        double pending = SpeciesThermodynamics.TotalMass(state.PendingFreshSpeciesKg);
+        double rateB = pending > MinimumZoneMassKg ? pending / forcing.BurnUpTimeS : 0;
+        double fuelFraction = pending > MinimumZoneMassKg ? state.PendingFreshSpeciesKg[0] / pending : 0;
         double oxygenPerFuel = -SpeciesThermodynamics.ReactionMassRatio(1);
-        if (fuelFraction > 0 && massB > MinimumZoneMassKg)
+        if (rateB > 0 && fuelFraction > 0 && massB > MinimumZoneMassKg)
         {
             double fuelB = state.BurnedSpeciesKg[0];
             double oxygenB = state.BurnedSpeciesKg[1];
@@ -144,6 +184,8 @@ public static class TwoZoneThermodynamics
             double transfer = rateE * y;
             dmU[i] -= transfer;
             dmB[i] += transfer;
+            double pendingFraction = pending > MinimumZoneMassKg ? state.PendingFreshSpeciesKg[i] / pending : 0;
+            dmPending[i] += transfer - rateB * pendingFraction;
         }
         double fuelRate = rateB * fuelFraction;
         for (int i = 0; i < count; i++)
@@ -153,6 +195,7 @@ public static class TwoZoneThermodynamics
         {
             derivative[i] = dmU[i];
             derivative[count + 1 + i] = dmB[i];
+            derivative[2 * count + 2 + i] = dmPending[i];
         }
         double nu = Moles(state.UnburnedSpeciesKg), nb = Moles(state.BurnedSpeciesKg);
         double tu = point.UnburnedTemperatureK, tb = point.BurnedTemperatureK, p = point.PressurePa;
@@ -195,8 +238,8 @@ public static class TwoZoneThermodynamics
             vb * (tempRateB / tb - pressureRate / p);
         derivative[count] = forcing.HeatToUnburnedW - hTransfer - p * vRateU;
         derivative[2 * count + 1] = forcing.HeatToBurnedW + hTransfer - p * vRateB;
-        derivative[2 * count + 2] = rateE;
-        derivative[2 * count + 3] = rateB;
+        derivative[3 * count + 2] = rateE;
+        derivative[3 * count + 3] = rateB;
         if (!double.IsFinite(pressureRate + tempRateU + tempRateB + vRateU + vRateB))
             throw new NumericalStateException("Two-zone derivative is nonfinite.");
         return derivative;
@@ -232,13 +275,14 @@ public static class TwoZoneThermodynamics
     private static double[] Pack(TwoZoneState state)
     {
         int count = state.UnburnedSpeciesKg.Length;
-        var vector = new double[2 * count + 4];
+        var vector = new double[3 * count + 4];
         state.UnburnedSpeciesKg.CopyTo(vector, 0);
         vector[count] = state.UnburnedInternalEnergyJ;
         state.BurnedSpeciesKg.CopyTo(vector, count + 1);
         vector[2 * count + 1] = state.BurnedInternalEnergyJ;
-        vector[2 * count + 2] = state.EntrainedMassKg;
-        vector[2 * count + 3] = state.BurnedMassKg;
+        state.PendingFreshSpeciesKg.CopyTo(vector, 2 * count + 2);
+        vector[3 * count + 2] = state.EntrainedMassKg;
+        vector[3 * count + 3] = state.BurnedMassKg;
         return vector;
     }
 
@@ -250,7 +294,8 @@ public static class TwoZoneThermodynamics
             UnburnedSpeciesKg = vector[..count], UnburnedInternalEnergyJ = vector[count],
             BurnedSpeciesKg = vector[(count + 1)..(2 * count + 1)],
             BurnedInternalEnergyJ = vector[2 * count + 1],
-            EntrainedMassKg = vector[2 * count + 2], BurnedMassKg = vector[2 * count + 3]
+            PendingFreshSpeciesKg = vector[(2 * count + 2)..(3 * count + 2)],
+            EntrainedMassKg = vector[3 * count + 2], BurnedMassKg = vector[3 * count + 3]
         };
     }
 

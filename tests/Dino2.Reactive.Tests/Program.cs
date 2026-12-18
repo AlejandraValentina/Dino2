@@ -214,7 +214,7 @@ Test("Two-zone common pressure, interzone transfer, reaction and RK4 refinement"
     double[] parcel = fresh.Select(x => x * entrained / fresh.Sum()).ToArray();
     double[] remainder = fresh.Zip(parcel, (a,b) => a-b).ToArray();
     var two = new TwoZoneState(.001, entrained, 0, remainder,
-        SpeciesThermodynamics.Energy(remainder, 500), parcel, SpeciesThermodynamics.Energy(parcel, 500));
+        SpeciesThermodynamics.Energy(remainder, 500), parcel, SpeciesThermodynamics.Energy(parcel, 500), parcel);
     two.Validate();
     double e0 = two.UnburnedInternalEnergyJ + two.BurnedInternalEnergyJ;
     double[] totals0 = two.UnburnedSpeciesKg.Zip(two.BurnedSpeciesKg, (a,b)=>a+b).ToArray();
@@ -234,6 +234,8 @@ Test("Two-zone common pressure, interzone transfer, reaction and RK4 refinement"
     Near(reacting.UnburnedInternalEnergyJ+reacting.BurnedInternalEnergyJ,e0,1e-7);
     Assert(pr.PressurePa > p0.PressurePa && reacting.BurnedSpeciesKg[0] < parcel[0], "Formation-energy reaction did not raise pressure/consume fuel.");
     reacting.Validate();
+    Assert(SpeciesThermodynamics.TotalMass(reacting.PendingFreshSpeciesKg) < entrained,
+        "Burning did not reduce the separately accounted pending-fresh inventory.");
 
     var expanding=two; double work=0, vdotReaction=volume*.05, h=1e-6;
     double startEnergy=two.UnburnedInternalEnergyJ+two.BurnedInternalEnergyJ;
@@ -257,6 +259,19 @@ Test("Two-zone common pressure, interzone transfer, reaction and RK4 refinement"
     Assert(Math.Abs(fine.BurnedSpeciesKg[0]-reference.BurnedSpeciesKg[0]) <
         Math.Abs(coarse.BurnedSpeciesKg[0]-reference.BurnedSpeciesKg[0]),
         "RK4 temporal refinement did not converge toward the finest step.");
+
+    // After the unentrained charge is exhausted, the already entrained parcel
+    // must continue burning without asking for a positive unburned density.
+    double burnedMass=.0009, pendingMass=.0001, fuelUsed=burnedMass*fresh[0]/.001;
+    double[] products=fresh.Select((m,i)=>m+fuelUsed*SpeciesThermodynamics.ReactionMassRatio(i)).ToArray();
+    double[] pendingFresh=SpeciesThermodynamics.FreshMixture(c.Combustion.AirFuelRatio).Select(x=>x*pendingMass).ToArray();
+    var exhausted=new TwoZoneState(.001,.001,burnedMass,new double[5],0,products,
+        SpeciesThermodynamics.Energy(products,1800),pendingFresh);
+    exhausted.Validate();
+    var stillBurning=TwoZoneThermodynamics.AdvanceRk4(exhausted,new(volume,0,BurnUpTimeS:1e-3),1e-4);
+    Assert(stillBurning.BurnedMassKg>burnedMass && SpeciesThermodynamics.TotalMass(stillBurning.PendingFreshSpeciesKg)<pendingMass,
+        "Pending burn stalled after the unentrained zone was depleted.");
+    stillBurning.Validate();
 });
 Test("Two-zone flame geometry couples pending fresh volume and flags correlation limits", () =>
 {
@@ -265,7 +280,7 @@ Test("Two-zone flame geometry couples pending fresh volume and flags correlation
     double[] parcel=fresh.Select(x=>x*entrained/fresh.Sum()).ToArray();
     double[] remainder=fresh.Zip(parcel,(a,b)=>a-b).ToArray();
     var state=new TwoZoneState(.001,entrained,0,remainder,SpeciesThermodynamics.Energy(remainder,500),
-        parcel,SpeciesThermodynamics.Energy(parcel,500));
+        parcel,SpeciesThermodynamics.Energy(parcel,500),parcel);
     var chamber=new CylindricalChamber(.08,.04);
     double volume=fresh.Select((m,i)=>m/SpeciesThermodynamics.MolecularWeight(i)).Sum()*
         TwoZoneThermodynamics.UniversalGasConstantJPerMolK*500/2e6;
@@ -273,8 +288,7 @@ Test("Two-zone flame geometry couples pending fresh volume and flags correlation
         new(.1,.05,.001,32));
     Assert(coupled.Status==EntrainmentCouplingStatus.InsideDomain,"In-domain flame geometry rejected.");
     Assert(coupled.EntrainmentRateKgPerS>0&&coupled.FlameAreaM2>0&&coupled.FlameRadiusM>0,"No front entrainment.");
-    Near(coupled.TargetEnclosedVolumeM3,entrained/coupled.UnburnedDensityKgPerM3+
-        TwoZoneThermodynamics.Resolve(state,volume).BurnedVolumeM3,1e-12);
+    Near(coupled.TargetEnclosedVolumeM3,TwoZoneThermodynamics.Resolve(state,volume).BurnedVolumeM3,1e-12);
     Assert(Math.Abs(coupled.GeometricVolumeResidualM3)<2e-7*volume,"Flame-volume inverse failed to close.");
     var outside=EntrainmentTwoZoneCoupler.Evaluate(state,volume,chamber,.02,.7,0,5,new(.1,.05,.001,32));
     Assert(outside.Status==EntrainmentCouplingStatus.OutsideCorrelationDomain,"Out-of-range phi was not exposed.");
@@ -282,6 +296,38 @@ Test("Two-zone flame geometry couples pending fresh volume and flags correlation
     var missingKernel=EntrainmentTwoZoneCoupler.Evaluate(noKernel,volume,chamber,.02,1,0,5,new(.1,.05,.001,32));
     Assert(missingKernel.Status==EntrainmentCouplingStatus.GeometryNotRepresentable,
         "A zero-mass state was silently assigned a finite kernel volume.");
+
+    var parameters=new EntrainmentCouplingParameters(.1,.05,.001,32);
+    var seeded=TwoZoneState.InitializeWithKernel(fresh,500,volume,chamber,.02,parameters);
+    seeded.Validate();
+    Assert(seeded.EntrainedMassKg>0&&seeded.BurnedMassKg==0,"Kernel seed must transfer finite fresh mass without marking it burned.");
+    for(int i=0;i<5;i++) Near(seeded.UnburnedSpeciesKg[i]+seeded.BurnedSpeciesKg[i],fresh[i],1e-15);
+    Near(seeded.UnburnedInternalEnergyJ+seeded.BurnedInternalEnergyJ,SpeciesThermodynamics.Energy(fresh,500),1e-10);
+    var seededPoint=TwoZoneThermodynamics.Resolve(seeded,volume);
+    var seededGeometry=EntrainmentTwoZoneCoupler.Evaluate(seeded,volume,chamber,.02,1,0,5,parameters);
+    Assert(seededGeometry.Status==EntrainmentCouplingStatus.InsideDomain,"Conservatively seeded kernel was rejected.");
+    Near(seededGeometry.FlameRadiusM,chamber.BoreM*parameters.KernelRadiusToBore,1e-8);
+    Assert(seededPoint.BurnedVolumeM3>0,"Seeded kernel has no second-zone volume.");
+
+    var fullyBurnedSpecies=parcel.Select((m,i)=>m+parcel[0]*SpeciesThermodynamics.ReactionMassRatio(i)).ToArray();
+    var fullyBurned=new TwoZoneState(.001,entrained,entrained,remainder,SpeciesThermodynamics.Energy(remainder,500),
+        fullyBurnedSpecies,SpeciesThermodynamics.Energy(fullyBurnedSpecies,1800),new double[5]);
+    fullyBurned.Validate();
+    var burnedPoint=TwoZoneThermodynamics.Resolve(fullyBurned,volume);
+    var burnedGeometry=EntrainmentTwoZoneCoupler.Evaluate(fullyBurned,volume,chamber,.02,1,0,5,parameters);
+    Assert(burnedGeometry.Status==EntrainmentCouplingStatus.InsideDomain,"Fully burned-zone state rejected.");
+    Near(burnedGeometry.TargetEnclosedVolumeM3,burnedPoint.BurnedVolumeM3,1e-15);
+    Assert(burnedPoint.BurnedVolumeM3>seededPoint.BurnedVolumeM3,
+        "Hot products did not expand the second-zone volume while retaining its fresh-mass history.");
+
+    var none=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.02,.01),1e-8);
+    var head=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.038,.005),1e-8);
+    var piston=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.002,.005),1e-8);
+    var liner=ConfinedFlameGeometry.Contacts(chamber,new(.038,0,.02,.003),1e-8);
+    Assert(!none.Head&&!none.Piston&&!none.Liner,"A small centered flame falsely touches a wall.");
+    Assert(head.Head&&!head.Piston&&!head.Liner,"Culata contact classification");
+    Assert(piston.Piston&&!piston.Head&&!piston.Liner,"Piston contact classification");
+    Assert(liner.Liner&&!liner.Head&&!liner.Piston,"Centered radial liner contact classification");
 });
 Test("Laminar correlation and conditioned duration respond to temperature, pressure, dilution and RPM", () =>
 {
