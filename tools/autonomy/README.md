@@ -1,0 +1,14 @@
+# Orquestador autónomo Dino2 v0.1
+
+Runner local Node 24, conectado a OpenCode ACP de Qwen4 Local 0.4.13 y Basalt (127.0.0.1:8082). Usa una sola inferencia y almacenamiento separado. No altera la configuración global del plugin.
+
+En PowerShell, desde C:\dino2:
+
+    node tools/autonomy/controller.cjs probe
+    node tools/autonomy/controller.cjs run
+    node tools/autonomy/controller.cjs status
+    node tools/autonomy/controller.cjs stop
+
+Misión: docs/autonomy/MISSION.md. Inventario y plan generados por el director: docs/autonomy. El estado y logs persistentes están en .git/dino2-autonomy (no se suben). Se guarda cada etapa y los intentos bloqueados se conservan en ramas locales autónomas. Una tarea exitosa se integra por fast-forward solo tras revisión y compilación/tests seleccionados. Al finalizar todas, se ejecuta scripts/verify.ps1; un pendiente bloqueado deja el proyecto INCOMPLETO. Se puede reanudar un proceso interrumpido con run; no arranca automáticamente después de reiniciar Windows. STOP solicita cancelación sin borrar trabajo. No ejecutar otro agente que modifique el mismo checkout mientras el runner trabaja.
+
+La revisión usa otra sesión del mismo modelo, no una validación por un modelo independiente. Las restricciones en solicitudes de permisos ACP no son aislamiento del sistema operativo; ejecutar solo con código de confianza y dentro de la copia específica. El acceso web del modelo depende de herramientas de OpenCode disponibles: fuentes ausentes deben registrarse como bloqueos, no inventarse. La verificación automática no acredita validación científica ni reemplaza revisión de interfaz/instalación. Verificar manualmente los resultados antes de distribuir comercialmente. No hacer push.
