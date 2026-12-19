@@ -1,0 +1,355 @@
+{
+  "tasks": [
+    {
+      "id": "SCI-01",
+      "title": "Inventario científico actualizado de modelos 2T/4T",
+      "stream": "science",
+      "objective": "Consolidar el inventario científico actualizado: modelos 2T/4T disponibles, contrastes experimentales, conservación, convergencia, límites de dominio e incertidumbre, distinguiendo implementación, verificación numérica y validación experimental. Base para el plan reproducible.",
+      "acceptance": [
+        "Documento de inventario científico en docs/autonomy/reports/ con tabla por capacidad (predeterminada/alternativa/experimental/bloqueada/no implementada)",
+        "Cada fenómeno clasificado como implementación, verificación numérica o validación experimental con referencia a evidencia",
+        "Sin declarar validado ningún caso sin datos reproducibles"
+      ],
+      "dependsOn": [],
+      "research": true
+    },
+    {
+      "id": "SCI-02",
+      "title": "Revisión de evidencia X30 Senior/Junior",
+      "stream": "science",
+      "objective": "Revisar la evidencia X30 (geometrías Fig. 9, potencia de banco Fig. 10) y documentar sesgo, huecos y por qué el contraste Fig. 10 no es independiente; proponer hipótesis alternativas y datos faltantes sin calibrar arbitrariamente a un único resultado.",
+      "acceptance": [
+        "Informe de revisión X30 con veredicto actual (NOT VALIDATED) y causas documentadas",
+        "Listado de datos reproducibles faltantes e hipótesis alternativas",
+        "No se declara validación experimental"
+      ],
+      "dependsOn": ["SCI-01"],
+      "research": true
+    },
+    {
+      "id": "SCI-03",
+      "title": "Revisión de acceso TCC-III y alternativas",
+      "stream": "science",
+      "objective": "Registrar el bloqueo de acceso al repositorio Deep Blue (HTTP 403) para TCC-III, evaluar alternativas de fuentes públicas y decidir si se bloquea la tarea por falta de datos; no tratar metano/propano fuera del modelo iso-octano como válido.",
+      "acceptance": [
+        "Registro del estado TCC-III (acceso bloqueado, motored, combustible fuera del modelo)",
+        "Alternativas evaluadas con referencias y decisión (continuar o bloquear con causa)",
+        "Sin inventar fuentes ni datos"
+      ],
+      "dependsOn": ["SCI-01"],
+      "research": true
+    },
+    {
+      "id": "SCI-04",
+      "title": "Revisión de Blair 1990/1996 y escalones de entrainment/combustión",
+      "stream": "science",
+      "objective": "Revisar los bancos Blair como referencia (analytical/experimental-digitized) y los escalones de entrainment (bloqueado, Wiebe) y combustión (indicador de detonación diagnóstico), aclarando que son implementación/verificación, no validación de motor.",
+      "acceptance": [
+        "Informe que distingue bancos Blair (referencia) de validación de motor",
+        "Estado del banco de entrainment y del indicador de detonación documentado",
+        "Referencias bibliográficas con autor/título/página/DOI/URL donde existan"
+      ],
+      "dependsOn": ["SCI-01"],
+      "research": true
+    },
+    {
+      "id": "SCI-05",
+      "title": "Plan científico reproducible",
+      "stream": "science",
+      "objective": "Formular el plan científico reproducible: hipótesis alternativas, modelos a comparar, protocolo de medición y reproducción, criterios de aceptación; distinguir literatura de hipótesis y no calibrar arbitrariamente.",
+      "acceptance": [
+        "Plan científico en docs/autonomy/ con hipótesis, modelos, protocolo y criterios",
+        "Cada afirmación referenciada a evidencia o bibliografía",
+        "Plan ejecutable por tareas y reproducible"
+      ],
+      "dependsOn": ["SCI-02", "SCI-03", "SCI-04"],
+      "research": true
+    },
+    {
+      "id": "INT-01",
+      "title": "Auditoría del acoplamiento 0D/1D real",
+      "stream": "integration",
+      "objective": "Confirmar con pruebas qué está realmente acoplado en el solver (intercambio de gases, fricción, admisión/escape, barrido, multicilindro, sobrealimentación, termodinámica, química) y documentar carencias justificadas; no reescribir un solver que funciona sin evidencia.",
+      "acceptance": [
+        "Informe de acoplamiento con estado por componente (acoplado/parcial/no acoplado) verificado por pruebas existentes",
+        "Carencias justificadas registradas con referencia a código",
+        "Sin reescrituras de solvers funcionales"
+      ],
+      "dependsOn": [],
+      "research": false
+    },
+    {
+      "id": "INT-02",
+      "title": "Continuación real del optimizador de calibración (r3)",
+      "stream": "integration",
+      "objective": "Implementar la continuación efectiva del optimizador de calibración física: cursor, PRNG determinista, propuestas, caché y reservas, más allá de exact-replay/approximate-restart, según la matriz r3.",
+      "acceptance": [
+        "Continuación determinista implementada y probada (cursor/PRNG/caché/reservas)",
+        "Prueba de persistencia y reanudación desde la propuesta siguiente",
+        "Regresión Core existente pasa sin relajar umbrales"
+      ],
+      "dependsOn": ["INT-01"],
+      "research": false
+    },
+    {
+      "id": "INT-03",
+      "title": "Marginalización de covarianza nodal Cd sin romper ports-v4",
+      "stream": "integration",
+      "objective": "Diseñar e implementar la marginalización de covarianza de nodos Cd no ajustados dentro del likelihood conjunto, preservando la recuperación ports-v4 (J=9.21e15, nodo final 0.795) que un intento anterior rompió.",
+      "acceptance": [
+        "Marginalización implementada sin romper la recuperación ports-v4",
+        "Prueba analítica independiente de covarianza PSD pasa",
+        "Circuito Cd r2 preservado"
+      ],
+      "dependsOn": ["INT-01"],
+      "research": false
+    },
+    {
+      "id": "INT-04",
+      "title": "Aceptación de operadores L/T/A/J/C/F y smoke Desktop",
+      "stream": "integration",
+      "objective": "Ligar los seis operadores (lámina, térmico, acústico, transporte/scavenging, combustión, fricción) al solver y contrato experimental componente/plano/fase, y añadir smoke Desktop específico para instalación de mapa y exploración de refinamiento.",
+      "acceptance": [
+        "Operadores ligados al solver con aceptación de observadores (o bloqueo justificado por canal)",
+        "Smoke Desktop de instalación/refinamiento ejercitado y registrado",
+        "No se afirma integración completa sin evidencia por operador"
+      ],
+      "dependsOn": ["INT-02", "INT-03"],
+      "research": false
+    },
+    {
+      "id": "WIZ-01",
+      "title": "Diseño del asistente de creación 2T/4T",
+      "stream": "wizard",
+      "objective": "Diseñar el asistente de creación de motores 2T/4T: pasos (plantillas, unidades/geometría, distribución/lumbreras, admisión, escape, combustible/combustión, condiciones), validación progresiva, diferenciación medido/estimado, revisión final, guardado/reanudación; pocas decisiones por pantalla. Reutilizar los puntos de entrada de WelcomeView sin duplicar sus plantillas.",
+      "acceptance": [
+        "Diseño documentado en docs/autonomy/ con pasos, validación y estados",
+        "No duplica WelcomeView ni el diálogo 4T de seis entradas",
+        "Cubre guardado/reanudación y navegación atrás/adelante"
+      ],
+      "dependsOn": ["SCI-01"],
+      "research": true
+    },
+    {
+      "id": "WIZ-02",
+      "title": "Núcleo del asistente en Core (independiente de UI)",
+      "stream": "wizard",
+      "objective": "Implementar en Dino2.Core la máquina de estados del asistente: pasos, validación progresiva de valores, diferenciación medido/estimado, serialización para guardar/reanudar, sin dependencia de WPF.",
+      "acceptance": [
+        "Núcleo en Core con validación y persistencia del estado del asistente",
+        "Pruebas deterministas del núcleo (sin UI)",
+        "Estados guardados y reanudables verificados"
+      ],
+      "dependsOn": ["WIZ-01"],
+      "research": false
+    },
+    {
+      "id": "WIZ-03",
+      "title": "UI del asistente en Desktop",
+      "stream": "wizard",
+      "objective": "Implementar la interfaz del asistente en Desktop con navegación atrás/adelante, pocas decisiones por pantalla, errores claros y accionables, y creación de proyecto editable al finalizar.",
+      "acceptance": [
+        "UI del asistente navegable con atrás/adelante",
+        "Errores claros mostrados por campo",
+        "Proyecto editable creado al completar"
+      ],
+      "dependsOn": ["WIZ-02"],
+      "research": false
+    },
+    {
+      "id": "WIZ-04",
+      "title": "Flujos del asistente para 2T y 4T",
+      "stream": "wizard",
+      "objective": "Completar los flujos específicos 2T y 4T del asistente (geometría, transfer/escape, combustible, combustión, condiciones de funcionamiento) sobre el núcleo y la UI.",
+      "acceptance": [
+        "Flujo 2T completo con sus parámetros específicos",
+        "Flujo 4T completo con sus parámetros específicos",
+        "Validación progresiva por flujo"
+      ],
+      "dependsOn": ["WIZ-03"],
+      "research": false
+    },
+    {
+      "id": "WIZ-05",
+      "title": "Verificación end-to-end del asistente",
+      "stream": "wizard",
+      "objective": "Verificar el flujo completo del asistente 2T/4T de extremo a extremo con pruebas deterministas (creación, guardado, reanudación, errores) y registro de evidencia.",
+      "acceptance": [
+        "Prueba end-to-end del asistente pasa (crear, guardar, reanudar)",
+        "Evidencia registrada en evidence/ o docs/",
+        "Casos de error cubiertos"
+      ],
+      "dependsOn": ["WIZ-04"],
+      "research": false
+    },
+    {
+      "id": "OPT-01",
+      "title": "Diseño del motor de optimización de diseño",
+      "stream": "optimization",
+      "objective": "Diseñar el motor de optimización de diseño independiente de UI: objetivos de potencia pico y potencia/par en intervalo RPM, restricciones físicas y de fabricación, línea base inmutable, parámetros y límites editables, muestreo inicial reproducible. No duplicar Studies/StudyRunner (rejilla) ni la calibración física.",
+      "acceptance": [
+        "Diseño documentado en docs/autonomy/ con objetivos, restricciones, presupuesto y muestreo",
+        "Independiente de UI (Core)",
+        "No duplica Studies ni Calibration"
+      ],
+      "dependsOn": ["INT-01"],
+      "research": true
+    },
+    {
+      "id": "OPT-02",
+      "title": "Implementación del núcleo del optimizador de diseño",
+      "stream": "optimization",
+      "objective": "Implementar en Dino2.Core el optimizador de diseño: muestreo reproducible, búsqueda adaptativa/multiobjetivo cuando se justifique, presupuesto, pausa/cancelación/reanudación, detección de casos inválidos.",
+      "acceptance": [
+        "Núcleo implementado con muestreo reproducible y presupuesto",
+        "Pausa/reanudación determinista probada",
+        "Casos inválidos detectados y clasificados"
+      ],
+      "dependsOn": ["OPT-01"],
+      "research": false
+    },
+    {
+      "id": "OPT-03",
+      "title": "Sensibilidad, interacciones y resultados clasificados",
+      "stream": "optimization",
+      "objective": "Añadir sensibilidad e interacciones de parámetros, y clasificación de resultados con curvas A/B y cambios recomendados con evidencia.",
+      "acceptance": [
+        "Sensibilidad/interacciones calculadas y expuestas",
+        "Resultados clasificados con curvas A/B",
+        "Cambios recomendados con evidencia"
+      ],
+      "dependsOn": ["OPT-02"],
+      "research": false
+    },
+    {
+      "id": "OPT-04",
+      "title": "Revalidación de candidatos y pruebas de persistencia",
+      "stream": "optimization",
+      "objective": "Revalidar los mejores candidatos con la precisión del solver, sin confundir predicción con potencia real; pruebas deterministas y de persistencia; no modificar el proyecto original salvo aceptación explícita.",
+      "acceptance": [
+        "Revalidación con precisión del solver implementada",
+        "Pruebas deterministas y de persistencia pasan",
+        "Proyecto original intacto salvo aceptación explícita"
+      ],
+      "dependsOn": ["OPT-03"],
+      "research": false
+    },
+    {
+      "id": "OPT-05",
+      "title": "Flujo end-to-end del optimizador de diseño",
+      "stream": "optimization",
+      "objective": "Verificar el flujo completo del optimizador de diseño (definir objetivos, ejecutar, pausar/reanudar, clasificar, revalidar) de extremo a extremo, con integración CLI/Desktop y evidencia.",
+      "acceptance": [
+        "Flujo end-to-end verificado y registrado",
+        "Integración CLI o Desktop documentada",
+        "Evidencia reproducible en evidence/"
+      ],
+      "dependsOn": ["OPT-04"],
+      "research": false
+    },
+    {
+      "id": "UX-01",
+      "title": "Auditoría UX: errores, unidades, escalado y rendimiento",
+      "stream": "ux",
+      "objective": "Auditar la interfaz actual: errores accionables, unidades SI y alternativas, gráficas de comparación, navegación/teclado, resolución y escalado distintos, rendimiento y responsive WPF; identificar duplicación y complejidad a reducir sin perder prestaciones.",
+      "acceptance": [
+        "Informe de auditoría UX con hallazgos por área",
+        "Lista de duplicaciones/complejidad a reducir",
+        "Referencias a componentes existentes"
+      ],
+      "dependsOn": [],
+      "research": false
+    },
+    {
+      "id": "UX-02",
+      "title": "Errores accionables y unidades alternativas",
+      "stream": "ux",
+      "objective": "Implementar errores accionables (qué corregir y dónde) y unidades SI con alternativas, reduciendo duplicación sin perder prestaciones.",
+      "acceptance": [
+        "Errores accionables mostrados por campo/flujo",
+        "Unidades SI y alternativas conmutables",
+        "Pruebas de flujo actualizadas"
+      ],
+      "dependsOn": ["UX-01"],
+      "research": false
+    },
+    {
+      "id": "UX-03",
+      "title": "Escalado, resolución y rendimiento WPF",
+      "stream": "ux",
+      "objective": "Mejorar escalado/resolución distintos y rendimiento responsive WPF (DPI, tamaños, redraw), verificando que no se pierdan prestaciones.",
+      "acceptance": [
+        "Escalado/DPI verificado en distintas resoluciones",
+        "Rendimiento responsive mejorado o justificado",
+        "Sin pérdida de prestaciones"
+      ],
+      "dependsOn": ["UX-01"],
+      "research": false
+    },
+    {
+      "id": "UX-04",
+      "title": "Verificación de flujo completo tras cambios UX",
+      "stream": "ux",
+      "objective": "Verificar el flujo completo de Desktop tras los cambios UX (re-ejecutar UxWorkflowReplay y flujos nuevos), registrando evidencia.",
+      "acceptance": [
+        "UxWorkflowReplay y flujos nuevos pasan",
+        "Evidencia de flujo completo registrada",
+        "No se relajan pruebas para aprobar"
+      ],
+      "dependsOn": ["UX-02", "UX-03"],
+      "research": false
+    },
+    {
+      "id": "DEL-01",
+      "title": "Licencia y atribuciones",
+      "stream": "delivery",
+      "objective": "Añadir archivo LICENSE y atribuciones de dependencias (MahApps.Metro 2.4.11, IconPacks.Material 6.2.1) y activos, sin copiar interfaces ni activos propietarios.",
+      "acceptance": [
+        "LICENSE presente en la raíz",
+        "Atribuciones de dependencias y activos documentadas",
+        "Sin activos propietarios copiados"
+      ],
+      "dependsOn": [],
+      "research": false
+    },
+    {
+      "id": "DEL-02",
+      "title": "README y documentación actualizados a 1.7.0",
+      "stream": "delivery",
+      "objective": "Actualizar README.md (encabezado 1.3 hacia 1.7.0) y la documentación de uso y límites, alineada con el inventario científico.",
+      "acceptance": [
+        "README refleja versión 1.7.0",
+        "Documentación de uso y límites actualizada",
+        "Enlaces a evidencia verificados"
+      ],
+      "dependsOn": ["SCI-01", "DEL-01"],
+      "research": false
+    },
+    {
+      "id": "DEL-03",
+      "title": "Build reproducible y portable 1.7.0 con integridad",
+      "stream": "delivery",
+      "objective": "Compilación reproducible .NET 10, paquete portable Windows 1.7.0 y verificación de integridad de artefacto (SHA256, extracción limpia).",
+      "acceptance": [
+        "Build Release reproducible 0 advertencias/0 errores",
+        "Portable 1.7.0 generado con SHA256",
+        "Extracción limpia verifica integridad"
+      ],
+      "dependsOn": ["DEL-01", "DEL-02"],
+      "research": false
+    },
+    {
+      "id": "DEL-04",
+      "title": "Regresión automatizada y evidencia de entrega",
+      "stream": "delivery",
+      "objective": "Ejecutar la regresión automatizada completa (scripts/verify.ps1 y smoke) y registrar la evidencia de entrega; la validación científica sigue parcial si falta evidencia.",
+      "acceptance": [
+        "verify.ps1 completo pasa (o se registra PENDIENTE con causa)",
+        "Evidencia de entrega registrada en evidence/",
+        "No se ocultan errores ni se relajan umbrales"
+      ],
+      "dependsOn": ["DEL-03"],
+      "research": false
+    }
+  ]
+}
