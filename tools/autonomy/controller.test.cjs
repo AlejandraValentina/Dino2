@@ -84,3 +84,17 @@ test('unapproved dependencies stay pending and project waits, never falsely fini
  assert.equal(selectTask(a),undefined);assert.equal(noRunnableState(a),'waiting');assert.equal(a[1].status,'pending');
  a[0].status='done';assert.equal(selectTask(a).id,'B');a[1].status='done';assert.equal(noRunnableState(a),'final');
 });
+
+test('research can reproduce known local diagnostic tests, not arbitrary execution',()=>{
+ const sh=(command,workdir)=>({kind:'execute',rawInput:{command,workdir}});
+ for(const c of ['dotnet build tests/Dino2.Reactive.Tests -c Release','dotnet run --project tests/Dino2.Reactive.Tests -- --entrainment-only','dotnet run --project tests/Dino2.Reactive.Tests -c Release --no-build -- --two-stroke-entrainment-only','dotnet run --project tests/Dino2.FourStroke.Tests -c Release','dotnet build tests/Dino2.Tests/Dino2.Tests.csproj --nologo -v q','dotnet build Dino2.slnx -c Release']) assert.equal(allowed(sh(c),[],true,false,true),true,c);
+ for(const c of ['dotnet run','dotnet run --project tests/Other.Tests','dotnet run --project ../outside','dotnet build tests/Dino2.Reactive.Tests -p:CustomAfterMicrosoftCommonTargets=evil.targets','dotnet run --project tests/Dino2.Reactive.Tests -- --unknown','dotnet run --project tests/Dino2.Tests -- --entrainment-only','dotnet run --project tests/Dino2.Reactive.Tests -- --entrainment-only extra','dotnet run --project tests/Dino2.Reactive.Tests; git status','dotnet run --project tests/Dino2.Reactive.Tests | more','dotnet run --project tests/Dino2.Reactive.Tests --configuration Release -c Debug','dotnet build tests/Dino2.Reactive.Tests --interactive','dotnet run --project tests/Dino2.Reactive.Tests --no-build --no-build','dotnet test tests/Dino2.Reactive.Tests'])assert.equal(allowed(sh(c),[],true,false,true),false,c);
+ assert.equal(allowed(sh('dotnet run --project tests/Dino2.Reactive.Tests','tests'),[],true,false,true),false);
+ assert.equal(allowed(sh('dotnet run --project tests/Dino2.Reactive.Tests'),[],true,true,false),false);
+ assert.equal(allowed(sh('dotnet run --project tests/Dino2.Reactive.Tests'),[],true,false,false),false);
+});
+test('research diagnostic capability does not authorize source edits or external searches',()=>{
+ assert.equal(allowed({kind:'search',name:'glob',rawInput:{path:'C:/Users/Public',pattern:'**/*SCI*'}},[],true,false,true),false);
+ for(const filePath of ['src/a.cs','tools/autonomy/controller.cjs','AGENTS.md','docs/autonomy/consultations/answers/Q-TEST.md'])assert.equal(allowed({kind:'edit',rawInput:{filePath}},[],true,false,true),false,filePath);
+ assert.equal(allowed({kind:'search',name:'glob',rawInput:{path:'docs/autonomy/reports',pattern:'**/*SCI*'}},[],true,false,true),true);
+});

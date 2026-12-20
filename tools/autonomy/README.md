@@ -20,3 +20,8 @@ If a task has an accepted audit and exclusively changes its own regular report f
 ## Recuperacion de recursos y dependencias
 
 Cuando ACP detiene una fase por RAM critica, se conserva la fase, rama, evidencia y ronda. El controlador espera sin inferencia: mantiene el piso del motor y exige tres muestras de memoria estable separadas por 10 segundos, con margen inicial de 1024 MiB sobre el piso y margen creciente ante recaidas. Si persiste dos minutos o se repite tres veces, escribe una consulta informativa Q-RESOURCE sin impedir recuperacion automatica. Las consultas Q-BLOCK siguen siendo obligatorias para bloqueos tecnicos reales. Las dependencias no aprobadas permanecen pendientes; el proyecto espera consultas o intervencion humana sin declararse incompleto por falta de tareas ejecutables. No se alteran pruebas, permisos ni criterios cientificos.
+
+
+## Diagnostico del investigador
+
+El investigador puede reproducir fallos de las siete suites de verificacion conocidas con comandos dotnet build/run estrictamente delimitados desde la raiz. Los dos selectores de entrainment existentes de Reactive son solo diagnosticos. No se autorizan otros proyectos, comandos compuestos, propiedades arbitrarias de MSBuild, ni escrituras de producto, ni busquedas fuera del repositorio. Las suites completas del verificador y auditoria independiente siguen siendo obligatorias. Los logs del verificador citados en el objetivo se leen directamente desde .git/dino2-autonomy/.
