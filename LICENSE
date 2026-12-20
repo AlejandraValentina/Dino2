@@ -1,0 +1,52 @@
+Dino2 — Licencia de uso
+
+Copyright (c) 2026 Dino2. Todos los derechos reservados.
+
+1. Alcance
+Esta licencia aplica al software Dino2 (aplicación de escritorio WPF, CLI,
+bibliotecas, código fuente, documentación, ejemplos y evidencias incluidos en
+este repositorio o en sus distribuciones), salvo los componentes de terceros
+detallados en la sección 3.
+
+2. Términos
+Se concede al licenciatario el derecho de usar Dino2 con fines comerciales o
+internos, siempre que:
+  a) No se redistribuya el código fuente o los binarios de Dino2 sin
+     autorización escrita del titular de los derechos.
+  b) No se eliminen ni alteren esta licencia, los avisos de copyright ni las
+     atribuciones de terceros (THIRD-PARTY-NOTICES.md).
+  c) No se copien, descompilen ni redistribuyan interfaces, activos o
+     recursos propietarios de otros productos de simulación de motores.
+  d) El uso de los resultados de simulación no sustituya la validación
+     experimental ni la verificación por ingeniería antes de su aplicación.
+
+3. Componentes de terceros
+Dino2 incluye o enlaza componentes de terceros sujetos a sus propias licencias
+(MIT, Apache-2.0 y otras). Dichos componentes se rigen exclusivamente por sus
+licencias originales; esta licencia no los restringe ni los amplía. La lista
+completa de atribuciones, con condiciones de cada componente, está en
+THIRD-PARTY-NOTICES.md, que forma parte de esta licencia.
+
+4. Datos y evidencias de terceros
+Los datos experimentales de terceros incluidos (por ejemplo, TCC-III, X30,
+Greeves 380) se usan con fines de validación científica y conservan su
+procedencia documentada en el repositorio. No se afirma titularidad sobre
+dichos datos; se respetan las condiciones de sus fuentes originales.
+
+5. Exención de garantía
+Dino2 se entrega "tal cual", sin garantía de aptitud para un fin particular.
+El titular no garantiza que los resultados de simulación correspondan a
+mediciones reales ni que el software sea libre de errores.
+
+6. Limitación de responsabilidad
+En ningún caso el titular será responsable por daños derivados del uso de
+Dino2 o de decisiones tomadas con base en sus resultados.
+
+7. Ley aplicable
+Los términos se interpretan según la legislación del domicilio del titular,
+sin perjuicio de las licencias de terceros, que se rigen por sus propios
+términos.
+
+Nota: el nombre de la entidad legal del titular y los términos contractuales
+definitivos deben ser revisados por el responsable legal antes de la
+distribución comercial.

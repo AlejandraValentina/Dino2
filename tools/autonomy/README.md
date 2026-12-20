@@ -15,3 +15,25 @@ La revisión usa otra sesión del mismo modelo, no una validación por un modelo
 ## Report-only regression routing
 
 If a task has an accepted audit and exclusively changes its own regular report files, a concrete failing numerical suite creates a mandatory independent integration repair. The report remains pending at verification on its retained branch; no test is skipped. After repair and full integration verification, the report resumes verification without a repeated audit. A further failure escalates to the consultation mailbox. Code changes, build failures and unclear failures keep the normal verification path. Final verification is unchanged.
+
+
+## Recuperacion de recursos y dependencias
+
+Cuando ACP detiene una fase por RAM critica, se conserva la fase, rama, evidencia y ronda. El controlador espera sin inferencia: mantiene el piso del motor y exige tres muestras de memoria estable separadas por 10 segundos, con margen inicial de 1024 MiB sobre el piso y margen creciente ante recaidas. Si persiste dos minutos o se repite tres veces, escribe una consulta informativa Q-RESOURCE sin impedir recuperacion automatica. Las consultas Q-BLOCK siguen siendo obligatorias para bloqueos tecnicos reales. Las dependencias no aprobadas permanecen pendientes; el proyecto espera consultas o intervencion humana sin declararse incompleto por falta de tareas ejecutables. No se alteran pruebas, permisos ni criterios cientificos.
+
+
+## Diagnostico del investigador
+
+El investigador puede reproducir fallos de las siete suites de verificacion conocidas con comandos dotnet build/run estrictamente delimitados desde la raiz. Los dos selectores de entrainment existentes de Reactive son solo diagnosticos. No se autorizan otros proyectos, comandos compuestos, propiedades arbitrarias de MSBuild, ni escrituras de producto, ni busquedas fuera del repositorio. Las suites completas del verificador y auditoria independiente siguen siendo obligatorias. Los logs del verificador citados en el objetivo se leen directamente desde .git/dino2-autonomy/.
+
+
+## Permisos: consulta antes de bloquear
+
+El agente debe solicitar por Q-PERM-* el permiso minimo que considera indispensable, con motivo, alcance, alternativa segura y evidencia. Si ACP cancela una fase por denegacion, el controlador retiene la rama y escribe inmediatamente Q-BLOCK con el diagnostico y alternativas, sin gastar una ronda tecnica ni repetir la operacion. Una consulta sin respuesta deja la tarea pendiente (step consultation, status waiting en la consulta); las dependencias siguen pendientes y las tareas independientes pueden avanzar. RETRY reanuda la fase retenida dentro de los permisos vigentes. HUMAN_REQUIRED, respuesta invalida o presupuesto de consultas agotado producen un bloqueo humano real. Ninguna respuesta ampl?a permisos automaticamente.
+
+Las consultas de permisos cuentan por causa concreta: hasta dos reintentos externos para la misma fase y causa, y hasta seis consultas con RETRY por tarea. Los antecedentes de RAM u otros bloqueos no consumen ese presupuesto especifico. El siguiente rechazo exige evaluacion humana, sin cambiar criterios de prueba.
+
+
+## Decision humana explicita
+
+HUMAN_REQUIRED, respuesta invalida o agotamiento del presupuesto de consultas ahora dejan la tarea pendiente de decision humana (step human-approval), sin ejecutarla ni cerrar sus dependencias. Solo una negativa expresa del propietario se convierte en status blocked. El operador puede registrar su decision con node tools/autonomy/controller.cjs decide ID APPROVE|DENY MOTIVO, exclusivamente tras confirmacion humana. El controlador aplica la decision a la consulta correspondiente al siguiente limite de fase; APPROVE solo permite reanudar con controles vigentes, no ampl?a permisos ni cambia pruebas. Las decisiones se guardan sin sobrescritura bajo .git/dino2-autonomy/human-decisions y no se aceptan desde respuestas del buzon.
