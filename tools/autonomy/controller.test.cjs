@@ -181,3 +181,81 @@ test('stale read tool cannot mask a reasoning stall; active scientific command r
  assert.equal(hasActiveTool(p,80*60000),true);
  assert.equal(progressStalled(p,80*60000),false);
 });
+
+// Orchestrator efficiency: shared regressions, retained evidence and deterministic diagnostics.
+const efficiency=require('./controller.cjs');
+test('regression identities ignore known delivery/control edits, not scientific inputs or distinct failures',()=>{
+ const tree='100644 blob aa\tsrc/Dino2.Core/Foo.cs\n100644 blob bb\ttests/Dino2.Reactive.Tests/Program.cs';
+ const a=efficiency.regressionTreeKey(tree);
+ assert.equal(a,efficiency.regressionTreeKey(tree+'\n100644 blob cc\ttools/autonomy/controller.cjs\n100644 blob dd\tscripts/publish.ps1\n100644 blob ee\tLICENSE'));
+ assert.notEqual(a,efficiency.regressionTreeKey(tree.replace('blob aa','blob ff')));
+ assert.notEqual(a,efficiency.regressionTreeKey(tree+'\n100644 blob cc\tDirectory.Build.props'));
+ const key=efficiency.regressionIdentity({id:'T0'},failedSuite,'FAIL regression',a);
+ assert.equal(key,efficiency.regressionIdentity({id:'T1'},{...failedSuite,file:'T1-Dino2.Reactive.Tests-321.log'},'FAIL regression',a));
+ assert.notEqual(key,efficiency.regressionIdentity({id:'T0'},failedSuite,'FAIL another failure',a));
+ assert.notEqual(key,efficiency.regressionIdentity({id:'T0'},failedSuite,'FAIL regression','different product'));
+});
+test('new report-only regression shares a pending matching repair without skipping report verification',()=>{
+ const a=tasks().map(x=>({...x,status:'pending',step:'verify',round:0}));
+ a[0].dependsOn=[];a[0].status='running';
+ const h1=planReportRegression(a,a[0],failedSuite,reportDiff,failedSuite.tail,'tree');
+ const s={tasks:a,history:[]};applyRegressionHandoff(s,h1);
+ const t=a.find(x=>x.id==='T1');t.dependsOn=[];t.status='running';
+ const h2=planReportRegression(s.tasks,t,{...failedSuite,file:'T1-Dino2.Reactive.Tests-456.log'},reportDiff.replaceAll('T0-','T1-'),failedSuite.tail,'tree');
+ assert.equal(h2.shared,true);assert.equal(h2.repair.id,h1.repair.id);applyRegressionHandoff(s,h2);
+ assert.equal(s.tasks.length,7);assert.deepEqual(t.dependsOn,[h1.repair.id]);assert.equal(t.step,'verify');assert.equal(t.status,'pending');assert.equal(t.verification.ok,false);
+});
+test('migration archives pending duplicate, redirects both reports, retains canonical running task and rejects different evidence',()=>{
+ const a=tasks().map(x=>({...x,status:'pending',step:'verify',round:0}));
+ a[0].dependsOn=['REG-T0'];a[0].verificationRepair='REG-T0';a[1].dependsOn=['REG-T1'];a[1].verificationRepair='REG-T1';
+ const repair=(id,status,step)=>({id,stream:'integration',title:'repair',objective:'repair verified failure',acceptance:['test'],dependsOn:[],status,step,round:0});
+ const dup=repair('REG-T1','pending','research'),canonical=repair('REG-T0','running','implement');
+ const s={tasks:[dup,canonical,...a],history:[]};
+ assert.deepEqual(efficiency.consolidateRegression(s,t=>t.id),[]);
+ assert.equal(s.tasks.length,8);
+ assert.deepEqual(efficiency.consolidateRegression(s,()=> 'same'),[{duplicate:'REG-T1',canonical:'REG-T0'}]);
+ assert.equal(s.tasks.length,7);assert.equal(s.supersededRepairs[0].task.id,'REG-T1');assert.equal(s.tasks.find(t=>t.id==='REG-T0').status,'running');
+ assert.equal(s.tasks.find(t=>t.id==='T1').verificationRepair,'REG-T0');assert.deepEqual(s.tasks.find(t=>t.id==='T1').dependsOn,['REG-T0']);
+ assert.equal(s.tasks.find(t=>t.id==='T1').step,'verify');
+});
+test('diagnostic duplicate requires recorded exit, matching code and binaries; background is not a pass',()=>{
+ const command='dotnet run --project tests/Dino2.Reactive.Tests -c Release --no-build';
+ const m={tests:[],recent:[]};
+ const u={status:'completed',rawOutput:{metadata:{status:'running',pid:123,shellID:'sh1'}},content:[{content:{type:'text',text:'Output is streaming to: example.log'}}]};
+ efficiency.rememberTool(m,u,{command,input:'A',source:'session.jsonl'},'A','B');
+ assert.equal(efficiency.repeatedDiagnostic(m,command,'X','Y',()=>true).kind,'active');
+ assert.equal(efficiency.repeatedDiagnostic(m,command.replace(' --no-build',''),'X','Y',()=>true).kind,'active');
+ assert.equal(efficiency.repeatedDiagnostic(m,command,'A','B',()=>false),null);
+ const pass={status:'completed',rawOutput:{metadata:{status:'completed',exit:0,truncated:false}},content:[{content:{type:'text',text:'PASS group\n1/1 groups passed.'}}]};
+ efficiency.rememberTool(m,pass,{command,input:'A',source:'session.jsonl'},'A','B');
+ assert.equal(efficiency.repeatedDiagnostic(m,command,'A','B',()=>false).kind,'duplicate');
+ assert.equal(efficiency.repeatedDiagnostic(m,command,'X','B',()=>false),null);
+ assert.equal(efficiency.repeatedDiagnostic(m,command,'A','Y',()=>false),null);
+ assert.equal(efficiency.repeatedDiagnostic(m,command,'A',null,()=>false),null);
+ const changed={tests:[],recent:[]};
+ efficiency.rememberTool(changed,pass,{command,input:'A'},'C','B');
+ assert.equal(efficiency.repeatedDiagnostic(changed,command,'C','B',()=>false),null);
+});
+test('diagnostic guard is limited to known safe numerical commands; not alternate arbitrary commands',()=>{
+ assert.equal(efficiency.diagnosticCommand({command:'dotnet run --project tests/Dino2.Reactive.Tests -c Release --no-build -- --two-zone-thermo-only'}),'dotnet run --project tests/Dino2.Reactive.Tests -c Release --no-build -- --two-zone-thermo-only');
+ assert.equal(efficiency.diagnosticCommand({command:'dotnet run --project tests/Unknown'}),null);
+ assert.equal(efficiency.diagnosticCommand({command:'dotnet run --project tests/Dino2.Reactive.Tests; echo hi'}),null);
+ assert.equal(efficiency.diagnosticCommand({command:'dotnet run --project tests/Dino2.Reactive.Tests -- --thermo-diagnostics output'}),null);
+});
+test('local recovery is bounded and does not grant the denied permission or consume a technical round',()=>{
+ const command='Get-ChildItem C:\\dino2\\tests | Select-Object Name';
+ assert.equal(efficiency.recoverableReadDenial(command),true);assert.equal(allowed({kind:'execute',rawInput:{command}},[],true),false);
+ assert.equal(efficiency.recoverableReadDenial('Remove-Item C:\\dino2'),false);
+ const t={step:'research',round:1};const err=Object.assign(Error('safe alternate read'),{code:'ACP_LOCAL_RECOVERY'});
+ assert.equal(efficiency.localRecovery(t,err),true);assert.equal(t.round,1);assert.equal(t.step,'research');
+ assert.equal(efficiency.localRecovery(t,err),false);
+ assert.equal(efficiency.localRecovery(t,Object.assign(Error('new reason'),{code:'ACP_LOCAL_RECOVERY'})),true);
+ assert.equal(efficiency.localRecovery(t,Object.assign(Error('third reason'),{code:'ACP_LOCAL_RECOVERY'})),false);
+});
+test('phase hard yield respects active tools while stopping endless unique reads',()=>{
+ const p=efficiency.newProgress('T0-research',0);
+ assert.equal(efficiency.progressBudgetExhausted(p,40*60000),false);
+ assert.equal(efficiency.progressBudgetExhausted(p,41*60000),true);
+ efficiency.recordProgress(p,'session/update',{update:{sessionUpdate:'tool_call_update',toolCallId:'active',kind:'execute',status:'in_progress',title:'dotnet run'}},40*60000);
+ assert.equal(efficiency.progressBudgetExhausted(p,41*60000),false);
+});
