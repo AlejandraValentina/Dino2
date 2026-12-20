@@ -25,3 +25,10 @@ Cuando ACP detiene una fase por RAM critica, se conserva la fase, rama, evidenci
 ## Diagnostico del investigador
 
 El investigador puede reproducir fallos de las siete suites de verificacion conocidas con comandos dotnet build/run estrictamente delimitados desde la raiz. Los dos selectores de entrainment existentes de Reactive son solo diagnosticos. No se autorizan otros proyectos, comandos compuestos, propiedades arbitrarias de MSBuild, ni escrituras de producto, ni busquedas fuera del repositorio. Las suites completas del verificador y auditoria independiente siguen siendo obligatorias. Los logs del verificador citados en el objetivo se leen directamente desde .git/dino2-autonomy/.
+
+
+## Permisos: consulta antes de bloquear
+
+El agente debe solicitar por Q-PERM-* el permiso minimo que considera indispensable, con motivo, alcance, alternativa segura y evidencia. Si ACP cancela una fase por denegacion, el controlador retiene la rama y escribe inmediatamente Q-BLOCK con el diagnostico y alternativas, sin gastar una ronda tecnica ni repetir la operacion. Una consulta sin respuesta deja la tarea pendiente (step consultation, status waiting en la consulta); las dependencias siguen pendientes y las tareas independientes pueden avanzar. RETRY reanuda la fase retenida dentro de los permisos vigentes. HUMAN_REQUIRED, respuesta invalida o presupuesto de consultas agotado producen un bloqueo humano real. Ninguna respuesta ampl?a permisos automaticamente.
+
+Las consultas de permisos cuentan por causa concreta: hasta dos reintentos externos para la misma fase y causa, y hasta seis consultas con RETRY por tarea. Los antecedentes de RAM u otros bloqueos no consumen ese presupuesto especifico. El siguiente rechazo exige evaluacion humana, sin cambiar criterios de prueba.
