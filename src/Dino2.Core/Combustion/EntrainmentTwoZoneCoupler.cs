@@ -80,7 +80,14 @@ public static class EntrainmentTwoZoneCoupler
         double rho = massU > 1e-14 ? massU / point.UnburnedVolumeM3 : 0;
         if (!double.IsFinite(rho) || rho < 0)
             throw new InvalidOperationException("Invalid unburned-zone density.");
-        bool inCorrelationDomain = parameters.LaminarCorrelation switch
+        // An exhausted unburned zone (massU <= 1e-14, the same threshold Resolve and
+        // the zero-rate branch below use) holds no fresh mixture to entrain. Resolve
+        // substitutes the burned-gas temperature there, so the empirical correlation
+        // domain must not be checked against that substituted value. The entrainment
+        // rate is zero in this case and pending mixture keeps burning through the
+        // burn-up time, so combustion is not cancelled. The domain guard still applies
+        // whenever fresh mass exists.
+        bool inCorrelationDomain = massU <= 1e-14 || parameters.LaminarCorrelation switch
         {
             LaminarFlameSpeedCorrelation.MetghalchiKeck1982Isooctane =>
                 ConditionedBurn.IsWithinPracticalRange(point.UnburnedTemperatureK, point.PressurePa,

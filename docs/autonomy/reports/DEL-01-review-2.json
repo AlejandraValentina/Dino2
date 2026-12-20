@@ -1,0 +1,30 @@
+{
+  "verdict": "fix",
+  "summary": "DEL-01 cumple LICENSE en raíz y ausencia de activos propietarios, y documenta correctamente las dependencias NuGet (verificadas contra csproj y project.assets.json). Sin embargo, THIRD-PARTY-NOTICES.md, que se declara registro completo de terceros, omite dos activos de terceros presentes en el repositorio: las páginas renderizadas de Luján 2014 (evidencia con reserva de redistribución) y el PDF ortenzi-bossaglia-2023 archivado en evidence/2t-scavenging-physical-model/source. Se requiere un parche acotado para completar §2/§3/§4 antes de aprobar.",
+  "findings": [
+    "Criterio 1 cumplido: LICENSE presente en la raíz y trackeado por git (52 líneas); licencia propietaria en español con exclusión de terceros (§3 remite a THIRD-PARTY-NOTICES.md), exención de garantía y nota de revisión legal pendiente. Coherente con la misión de producto comercial original.",
+    "Criterio 2 cumplido para dependencias: THIRD-PARTY-NOTICES.md lista MahApps.Metro 2.4.11, MahApps.Metro.IconPacks.Core/Material 6.2.1, ControlzEx 4.4.0, Microsoft.Xaml.Behaviors.Wpf 1.1.19 y runtime .NET (MIT). Versiones contrastadas con src/Dino2.Desktop/Dino2.Desktop.csproj (líneas 24-25) y obj/project.assets.json: coinciden exactamente.",
+    "Criterio 2 con laguna (activos): THIRD-PARTY-NOTICES.md §3 solo lista TCC-III, X30 y Greeves, pero el repositorio contiene además (a) 10 páginas renderizadas a 300 dpi de Luján et al. 2014 (Elsevier, DOI 10.1016/j.applthermaleng.2014.04.045) en evidence/v4-2t-stage14-evaluacion/e1-lujan2014/figures/page-*.png más figuras derivadas (embedded/, composed/, digitalized/), y (b) el PDF ortenzi-bossaglia-2023.pdf (MDPI, acceso abierto) en evidence/2t-scavenging-physical-model/source/. El archivo afirma detallar la procedencia de todos los componentes de terceros y acompañar toda distribución; la omisión es una validación incompleta del criterio.",
+    "Debilidad adicional: el propio INFORME.md de e1-lujan2014 declara que 'la licencia de redistribución del PDF requiere confirmación antes de compartirlo fuera del repositorio autorizado', pero THIRD-PARTY-NOTICES.md §4 (verificaciones pendientes) no registra esa reserva ni la condición de los glifos/figuras derivadas de Luján. La procedencia sí está documentada en los INFORME.md de cada carpeta (DOI y SHA-256), lo que mitiga pero no sustituye el registro central.",
+    "Redacción imprecisa en §2: 'Dino2 no incluye fuentes, imágenes ni iconos propietarios' es cierto para los activos de UI (verificado), pero el repositorio sí incluye imágenes propietarias de terceros (páginas de Luján) como evidencia. Conviene delimitar el alcance de la frase (activos de producto vs. artefactos de evidencia).",
+    "Criterio 3 cumplido: glob de *.ico/*.ttf/*.otf/*.woff/*.woff2/*.eot vacío en todo el repositorio; sin activos binarios bajo src/; los pictogramas de UI son código vectorial original (src/Dino2.Desktop/SidebarIcons.cs, Geometry.Parse sobre rutas propias); docs/figures son gráficos propios y capturas de la propia UI. No se copió ninguna interfaz ni activo de simuladores comerciales.",
+    "Cambios acotados y consistentes: git diff desde 15791de muestra exactamente los 5 archivos informados (LICENSE, THIRD-PARTY-NOTICES.md, informe, 2 scripts); git status limpio. Las ediciones de scripts/publish.ps1 (+2) y scripts/publish-portable.ps1 (+1) copian LICENSE y THIRD-PARTY-NOTICES.md a la distribución y son sintácticamente consistentes con el estilo Copy-Item -LiteralPath existente.",
+    "Consulta Q-DEL-01-LIC-01-7d41c9a3e8.json bien formada (sin secretos, taskId correcto) y abierta; no existe respuesta en docs/autonomy/consultations/answers/ (solo respuestas de tareas BLOCK ajenas). El directorio de consultas está excluido del árbol git (.git/info/exclude, verificado con git check-ignore) y los informes sí están trackeados. La verificación de textos exactos de copyright NuGet queda pendiente por rechazo de permiso (mahapps*/**); no se reintentó y está registrada honestamente en §4.",
+    "Compilación verificada: dotnet build Dino2.slnx --nologo -v q desde la raíz → Compilación correcta, 0 advertencias, 0 errores (1:41). No se ejecutaron pruebas (corresponde al verificador posterior); no hay cambios de código que las afecten."
+  ],
+  "followups": [
+    {
+      "id": "DEL-01b",
+      "stream": "delivery",
+      "title": "Completar atribuciones de activos de terceros en evidencia",
+      "objective": "Ampliar THIRD-PARTY-NOTICES.md para registrar los activos de terceros ya presentes en el repositorio: páginas renderizadas y figuras derivadas de Luján et al. 2014 (DOI 10.1016/j.applthermaleng.2014.04.045, con la reserva de redistribución declarada en e1-lujan2014/INFORME.md) y el PDF ortenzi-bossaglia-2023 (MDPI, acceso abierto, SHA-256 documentado). Delimitar §2 para distinguir activos de UI (originales) de artefactos de evidencia de terceros, y mover la reserva de redistribución de Luján a §4 (verificaciones pendientes). No copiar ni redistribuir más material de terceros; parche acotado de documentación.",
+      "acceptance": [
+        "THIRD-PARTY-NOTICES.md §3 incluye Luján 2014 (figuras page-*.png y derivadas) y ortenzi-bossaglia-2023.pdf con fuente, DOI y ubicación",
+        "§4 registra la reserva de redistribución de las imágenes de Luján como verificación pendiente",
+        "§2 aclara que la afirmación de ausencia de imágenes propietarias aplica a los activos de UI/producto",
+        "No se añade ningún activo de terceros nuevo al árbol"
+      ],
+      "dependsOn": ["DEL-01"]
+    }
+  ]
+}

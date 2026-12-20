@@ -30,6 +30,7 @@ try {
         $examples = (New-Item -ItemType Directory (Join-Path $staging 'examples')).FullName
         $docs = (New-Item -ItemType Directory (Join-Path $staging 'docs')).FullName
         Copy-Item -Path 'docs/*.md' -Destination $docs
+        Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.md' -Destination $staging
         Copy-Item -Path 'examples/*.json' -Destination $examples
         Copy-Item -LiteralPath 'examples/supercharging-v8-roots.d4m', 'examples/supercharging-2t-roots-intercooler.d2t',
             'examples/turbo-l4-mapped.d4m' -Destination $examples
