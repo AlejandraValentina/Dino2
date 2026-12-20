@@ -32,10 +32,14 @@ paquetes.
   (Apache-2.0). La licencia Apache-2.0 exige conservar el aviso de copyright y
   la licencia; el texto exacto de la fuente empaquetada en
   MahApps.Metro.IconPacks.Material no ha sido verificado (ver sección 4).
-- Dino2 **no incluye** fuentes, imágenes ni iconos propietarios: la UI usa los
-  pictogramas vectoriales originales definidos en
-  `src/Dino2.Desktop/SidebarIcons.cs` (código original del proyecto).
-- Las figuras PNG de `docs/figures` son gráficos generados por el proyecto.
+- Dino2 **no incluye** fuentes, imágenes ni iconos propietarios en sus
+  activos de UI/producto: la UI usa los pictogramas vectoriales originales
+  definidos en `src/Dino2.Desktop/SidebarIcons.cs` (código original del
+  proyecto). Esta afirmación aplica a los activos del producto; el
+  repositorio sí conserva artefactos de evidencia de terceros (páginas de
+  Luján 2014), detallados en la sección 3.
+- Las figuras PNG de `docs/figures` son gráficos generados por el proyecto y
+  capturas de la propia UI.
 
 ## 3. Datos y evidencias de terceros
 
@@ -47,11 +51,20 @@ documentada y no se afirman como propiedad del proyecto:
 | TCC-III | OpenFOAM ICengines (commit `8bba57f7e004c57d3a36b6df0f972bcc7c4c82a1`) | `evidence/experimental-validation-13/tcc-iii/fuente.md` |
 | X30 | Ortenzi & Bossaglia, DOI 10.3390/en16134947 (digitalización de Fig. 10) | `evidence/real-engines/REPRODUCIR.md` |
 | Greeves 380 | Cahoon thesis (QUB), tablas 4.1–4.3 | `evidence/experimental-validation-13/greeves/fuente.md` |
+| Luján 2014 | Luján et al., *Applied Thermal Engineering* (2014), DOI 10.1016/j.applthermaleng.2014.04.045; 10 páginas renderizadas a 300 dpi (`figures/page-*.png`) y figuras derivadas (`embedded/`, `composed/`, `digitalized/`) | `evidence/v4-2t-stage14-evaluacion/e1-lujan2014/INFORME.md` |
+| Ortenzi & Bossaglia 2023 | PDF archivado (MDPI, acceso abierto), DOI 10.3390/en16134947; SHA-256 documentado en la fuente | `evidence/2t-scavenging-physical-model/source/ortenzi-bossaglia-2023.pdf` |
 
 - La licencia de los datos de OpenFOAM ICengines (licencia de los archivos de
   entrada del commit citado) no ha sido verificada en línea (ver sección 4).
 - Los datos digitalizados de X30 y Greeves provienen de publicaciones
   académicas citadas; su uso se limita a fines de validación y reproducción.
+- El PDF de Luján 2014 no se copia ni redistribuye en el repositorio: solo
+  están versionadas las imágenes de páginas extraídas como evidencia; la
+  copia de consulta se conserva fuera del repositorio
+  (`evidence/v4-2t-stage13/sources/SOURCE-REGISTER.md`).
+- El PDF `ortenzi-bossaglia-2023.pdf` es una copia de acceso abierto
+  archivada para validación científica; no se añade ni redistribuye más
+  material de terceros.
 
 ## 4. Verificaciones pendientes
 
@@ -59,6 +72,14 @@ documentada y no se afirman como propiedad del proyecto:
   LICENSE empaquetados; el acceso al caché NuGet fue rechazado por permisos).
 - Licencia exacta de la fuente Material empaquetada en IconPacks.Material.
 - Licencia de los datos de OpenFOAM ICengines en el commit citado.
+- Reserva de redistribución de las imágenes de Luján 2014: el INFORME de
+  `e1-lujan2014` declara que la licencia de redistribución del PDF requiere
+  confirmación antes de compartirlo fuera del repositorio autorizado; las
+  condiciones de las figuras derivadas (embedded/composed/digitalized)
+  quedan pendientes de la misma confirmación.
+- Licencia exacta del PDF abierto de Ortenzi & Bossaglia 2023 (MDPI) no
+  verificada en línea; su uso se limita a validación con procedencia
+  documentada.
 
 Estas verificaciones están registradas como incertidumbre; no bloquean la
 entrega porque las licencias de los componentes (MIT / Apache-2.0) permiten su

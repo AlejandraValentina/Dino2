@@ -43,3 +43,22 @@ Fecha: 2026-12-20. Rama: `autonomous/work/del-01`. Alcance: agregar LICENSE en l
 - LICENSE presente en la raíz: **cumplido**.
 - Atribuciones de dependencias y activos documentadas: **cumplido** (THIRD-PARTY-NOTICES.md + procedencia de datos en evidencias).
 - Sin activos propietarios copiados: **cumplido** (verificado por glob; UI usa pictogramas originales).
+
+## 6. Parche de corrección tras revisión 2 (2026-12-20)
+
+La revisión `DEL-01-review-2.json` dio veredicto `fix` con el seguimiento DEL-01b: THIRD-PARTY-NOTICES.md omitía dos activos de terceros presentes en el repositorio (páginas renderizadas de Luján 2014 y el PDF ortenzi-bossaglia-2023) y la afirmación de §2 sobre ausencia de imágenes propietarios no delimitaba el alcance. Se aplicó un parche acotado de documentación (sin cambios de código ni de controles):
+
+| Archivo | Acción | Contenido |
+|---|---|---|
+| `THIRD-PARTY-NOTICES.md` | Editado (§2, §3, §4) | §2 delimita la afirmación de activos de UI/producto y corrige la descripción de `docs/figures` (gráficos propios + capturas de la UI); §3 añade las filas Luján 2014 (DOI 10.1016/j.applthermaleng.2014.04.045, 10 páginas 300 dpi y figuras derivadas, procedencia en `e1-lujan2014/INFORME.md`) y Ortenzi & Bossaglia 2023 (PDF MDPI, DOI 10.3390/en16134947, ubicación `evidence/2t-scavenging-physical-model/source/`), más notas de que el PDF de Luján no se redistribuye y de que no se añade material de terceros nuevo; §4 registra la reserva de redistribución de Luján y la licencia exacta del PDF MDPI como verificaciones pendientes. |
+| `docs/autonomy/consultations/requests/Q-DEL-01-LIC-02-9f3c2a71b4.json` | Recreado | La consulta Q-DEL-01-LIC-01 anterior ya no existe en el directorio (vaciado); se recrea la solicitud no bloqueante con los pendientes de licencia (NuGet, fuente Material, ICengines, Luján, Ortenzi). El directorio sigue excluido del árbol git (`.git/info/exclude`). |
+
+Verificaciones de este parche:
+
+- `git status --short`: solo `THIRD-PARTY-NOTICES.md` modificado (más el presente informe); ningún activo nuevo añadido al árbol.
+- Relectura completa de THIRD-PARTY-NOTICES.md tras las tres ediciones: secciones 2–4 coherentes; los DOI y rutas citados provienen de `e1-lujan2014/INFORME.md`, `2t-scavenging-physical-model/INFORME.md` (línea 28) y `SOURCE-REGISTER.md`.
+- Glob de `evidence/v4-2t-stage14-evaluacion/e1-lujan2014/**` y `evidence/2t-scavenging-physical-model/source/*`: confirma los activos ya existentes (10 páginas `page-*.png`, `embedded/`, `composed/`, `digitalized/`, y el PDF) sin añadir ninguno nuevo.
+- No se ejecutó `Get-FileHash` sobre el PDF de Ortenzi: la operación fue rechazada por permiso ACP y no se repite; el SHA-256 se cita desde `INFORME.md` (documentado en la fuente).
+- `dotnet build Dino2.slnx --nologo -v q`: **Compilación correcta, 0 advertencias, 0 errores** (1:20). Sin cambios de código, la compilación no se ve afectada por el parche.
+
+Limitaciones del parche: las verificaciones de texto exacto de licencias siguen pendientes (§4) y la consulta Q-DEL-01-LIC-02 queda abierta (no bloqueante). Los criterios de aceptación de la sección 5 siguen cumplidos, ahora con la validación completa del criterio 2 sobre activos de terceros en evidencia.
