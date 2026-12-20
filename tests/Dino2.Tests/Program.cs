@@ -651,6 +651,62 @@ Check("Checkpoint continuation preserves sequence and solver counts, with exact 
             "Resumed run did not reproduce the uninterrupted evaluation count and parameter vector.");
     }
 });
+Check("Continuation checkpoint persists cursor, PRNG initializations, cache and reservations, and rejects tampered or rebudgeted resumes", () =>
+{
+    var source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    campaign = campaign with { ConfigurationFile = config, Starts = 3, MaximumEvaluations = 16, ResumeFrom = null, ResumeMode = "approximate-restart" };
+    string campaignPath = Path.Combine(temporary, "continuation-persistence-campaign.json");
+    string resultPath = Path.Combine(temporary, "continuation-persistence-result.json");
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(campaign, options));
+    using (var cancellation = new CancellationTokenSource())
+    {
+        try { PhysicalCalibrationService.Run(campaignPath, resultPath, cancellation.Token, p => { if (p.Evaluations == 3) cancellation.Cancel(); }); }
+        catch (OperationCanceledException) { }
+    }
+    string checkpointPath = resultPath + ".checkpoint.json";
+    Assert(File.Exists(checkpointPath), "Interrupted continuation run did not persist a checkpoint.");
+    var checkpoint = JsonSerializer.Deserialize<PhysicalCheckpoint>(File.ReadAllText(checkpointPath), options)!;
+    Assert(checkpoint.Version == 4 && checkpoint.ResumeSemantics == "optimizer-continuation-capable" &&
+        checkpoint.ContinuationState is { } payload && !string.IsNullOrEmpty(checkpoint.ContinuationSha256),
+        "Checkpoint does not carry an intact optimizer continuation payload.");
+    Assert(checkpoint.CompletedEvaluations == 3 && checkpoint.MaximumEvaluationsAtCheckpoint == 16 && checkpoint.Seed == campaign.Seed,
+        "Checkpoint lost the completed evaluation count, objective budget or seed required by continuation.");
+    var search = payload.GetProperty("search");
+    Assert(search.GetProperty("evaluations").GetInt32() == 3 &&
+        search.GetProperty("initializations").GetArrayLength() == 3 &&
+        search.GetProperty("pending").ValueKind != JsonValueKind.Null &&
+        search.GetProperty("reservation").GetInt32() >= 1 &&
+        search.GetProperty("cursor").GetInt32() >= 0,
+        "Checkpoint search state lost the cursor, reservation, pending proposal or PRNG-derived initializations.");
+    Assert(payload.GetProperty("evaluations").GetArrayLength() == 3,
+        "Checkpoint did not persist the evaluated-vector cache.");
+    var resumed = new List<int>();
+    var continued = PhysicalCalibrationService.Run(campaignPath, resultPath + ".continued",
+        progress: p => resumed.Add(p.Evaluations), continuationCheckpoint: checkpointPath);
+    Assert(resumed.Count > 0 && resumed[0] == checkpoint.CompletedEvaluations + 1 &&
+        resumed.SequenceEqual(Enumerable.Range(resumed[0], resumed.Count)),
+        "Continuation did not resume from the next proposal.");
+    Assert(continued.Optimization.Evaluations == checkpoint.CompletedEvaluations + resumed.Count,
+        "Continued run lost the persisted evaluation count.");
+
+    var tampered = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(checkpointPath))!.AsObject();
+    tampered["continuationState"]!["search"]!["cursor"] = 99;
+    string tamperedPath = Path.Combine(temporary, "continuation-persistence-tampered.json");
+    File.WriteAllText(tamperedPath, tampered.ToJsonString());
+    try { PhysicalCalibrationService.Run(campaignPath, resultPath + ".tampered", continuationCheckpoint: tamperedPath); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("intact optimizer snapshot", StringComparison.Ordinal)) { }
+    throw new Exception("A tampered continuation payload was accepted.");
+
+    var rebudgeted = campaign with { ResumeFrom = Path.GetFileName(checkpointPath), ResumeMode = "continue", MaximumEvaluations = 15 };
+    string rebudgetedPath = Path.Combine(temporary, "continuation-persistence-rebudgeted.json");
+    File.WriteAllText(rebudgetedPath, JsonSerializer.Serialize(rebudgeted, options));
+    try { PhysicalCalibrationService.Run(rebudgetedPath, resultPath + ".rebudgeted"); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("original objective budget", StringComparison.Ordinal)) { return; }
+    throw new Exception("Continuation accepted a changed objective budget.");
+});
 Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver", () =>
 {
     var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
