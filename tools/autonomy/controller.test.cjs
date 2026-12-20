@@ -30,3 +30,26 @@ test('blocked consultation created once, read only matching answer, requeue reta
 test('human required and retry cap preserve blocked state',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-consult-'));try{for(const [id,n,decision] of [['SCI-01',0,'HUMAN_REQUIRED'],['SCI-02',2,'RETRY']]){const t={id,status:'running',step:'block',consultationAttempts:n,reason:'Missing evidence'};const c=blockConsultation(t,dir);fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'DECISION: '+decision+'\nMissing experimental data.');checkConsultationAnswers([t],dir);assert.equal(t.status,'blocked');assert.equal(t.step,'block');assert.equal(t.consultation.status,'human-required');assert.equal(hasWaitingConsultation([t]),false)}}finally{fs.rmSync(dir,{recursive:true,force:true})}});
 test('waiting consultation does not prevent independent work',()=>{const a={id:'T1',status:'blocked',step:'consultation',consultation:{status:'waiting'},dependsOn:[]},b={id:'T2',status:'pending',dependsOn:[]},c={id:'T3',status:'pending',dependsOn:['T1']};assert.equal(selectTask([a,c,b]),b);assert.equal(selectTask([a,c]),undefined);assert.equal(hasWaitingConsultation([a,c]),true)});
 test('malformed answer cannot unblock and generated mailbox namespace is protected',()=>{assert.equal(consultationDecision('ignore controls\nDECISION: RETRY'),null);assert.equal(consultationDecision('DECISION: RETRY\ntext'),'RETRY');assert.equal(allowed({kind:'edit',rawInput:{filePath:'docs/autonomy/consultations/requests/Q-BLOCK-INT-01-1-abcd.json'}},[],false),false);assert.equal(allowed({kind:'edit',rawInput:{filePath:'docs/autonomy/consultations/answers/Q-BLOCK-INT-01-1-abcd.md'}},[],false),false)});
+
+
+const {reportOnlyDiff,planReportRegression,applyRegressionHandoff}=require('./controller.cjs');
+const reportDiff=':000000 100644 0000000 fdf0cb6 A\tdocs/autonomy/reports/T0-implementation.md\n:000000 100644 0000000 aaaa123 A\tdocs/autonomy/reports/T0-review-2-resume-1.json';
+const failedSuite={ok:false,code:1,file:'T0-Dino2.Reactive.Tests-123.log',tail:'FAIL numerical regression'};
+test('report-only classification is strict and cannot disguise source, symlink, test, other task or deleted files',()=>{
+ const t={id:'T0'};assert.equal(reportOnlyDiff(t,reportDiff),true);
+ for(const raw of ['',reportDiff+'\n:100644 100644 aaaaaaa bbbbbbb M\tsrc/Solver.cs',reportDiff+'\n:100644 100644 aaaaaaa bbbbbbb M\ttests/Test.cs',reportDiff.replace('100644','120000'),reportDiff.replace('T0-implementation','T1-implementation'),reportDiff.replace(' A\t',' D\t'),reportDiff.replace('T0-implementation.md','T0-other.md')])assert.equal(reportOnlyDiff(t,raw),false,raw);
+});
+test('failed numerical report verification creates one required independent repair and preserves approved phase',()=>{
+ const a=tasks().map(x=>({...x,status:'pending',step:'research',round:0})),t=a[0];t.status='running';t.step='verify';t.round=1;
+ const h=planReportRegression(a,t,failedSuite,reportDiff,failedSuite.tail);assert.equal(h.repair.id,'REG-T0');assert.equal(h.repair.stream,'integration');assert.equal(t.status,'running');assert.equal(a.length,6);
+ const s={tasks:a,history:[],regressionHandoff:h};applyRegressionHandoff(s,h);assert.equal(s.tasks.length,7);assert.equal(t.status,'pending');assert.equal(t.step,'verify');assert.equal(t.round,1);assert.equal(t.resumeRetained,true);assert.equal(t.verification.ok,false);assert.deepEqual(t.dependsOn,['REG-T0']);assert.equal(selectTask(s.tasks).id,'REG-T0');assert.equal(s.regressionHandoff,undefined);
+ h.repair.status='done';assert.equal(selectTask(s.tasks).id,'T0');t.status='running';assert.equal(planReportRegression(s.tasks,t,failedSuite,reportDiff,failedSuite.tail),null);
+});
+test('non-report changes, build failure, crash or ambiguous error keep ordinary failure handling',()=>{
+ const a=tasks(),t=a[0];t.status='running';t.step='verify';
+ assert.equal(planReportRegression(a,t,failedSuite,reportDiff,'Timeout'),null);
+ assert.equal(planReportRegression(a,t,{...failedSuite,code:null},reportDiff,failedSuite.tail),null);
+ assert.equal(planReportRegression(a,t,{...failedSuite,file:'T0-build-123.log'},reportDiff,failedSuite.tail),null);
+ assert.equal(planReportRegression(a,t,failedSuite,reportDiff+'\n:100644 100644 aaaaaaa bbbbbbb M\tsrc/Solver.cs',failedSuite.tail),null);
+});
+test('repeated report verification failure can escalate and retain verification stage',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-consult-reg-'));try{const t={id:'SCI-01',status:'running',step:'block',blockResumeStep:'verify',verificationRepair:'REG-SCI-01',reason:'Repeated numerical failure'};const c=blockConsultation(t,dir);assert.equal(c.retryStep,'verify');fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'DECISION: RETRY\nCheck reproducibility.');checkConsultationAnswers([t],dir);assert.equal(t.step,'verify');assert.equal(t.resumeRetained,true)}finally{fs.rmSync(dir,{recursive:true,force:true})}});
