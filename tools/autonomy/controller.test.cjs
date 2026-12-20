@@ -134,3 +134,50 @@ test('explicit operator approval resumes only the retained phase, not permission
  assert.equal(t.step,'research');assert.equal(t.status,'pending');assert.equal(t.round,2);assert.equal(t.resumeRetained,true);assert.equal(t.consultation.retryAllowed,false);assert.equal(selectTask([t]),t);assert.match(t.feedback,/permisos vigentes/);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+const {newProgress,recordProgress,progressStalled,verificationFingerprint,verificationSuites,validCachedSuite}=require('./controller.cjs');
+test('phase budget ignores token churn and distinct completed tools count as progress',()=>{
+ const p=newProgress('T0-research',0),event=(id,title,status,now,kind='execute')=>recordProgress(p,'session/update',{update:{sessionUpdate:'tool_call_update',toolCallId:id,title,status,kind}},now);
+ for(let i=1;i<20;i++)recordProgress(p,'session/update',{update:{sessionUpdate:'agent_thought_chunk',text:'thinking'}},i*60000);
+ assert.equal(progressStalled(p,19*60000),false);
+ assert.equal(progressStalled(p,20*60000),true);
+ event('a','dotnet run --project tests/Dino2.Reactive.Tests','in_progress',20*60000);
+ assert.equal(progressStalled(p,35*60000),false);
+ event('a','dotnet run --project tests/Dino2.Reactive.Tests','completed',35*60000);
+ assert.equal(progressStalled(p,36*60000),false);
+ event('b','dotnet run --project tests/Dino2.Reactive.Tests','completed',40*60000);
+ assert.equal(progressStalled(p,45*60000),true);
+ event('c','edit source','completed',45*60000,'edit');
+ assert.equal(progressStalled(p,46*60000),false);
+ event('d','dotnet run --project tests/Dino2.Reactive.Tests','completed',50*60000);
+ assert.equal(progressStalled(p,56*60000),false);
+});
+test('verification fingerprint ignores only autonomous bookkeeping and invalidates on code and SDK change',()=>{
+ const tree='100644 blob aa\t src/Foo.cs'.replace('\t ','\t'),report='100644 blob bb\tdocs/autonomy/reports/T0-review.json';
+ const original=verificationFingerprint(tree,'SDK A');
+ assert.equal(original,verificationFingerprint(tree+'\n'+report,'SDK A'));
+ assert.notEqual(original,verificationFingerprint(tree.replace('aa','cc'),'SDK A'));
+ assert.notEqual(original,verificationFingerprint(tree,'SDK B'));
+ assert.notEqual(original,verificationFingerprint(tree+'\n100644 blob cc\tDirectory.Build.props','SDK A'));
+ assert.equal(verificationSuites('science').length,5);
+});
+test('cache accepts only exact successful verification with original log evidence',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino-verify-cache-'));
+ try{const f=path.join(dir,'suite.log');fs.writeFileSync(f,'PASS');
+ const row={ok:true,code:0,fingerprint:'key',suite:'Dino2.Tests',file:f,logHash:require('node:crypto').createHash('sha256').update('PASS').digest('hex')};
+ assert.equal(validCachedSuite(row,'key','Dino2.Tests',dir),true);
+ assert.equal(validCachedSuite(row,'other','Dino2.Tests',dir),false);
+ assert.equal(validCachedSuite({...row,ok:false},'key','Dino2.Tests',dir),false);
+ fs.writeFileSync(f,'FAIL');assert.equal(validCachedSuite(row,'key','Dino2.Tests',dir),false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('stale read tool cannot mask a reasoning stall; active scientific command remains protected',()=>{
+ const {hasActiveTool}=require('./controller.cjs'),p=newProgress('T0-research',0);
+ recordProgress(p,'session/update',{update:{sessionUpdate:'tool_call_update',toolCallId:'stale',title:'read',kind:'read',status:'in_progress'}},60000);
+ assert.equal(hasActiveTool(p,20*60000),false);
+ assert.equal(progressStalled(p,20*60000),true);
+ recordProgress(p,'session/update',{update:{sessionUpdate:'tool_call_update',toolCallId:'long',title:'dotnet run --project tests/Dino2.Reactive.Tests',kind:'execute',status:'in_progress'}},20*60000);
+ assert.equal(hasActiveTool(p,80*60000),true);
+ assert.equal(progressStalled(p,80*60000),false);
+});
