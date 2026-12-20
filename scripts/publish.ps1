@@ -19,6 +19,8 @@ try {
     Copy-Item -Path examples/*.json -Destination $examples
     Copy-Item -Path examples/*.csv -Destination $examples
     Copy-Item -LiteralPath README.md -Destination (Join-Path $Destination 'README.md')
+    Copy-Item -LiteralPath LICENSE -Destination (Join-Path $Destination 'LICENSE')
+    Copy-Item -LiteralPath THIRD-PARTY-NOTICES.md -Destination (Join-Path $Destination 'THIRD-PARTY-NOTICES.md')
     Copy-Item -Path docs/*.md -Destination $docs
     if (Test-Path -LiteralPath docs/figures) {
         $figures = Join-Path $docs 'figures'
