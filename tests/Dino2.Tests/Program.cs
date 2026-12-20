@@ -670,8 +670,9 @@ Check("Continuation checkpoint persists cursor, PRNG initializations, cache and 
     Assert(File.Exists(checkpointPath), "Interrupted continuation run did not persist a checkpoint.");
     var checkpoint = JsonSerializer.Deserialize<PhysicalCheckpoint>(File.ReadAllText(checkpointPath), options)!;
     Assert(checkpoint.Version == 4 && checkpoint.ResumeSemantics == "optimizer-continuation-capable" &&
-        checkpoint.ContinuationState is { } payload && !string.IsNullOrEmpty(checkpoint.ContinuationSha256),
+        checkpoint.ContinuationState is not null && !string.IsNullOrEmpty(checkpoint.ContinuationSha256),
         "Checkpoint does not carry an intact optimizer continuation payload.");
+    var payload = checkpoint.ContinuationState!.Value;
     Assert(checkpoint.CompletedEvaluations == 3 && checkpoint.MaximumEvaluationsAtCheckpoint == 16 && checkpoint.Seed == campaign.Seed,
         "Checkpoint lost the completed evaluation count, objective budget or seed required by continuation.");
     var search = payload.GetProperty("search");

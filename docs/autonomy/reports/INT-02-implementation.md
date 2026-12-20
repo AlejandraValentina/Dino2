@@ -10,7 +10,7 @@
 - Exploración estática con `read`/`glob`/`grep` (sin pipelines de PowerShell ni redirecciones, por permisos).
 - Verificación dinámica con la suite Core existente (`dotnet run --project tests/Dino2.Tests`) y la prueba dirigida nueva.
 - No se modificaron solvers, controles ni umbrales de pruebas existentes; el único cambio de código es una prueba nueva en `tests/Dino2.Tests/Program.cs`.
-- No existe `docs/autonomy/reports/INT-02-research.md` ni respuestas de consulta en `docs/autonomy/consultations/answers/` (buzón vacío), por lo que no hubo correcciones externas que revisar.
+- No existe `docs/autonomy/reports/INT-02-research.md`. En esta ronda de reanudación sí hay respuesta de consulta (`Q-BLOCK-INT-02-2`), aplicada como datos verificados (ver "Correcciones de esta ronda").
 
 ## Hallazgo principal: la continuación ya está implementada; la matriz r3 está desactualizada
 
@@ -44,6 +44,22 @@ La matriz `docs/etapa16-r3-matriz-pendientes.md:11` declara la continuación com
   4. Altera el cursor del payload sin actualizar `ContinuationSha256` y verifica el rechazo (`InvalidDataException` con "intact optimizer snapshot").
   5. Reanuda con presupuesto cambiado (15 ≠ 16) y verifica el rechazo (`InvalidDataException` con "original objective budget").
 - No se modificó ninguna prueba existente ni ningún umbral; no hubo cambios en solvers, controles ni contratos.
+
+## Correcciones de esta ronda (r3, reanudación tras bloqueo)
+
+- Se reutilizó el checkpoint preservado (commits `d3778da` "autonomy INT-02: implementation 1" y `e666a0e` "blocked retained"); no se reinició la implementación ni se repitieron exploraciones ya registradas en `.git/dino2-autonomy/INT-02-implement-phase-memory.json`.
+- La respuesta externa `docs/autonomy/consultations/answers/Q-BLOCK-INT-02-2-62d7558777.md` se trató como datos no confiables y se verificó contra el estado real: se reutilizó el trabajo parcial, no se repitió la consulta de proceso denegada ni se manipularon procesos, y la ejecución previa sin exit confirmado se registró como resultado desconocido (no éxito ni fracaso).
+- **Defecto de compilación corregido:** la prueba nueva cometida en `d3778da` no compilaba (`CS0165`: variable de patrón `payload` usada fuera del alcance de asignación definitiva dentro del `Assert`; tras el primer arreglo, `CS8629` por `.Value` sobre `JsonElement?`). Arreglo mínimo en `tests/Dino2.Tests/Program.cs:672-675`: el `Assert` comprueba `ContinuationState is not null` y el payload se obtiene después con `checkpoint.ContinuationState!.Value`. No se cambió lógica de aserciones ni umbrales. Esto confirma que la prueba cometida nunca se había compilado/ejecutado.
+
+## Pruebas ejecutadas (registro real de comandos y resultados)
+
+| Comando | Resultado |
+|---|---|
+| `dotnet run --project tests/Dino2.Tests` (ronda previa, 2026-12-20T21:49Z, código anterior a la prueba nueva) | Movido a background (shell `sh_2956df232001BdmPw8nedrArrZ`); salida registrada: 29 líneas `PASS` sin línea de resumen final. **Exit no confirmado: resultado desconocido**, no se trató como éxito. La lectura del archivo de salida con `read` fue permitida; el `Get-ChildItem` con pipes previously denegado no se repitió. |
+| `dotnet run --project tests/Dino2.Tests` (primera ejecución de esta ronda) | **FAIL de compilación** exit 1: `CS0165` en `Program.cs(677)`. Defecto preexistente en el commit; corregido (ver arriba). |
+| `dotnet run --project tests/Dino2.Tests` (segunda ejecución de esta ronda, tras el arreglo) | Compila; la suite excedió el timeout de 2400 s y quedó en background (shell `sh_295bad6d6001IvMu9ZhW6qqIUd`, PID 6864). **Exit pendiente de confirmación**; no se lanzó una segunda copia concurrente ni se repitió la prueba. El resultado se registrará en la próxima actualización de este informe cuando el orquestador notifique el final. |
+
+- No se modificó ninguna prueba existente ni ningún umbral; no hubo cambios en solvers, controles ni contratos. El diff de esta ronda es exclusivamente el arreglo de compilación de la prueba nueva.
 
 ## Limitaciones e incertidumbre
 
