@@ -5,7 +5,7 @@ Objetivo: revisar la evidencia X30 (geometrías Fig. 9, potencia de banco Fig. 1
 
 ## 0. Estado verificado de esta sesión
 
-- Rama de trabajo: `autonomous/work/sci-02`; HEAD `e21ec6b` (merge de `autonomous/dino2-commercial` sobre `autonomous/work/sci-01`); `git status --short` sin entradas (árbol limpio).
+- Rama de trabajo: `autonomous/work/sci-02`; HEAD `e21ec6b` (merge de `autonomous/dino2-commercial` sobre `autonomous/work/sci-01`); `git status --short` sin entradas (árbol limpio). *Corrección 2026-12-20 (fase de implementación): HEAD vigente es `069d3703` («autonomy SCI-02: research»), el commit que añadió este informe; `e21ec6b` era el HEAD al escribir §0. Ningún hallazgo científico depende de ese commit (solo añade este archivo).*
 - Registro de fase `.git/dino2-autonomy/SCI-02-research-phase-memory.json` leído antes de explorar: solo registra lecturas/globs/greps de sesiones previas (`SCI-02-research-1797793509894/1797793563717/1797793605462.jsonl`); no había informe previo ni tests ejecutados. Este documento es el primer informe SCI-02.
 - Buzón de consultas `docs/autonomy/consultations/`: **vacío** (glob sin archivos). No hay respuestas externas que revisar; ninguna duda técnica de esta tarea quedó sin resolver con evidencia local, por lo que no se escribió request ni request de permiso.
 - Limitación de sesión: no se reejecutaron build, pruebas ni `analizar.py` (tarea documental; la evidencia archivada conserva hashes en `x30-root-cause/fuentes.sha256`). La operación rechazada previa (`Get-ChildItem ... | ...` con pipe) no se repitió: se usó `read`/`glob` sobre `.git/dino2-autonomy/`.
@@ -26,7 +26,7 @@ Objetivo: revisar la evidencia X30 (geometrías Fig. 9, potencia de banco Fig. 1
 
 El veredicto vigente es `NOT VALIDATED` y las causas quedan documentadas:
 
-- Campaña etapa 3 conservada: `13 FAILED / 177 NOT VALIDATED / 0 VALIDATED` (`evidence/experimental-validation-13/README.md`, citado por SCI-01); filas X30 de `capacidad.csv` en categorías C/D, todas `NOT VALIDATED`.
+- Campaña etapa 3 conservada: `13 FAILED / 177 NOT VALIDATED / 0 VALIDATED` (`README.md` raíz, línea 3; corroborado por `evidence/dino2-1.3-final-consolidation/INFORME-GENERAL.md` línea 31; citado por SCI-01 §1). *Corrección 2026-12-20 (fase de implementación): la redacción anterior citaba `evidence/experimental-validation-13/README.md`, archivo que no existe; la cifra proviene del README raíz, como en SCI-01 §1.* Filas X30 de `capacidad.csv` en categorías C/D, todas `NOT VALIDATED`.
 - `x30-root-cause/INFORME.md` (2026-12-08): la brecha responde fuertemente al modelo de transferencias y mezcla y está acoplada a la forma resonante del barrido de escape; **no identificado** cuál de geometría efectiva, flujo pulsante, distribución, atrapamiento, admisión o combustión causa cuantitativamente la brecha.
 - `x30-friction-scavenging/INFORME.md`: X30 continúa `NOT VALIDATED`; ninguna pérdida se ajustó a la potencia de banco.
 - Regla de clasificación (SCI-01 §1): un contraste que usa la misma curva que motivó la selección de hipótesis es **diagnóstico**, no validación.
