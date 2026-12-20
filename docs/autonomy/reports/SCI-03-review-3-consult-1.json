@@ -1,0 +1,12 @@
+{
+  "verdict": "pass",
+  "summary": "Los cambios documentales cubren los tres criterios de SCI-03: registran por separado el bloqueo fired, el caso motored y la incompatibilidad de combustible; evalúan alternativas con referencias y justifican bloquear la validación fired mientras se conserva el contraste motored como diagnóstico NOT VALIDATED. Las ausencias señaladas en las revisiones anteriores están subsanadas en esta copia. No se declara validación experimental ni se sustituyen metano o propano por iso-octano.",
+  "findings": [
+    "Criterio 1 cubierto: docs/validacion-experimental.md:9 documenta el HTTP 403, los combustibles metano/propano y la prohibición de asignar iso-octano. SCI-03-research.md:20-22 separa correctamente el 403 fired del 404 motored. evidence/experimental-validation-13/tcc-iii/fuente.md:3 y engine.json:36-64 respaldan el caso motored sin liberación de calor a 800 rpm; capacidad.csv:9-10 y calidad.csv:18-19 confirman NOT VALIDATED y las clasificaciones B/D.",
+    "Criterio 2 cubierto: SCI-03-research.md:40-47 evalúa las vías ICengines, Deep Blue/Michigan, ETRF, Cruccolini, Yang, Darmstadt y ROTAX con localizadores; docs/validacion-experimental.md:9-13 corrobora las limitaciones de las principales alternativas. El informe aclara que Deep Blue y Michigan acceden al mismo banco y que motored no sustituye fired. SCI-03-research.md:53-56 adopta una decisión verificable: bloquear la validación fired por acceso, dominio de combustible y ausencia de un sustituto elegible, continuando motored solo como diagnóstico.",
+    "Criterio 3 y trazabilidad: el manifiesto incluye como copiados los artefactos antes ausentes, y la lectura directa de fuente.md, capacidad.csv, calidad.csv, incertidumbre.csv y engine.json corrobora los localizadores y valores utilizados en los informes. La respuesta externa no se acepta acríticamente: SCI-03-implementation.md:68 y 105 registra que la huella atribuida a intakeLift.txt está truncada y difiere de fuente.md:32. Las huellas se atribuyen al operador y no se afirma una recalculation local inexistente.",
+    "El diff desde a4db4a71af4adbe72bbe11d8281f7550f2b19d4a solo añade informes y dictámenes documentales; no modifica src/, tests/ ni datos de producto, por lo que no se aprecia una regresión atribuible. Esta auditoría no ejecutó compilación ni suites; su verificación final corresponde al verificador local y no se usa como evidencia de aprobación científica."
+  ],
+  "followups": [],
+  "contextGaps": []
+}
