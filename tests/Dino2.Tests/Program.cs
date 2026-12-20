@@ -747,6 +747,30 @@ Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through 
             Assert(variance > 10000 && Math.Abs(marginal.CalibratedMapNodes.Single().Cd - .795) < .001,
                 "The installed fixed-node covariance must reach the observable while recovering the free node in this campaign.");
         }
+        if (portsV4)
+        {
+            const string mapPath = "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap";
+            string mappedCampaignPath = Path.Combine(temporary, "ports-v4-marginalized-cd-campaign.json");
+            var generated = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(generatedCampaignPath), options)!;
+            File.WriteAllText(mappedCampaignPath, JsonSerializer.Serialize(generated with { MarginalizedCdMaps = [mapPath] }, options));
+            var marginal = PhysicalCalibrationService.Run(mappedCampaignPath, Path.Combine(temporary, "ports-v4-cd-marginal-result.json"));
+            var propagation = marginal.InputUncertaintyPropagation ?? throw new Exception("ports-v4 Cd input covariance was not propagated.");
+            Assert(propagation.InputNames.Count == 3 && !propagation.InputNames.Contains(bindingPath),
+                "The adjustable ports-v4 Cd node entered the input covariance or a fixed node was omitted.");
+            Assert(propagation.InputRank >= 1, "The ports-v4 fixed-node covariance did not resolve any PSD propagation mode.");
+            double variance = observations[0].StandardUncertainty * observations[0].StandardUncertainty +
+                propagation.PredictedObservableCovariance[0][0];
+            double residual = marginal.Optimization.Residuals.Single().Residual;
+            Near(marginal.Optimization.WeightedObjective, residual * residual / variance + Math.Log(variance), 1e-9, 1e-9);
+            Assert(variance > 10000 && Math.Abs(marginal.CalibratedMapNodes.Single().Cd - .795) < .001,
+                "The installed ports-v4 fixed-node covariance must reach the observable while recovering the free node in this campaign.");
+            Assert(marginal.FinalRuns.All(run => run.State == "Periodic"),
+                "The marginalized ports-v4 run did not retain a periodic solver state.");
+            Assert(marginal.CalibratedMapNodes.Single().Direction == "forward" &&
+                marginal.CalibratedMapNodes.Single().SourceSha256 == sourceHash &&
+                marginal.CalibratedMapNodes.Single().CompatibleModel == DischargeMap.EquivalentCapacityModel,
+                "The marginalized ports-v4 fit lost map direction or provenance.");
+        }
         Assert(fit.Optimization.WeightedObjective < 1e-8,
             $"Physical solver did not recover the known Cd node (J={fit.Optimization.WeightedObjective:R}, Cd={fit.Optimization.Parameters.Single().Value:R}).");
         Assert(fit.CalibratedMapNodes.Count == 1 && fit.CalibratedMapNodes[0].PointIndex == 3,
