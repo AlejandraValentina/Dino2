@@ -5,8 +5,8 @@ Alcance: consolidar el inventario científico del repositorio Dino2 — modelos 
 
 ## 0. Estado verificado del entorno de esta sesión
 
-- Rama de trabajo: `autonomous/work/sci-01`; HEAD `bca5a2b` (`autonomy: inventory and backlog`); árbol limpio (`git status --short` sin entradas).
-- Base de la misión: `be1a07b` (evidence del motor representativo C2 y regresión 1.7). Commits posteriores: `c95f4da`, `f313a96`, `76b2f2f`, `bca5a2b` (solo control/orquestador, documentación y buzón de consultas; no modifican `src`, `tests`, ejemplos ni ecuaciones).
+- Rama de trabajo: `autonomous/work/sci-01`; HEAD `945c7ff` (merge de `autonomous/dino2-commercial` en la rama de trabajo; solo `tools/autonomy/controller.cjs` y su test del orquestador); árbol limpio (`git status --short` sin entradas). *Corrección 2026-12-19 (fase de implementación): la redacción inicial citaba HEAD `bca5a2b`; se actualiza al HEAD vigente conservando todos los hallazgos científicos, que no dependen de esos commits.*
+- Base de la misión: `be1a07b` (evidence del motor representativo C2 y regresión 1.7). Commits posteriores: `c95f4da`, `f313a96`, `76b2f2f`, `bca5a2b`, `0bfa741` (investigación SCI-01), `a43fe7c` (informe de implementación), `ccc37c6`, `945c7ff` (solo control/orquestador, documentación y buzón de consultas; ninguno modifica `src`, `tests`, ejemplos ni ecuaciones).
 - Versión de producto: `1.7.0` (`Directory.Build.props`, registrado en `docs/autonomy/reports/INVENTARIO.md`).
 - Buzón de consultas `docs/autonomy/consultations/`: **vacío** (glob sin archivos). No hay respuestas externas que revisar al inicio de esta fase; ninguna duda técnica de esta tarea quedó sin resolver con evidencia local, por lo que no se escribió request.
 - Limitación de sesión: no se reejecutaron build ni pruebas en esta fase (tarea documental). La verificación numérica citada proviene de evidencia ya documentada en el repositorio (logs y matrices en `evidence/`); el build base 0/0 y las suites pasantes fueron registrados por fases anteriores (`INVENTARIO.md`, `evidence/dino2-1.7-entrainment/REGRESION.md`, `evidence/stage16-final-r3/README.md`).
@@ -175,7 +175,7 @@ Regla del protocolo: el error experimental no se infiere del residual numérico;
 
 ## 10. Referencias verificadas en esta sesión (solo árbol de trabajo)
 
-- Git: rama `autonomous/work/sci-01`, HEAD `bca5a2b`, base `be1a07b`; árbol limpio; commits `1953e1b`, `2c92779`, `f1aeede`, `5b9cd29`, `be1a07b` (entrainment 1.7) revisados con `git show --stat`.
+- Git: rama `autonomous/work/sci-01`, HEAD `945c7ff` (merge del orquestador sobre `a43fe7c`/`ccc37c6`), base `be1a07b`; árbol limpio; commits `1953e1b`, `2c92779`, `f1aeede`, `5b9cd29`, `be1a07b` (entrainment 1.7) revisados con `git show --stat`; `git show --stat 945c7ff` confirma que el merge solo toca `tools/autonomy/controller.cjs` y `controller.test.cjs`.
 - Código: `src/Dino2.Core/Combustion/` (4 archivos), `src/Dino2.Core/TwoStroke/` (40 archivos), `src/Dino2.Core/Thermochemistry/` (11 archivos), `src/Dino2.Core/Supercharging/` (9 archivos), `src/Dino2.Core/Thermochemistry/ModelOptions.cs` (opt-in entrainment, identificadores).
 - Documentos: `docs/modelo-2t.md`, `docs/modelo-4t.md`, `docs/referencia-cientifica.md`, `docs/validacion-experimental.md`, `docs/datos-experimentales-2t.md`, `docs/biblioteca-validacion.md`, `docs/consolidacion-etapa16-main.md`, `docs/etapa16-r3-matriz-pendientes.md`, `docs/investigacion/07-combustion.md`, `10-numerica.md`, `11-validacion.md`, `fuentes.md`.
 - Evidencia: `evidence/experimental-validation-13/` (capacidad.csv, calidad.csv, incertidumbre.csv, REPRODUCIR.md, x30-root-cause/INFORME.md), `evidence/real-engines/` (REPRODUCIR.md, ledger.csv), `evidence/dino2-1.7-entrainment/` (DICTAMEN-FINAL.md, MATRIZ-LIMITACIONES.csv, VALIDACION-EXPERIMENTAL.md, REGRESION.md), `evidence/stage16-final-r3/README.md`, `evidence/dino2-1.3-final-consolidation/INVENTARIO-FUNCIONAL.md`, `README.md`.
