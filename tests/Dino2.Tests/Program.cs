@@ -696,9 +696,10 @@ Check("Continuation checkpoint persists cursor, PRNG initializations, cache and 
     tampered["continuationState"]!["search"]!["cursor"] = 99;
     string tamperedPath = Path.Combine(temporary, "continuation-persistence-tampered.json");
     File.WriteAllText(tamperedPath, tampered.ToJsonString());
+    bool rejectedTampered = false;
     try { PhysicalCalibrationService.Run(campaignPath, resultPath + ".tampered", continuationCheckpoint: tamperedPath); }
-    catch (InvalidDataException ex) when (ex.Message.Contains("intact optimizer snapshot", StringComparison.Ordinal)) { }
-    throw new Exception("A tampered continuation payload was accepted.");
+    catch (InvalidDataException ex) when (ex.Message.Contains("intact optimizer snapshot", StringComparison.Ordinal)) { rejectedTampered = true; }
+    Assert(rejectedTampered, "A tampered continuation payload was accepted.");
 
     var rebudgeted = campaign with { ResumeFrom = Path.GetFileName(checkpointPath), ResumeMode = "continue", MaximumEvaluations = 15 };
     string rebudgetedPath = Path.Combine(temporary, "continuation-persistence-rebudgeted.json");
