@@ -15,3 +15,8 @@ La revisión usa otra sesión del mismo modelo, no una validación por un modelo
 ## Report-only regression routing
 
 If a task has an accepted audit and exclusively changes its own regular report files, a concrete failing numerical suite creates a mandatory independent integration repair. The report remains pending at verification on its retained branch; no test is skipped. After repair and full integration verification, the report resumes verification without a repeated audit. A further failure escalates to the consultation mailbox. Code changes, build failures and unclear failures keep the normal verification path. Final verification is unchanged.
+
+
+## Recuperacion de recursos y dependencias
+
+Cuando ACP detiene una fase por RAM critica, se conserva la fase, rama, evidencia y ronda. El controlador espera sin inferencia: mantiene el piso del motor y exige tres muestras de memoria estable separadas por 10 segundos, con margen inicial de 1024 MiB sobre el piso y margen creciente ante recaidas. Si persiste dos minutos o se repite tres veces, escribe una consulta informativa Q-RESOURCE sin impedir recuperacion automatica. Las consultas Q-BLOCK siguen siendo obligatorias para bloqueos tecnicos reales. Las dependencias no aprobadas permanecen pendientes; el proyecto espera consultas o intervencion humana sin declararse incompleto por falta de tareas ejecutables. No se alteran pruebas, permisos ni criterios cientificos.

@@ -53,3 +53,34 @@ test('non-report changes, build failure, crash or ambiguous error keep ordinary 
  assert.equal(planReportRegression(a,t,failedSuite,reportDiff+'\n:100644 100644 aaaaaaa bbbbbbb M\tsrc/Solver.cs',failedSuite.tail),null);
 });
 test('repeated report verification failure can escalate and retain verification stage',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-consult-reg-'));try{const t={id:'SCI-01',status:'running',step:'block',blockResumeStep:'verify',verificationRepair:'REG-SCI-01',reason:'Repeated numerical failure'};const c=blockConsultation(t,dir);assert.equal(c.retryStep,'verify');fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'DECISION: RETRY\nCheck reproducibility.');checkConsultationAnswers([t],dir);assert.equal(t.step,'verify');assert.equal(t.resumeRetained,true)}finally{fs.rmSync(dir,{recursive:true,force:true})}});
+
+const {ramPressure,beginResourceWait,pollResourceWait,resourceAdvisory,noRunnableState}=require('./controller.cjs');
+const ramError='Error: Internal error: RAM critical (644 MiB free < 1024 MiB hard floor): request stopped; other programs took 2309 MiB since the engine was ready';
+test('RAM classifier matches only real pressure diagnostic',()=>{
+ assert.deepEqual(ramPressure(ramError),{freeMiB:644,floorMiB:1024});
+ assert.equal(ramPressure('permission denied: '+ramError),null);
+ assert.equal(ramPressure('RAM critical (2048 MiB free < 1024 MiB hard floor): request stopped'),null);
+});
+test('resource wait preserves phase, technical feedback, branch checkpoint and retry budget',()=>{
+ const t={id:'T0',status:'running',step:'review',round:2,feedback:'technical findings',startCommit:'abc'};
+ assert.equal(beginResourceWait(t,ramError,0),true);
+ assert.equal(t.resourceWait.resumeMiB,2048);assert.equal(t.step,'review');assert.equal(t.round,2);assert.equal(t.status,'running');assert.equal(t.feedback,'technical findings');assert.equal(t.startCommit,'abc');
+ assert.equal(pollResourceWait(t,4096,10000),'waiting');assert.equal(pollResourceWait(t,4096,10001),'waiting');
+ assert.equal(pollResourceWait(t,900,20000),'waiting');assert.equal(t.resourceWait.stableChecks,0);
+ assert.equal(pollResourceWait(t,3000,30000),'waiting');assert.equal(pollResourceWait(t,3000,40000),'waiting');assert.equal(pollResourceWait(t,3000,50000),'ready');assert.equal(t.resourceWait,undefined);
+ assert.equal(beginResourceWait(t,ramError,60000),true);assert.equal(t.resourceWait.resumeMiB,2304);
+});
+test('resource wait does not count stale observations or unrelated errors',()=>{
+ const t={step:'research',round:0};assert.equal(beginResourceWait(t,'permission denied',0),false);assert.equal(t.resourceWait,undefined);
+ beginResourceWait(t,ramError,0);pollResourceWait(t,3000,10000);pollResourceWait(t,3000,60000);assert.equal(t.resourceWait.stableChecks,1);
+ assert.equal(pollResourceWait(t,3000,70000),'waiting');assert.equal(pollResourceWait(t,3000,80000),'ready');
+});
+test('resource advisory is unique, non-blocking, and preserves state',()=>{
+ const f=require('fs'),p=require('path'),o=require('os'),dir=f.mkdtempSync(p.join(o.tmpdir(),'dino-resource-'));
+ try{const t={id:'T0',status:'running',step:'implement',round:1};beginResourceWait(t,ramError,0);assert.equal(resourceAdvisory(t,dir,119999),null);const id=resourceAdvisory(t,dir,120000);assert.match(id,/^Q-RESOURCE-[A-Za-z0-9-]+$/);const doc=JSON.parse(f.readFileSync(p.join(dir,'requests',id+'.json'),'utf8'));assert.equal(doc.kind,'resource-wait');assert.equal(doc.context.automaticRecovery,true);assert.equal(resourceAdvisory(t,dir,130000),null);assert.equal(t.status,'running');assert.equal(t.round,1);assert.equal(f.readdirSync(p.join(dir,'requests')).length,1);}finally{f.rmSync(dir,{recursive:true,force:true});}
+});
+test('unapproved dependencies stay pending and project waits, never falsely finishes',()=>{
+ const a=[{id:'A',status:'blocked',dependsOn:[]},{id:'B',status:'pending',dependsOn:['A']}];
+ assert.equal(selectTask(a),undefined);assert.equal(noRunnableState(a),'waiting');assert.equal(a[1].status,'pending');
+ a[0].status='done';assert.equal(selectTask(a).id,'B');a[1].status='done';assert.equal(noRunnableState(a),'final');
+});
