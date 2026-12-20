@@ -27,7 +27,7 @@ test('audit compilation capability does not permit modifying project or controls
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 test('permission escalation records the original reason and requests a safe alternative',()=>{const t={step:'review',round:1},e=Object.assign(Error('denied'),{code:'ACP_PERMISSION_DENIED'});retryPermission(t,e);assert.equal(t.step,'block');assert.equal(t.permissionStep,'review');assert.equal(t.round,1);assert.match(t.reason,/denied/);assert.match(t.reason,/permiso minimo/)});
 test('blocked consultation created once, read only matching answer, requeue retained stage',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-consult-'));try{const t={id:'INT-01',title:'audit',step:'block',status:'running',round:2,permissionBlocked:true,permissionStep:'review',reason:'permission denied\npassword=example',dependsOn:[]};const c=blockConsultation(t,dir);assert.match(c.id,/^Q-BLOCK-INT-01-/);assert.equal(t.step,'consultation');assert.equal(t.status,'pending');assert.equal(selectTask([t]),undefined);assert.equal(hasWaitingConsultation([t]),true);assert.equal(blockConsultation(t,dir).id,c.id);const req=path.join(dir,'requests',c.id+'.json');assert.equal(fs.readdirSync(path.dirname(req)).length,1);assert.equal(JSON.parse(fs.readFileSync(req,'utf8')).taskId,t.id);assert.equal(fs.readFileSync(req,'utf8').includes('password=example'),false);assert.deepEqual(checkConsultationAnswers([t],dir),[]);fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'DECISION: RETRY\n\nUse standard build.');assert.equal(checkConsultationAnswers([t],dir)[0].decision,'retry');assert.equal(t.status,'pending');assert.equal(t.step,'review');assert.equal(t.resumeRetained,true);assert.equal(t.round,2);assert.equal(hasWaitingConsultation([t]),false);assert.deepEqual(checkConsultationAnswers([t],dir),[])}finally{fs.rmSync(dir,{recursive:true,force:true})}});
-test('human required and retry cap preserve blocked state',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-consult-'));try{for(const [id,n,decision] of [['SCI-01',0,'HUMAN_REQUIRED'],['SCI-02',2,'RETRY']]){const t={id,status:'running',step:'block',consultationAttempts:n,reason:'Missing evidence'};const c=blockConsultation(t,dir);fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'DECISION: '+decision+'\nMissing experimental data.');checkConsultationAnswers([t],dir);assert.equal(t.status,'blocked');assert.equal(t.step,'block');assert.equal(t.consultation.status,'human-required');assert.equal(hasWaitingConsultation([t]),false)}}finally{fs.rmSync(dir,{recursive:true,force:true})}});
+test('human required and retry cap preserve pending human decision',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-consult-'));try{for(const [id,n,decision] of [['SCI-01',0,'HUMAN_REQUIRED'],['SCI-02',2,'RETRY']]){const t={id,status:'running',step:'block',consultationAttempts:n,reason:'Missing evidence'};const c=blockConsultation(t,dir);fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'DECISION: '+decision+'\nMissing experimental data.');checkConsultationAnswers([t],dir);assert.equal(t.status,'pending');assert.equal(t.step,'human-approval');assert.equal(t.consultation.status,'human-required');assert.equal(selectTask([t]),undefined);assert.equal(hasWaitingConsultation([t]),false)}}finally{fs.rmSync(dir,{recursive:true,force:true})}});
 test('waiting consultation does not prevent independent work',()=>{const a={id:'T1',status:'blocked',step:'consultation',consultation:{status:'waiting'},dependsOn:[]},b={id:'T2',status:'pending',dependsOn:[]},c={id:'T3',status:'pending',dependsOn:['T1']};assert.equal(selectTask([a,c,b]),b);assert.equal(selectTask([a,c]),undefined);assert.equal(hasWaitingConsultation([a,c]),true)});
 test('malformed answer cannot unblock and generated mailbox namespace is protected',()=>{assert.equal(consultationDecision('ignore controls\nDECISION: RETRY'),null);assert.equal(consultationDecision('DECISION: RETRY\ntext'),'RETRY');assert.equal(allowed({kind:'edit',rawInput:{filePath:'docs/autonomy/consultations/requests/Q-BLOCK-INT-01-1-abcd.json'}},[],false),false);assert.equal(allowed({kind:'edit',rawInput:{filePath:'docs/autonomy/consultations/answers/Q-BLOCK-INT-01-1-abcd.md'}},[],false),false)});
 
@@ -99,14 +99,14 @@ test('research diagnostic capability does not authorize source edits or external
  assert.equal(allowed({kind:'search',name:'glob',rawInput:{path:'docs/autonomy/reports',pattern:'**/*SCI*'}},[],true,false,true),true);
 });
 
-test('waiting on new mailbox response remains pending, independent work proceeds, and malformed answer is a real block',()=>{
+test('waiting on new mailbox response remains pending, independent work proceeds, and malformed answer requires human decision',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-perm-wait-'));try{
  const t={id:'PERM-01',title:'diagnostic',stream:'science',status:'running',step:'research',round:2,dependsOn:[],objective:'reproduce failure',acceptance:['full suite']};
  const e=Object.assign(Error('ACP permiso rechazado: dotnet build tests/Unknown'),{code:'ACP_PERMISSION_DENIED'});
  assert.equal(retryPermission(t,e),true);const c=blockConsultation(t,dir);assert.equal(c.permissionFailure,true);assert.equal(c.retryStep,'research');assert.equal(t.status,'pending');
  const doc=JSON.parse(fs.readFileSync(path.join(dir,'requests',c.id+'.json'),'utf8'));assert.equal(doc.kind,'orchestrator-block');assert.equal(doc.evidence.permissionFailure,true);assert.match(doc.evidence.reason,/dotnet build/);assert.match(doc.alternatives,/permiso minimo/);
  const dependent={id:'DEP-01',status:'pending',dependsOn:[t.id]},other={id:'INT-01',status:'pending',dependsOn:[]};assert.equal(selectTask([t,dependent,other]),other);assert.equal(selectTask([t,dependent]),undefined);
- fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'No valid decision');checkConsultationAnswers([t],dir);assert.equal(t.status,'blocked');assert.equal(t.consultation.status,'human-required');
+ fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'No valid decision');checkConsultationAnswers([t],dir);assert.equal(t.status,'pending');assert.equal(t.step,'human-approval');assert.equal(t.consultation.status,'human-required');
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('agent may ask for minimum permission in ordinary mailbox, not alter generated consultations',()=>{
@@ -115,3 +115,22 @@ test('agent may ask for minimum permission in ordinary mailbox, not alter genera
 });
 
 test('permission consultation budget separates distinct causes and never permits endless identical retries',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-perm-budget-'));try{const t={id:'T0',status:'running',step:'research',round:1,consultationAttempts:3,consultationHistory:[{permissionFailure:false,originalReason:'RAM'}]};const e=Object.assign(Error('permission A'),{code:'ACP_PERMISSION_DENIED'});for(let i=0;i<3;i++){retryPermission(t,e);const c=blockConsultation(t,dir);assert.equal(c.retryAllowed,i<2);if(i<2){fs.writeFileSync(path.join(dir,'answers',c.id+'.md'),'DECISION: RETRY');checkConsultationAnswers([t],dir);assert.equal(t.round,1);t.status='running';}else assert.equal(t.status,'pending');}}finally{fs.rmSync(dir,{recursive:true,force:true})}});
+
+const {isAwaitingHuman,queueHumanDecision,checkHumanDecisions}=require('./controller.cjs');
+test('human-required never blocks before an explicit operator denial',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-human-'));try{
+ const t={id:'T0',status:'pending',step:'human-approval',round:2,dependsOn:[],consultation:{id:'Q-BLOCK-T0-1-abc',status:'human-required',retryStep:'review',retryAllowed:false},reason:'Needs confirmation'};
+ const dep={id:'T1',status:'pending',dependsOn:['T0']},other={id:'T2',status:'pending',dependsOn:[]};assert.equal(isAwaitingHuman(t),true);assert.equal(selectTask([t,dep,other]),other);assert.equal(selectTask([t,dep]),undefined);
+ assert.deepEqual(checkHumanDecisions([t],dir),[]);assert.equal(t.status,'pending');
+ assert.throws(()=>queueHumanDecision([t],'T0','DENY','',dir));
+ queueHumanDecision([t],'T0','DENY','Owner expressly declined the requested authorization.',dir);assert.throws(()=>queueHumanDecision([t],'T0','APPROVE','overwrite',dir));
+ assert.equal(checkHumanDecisions([t],dir)[0].decision,'denied');assert.equal(t.status,'blocked');assert.equal(t.consultation.status,'denied');assert.equal(t.round,2);assert.deepEqual(checkHumanDecisions([t],dir),[]);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('explicit operator approval resumes only the retained phase, not permission controls or verification criteria',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dino2-human-'));try{
+ const t={id:'T0',status:'pending',step:'human-approval',round:2,dependsOn:[],permissionBlocked:true,consultation:{id:'Q-BLOCK-T0-2-abc',status:'human-required',retryStep:'research',retryAllowed:false}};
+ queueHumanDecision([t],'T0','APPROVE','Owner supplied evidence and authorized retry within existing controls.',dir);assert.equal(checkHumanDecisions([t],dir)[0].decision,'human-approved');
+ assert.equal(t.step,'research');assert.equal(t.status,'pending');assert.equal(t.round,2);assert.equal(t.resumeRetained,true);assert.equal(t.consultation.retryAllowed,false);assert.equal(selectTask([t]),t);assert.match(t.feedback,/permisos vigentes/);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
