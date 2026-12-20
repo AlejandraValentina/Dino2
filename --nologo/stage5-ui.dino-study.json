@@ -1,0 +1,643 @@
+{
+  "schemaVersion": 2,
+  "solverModel": "four-stroke-isooctane-equilibrium-v3",
+  "study": {
+    "run": {
+      "definition": {
+        "base": {
+          "geometry": {
+            "boreM": 0.08,
+            "strokeM": 0.08,
+            "rodLengthM": 0.135,
+            "compressionRatio": 10
+          },
+          "intake": {
+            "pressurePa": 100000,
+            "temperatureK": 320
+          },
+          "exhaust": {
+            "pressurePa": 105000,
+            "temperatureK": 800
+          },
+          "intakeValve": {
+            "diameterM": 0.032,
+            "maximumLiftM": 0.008,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": -10,
+            "closesDeg": 220
+          },
+          "exhaustValve": {
+            "diameterM": 0.028,
+            "maximumLiftM": 0.007,
+            "count": 1,
+            "dischargeCoefficient": 0.7,
+            "opensDeg": 500,
+            "closesDeg": 730
+          },
+          "combustion": {
+            "sparkAdvanceDeg": 20,
+            "ignitionDelayS": 0.0003,
+            "durationS": 0.002,
+            "airFuelRatio": 15.033440717137054,
+            "lowerHeatingValueJPerKg": 44650141.231121376,
+            "heatReleaseEfficiency": 0.98,
+            "wiebeExponent": 2,
+            "durationDeg": null
+          },
+          "thermal": {
+            "wallTemperatureK": 450,
+            "hohenbergMultiplier": 1
+          },
+          "friction": {
+            "constantPa": 50000,
+            "peakPressureFactor": 0.006,
+            "speedPaPerMPerS": 9000,
+            "speedSquaredPaPerM2PerS2": 45
+          },
+          "speeds": {
+            "start": 2500,
+            "end": 3500,
+            "step": 500
+          },
+          "solver": {
+            "maximumStepDeg": 0.5,
+            "relativeTolerance": 2E-07,
+            "periodicTolerance": 1E-06,
+            "maximumCycles": 60
+          },
+          "thermochemistry": {
+            "burnLaw": "ConditionScaledWiebe",
+            "referenceTemperatureK": 650,
+            "referencePressurePa": 2000000,
+            "referenceResidualFraction": 0.05,
+            "referenceMeanPistonSpeedMPerS": 8,
+            "referenceBoreM": 0.08,
+            "turbulenceToPistonSpeed": 0.3,
+            "combustionEvidence": {
+              "status": "Estimated",
+              "source": "Metghalchi-Keck 1982 \u002B duraci\u00F3n de referencia y turbulencia asumidas",
+              "calibrationDataset": "",
+              "applicableRange": "Iso-octano; phi 0.8\u20131; sin validaci\u00F3n de motor"
+            },
+            "heatTransferEvidence": {
+              "status": "Estimated",
+              "source": "Hohenberg 1979; multiplicador transferido, no calibrado",
+              "calibrationDataset": "",
+              "applicableRange": "Correlaci\u00F3n de otro tipo de motor; sin rango validado propio"
+            },
+            "frictionEvidence": {
+              "status": "Estimated",
+              "source": "Chen-Flynn; coeficientes transferidos MVM2012-026; D con incertidumbre dimensional de origen",
+              "calibrationDataset": "",
+              "applicableRange": "Sin ensayos de fricci\u00F3n del motor objetivo"
+            },
+            "referenceEquivalenceRatio": 1,
+            "products": "ClosedCycleEquilibrium"
+          },
+          "ducts": null
+        },
+        "axes": [
+          {
+            "parameter": "Spark",
+            "start": 15,
+            "end": 25,
+            "increment": 5
+          },
+          {
+            "parameter": "Compression",
+            "start": 9,
+            "end": 10,
+            "increment": 1
+          }
+        ],
+        "speeds": {
+          "start": 2500,
+          "end": 3500,
+          "step": 500
+        },
+        "objective": {
+          "kind": "MeanPower",
+          "band": {
+            "start": 2500,
+            "end": 3500
+          },
+          "lowBand": null,
+          "allowedLowLossNm": 0
+        }
+      },
+      "evaluations": [
+        {
+          "id": 0,
+          "status": "Completed",
+          "points": [
+            {
+              "rpm": 2500,
+              "indicatedPowerW": 9982.992029925372,
+              "brakePowerW": 8659.464857582898,
+              "brakeTorqueNm": 33.07671927875697,
+              "volumetricEfficiency": 0.9303157102694406,
+              "fuelMassKgPerCycle": 2.6981759853395585E-05,
+              "netWorkJ": 479.1836174364178,
+              "peakPressurePa": 7664069.807676263,
+              "peakTemperatureK": 2785.4127947935262,
+              "cycles": 6,
+              "periodicError": 8.017140728299071E-08,
+              "massResidualKg": -1.5395358898805654E-19,
+              "energyResidualJ": -3.410605131648481E-13,
+              "speciesResidualKg": 1.441039616934755E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3000,
+              "indicatedPowerW": 11815.905327117714,
+              "brakePowerW": 10117.633356190529,
+              "brakeTorqueNm": 32.20542722058332,
+              "volumetricEfficiency": 0.9198032093902306,
+              "fuelMassKgPerCycle": 2.66763197144961E-05,
+              "netWorkJ": 472.6362130847086,
+              "peakPressurePa": 7341706.13411218,
+              "peakTemperatureK": 2766.6782266553014,
+              "cycles": 6,
+              "periodicError": 9.632531036793945E-09,
+              "massResidualKg": -1.4391128030953893E-19,
+              "energyResidualJ": -7.389644451905042E-13,
+              "speciesResidualKg": 1.25291393022182E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            },
+            {
+              "rpm": 3500,
+              "indicatedPowerW": 13477.087046969176,
+              "brakePowerW": 11365.792868433398,
+              "brakeTorqueNm": 31.010093437196357,
+              "volumetricEfficiency": 0.9060560939868225,
+              "fuelMassKgPerCycle": 2.6276978561476666E-05,
+              "netWorkJ": 462.071555896086,
+              "peakPressurePa": 7015378.407896847,
+              "peakTemperatureK": 2749.22870320631,
+              "cycles": 6,
+              "periodicError": 1.307293510706878E-08,
+              "massResidualKg": 1.194167563118304E-19,
+              "energyResidualJ": 9.663381206337363E-13,
+              "speciesResidualKg": 6.50916695824103E-20,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            }
+          ],
+          "error": null,
+          "milliseconds": 849.2703
+        },
+        {
+          "id": 1,
+          "status": "Completed",
+          "points": [
+            {
+              "rpm": 2500,
+              "indicatedPowerW": 9740.552383194543,
+              "brakePowerW": 8486.084053799017,
+              "brakeTorqueNm": 32.414453391730156,
+              "volumetricEfficiency": 0.9303500026243852,
+              "fuelMassKgPerCycle": 2.698271030283527E-05,
+              "netWorkJ": 467.5465143933381,
+              "peakPressurePa": 6290187.7802745765,
+              "peakTemperatureK": 2734.241487451151,
+              "cycles": 6,
+              "periodicError": 1.2164399883171112E-08,
+              "massResidualKg": -2.123622596064978E-19,
+              "energyResidualJ": 8.526512829121202E-13,
+              "speciesResidualKg": 3.2094938639302495E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            },
+            {
+              "rpm": 3000,
+              "indicatedPowerW": 11450.376059008819,
+              "brakePowerW": 9834.07370562927,
+              "brakeTorqueNm": 31.302828819618615,
+              "volumetricEfficiency": 0.9196119509031614,
+              "fuelMassKgPerCycle": 2.6670749546639315E-05,
+              "netWorkJ": 458.01504236035277,
+              "peakPressurePa": 5982761.361606116,
+              "peakTemperatureK": 2717.007819284406,
+              "cycles": 6,
+              "periodicError": 1.5866415889029633E-08,
+              "massResidualKg": 1.9853797776981117E-19,
+              "energyResidualJ": 1.8189894035458565E-12,
+              "speciesResidualKg": 1.323935657615623E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            },
+            {
+              "rpm": 3500,
+              "indicatedPowerW": 12980.842291011313,
+              "brakePowerW": 10963.14013570754,
+              "brakeTorqueNm": 29.911507618405835,
+              "volumetricEfficiency": 0.9056326647887533,
+              "fuelMassKgPerCycle": 2.6264704950630986E-05,
+              "netWorkJ": 445.0574499775308,
+              "peakPressurePa": 5685411.164026803,
+              "peakTemperatureK": 2701.4563361001065,
+              "cycles": 6,
+              "periodicError": 2.023259770217326E-08,
+              "massResidualKg": 2.4802612586732744E-19,
+              "energyResidualJ": -1.8758328224066645E-12,
+              "speciesResidualKg": 2.4526566906687313E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            }
+          ],
+          "error": null,
+          "milliseconds": 795.9634
+        },
+        {
+          "id": 2,
+          "status": "Completed",
+          "points": [
+            {
+              "rpm": 2500,
+              "indicatedPowerW": 10061.938270297467,
+              "brakePowerW": 8770.577081041174,
+              "brakeTorqueNm": 33.50113670918855,
+              "volumetricEfficiency": 0.9304237030715095,
+              "fuelMassKgPerCycle": 2.6984929223863624E-05,
+              "netWorkJ": 482.97303697427844,
+              "peakPressurePa": 7024147.906729297,
+              "peakTemperatureK": 2742.5619461998804,
+              "cycles": 6,
+              "periodicError": 5.735164964449723E-09,
+              "massResidualKg": 3.991511190519706E-19,
+              "energyResidualJ": 9.663381206337363E-13,
+              "speciesResidualKg": 2.0163023739347581E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            },
+            {
+              "rpm": 3000,
+              "indicatedPowerW": 11840.864934281995,
+              "brakePowerW": 10183.702784956757,
+              "brakeTorqueNm": 32.41573274409137,
+              "volumetricEfficiency": 0.9199682498672211,
+              "fuelMassKgPerCycle": 2.6681162415670107E-05,
+              "netWorkJ": 473.6345973712798,
+              "peakPressurePa": 6660161.205198075,
+              "peakTemperatureK": 2723.7460000705405,
+              "cycles": 6,
+              "periodicError": 8.494263301925924E-09,
+              "massResidualKg": -3.7286580072687305E-19,
+              "energyResidualJ": 2.2737367544323206E-13,
+              "speciesResidualKg": 2.521676640980156E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            },
+            {
+              "rpm": 3500,
+              "indicatedPowerW": 13436.662885327862,
+              "brakePowerW": 11374.814449959948,
+              "brakeTorqueNm": 31.034707653672758,
+              "volumetricEfficiency": 0.9062905497053549,
+              "fuelMassKgPerCycle": 2.6283857432090456E-05,
+              "netWorkJ": 460.6855846398124,
+              "peakPressurePa": 6312741.404323858,
+              "peakTemperatureK": 2707.0488323166524,
+              "cycles": 6,
+              "periodicError": 1.517397783373821E-08,
+              "massResidualKg": 1.4102152483958493E-19,
+              "energyResidualJ": 9.094947017729282E-13,
+              "speciesResidualKg": 1.9606992931589436E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            }
+          ],
+          "error": null,
+          "milliseconds": 877.5461
+        },
+        {
+          "id": 3,
+          "status": "Completed",
+          "points": [
+            {
+              "rpm": 2500,
+              "indicatedPowerW": 9675.481381321057,
+              "brakePowerW": 8394.200921405512,
+              "brakeTorqueNm": 32.063485678757516,
+              "volumetricEfficiency": 0.9302476619250694,
+              "fuelMassKgPerCycle": 2.6979706147229022E-05,
+              "netWorkJ": 464.4231063034107,
+              "peakPressurePa": 6823598.168660285,
+              "peakTemperatureK": 2773.5385823839665,
+              "cycles": 6,
+              "periodicError": 1.2196487174368424E-08,
+              "massResidualKg": -1.46072160412863E-19,
+              "energyResidualJ": -7.958078640513122E-13,
+              "speciesResidualKg": 1.1918018265664023E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3000,
+              "indicatedPowerW": 11435.769195034272,
+              "brakePowerW": 9785.263716244865,
+              "brakeTorqueNm": 31.147461797962794,
+              "volumetricEfficiency": 0.9194562290912893,
+              "fuelMassKgPerCycle": 2.66661800572786E-05,
+              "netWorkJ": 457.43076780137085,
+              "peakPressurePa": 6549802.661415568,
+              "peakTemperatureK": 2756.433518701976,
+              "cycles": 6,
+              "periodicError": 1.7248499453450453E-08,
+              "massResidualKg": -1.8350130764906324E-19,
+              "energyResidualJ": 6.821210263296962E-13,
+              "speciesResidualKg": 2.019015526343932E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3500,
+              "indicatedPowerW": 13027.04054689968,
+              "brakePowerW": 10968.081813045565,
+              "brakeTorqueNm": 29.924990344843184,
+              "volumetricEfficiency": 0.905411337590892,
+              "fuelMassKgPerCycle": 2.625821198521611E-05,
+              "netWorkJ": 446.64139017941756,
+              "peakPressurePa": 6271677.986468369,
+              "peakTemperatureK": 2740.429360914156,
+              "cycles": 6,
+              "periodicError": 2.4676194284364595E-08,
+              "massResidualKg": 2.0628323173666316E-19,
+              "energyResidualJ": -1.0800249583553523E-12,
+              "speciesResidualKg": 1.4433143636192759E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            }
+          ],
+          "error": null,
+          "milliseconds": 847.9615
+        },
+        {
+          "id": 4,
+          "status": "Completed",
+          "points": [
+            {
+              "rpm": 2500,
+              "indicatedPowerW": 9982.992029925372,
+              "brakePowerW": 8659.464857582898,
+              "brakeTorqueNm": 33.07671927875697,
+              "volumetricEfficiency": 0.9303157102694406,
+              "fuelMassKgPerCycle": 2.6981759853395585E-05,
+              "netWorkJ": 479.1836174364178,
+              "peakPressurePa": 7664069.807676263,
+              "peakTemperatureK": 2785.4127947935262,
+              "cycles": 6,
+              "periodicError": 8.017140728299071E-08,
+              "massResidualKg": -1.5395358898805654E-19,
+              "energyResidualJ": -3.410605131648481E-13,
+              "speciesResidualKg": 1.441039616934755E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3000,
+              "indicatedPowerW": 11815.905327117714,
+              "brakePowerW": 10117.633356190529,
+              "brakeTorqueNm": 32.20542722058332,
+              "volumetricEfficiency": 0.9198032093902306,
+              "fuelMassKgPerCycle": 2.66763197144961E-05,
+              "netWorkJ": 472.6362130847086,
+              "peakPressurePa": 7341706.13411218,
+              "peakTemperatureK": 2766.6782266553014,
+              "cycles": 6,
+              "periodicError": 9.632531036793945E-09,
+              "massResidualKg": -1.4391128030953893E-19,
+              "energyResidualJ": -7.389644451905042E-13,
+              "speciesResidualKg": 1.25291393022182E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            },
+            {
+              "rpm": 3500,
+              "indicatedPowerW": 13477.087046969176,
+              "brakePowerW": 11365.792868433398,
+              "brakeTorqueNm": 31.010093437196357,
+              "volumetricEfficiency": 0.9060560939868225,
+              "fuelMassKgPerCycle": 2.6276978561476666E-05,
+              "netWorkJ": 462.071555896086,
+              "peakPressurePa": 7015378.407896847,
+              "peakTemperatureK": 2749.22870320631,
+              "cycles": 6,
+              "periodicError": 1.307293510706878E-08,
+              "massResidualKg": 1.194167563118304E-19,
+              "energyResidualJ": 9.663381206337363E-13,
+              "speciesResidualKg": 6.50916695824103E-20,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": true
+            }
+          ],
+          "error": null,
+          "milliseconds": 0
+        },
+        {
+          "id": 5,
+          "status": "Completed",
+          "points": [
+            {
+              "rpm": 2500,
+              "indicatedPowerW": 9472.99595300077,
+              "brakePowerW": 8171.343565538331,
+              "brakeTorqueNm": 31.212233283781877,
+              "volumetricEfficiency": 0.9302012273311245,
+              "fuelMassKgPerCycle": 2.697834322915135E-05,
+              "netWorkJ": 454.703805744037,
+              "peakPressurePa": 7228884.789835138,
+              "peakTemperatureK": 2814.563156866687,
+              "cycles": 6,
+              "periodicError": 1.3011817917814176E-07,
+              "massResidualKg": 1.5939049205800274E-19,
+              "energyResidualJ": 1.3642420526593924E-12,
+              "speciesResidualKg": 1.4166295170583152E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3000,
+              "indicatedPowerW": 11255.974091547561,
+              "brakePowerW": 9577.872398460651,
+              "brakeTorqueNm": 30.487314730368798,
+              "volumetricEfficiency": 0.9193749675376086,
+              "fuelMassKgPerCycle": 2.6663795526478926E-05,
+              "netWorkJ": 450.2389636619024,
+              "peakPressurePa": 7007310.361006294,
+              "peakTemperatureK": 2798.448181133578,
+              "cycles": 6,
+              "periodicError": 1.8762568151430488E-08,
+              "massResidualKg": 2.3053875223613216E-19,
+              "energyResidualJ": -1.3642420526593924E-12,
+              "speciesResidualKg": 1.4478307697638154E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3500,
+              "indicatedPowerW": 12882.606975546072,
+              "brakePowerW": 10788.818531342878,
+              "brakeTorqueNm": 29.435893703737058,
+              "volumetricEfficiency": 0.9052837881506686,
+              "fuelMassKgPerCycle": 2.6254470012319852E-05,
+              "netWorkJ": 441.6893820187225,
+              "peakPressurePa": 6766617.322942903,
+              "peakTemperatureK": 2783.1226935977443,
+              "cycles": 6,
+              "periodicError": 8.589604378209347E-08,
+              "massResidualKg": 1.7618779026317565E-19,
+              "energyResidualJ": -6.252776074688882E-13,
+              "speciesResidualKg": 1.4522810014593507E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            }
+          ],
+          "error": null,
+          "milliseconds": 861.2064
+        },
+        {
+          "id": 6,
+          "status": "Completed",
+          "points": [
+            {
+              "rpm": 2500,
+              "indicatedPowerW": 9755.258033586773,
+              "brakePowerW": 8407.384066060591,
+              "brakeTorqueNm": 32.113841582053944,
+              "volumetricEfficiency": 0.9302694188878852,
+              "fuelMassKgPerCycle": 2.698040123612457E-05,
+              "netWorkJ": 468.2523856121651,
+              "peakPressurePa": 8148433.907917899,
+              "peakTemperatureK": 2830.306432829332,
+              "cycles": 6,
+              "periodicError": 6.7375789939475355E-09,
+              "massResidualKg": -4.046979854445981E-20,
+              "energyResidualJ": 8.526512829121202E-13,
+              "speciesResidualKg": 3.4354465200552345E-20,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3000,
+              "indicatedPowerW": 11611.661489388576,
+              "brakePowerW": 9880.299976368646,
+              "brakeTorqueNm": 31.449971609396133,
+              "volumetricEfficiency": 0.919719793513377,
+              "fuelMassKgPerCycle": 2.667387196833206E-05,
+              "netWorkJ": 464.466459575543,
+              "peakPressurePa": 7890285.737102576,
+              "peakTemperatureK": 2812.696788216088,
+              "cycles": 6,
+              "periodicError": 9.84963559503912E-08,
+              "massResidualKg": -4.021392831654243E-20,
+              "energyResidualJ": 2.3874235921539366E-12,
+              "speciesResidualKg": 2.0162072481643145E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            },
+            {
+              "rpm": 3500,
+              "indicatedPowerW": 13310.306339677716,
+              "brakePowerW": 11157.207390771988,
+              "brakeTorqueNm": 30.440994983019255,
+              "volumetricEfficiency": 0.9059227481908178,
+              "fuelMassKgPerCycle": 2.6273066328596967E-05,
+              "netWorkJ": 456.3533602175217,
+              "peakPressurePa": 7609435.180146792,
+              "peakTemperatureK": 2796.0042662219457,
+              "cycles": 6,
+              "periodicError": 1.426595490391364E-08,
+              "massResidualKg": -1.929559562011502E-19,
+              "energyResidualJ": 1.1368683772161603E-13,
+              "speciesResidualKg": 1.610255954844728E-19,
+              "ductEnergyResidualJ": null,
+              "ductMomentumResidualNs": null,
+              "flameCorrelationExtrapolated": false
+            }
+          ],
+          "error": null,
+          "milliseconds": 842.9146
+        }
+      ],
+      "cancelled": false,
+      "workers": 2,
+      "executedCurves": 6,
+      "milliseconds": 3373.6269,
+      "provenance": {
+        "build": "1.7.0.0\u002B4b5da27fdebfc062111ca5b396111ab4cdae9a45",
+        "sourceTree": "dirty",
+        "physicsModel": "four-stroke-isooctane-equilibrium-v3",
+        "numericalRevision": "four-stroke-isooctane-equilibrium-v3",
+        "calculatedUtc": "2026-12-20T12:39:12.879708+00:00",
+        "resultSchema": 1,
+        "physicsRevision": "four-stroke-isooctane-equilibrium-v3",
+        "persistenceFormat": "result-v1"
+      }
+    },
+    "checks": [
+      {
+        "candidateId": 2,
+        "referenceId": 0,
+        "verdict": "DiscretizationSensitive",
+        "observedBand": 0.015531884935626294,
+        "levels": [
+          {
+            "scale": 1,
+            "candidateScore": 10128.199275228659,
+            "referenceScore": 10065.131109599337,
+            "advantage": 63.06816562932181,
+            "candidateLowMarginNm": null,
+            "referenceLowMarginNm": null,
+            "error": null
+          },
+          {
+            "scale": 2,
+            "candidateScore": 10128.178831286488,
+            "referenceScore": 10065.116953967765,
+            "advantage": 63.06187731872342,
+            "candidateLowMarginNm": null,
+            "referenceLowMarginNm": null,
+            "error": null
+          },
+          {
+            "scale": 4,
+            "candidateScore": 10128.175719546422,
+            "referenceScore": 10065.10607628523,
+            "advantage": 63.06964326119123,
+            "candidateLowMarginNm": null,
+            "referenceLowMarginNm": null,
+            "error": null
+          }
+        ],
+        "milliseconds": 5659.8672,
+        "workers": 2,
+        "numericalRevision": "four-stroke-isooctane-equilibrium-v3"
+      }
+    ]
+  },
+  "integrity": "0DED02CF8277377E8F4BFC215319952C07B05AF45764D5D442A37D4084ECB376"
+}

@@ -1,0 +1,88 @@
+{
+  "campaignPath": "C:\\dino2\\--nologo\\calibration-cancel-campaign.json",
+  "configurationSha256": "45A2B19D951E04C636FE9CD997853939B00BF93E17FC5DD132847D3F9E2F97CF",
+  "version": 4,
+  "campaignContractSha256": "A62814791B07BD489376960446BB779A11A45B232DD35B63AF2C83CC8B37B241",
+  "observationsSha256": "A173F7791BEEAE47E1D7187CBE49C47A755681974B38504EAAB7F82A242105F5",
+  "bindingsSha256": "A40EA758971432C7C51675924BF67813BB47F4139D41737BAD945E046A7FC162",
+  "controlsSha256": "9EFC5F46D67CB41F2E47D8D666C49B367A277B220B7CE5E7F76C1F4D9E6946C1",
+  "resumeSemantics": "optimizer-continuation-capable",
+  "solverKind": "two-stroke",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2",
+  "seed": 1601,
+  "completedEvaluations": 0,
+  "bestObjective": 1.7976931348623157E+308,
+  "bestParameters": {
+    "reed_cd": 0.7
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-20T12:42:08.871183+00:00",
+  "maximumEvaluationsAtCheckpoint": 2000,
+  "runtimeFingerprint": ".NET 10.0.16|Microsoft Windows 10.0.26300|X64|245e8b2e-fe6a-48b6-9acd-598db708f042|b4d66e88-20de-4e48-a2b2-255945034261",
+  "continuationState": {
+    "search": {
+      "method": "coordinate",
+      "simplex": null,
+      "covarianceReference": null,
+      "initializations": [
+        [
+          0.7
+        ],
+        [
+          0.5073812163868432
+        ],
+        [
+          0.5903161212158132
+        ],
+        [
+          0.6627311682288082
+        ],
+        [
+          0.6874453176419728
+        ],
+        [
+          0.7305544296288784
+        ],
+        [
+          0.8239584739098931
+        ],
+        [
+          0.8568457088631392
+        ]
+      ],
+      "start": 0,
+      "startsExecuted": 0,
+      "evaluations": 0,
+      "startEvaluations": 0,
+      "reservation": 250,
+      "cursor": 0,
+      "improved": false,
+      "exhausted": false,
+      "trial": null,
+      "trialValue": "Infinity",
+      "steps": [
+        0.1
+      ],
+      "pending": [
+        0.7
+      ],
+      "bestObjective": "Infinity",
+      "bestVector": [
+        0.7
+      ],
+      "modes": [],
+      "invalidStates": {},
+      "failures": []
+    },
+    "evaluations": [],
+    "cacheInvalidStates": {},
+    "covariances": [],
+    "solverEvaluations": 0,
+    "searchSolverRuns": 0,
+    "diagnosticFit": null,
+    "finalEvaluation": null,
+    "finalInputPropagation": null
+  },
+  "continuationSha256": "302E64349558A837A014047E69AA78629CE7882919E836FFEF5404DDA4AC5F8C"
+}
