@@ -11,6 +11,8 @@ using Dino2.Core.Studies;
 public static class DesignEngineChecks
 {
     private static void Assert(bool c, string m) { if (!c) throw new Exception(m); }
+    private static void Near(double a, double e, double tol, string m) =>
+        Assert(Math.Abs(a - e) <= tol, $"{m}: {a:R} != {e:R} (tol {tol:R})");
 
     // Campaña de prueba: un parámetro (avance), objetivo de potencia media, base 4T con 3 RPM.
     // `step` es el paso de fabricación (5 por defecto; 0 = continuo para campañas sin colisión LHS).
@@ -843,6 +845,245 @@ public static class DesignEngineChecks
             Assert(!infeasibleEval.Eligible, "Evaluación no factible marcada elegible.");
             var front = DesignEngine.ParetoFront(objectives, new[] { infeasibleEval });
             Assert(front.Count == 0, "Evaluación no factible entró al frente Pareto.");
+        });
+
+        check("Design engine sensibilidad: pendientes y coeficiente lineal sobre función conocida", () =>
+        {
+            // Función lineal conocida: score = 2·valor sobre el rango editable [10,30] del avance.
+            // Base (id 0) + 8 muestras: todas elegibles, valores distintos y puntuaciones finitas.
+            var campaign = Campaign(8, 9, adaptive: false);
+            double[][] values = { new double[] { 15.0 }, new double[] { 10 }, new double[] { 12 }, new double[] { 14 }, new double[] { 16 },
+                new double[] { 18 }, new double[] { 20 }, new double[] { 22 }, new double[] { 24 } };
+            var evaluations = values.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { 2 * v[0] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var sensitivity = DesignInsights.Sensitivity(campaign, evaluations, values);
+            Assert(sensitivity.Count == 1, $"Se esperaba un parámetro sensible, obtuvo {sensitivity.Count}.");
+            var s = sensitivity[0];
+            Assert(s.ParameterId == "Spark", $"Parámetro esperado Spark, obtuvo {s.ParameterId}.");
+            Near(s.MinimumSlope, 2, 1e-12, "Pendiente mínima");
+            Near(s.MaximumSlope, 2, 1e-12, "Pendiente máxima");
+            Near(s.SlopeRange, 0, 1e-12, "Rango de pendientes");
+            Near(s.LinearCoefficient, 2, 1e-12, "Coeficiente lineal");
+            Near(s.NormalizedCoefficient, 40, 1e-9, "Coeficiente normalizado (2 × rango 20)");
+            Assert(s.Pairs == 36 && s.Samples == 9, $"Pares/muestras esperados 36/9, obtuvo {s.Pairs}/{s.Samples}.");
+        });
+
+        check("Design engine sensibilidad: no elegibles y refinamiento adaptativo excluidos; parámetro sin variación omitido", () =>
+        {
+            // Muestra inicial (ids 0-3) + un refinamiento adaptativo (id 4). Solo las elegibles de la
+            // muestra inicial entran: la infeasible, la de puntuación NaN y el refinamiento se excluyen.
+            // El parámetro Compression constante en la muestra queda sin pendientes (omitido).
+            var campaign = TwoParamCampaign(3, 10, seed: 4242);
+            double[][] values = { new double[] { 15.0, 8 }, new double[] { 25, 8 }, new double[] { 20, 8 }, new double[] { 12, 8 }, new double[] { 30, 16 } };
+            var evaluations = new[]
+            {
+                new DesignEvaluation(0, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { 100 }, DesignFeasibility.Ok, null, 0),
+                new DesignEvaluation(1, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { 200 }, DesignFeasibility.Ok, null, 0),
+                new DesignEvaluation(2, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { 300 },
+                    new DesignFeasibility(false, new[] { new DesignViolation("p", 1e6, 2e6) }), null, 0),
+                new DesignEvaluation(3, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { double.NaN }, DesignFeasibility.Ok, null, 0),
+                new DesignEvaluation(4, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { 1e6 }, DesignFeasibility.Ok, null, 0)
+            };
+            var sensitivity = DesignInsights.Sensitivity(campaign, evaluations, values);
+            Assert(sensitivity.Count == 1, $"Se esperaba solo Spark sensible, obtuvo {sensitivity.Count} parámetros.");
+            var s = sensitivity[0];
+            Assert(s.ParameterId == "Spark", $"Parámetro esperado Spark, obtuvo {s.ParameterId}.");
+            Near(s.MinimumSlope, 10, 1e-12, "Pendiente mínima (exclusiones aplicadas)");
+            Near(s.MaximumSlope, 10, 1e-12, "Pendiente máxima (exclusiones aplicadas)");
+            Near(s.LinearCoefficient, 10, 1e-12, "Coeficiente lineal (exclusiones aplicadas)");
+            Near(s.NormalizedCoefficient, 200, 1e-9, "Coeficiente normalizado");
+            Assert(s.Pairs == 1 && s.Samples == 2, $"Pares/muestras esperados 1/2, obtuvo {s.Pairs}/{s.Samples}.");
+            // Sin evaluaciones elegibles de la muestra inicial: sin sensibilidad medible.
+            var none = DesignInsights.Sensitivity(campaign, Array.Empty<DesignEvaluation>(), values);
+            Assert(none.Count == 0, "Sensibilidad con muestra vacía debía estar vacía.");
+        });
+
+        check("Design engine interacciones: término cruzado bilineal identificable en esquinas", () =>
+        {
+            // Esquinas del rango editable con normalización u=(x−mín)/(máx−mín): score = u_d·u_e
+            // (más un punto interior) identifica el ajuste bilineal con c_de = 1 exacto.
+            var campaign = TwoParamCampaign(4, 12, seed: 1);
+            double[][] values = { new double[] { 10.0, 4 }, new double[] { 30, 4 }, new double[] { 10, 16 }, new double[] { 30, 16 }, new double[] { 20, 10 } };
+            double[] scores = { 0, 0, 0, 1, 0.25 };
+            var evaluations = values.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { scores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var interactions = DesignInsights.Interactions(campaign, evaluations, values);
+            Assert(interactions.Count == 1, $"Se esperaba un par con interacción, obtuvo {interactions.Count}.");
+            var i = interactions[0];
+            Assert(i.ParameterA == "Spark" && i.ParameterB == "Compression", $"Par esperado Spark/Compression, obtuvo {i.ParameterA}/{i.ParameterB}.");
+            Near(i.CrossCoefficient, 1, 1e-9, "Término cruzado de esquinas");
+            Assert(i.Samples == 5, $"Muestras esperadas 5, obtuvo {i.Samples}.");
+            // Efecto principal puro (score = u_d): c_de = 0 identificable, distinto de omitido.
+            double[] mainOnly = { 0, 1, 0, 1, 0.5 };
+            var mainEvaluations = values.Select((v, k) => new DesignEvaluation(k, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { mainOnly[k] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var pure = DesignInsights.Interactions(campaign, mainEvaluations, values);
+            Assert(pure.Count == 1 && pure[0].CrossCoefficient == 0,
+                $"Efecto principal puro debía dar c_de = 0 identificable, obtuvo {pure.Count} pares.");
+        });
+
+        check("Design engine interacciones: menos de cuatro muestras o columna degenerada omiten el par", () =>
+        {
+            // Menos de cuatro muestras: el término cruzado no es identificable → par omitido.
+            var small = TwoParamCampaign(2, 8, seed: 7);
+            double[][] smallValues = { new double[] { 15.0, 8 }, new double[] { 25, 8 }, new double[] { 20, 12 } };
+            double[] smallScores = { 100, 200, 150 };
+            var smallEvaluations = smallValues.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { smallScores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            Assert(DesignInsights.Interactions(small, smallEvaluations, smallValues).Count == 0,
+                "Con menos de cuatro muestras el par debía omitirse.");
+            // Columna degenerada (Compression constante): columnas linealmente dependientes → rango < 4 → omitido.
+            var degenerate = TwoParamCampaign(4, 12, seed: 7);
+            double[][] degenerateValues = { new double[] { 15.0, 8 }, new double[] { 25, 8 }, new double[] { 20, 8 }, new double[] { 12, 8 }, new double[] { 30, 8 } };
+            double[] degenerateScores = { 100, 200, 150, 120, 250 };
+            var degenerateEvaluations = degenerateValues.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { degenerateScores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            Assert(DesignInsights.Interactions(degenerate, degenerateEvaluations, degenerateValues).Count == 0,
+                "Con columna degenerada el par debía omitirse (no identificable).");
+        });
+
+        check("Design engine cambios recomendados: dirección, ganancia y evidencia; sin base elegible no hay cambio", () =>
+        {
+            // Función lineal conocida score = valor + 85 (maximización): base 15→100, mejor punto 30→115.
+            var campaign = Campaign(3, 6, adaptive: false);
+            double[][] values = { new double[] { 15.0 }, new double[] { 10 }, new double[] { 30 }, new double[] { 20 } };
+            double[] scores = { 100, 95, 115, 105 };
+            var evaluations = values.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { scores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var recommendations = DesignInsights.Recommendations(campaign, evaluations, values);
+            Assert(recommendations.Count == 1, $"Se esperaba un cambio recomendado, obtuvo {recommendations.Count}.");
+            var r = recommendations[0];
+            Assert(r.ParameterId == "Spark", $"Parámetro esperado Spark, obtuvo {r.ParameterId}.");
+            Near(r.CurrentValue, 15, 1e-12, "Valor actual (base)");
+            Near(r.RecommendedValue, 30, 1e-12, "Valor recomendado (mejor punto observado)");
+            Near(r.ExpectedGain, 15, 1e-9, "Ganancia esperada (coeficiente de preferencia × Δvalor)");
+            Near(r.LinearCoefficient, 1, 1e-12, "Coeficiente lineal");
+            Near(r.BaseScore, 100, 1e-12, "Puntuación base");
+            Near(r.CurrentScore, 115, 1e-12, "Puntuación del mejor punto");
+            Near(r.SlopeRange, 0, 1e-12, "Rango de pendientes por pares");
+            // Objetivo minimizador (MinimumBsfc): la preferencia invierte el signo del coeficiente.
+            var minimizing = new DesignCampaign("test-min", FourStrokeConfiguration.Example with { Speeds = new(1000, 2000, 500) },
+                new[] { DesignParameterSpec.FromStudy(StudyParameter.Spark, 10, 30, 0) },
+                new[] { new StudyObjective(ObjectiveKind.MinimumBsfc) },
+                Array.Empty<DesignConstraint>(), 12345, 3, 6, false);
+            double[] minScores = { 15, 10, 30, 20 };
+            var minEvaluations = values.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { minScores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var minRecommendations = DesignInsights.Recommendations(minimizing, minEvaluations, values);
+            Assert(minRecommendations.Count == 1, $"Se esperaba un cambio recomendado minimizador, obtuvo {minRecommendations.Count}.");
+            Near(minRecommendations[0].RecommendedValue, 10, 1e-12, "Valor recomendado minimizador (menor puntuación)");
+            Near(minRecommendations[0].ExpectedGain, 5, 1e-9, "Ganancia esperada minimizador");
+            // Sin base elegible (id 0 infeasible): sin cambio defendible → lista vacía.
+            var noBase = TwoParamCampaign(3, 10, seed: 99);
+            double[][] noBaseValues = { new double[] { 15.0, 8 }, new double[] { 25, 8 }, new double[] { 20, 8 }, new double[] { 12, 8 } };
+            double[] noBaseScores = { 100, 200, 150, 120 };
+            var noBaseEvaluations = new[]
+            {
+                new DesignEvaluation(0, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { noBaseScores[0] },
+                    new DesignFeasibility(false, new[] { new DesignViolation("p", 1e6, 2e6) }), null, 0),
+                new DesignEvaluation(1, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { noBaseScores[1] }, DesignFeasibility.Ok, null, 0),
+                new DesignEvaluation(2, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { noBaseScores[2] }, DesignFeasibility.Ok, null, 0),
+                new DesignEvaluation(3, StudyStatus.Completed, Array.Empty<StudyPoint>(), new double?[] { noBaseScores[3] }, DesignFeasibility.Ok, null, 0)
+            };
+            Assert(DesignInsights.Recommendations(noBase, noBaseEvaluations, noBaseValues).Count == 0,
+                "Sin base elegible no debía haber cambios recomendados.");
+            // Parámetro sin señal lineal (coeficiente 0): se omite; solo Spark aparece.
+            // Base elegible con Compression constante: coeficiente 0 → sin recomendación para ese parámetro.
+            var constantParam = TwoParamCampaign(3, 10, seed: 99);
+            double[][] constantValues = { new double[] { 15.0, 8 }, new double[] { 25, 8 }, new double[] { 20, 8 }, new double[] { 12, 8 } };
+            double[] constantScores = { 100, 200, 150, 120 };
+            var constantEvaluations = constantValues.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { constantScores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var constantRecommendations = DesignInsights.Recommendations(constantParam, constantEvaluations, constantValues);
+            Assert(constantRecommendations.Count == 1 && constantRecommendations[0].ParameterId == "Spark",
+                $"Solo Spark debía tener cambio recomendado (Compression con coeficiente 0), obtuvo {constantRecommendations.Count}.");
+            Near(constantRecommendations[0].RecommendedValue, 25, 1e-12, "Valor recomendado (mejor punto observado)");
+        });
+
+        check("Design engine comparación A/B: veredictos, ventaja y curvas", () =>
+        {
+            var campaign = Campaign(3, 6, adaptive: false);
+            StudyPoint Point(double power) => new(1000, power, power, 10, .8, .001, 100, 1e6, 1500, 1, 0, 0, 0);
+            DesignEvaluation Eval(int id, double score, string? error = null) => new(
+                id, StudyStatus.Completed, new[] { Point(score) }, new double?[] { score }, DesignFeasibility.Ok, error, 0);
+            var reference = Eval(0, 5000);
+            // Candidato mejor: Superior con ventaja = diferencia de preferencia (maximización).
+            var superior = DesignInsights.Compare(campaign, Eval(1, 6000), reference);
+            Assert(superior.Verdict == StudyVerdict.Superior, $"Veredicto esperado Superior, obtuvo {superior.Verdict}.");
+            Near(superior.Advantage!.Value, 1000, 1e-12, "Ventaja de preferencia");
+            Assert(superior.CandidateId == 1 && superior.ReferenceId == 0, "Ids del contraste incorrectos.");
+            Assert(superior.CandidateCurve.Count == 1 && superior.ReferenceCurve.Count == 1,
+                "Las curvas A/B no se trajeron de las evaluaciones.");
+            // Candidato peor: Inferior con ventaja negativa.
+            var inferior = DesignInsights.Compare(campaign, Eval(2, 4000), reference);
+            Assert(inferior.Verdict == StudyVerdict.Inferior, $"Veredicto esperado Inferior, obtuvo {inferior.Verdict}.");
+            Near(inferior.Advantage!.Value, -1000, 1e-12, "Ventaja de preferencia negativa");
+            // Empate: Indistinguishable con ventaja cero.
+            var equal = DesignInsights.Compare(campaign, Eval(3, 5000), reference);
+            Assert(equal.Verdict == StudyVerdict.Indistinguishable, $"Veredicto esperado Indistinguishable, obtuvo {equal.Verdict}.");
+            Near(equal.Advantage!.Value, 0, 1e-12, "Ventaja cero");
+            // Puntuación no finita del candidato: Unavailable sin ventaja fabricada.
+            var nan = DesignInsights.Compare(campaign, Eval(4, double.NaN), reference);
+            Assert(nan.Verdict == StudyVerdict.Unavailable, $"Veredicto esperado Unavailable, obtuvo {nan.Verdict}.");
+            Assert(nan.Advantage is null, "Ventaja no debía fabricarse con puntuación no finita.");
+            // Error del solver en la escala: DiscretizationSensitive (veredicto de ClassifySingle).
+            var errored = DesignInsights.Compare(campaign, Eval(5, 6000, "fallo de malla"), reference);
+            Assert(errored.Verdict == StudyVerdict.DiscretizationSensitive, $"Veredicto esperado DiscretizationSensitive, obtuvo {errored.Verdict}.");
+            Near(errored.Advantage!.Value, 1000, 1e-12, "Ventaja conservada con error registrado");
+            // Mismo id y puntuación ausente: errores de contrato.
+            bool threw = false;
+            try { DesignInsights.Compare(campaign, reference, reference); }
+            catch (ArgumentException) { threw = true; }
+            Assert(threw, "Mismo id debía lanzar ArgumentException.");
+            threw = false;
+            try { DesignInsights.Compare(campaign, new DesignEvaluation(6, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                Array.Empty<double?>(), DesignFeasibility.Ok, null, 0), reference); }
+            catch (ArgumentException) { threw = true; }
+            Assert(threw, "Puntuación ausente debía lanzar ArgumentException.");
+        });
+
+        check("Design engine insights integración 4T: conclusiones con simulador real y curvas", () =>
+        {
+            // Campaña real (3 RPM, paso continuo) con el evaluador 4T: las conclusiones se calculan
+            // sobre evaluaciones y curvas del simulador, no sobre dobles.
+            var campaign = Campaign(4, 6, adaptive: false, seed: 2024, step: 0);
+            var evaluator = new FourStrokeDesignEvaluator(campaign);
+            var run = DesignEngine.Run(campaign, evaluator);
+            Assert(!run.Cancelled && run.State.Phase == "done", "Integración 4T de insights no terminó.");
+            Assert(run.Evaluations.Count == 5 && run.State.Proposals.Count == 5,
+                $"Se esperaban 5 evaluaciones/propuestas, obtuvo {run.Evaluations.Count}/{run.State.Proposals.Count}.");
+            var values = run.State.Proposals;
+            var sensitivity = DesignInsights.Sensitivity(campaign, run.Evaluations, values);
+            foreach (var s in sensitivity)
+            {
+                Assert(double.IsFinite(s.MinimumSlope) && double.IsFinite(s.MaximumSlope) &&
+                    double.IsFinite(s.LinearCoefficient) && s.Pairs >= 1 && s.Samples >= 2,
+                    $"Sensibilidad no finita o sin datos para {s.ParameterId}.");
+            }
+            var recommendations = DesignInsights.Recommendations(campaign, run.Evaluations, values);
+            Assert(recommendations.Count <= 1, $"Campaña de un parámetro: se esperaba ≤ 1 recomendación, obtuvo {recommendations.Count}.");
+            foreach (var r in recommendations)
+            {
+                var spec = campaign.Parameters.Single(p => p.Id == r.ParameterId);
+                Assert(r.RecommendedValue >= spec.Minimum - 1e-9 && r.RecommendedValue <= spec.Maximum + 1e-9,
+                    $"Valor recomendado {r.RecommendedValue:R} fuera del rango editable [{spec.Minimum}, {spec.Maximum}].");
+                Assert(double.IsFinite(r.ExpectedGain) && double.IsFinite(r.LinearCoefficient) &&
+                    double.IsFinite(r.BaseScore) && double.IsFinite(r.CurrentScore),
+                    $"Evidencia no finita en la recomendación de {r.ParameterId}.");
+            }
+            // A/B entre el mejor candidato elegible (distinto de la base) y la línea base: curvas reales.
+            var candidate = run.Evaluations.Where(e => e.Eligible && e.CandidateId != 0)
+                .OrderByDescending(e => e.Scores[0] ?? double.NegativeInfinity).FirstOrDefault();
+            Assert(candidate is not null, "No hubo candidatos elegibles distintos de la base en la integración 4T.");
+            var comparison = DesignInsights.Compare(campaign, candidate!, run.Evaluations[0]);
+            Assert(comparison.CandidateCurve.Count == 3 && comparison.ReferenceCurve.Count == 3,
+                $"Curvas A/B con simulador real: se esperaban 3 puntos RPM, obtuvo {comparison.CandidateCurve.Count}/{comparison.ReferenceCurve.Count}.");
+            Assert(comparison.Advantage is not null && double.IsFinite(comparison.Advantage.Value),
+                "Ventaja A/B no finita con evaluaciones convergidas.");
+            var expected = comparison.Advantage!.Value > 0 ? StudyVerdict.Superior
+                : comparison.Advantage!.Value < 0 ? StudyVerdict.Inferior : StudyVerdict.Indistinguishable;
+            Assert(comparison.Verdict == expected,
+                $"Veredicto {comparison.Verdict} inconsistente con la ventaja {comparison.Advantage.Value:R} (esperado {expected}).");
         });
     }
 }

@@ -182,10 +182,11 @@ public static class DesignInsights
 
     /// <summary>
     /// Resuelve mínimos cuadrados por ecuaciones normales (XᵀX β = Xᵀy) con eliminación gaussiana,
-    /// pivoteo parcial y guarda de pivote cero: una columna sin variación deja su coeficiente en 0
-    /// (variable libre), determinista y sin lanzar. Devuelve los coeficientes en el orden del diseño
-    /// y el rango de la matriz normal (número de pivotes no cero), para distinguir "coeficiente cero"
-    /// de "no identificable".
+    /// pivoteo parcial y guarda de pivote cero con tolerancia relativa (|pivote| ≤ escala × 1e-12):
+    /// una columna sin variación deja su coeficiente en 0 (variable libre), determinista y sin
+    /// lanzar. La tolerancia evita que residuos de coma flotante de columnas dependientes cuenten
+    /// como pivote no cero. Devuelve los coeficientes en el orden del diseño y el rango de la matriz
+    /// normal (número de pivotes no cero), para distinguir "coeficiente cero" de "no identificable".
     /// </summary>
     private static (double[] Coefficients, int Rank) LeastSquares(double[][] design, double[] response)
     {
@@ -205,12 +206,16 @@ public static class DesignInsights
             }
 
         int rank = 0;
+        double scale = 0;
+        for (int a = 0; a < columns; a++)
+            scale = Math.Max(scale, Math.Abs(normal[a, a]));
+        double tol = scale * 1e-12; // pivote ≈ 0 relativo: residuo de columna dependiente, no señal
         for (int col = 0; col < columns; col++)
         {
             int pivot = col;
             for (int row = col + 1; row < columns; row++)
                 if (Math.Abs(normal[row, col]) > Math.Abs(normal[pivot, col])) pivot = row;
-            if (Math.Abs(normal[pivot, col]) == 0) continue; // pivote cero: variable libre → coeficiente 0
+            if (Math.Abs(normal[pivot, col]) <= tol) continue; // pivote cero: variable libre → coeficiente 0
             rank++;
             if (pivot != col)
             {
@@ -230,7 +235,7 @@ public static class DesignInsights
 
         for (int col = columns - 1; col >= 0; col--)
         {
-            if (Math.Abs(normal[col, col]) == 0) { coefficients[col] = 0; continue; }
+            if (Math.Abs(normal[col, col]) <= tol) { coefficients[col] = 0; continue; }
             double sum = rhs[col];
             for (int k = col + 1; k < columns; k++)
                 sum -= normal[col, k] * coefficients[k];
