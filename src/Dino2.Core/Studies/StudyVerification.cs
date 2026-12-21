@@ -94,7 +94,13 @@ public static class StudyVerification
         }
     }
 
-    private static FourStrokeConfiguration Refine(FourStrokeConfiguration c, int scale)
+    /// <summary>
+    /// Refinamiento de malla 4T (criterio exacto compartido, OPT-04): paso angular y tolerancias
+    /// divididos por el factor de escala (tolerancias con piso 1e-10/1e-9), celdas de conducto por
+    /// escala con tope de 256. Lo usan <see cref="Compare"/> y la revalidación de diseño (OPT-04,
+    /// vía <c>FourStrokeDesignEvaluator.EvaluateAtScale</c>), que conserva este criterio exacto.
+    /// </summary>
+    internal static FourStrokeConfiguration Refine(FourStrokeConfiguration c, int scale)
     {
         var solver = c.Solver with { MaximumStepDeg = c.Solver.MaximumStepDeg / scale,
             RelativeTolerance = Math.Max(1e-10, c.Solver.RelativeTolerance / (scale * scale)),

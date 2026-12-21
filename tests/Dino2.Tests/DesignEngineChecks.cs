@@ -113,6 +113,43 @@ public static class DesignEngineChecks
         }
     }
 
+    // Doble determinista de revalidación (OPT-04): implementa IScaledDesignEvaluator con una fábrica
+    // de puntos por (id, escala); null = lado no completado (Inadmissible con motivo fijo). Las
+    // puntuaciones las calcula el coordinador desde los puntos: no reutiliza puntuaciones de campaña.
+    private sealed class ScaledDouble : IScaledDesignEvaluator
+    {
+        public List<(int Id, int Scale)> Calls { get; } = new();
+        private readonly Func<int, int, StudyPoint?> point;
+        private readonly int throwAtScale; // escala en la que lanza ArgumentException (0 = nunca)
+
+        public ScaledDouble(Func<int, int, StudyPoint?> point, int throwAtScale = 0)
+        { this.point = point; this.throwAtScale = throwAtScale; }
+
+        public DesignEvaluation EvaluateAtScale(DesignCandidate candidate, int scale, CancellationToken cancellation)
+        {
+            Calls.Add((candidate.Id, scale));
+            if (scale == throwAtScale)
+                throw new ArgumentException("El paso angular necesario queda por debajo del límite del solver.");
+            var p = point(candidate.Id, scale);
+            return p is null
+                ? new DesignEvaluation(candidate.Id, StudyStatus.Inadmissible, Array.Empty<StudyPoint>(),
+                    Array.Empty<double?>(), new DesignFeasibility(false, Array.Empty<DesignViolation>()), "fuera de dominio", 0)
+                : new DesignEvaluation(candidate.Id, StudyStatus.Completed, new[] { p }, Array.Empty<double?>(),
+                    DesignFeasibility.Ok, null, 0);
+        }
+    }
+
+    // Punto de potencia: MeanPower de un solo punto = BrakePowerW (Average con 1 punto devuelve la muestra).
+    private static StudyPoint PowerPoint(double watts) =>
+        new(1000, watts, watts, watts, 1, 1, watts, 1, 1, 1, 0, 0, 0);
+
+    // Punto de BSFC: con rpm=1000 y 2 vueltas/ciclo, BSFC = 3e10·fuel/power → fuel = bsfc·power/3e10.
+    private static StudyPoint BsfcPoint(double bsfc)
+    {
+        const double power = 1e5;
+        return new(1000, power, power, power, 1, bsfc * power / 3e10, power, 1, 1, 1, 0, 0, 0);
+    }
+
     public static void Register(Action<string, Action> check)
     {
         check("Design engine LHS: secuencia reproducible y estratificación por dimensión", () =>
@@ -1202,5 +1239,218 @@ public static class DesignEngineChecks
             Assert(comparison.Verdict == expected,
                 $"Veredicto {comparison.Verdict} inconsistente con la ventaja {comparison.Advantage.Value:R} (esperado {expected}).");
         });
+
+        // ── OPT-04: revalidación de mejores candidatos con precisión de malla ×1/×2/×4 ──
+
+        check("Design engine revalidación determinista: dobles ×1/×2/×4, veredictos, bandas y motivos", () =>
+        {
+            var campaign = Campaign(1, 2, adaptive: false);
+            var candidate = new DesignCandidate(1, new double[] { 15 });
+            var reference = new DesignCandidate(0, new double[] { 20 });
+
+            // Superior: ventaja constante +10 en las tres escalas → banda 0 y |c| > banda.
+            var superior = new ScaledDouble((id, _) => PowerPoint(id == 1 ? 110 : 100));
+            var revalidation = DesignRevalidator.Run(campaign, superior, candidate, reference);
+            Assert(revalidation.CandidateId == 1 && revalidation.ReferenceId == 0, "Identidades de revalidación incorrectas.");
+            var objective = revalidation.Objectives.Single();
+            Assert(objective.Verdict == StudyVerdict.Superior, $"Veredicto esperado Superior, obtuvo {objective.Verdict}.");
+            Assert(objective.Band == 0, $"Banda esperada 0, obtuvo {objective.Band}.");
+            Assert(objective.Levels.Count == 3 && objective.Levels.Select(l => l.Scale).SequenceEqual(new[] { 1, 2, 4 }),
+                "Se esperaban niveles ×1/×2/×4.");
+            foreach (var level in objective.Levels)
+                Assert(level.CandidateScore == 110 && level.ReferenceScore == 100 && level.Advantage == 10 && level.Error is null,
+                    $"Nivel ×{level.Scale} incorrecto: {level.CandidateScore}/{level.ReferenceScore}/{level.Advantage}/{level.Error}.");
+            Assert(revalidation.CandidateCurve.Count == 1 && revalidation.ReferenceCurve.Count == 1,
+                "Las curvas ×1 deben venir de esta revalidación (evidencia acotada).");
+            // Secuencia de llamadas: candidato y referencia por escala, en orden ×1/×2/×4.
+            Assert(superior.Calls.SequenceEqual(new[] { (1, 1), (0, 1), (1, 2), (0, 2), (1, 4), (0, 4) }),
+                $"Secuencia de llamadas inesperada: {string.Join(",", superior.Calls)}.");
+
+            // Inferior: ventaja −10 constante.
+            var inferior = new ScaledDouble((id, _) => PowerPoint(id == 1 ? 90 : 100));
+            Assert(DesignRevalidator.Run(campaign, inferior, candidate, reference).Objectives.Single().Verdict == StudyVerdict.Inferior,
+                "Veredicto esperado Inferior.");
+
+            // Indistinguible: puntuaciones iguales → ventaja 0 en las tres escalas.
+            var equal = new ScaledDouble((_, _) => PowerPoint(100));
+            var indistinguishable = DesignRevalidator.Run(campaign, equal, candidate, reference).Objectives.Single();
+            Assert(indistinguishable.Verdict == StudyVerdict.Indistinguishable && indistinguishable.Band == 0,
+                $"Veredicto/banda esperados Indistinguable/0, obtuvo {indistinguishable.Verdict}/{indistinguishable.Band}.");
+
+            // DiscretizationSensitive: el signo de la ventaja cambia entre escalas (+1, −1, +1).
+            var flip = new ScaledDouble((id, scale) => PowerPoint(id == 1 ? (scale == 2 ? 99 : 101) : 100));
+            var sensitive = DesignRevalidator.Run(campaign, flip, candidate, reference).Objectives.Single();
+            Assert(sensitive.Verdict == StudyVerdict.DiscretizationSensitive,
+                $"Veredicto esperado DiscretizationSensitive, obtuvo {sensitive.Verdict}.");
+            Assert(sensitive.Band == 4, $"Banda esperada 2·max(|−1−1|,|1−(−1)|)=4, obtuvo {sensitive.Band}.");
+
+            // Unavailable: lado no completado (inadmisible) → nivel con motivo y sin puntuaciones.
+            var infeasible = new ScaledDouble((id, _) => id == 0 ? null : PowerPoint(110));
+            var unavailable = DesignRevalidator.Run(campaign, infeasible, candidate, reference).Objectives.Single();
+            Assert(unavailable.Verdict == StudyVerdict.Unavailable && unavailable.Band is null,
+                $"Veredicto/banda esperados Unavailable/null, obtuvo {unavailable.Verdict}/{unavailable.Band}.");
+            Assert(unavailable.Levels.All(l => l.CandidateScore is null && l.ReferenceScore is null && l.Advantage is null &&
+                l.Error == "Referencia Inadmissible: fuera de dominio"),
+                "Los niveles no revalidables deben carecer de puntuaciones y llevar el motivo.");
+
+            // Unavailable: refinamiento por encima de los límites del solver (ArgumentException → Inadmissible con motivo).
+            var beyond = new ScaledDouble((id, _) => PowerPoint(id == 1 ? 110 : 100), throwAtScale: 4);
+            var capped = DesignRevalidator.Run(campaign, beyond, candidate, reference).Objectives.Single();
+            Assert(capped.Verdict == StudyVerdict.Unavailable, $"Veredicto esperado Unavailable, obtuvo {capped.Verdict}.");
+            Assert(capped.Levels[2].Error == "Candidato Inadmissible: El paso angular necesario queda por debajo del límite del solver.",
+                $"Motivo del refinamiento límite esperado, obtuvo {capped.Levels[2].Error}.");
+            Assert(capped.Levels[0].Error is null && capped.Levels[1].Error is null,
+                "Las escalas dentro de los límites no deben llevar motivo.");
+
+            // Contrato: candidato y referencia idénticos lanzan ArgumentException.
+            try
+            {
+                DesignRevalidator.Run(campaign, superior, candidate, candidate);
+                Assert(false, "La revalidación con candidato y referencia idénticos debe lanzar ArgumentException.");
+            }
+            catch (ArgumentException) { }
+
+            // Cancelación: OCE se propaga (no es un fallo de revalidación).
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            try
+            {
+                DesignRevalidator.Run(campaign, superior, candidate, reference, cts.Token);
+                Assert(false, "La revalidación cancelada debe propagar OperationCanceledException.");
+            }
+            catch (OperationCanceledException) { }
+        });
+
+        check("Design engine revalidación determinista: preferencia de minimización (MinimumBsfc)", () =>
+        {
+            // Objetivo de minimización: la ventaja es Preference(candidato) − Preference(referencia) =
+            // referencia − candidato. Un candidato con menor BSFC debe ser Superior aunque su
+            // puntuación bruta sea menor (el signo de la preferencia no se invierte).
+            var campaign = new DesignCampaign("test-bsfc", FourStrokeConfiguration.Example with { Speeds = new(1000, 2000, 500) },
+                new[] { DesignParameterSpec.FromStudy(StudyParameter.Spark, 10, 30, 5) },
+                new[] { new StudyObjective(ObjectiveKind.MinimumBsfc) },
+                Array.Empty<DesignConstraint>(), 12345, 1, 2, false);
+            var candidate = new DesignCandidate(1, new double[] { 15 });
+            var reference = new DesignCandidate(0, new double[] { 20 });
+            var dbl = new ScaledDouble((id, _) => BsfcPoint(id == 1 ? 140 : 150));
+            var objective = DesignRevalidator.Run(campaign, dbl, candidate, reference).Objectives.Single();
+            Assert(objective.Objective.Kind == ObjectiveKind.MinimumBsfc && objective.Objective.Minimizes,
+                "El objetivo de minimización debe conservarse.");
+            Assert(objective.Verdict == StudyVerdict.Superior, $"Veredicto esperado Superior, obtuvo {objective.Verdict}.");
+            foreach (var level in objective.Levels)
+            {
+                Assert(level.CandidateScore is not null && level.ReferenceScore is not null,
+                    $"Nivel ×{level.Scale} sin puntuaciones: {level.CandidateScore}/{level.ReferenceScore}.");
+                Near(level.Advantage!.Value, level.ReferenceScore!.Value - level.CandidateScore!.Value, 1e-9,
+                    $"Ventaja ×{level.Scale} (preferencia de minimización)");
+            }
+            // Candidato con mayor BSFC (peor en minimización) → Inferior.
+            var worse = new ScaledDouble((id, _) => BsfcPoint(id == 1 ? 160 : 150));
+            Assert(DesignRevalidator.Run(campaign, worse, candidate, reference).Objectives.Single().Verdict == StudyVerdict.Inferior,
+                "Veredicto esperado Inferior para el candidato con mayor consumo.");
+        });
+
+        check("Design engine revalidación persistible: registro JSON, reconstrucción y normalización no finita (OPT-04)", () =>
+        {
+            var campaign = Campaign(1, 2, adaptive: false);
+            var candidate = new DesignCandidate(1, new double[] { 15 });
+            var reference = new DesignCandidate(0, new double[] { 20 });
+
+            // Ciclo completo: revalidación → registro → JSON (veredicto predeterminado) → reconstrucción.
+            var dbl = new ScaledDouble((id, _) => PowerPoint(id == 1 ? 110 : 100));
+            var revalidation = DesignRevalidator.Run(campaign, dbl, candidate, reference);
+            var record = revalidation.ToRecord();
+            string json = JsonSerializer.Serialize(record);
+            var reloaded = JsonSerializer.Deserialize<DesignRevalidationRecord>(json)!;
+            var reconstructed = DesignRevalidation.Reconstruct(reloaded);
+            Assert(reconstructed.CandidateId == 1 && reconstructed.ReferenceId == 0 &&
+                reconstructed.Milliseconds == revalidation.Milliseconds,
+                "Identidades o tiempo perdidos en el registro persistido.");
+            Assert(reconstructed.Objectives.Count == 1 && reconstructed.Objectives[0].Verdict == StudyVerdict.Superior &&
+                reconstructed.Objectives[0].Band == 0, "Veredicto o banda perdidos en el registro persistido.");
+            Assert(reconstructed.Objectives[0].Levels.SequenceEqual(objectiveLevels(revalidation)),
+                "Niveles perdidos en el registro persistido.");
+            Assert(reconstructed.Objectives[0].Objective.Kind == ObjectiveKind.MeanPower,
+                "El objetivo debe persistirse y reconstruirse.");
+            Assert(reconstructed.CandidateCurve.Count == 0 && reconstructed.ReferenceCurve.Count == 0,
+                "Las curvas no se persisten: la reconstrucción debe devolverlas vacías (reproducibles desde ×1).");
+
+            // Normalización no finita: puntuación NaN en ×2 → ventaja NaN → Unavailable; el registro
+            // normaliza a ausencia y el JSON predeterminado no lanza (mismo criterio que OPT-02).
+            var nan = new ScaledDouble((id, scale) => PowerPoint(id == 1 && scale == 2 ? double.NaN : (id == 1 ? 110 : 100)));
+            var nonFinite = DesignRevalidator.Run(campaign, nan, candidate, reference);
+            Assert(nonFinite.Objectives.Single().Verdict == StudyVerdict.Unavailable,
+                "La puntuación no finita debe producir Unavailable.");
+            var nanRecord = nonFinite.ToRecord();
+            string nanJson = JsonSerializer.Serialize(nanRecord); // antes de la normalización lanzaba (NaN no serializable)
+            var nanReloaded = JsonSerializer.Deserialize<DesignRevalidationRecord>(nanJson)!;
+            var nanReconstructed = DesignRevalidation.Reconstruct(nanReloaded);
+            var level2 = nanReconstructed.Objectives.Single().Levels[1];
+            Assert(level2.Scale == 2 && level2.CandidateScore is null && level2.ReferenceScore == 100 &&
+                level2.Advantage is null && level2.Error is null,
+                $"La puntuación no finita debe persistirse normalizada a ausencia: {level2.CandidateScore}/{level2.Advantage}.");
+            Assert(nanReconstructed.Objectives.Single().Verdict == StudyVerdict.Unavailable &&
+                nanReconstructed.Objectives.Single().Band is null,
+                "El veredicto Unavailable debe conservarse a través del registro.");
+        });
+
+        check("Design engine revalidación integración 4T: simulador real ×1/×2/×4, determinismo y persistencia", () =>
+        {
+            // Campaña real (3 RPM, paso continuo) con el evaluador 4T: la revalidación reejecuta el
+            // simulador en ×1/×2/×4 (no reutiliza las puntuaciones de la campaña).
+            var campaign = Campaign(4, 6, adaptive: false, seed: 2024, step: 0);
+            var evaluator = new FourStrokeDesignEvaluator(campaign);
+            var run = DesignEngine.Run(campaign, evaluator);
+            Assert(!run.Cancelled && run.State.Phase == "done", "La campaña de integración 4T no terminó.");
+            var candidateEval = run.Evaluations.Where(e => e.Eligible && e.CandidateId != 0)
+                .OrderByDescending(e => e.Scores[0] ?? double.NegativeInfinity).FirstOrDefault();
+            Assert(candidateEval is not null, "No hubo candidatos elegibles distintos de la base en la integración 4T.");
+            var candidate = new DesignCandidate(candidateEval!.CandidateId, run.State.Proposals[candidateEval.CandidateId]);
+            var reference = new DesignCandidate(0, run.State.Proposals[0]);
+            var revalidation = DesignRevalidator.Run(campaign, evaluator, candidate, reference);
+            Assert(revalidation.Objectives.Count == 1, $"Se esperaba 1 objetivo, obtuvo {revalidation.Objectives.Count}.");
+            var objective = revalidation.Objectives.Single();
+            Assert(objective.Objective.Kind == ObjectiveKind.MeanPower, "El objetivo de la campaña debe conservarse.");
+            Assert(objective.Levels.Select(l => l.Scale).SequenceEqual(new[] { 1, 2, 4 }),
+                "Se esperaban niveles ×1/×2/×4 con el simulador real.");
+            foreach (var level in objective.Levels)
+            {
+                Assert(level.CandidateScore is not null && double.IsFinite(level.CandidateScore.Value) &&
+                    level.ReferenceScore is not null && double.IsFinite(level.ReferenceScore.Value) &&
+                    level.Advantage is not null && double.IsFinite(level.Advantage.Value) && level.Error is null,
+                    $"Nivel ×{level.Scale} no revalidable con el simulador real: {level.CandidateScore}/{level.ReferenceScore}/{level.Advantage}/{level.Error}.");
+                Near(level.Advantage!.Value, level.CandidateScore!.Value - level.ReferenceScore!.Value, 1e-12,
+                    $"Ventaja ×{level.Scale} (MeanPower maximiza)");
+            }
+            Assert(revalidation.CandidateCurve.Count == 3 && revalidation.ReferenceCurve.Count == 3,
+                $"Curvas ×1 con el simulador real: se esperaban 3 puntos RPM, obtuvo {revalidation.CandidateCurve.Count}/{revalidation.ReferenceCurve.Count}.");
+            // Determinismo: la misma revalidación dos veces debe dar veredicto, banda y niveles idénticos.
+            var second = DesignRevalidator.Run(campaign, evaluator, candidate, reference).Objectives.Single();
+            Assert(second.Verdict == objective.Verdict && second.Band == objective.Band,
+                $"Veredicto/banda no deterministas: {objective.Verdict}/{objective.Band} vs {second.Verdict}/{second.Band}.");
+            for (int i = 0; i < objective.Levels.Count; i++)
+                Assert(objective.Levels[i] == second.Levels[i], $"Nivel ×{objective.Levels[i].Scale} no determinista.");
+            // Persistencia: registro → JSON → reconstrucción conserva las decisiones (curvas vacías).
+            var record = revalidation.ToRecord();
+            string json = JsonSerializer.Serialize(record);
+            var reconstructed = DesignRevalidation.Reconstruct(JsonSerializer.Deserialize<DesignRevalidationRecord>(json)!);
+            Assert(reconstructed.CandidateId == candidate.Id && reconstructed.ReferenceId == reference.Id &&
+                reconstructed.Objectives.Count == 1 && reconstructed.Objectives[0].Verdict == objective.Verdict &&
+                reconstructed.Objectives[0].Band == objective.Band &&
+                reconstructed.Objectives[0].Levels.SequenceEqual(objective.Levels),
+                "Decisiones perdidas en el ciclo de persistencia 4T.");
+            Assert(reconstructed.CandidateCurve.Count == 0 && reconstructed.ReferenceCurve.Count == 0,
+                "Las curvas no se persisten: la reconstrucción debe devolverlas vacías.");
+            // Contrato: candidato y referencia idénticos lanzan ArgumentException.
+            try
+            {
+                DesignRevalidator.Run(campaign, evaluator, reference, reference);
+                Assert(false, "La revalidación con candidato y referencia idénticos debe lanzar ArgumentException.");
+            }
+            catch (ArgumentException) { }
+        });
     }
+
+    private static IReadOnlyList<DesignRevalidationLevel> objectiveLevels(DesignRevalidation revalidation) =>
+        revalidation.Objectives.Single().Levels;
 }
