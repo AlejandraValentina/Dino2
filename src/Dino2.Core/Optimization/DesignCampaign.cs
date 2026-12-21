@@ -81,6 +81,9 @@ public static class DesignConstraintSet
             return new DesignFeasibility(false, violations);
         }
 
+        // Falla cerrada (corrección de la revisión OPT-02): una observación no finita (NaN/Inf) no puede
+        // considerarse satisfecha ni conforme; rechaza el candidato independientemente de la dureza.
+        bool rejected = false;
         foreach (var constraint in constraints)
         {
             double observed = constraint.Kind switch
@@ -90,16 +93,25 @@ public static class DesignConstraintSet
                 DesignConstraintKind.MinMeanPowerW => new StudyObjective(ObjectiveKind.MeanPower).Evaluate(points).Score ?? double.NaN,
                 _ => double.NaN
             };
+            if (!double.IsFinite(observed))
+            {
+                violations.Add(new DesignViolation(constraint.Id, observed, constraint.Limit));
+                rejected = true;
+                continue;
+            }
             bool breached = constraint.Kind switch
             {
                 DesignConstraintKind.MinMeanPowerW => observed < constraint.Limit,
                 _ => observed > constraint.Limit
             };
-            if (breached) violations.Add(new DesignViolation(constraint.Id, observed, constraint.Limit));
+            if (breached)
+            {
+                violations.Add(new DesignViolation(constraint.Id, observed, constraint.Limit));
+                if (constraint.Hard) rejected = true;
+            }
         }
 
-        bool feasible = violations.All(v => constraints.First(c => c.Id == v.ConstraintId).Hard == false);
-        return new DesignFeasibility(feasible, violations);
+        return new DesignFeasibility(!rejected, violations);
     }
 }
 

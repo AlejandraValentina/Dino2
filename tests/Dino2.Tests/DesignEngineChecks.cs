@@ -13,10 +13,11 @@ public static class DesignEngineChecks
     private static void Assert(bool c, string m) { if (!c) throw new Exception(m); }
 
     // Campaña de prueba: un parámetro (avance), objetivo de potencia media, base 4T con 3 RPM.
+    // `step` es el paso de fabricación (5 por defecto; 0 = continuo para campañas sin colisión LHS).
     private static DesignCampaign Campaign(int sampleSize, int budget, bool adaptive, long seed = 12345,
-        IReadOnlyList<DesignConstraint>? constraints = null) => new(
+        IReadOnlyList<DesignConstraint>? constraints = null, double step = 5) => new(
         "test", FourStrokeConfiguration.Example with { Speeds = new(1000, 2000, 500) },
-        new[] { DesignParameterSpec.FromStudy(StudyParameter.Spark, 10, 30, 5) },
+        new[] { DesignParameterSpec.FromStudy(StudyParameter.Spark, 10, 30, step) },
         new[] { new StudyObjective(ObjectiveKind.MeanPower) },
         constraints ?? Array.Empty<DesignConstraint>(), seed, sampleSize, budget, adaptive);
 
@@ -25,22 +26,70 @@ public static class DesignEngineChecks
         c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
         new double?[] { c.Values.Sum() }, DesignFeasibility.Ok, null, 0);
 
+    /// <summary>
+    /// Comparación contractual ininterrumpida vs checkpoint/recarga/continuación (revisión OPT-02):
+    /// cursor, presupuesto, fase, estado adaptativo (base/dimensión/pasos/activa), propuestas,
+    /// resultados, secuencia de llamadas del doble y frente Pareto idénticos. Los elementos de las
+    /// llamadas son double[]: se comparan valor a valor, no por referencia.
+    /// </summary>
+    private static void AssertSameAsUninterrupted(DesignCampaign campaign, DesignRun uninterrupted,
+        DesignRun resumed, List<double[]> pausedCalls, List<double[]> resumedCalls, List<double[]> referenceCalls)
+    {
+        Assert(!resumed.Cancelled && resumed.State.Phase == "done", "La ejecución reanudada no terminó.");
+        Assert(resumed.State.Cursor == uninterrupted.State.Cursor, $"Cursor {resumed.State.Cursor} != {uninterrupted.State.Cursor}");
+        Assert(resumed.State.BudgetUsed == uninterrupted.State.BudgetUsed, $"Presupuesto {resumed.State.BudgetUsed} != {uninterrupted.State.BudgetUsed}");
+        Assert(resumed.State.BudgetExhausted == uninterrupted.State.BudgetExhausted, "Agotamiento de presupuesto distinto.");
+        Assert(resumed.State.AdaptiveBaseId == uninterrupted.State.AdaptiveBaseId, $"Base adaptativa {resumed.State.AdaptiveBaseId} != {uninterrupted.State.AdaptiveBaseId}");
+        Assert(resumed.State.AdaptiveDimension == uninterrupted.State.AdaptiveDimension, "Dimensión adaptativa distinta.");
+        Assert(resumed.State.AdaptiveSteps.SequenceEqual(uninterrupted.State.AdaptiveSteps), "Pasos adaptativos distintos.");
+        Assert(resumed.State.AdaptiveActive == uninterrupted.State.AdaptiveActive, "Estado adaptativo activo distinto.");
+        Assert(resumed.State.Proposals.Count == uninterrupted.State.Proposals.Count, "Recuento de propuestas distinto.");
+        for (int i = 0; i < resumed.State.Proposals.Count; i++)
+            Assert(DesignCandidate.Same(resumed.State.Proposals[i], uninterrupted.State.Proposals[i]), $"Propuesta {i} distinta.");
+        Assert(resumed.State.Results.Count == uninterrupted.State.Results.Count, "Recuento de resultados distinto.");
+        for (int i = 0; i < resumed.State.Results.Count; i++)
+        {
+            var r = resumed.State.Results[i]; var u = uninterrupted.State.Results[i];
+            Assert(r.CandidateId == u.CandidateId && r.Status == u.Status && r.Feasible == u.Feasible &&
+                r.Scores.SequenceEqual(u.Scores), $"Resultado {i} distinto.");
+        }
+        var combined = pausedCalls.Concat(resumedCalls).ToArray();
+        bool sameSequence = combined.Length == referenceCalls.Count;
+        for (int i = 0; sameSequence && i < combined.Length; i++)
+            sameSequence = combined[i].SequenceEqual(referenceCalls[i]);
+        Assert(sameSequence, "La secuencia de evaluaciones difiere entre pausada+reanudada e ininterrumpida.");
+        Assert(resumed.ParetoFront.SequenceEqual(uninterrupted.ParetoFront), "Frente Pareto distinto tras reanudar.");
+    }
+
     private sealed class Recorder : IDesignEvaluator
     {
         public List<double[]> Calls { get; } = new();
+        public List<int> Ids { get; } = new();
         private readonly Func<DesignCandidate, DesignEvaluation> factory;
         private readonly CancellationTokenSource? source;
         private readonly int cancelAt;
+        private readonly int adaptiveBoundary; // cancela tras evaluar una sonda adaptativa (id ≥ boundary)
+        private readonly bool throwAtAdaptive; // cancela y lanza OCE en la primera sonda adaptativa (camino de excepción)
 
-        public Recorder(Func<DesignCandidate, DesignEvaluation> factory, CancellationTokenSource? source = null, int cancelAt = -1)
-        { this.factory = factory; this.source = source; this.cancelAt = cancelAt; }
+        public Recorder(Func<DesignCandidate, DesignEvaluation> factory, CancellationTokenSource? source = null, int cancelAt = -1,
+            int adaptiveBoundary = -1, bool throwAtAdaptive = false)
+        { this.factory = factory; this.source = source; this.cancelAt = cancelAt; this.adaptiveBoundary = adaptiveBoundary; this.throwAtAdaptive = throwAtAdaptive; }
 
         public DesignEvaluation Evaluate(DesignCandidate candidate, CancellationToken cancellation)
         {
             Calls.Add(candidate.Values);
+            Ids.Add(candidate.Id);
+            // Camino de excepción (revisión OPT-02): el evaluador cancela el token y lanza OCE en una sonda adaptativa.
+            if (throwAtAdaptive && candidate.Id >= adaptiveBoundary)
+            {
+                source?.Cancel();
+                throw new OperationCanceledException(cancellation);
+            }
             var result = factory(candidate);
             // Cancela después de la evaluación cancelAt-ésima y devuelve: la pausa ocurre en la frontera siguiente.
             if (cancelAt >= 0 && Calls.Count >= cancelAt) source?.Cancel();
+            // Cancela tras la primera sonda adaptativa evaluada: la pausa ocurre en la frontera adaptativa siguiente.
+            if (adaptiveBoundary >= 0 && candidate.Id >= adaptiveBoundary) source?.Cancel();
             return result;
         }
     }
@@ -140,22 +189,39 @@ public static class DesignEngineChecks
             Assert(!Eval(StudyStatus.Inadmissible, false, null).Eligible, "Inadmissible marcado elegible.");
         });
 
-        check("Design engine presupuesto: no excede el tope y reanudar tras agotar no evalúa de más", () =>
+        check("Design engine presupuesto: agotamiento exacto sin duplicados, reanudación sin llamadas extra e inválidas cuentan", () =>
         {
-            var campaign = Campaign(2, 3, adaptive: false, seed: 99);
+            // Caso controlado sin duplicados (paso continuo: el LHS no colisiona): exige agotamiento exacto.
+            var exact = new DesignCampaign("test-exact", FourStrokeConfiguration.Example with { Speeds = new(1000, 2000, 500) },
+                new[] { DesignParameterSpec.FromStudy(StudyParameter.Spark, 10, 30, 0) },
+                new[] { new StudyObjective(ObjectiveKind.MeanPower) },
+                Array.Empty<DesignConstraint>(), 99, 2, 3, false);
             var recorder = new Recorder(ScoreSum);
-            var run = DesignEngine.Run(campaign, recorder);
-            Assert(run.State.BudgetUsed <= campaign.MaximumEvaluations, $"Presupuesto excedido: {run.State.BudgetUsed} > {campaign.MaximumEvaluations}");
-            // Cada consumo de presupuesto corresponde a una llamada al evaluador; la deduplicación no llama ni consume.
-            Assert(recorder.Calls.Count == run.State.BudgetUsed, "Las llamadas del doble deben igualar el presupuesto consumido.");
+            var run = DesignEngine.Run(exact, recorder);
+            Assert(run.State.BudgetUsed == exact.MaximumEvaluations,
+                $"Agotamiento exacto esperado: BudgetUsed {run.State.BudgetUsed} != {exact.MaximumEvaluations} (deduplicación involuntaria).");
+            Assert(run.BudgetExhausted, "Presupuesto al tope sin marcar agotamiento.");
             Assert(run.State.Phase == "done", "La búsqueda no terminó.");
+            Assert(recorder.Calls.Count == run.State.BudgetUsed, "Las llamadas del doble deben igualar el presupuesto consumido.");
             int before = recorder.Calls.Count;
-            var resumed = DesignEngine.Run(campaign, recorder, default, run.State);
+            var resumed = DesignEngine.Run(exact, recorder, default, run.State);
             Assert(recorder.Calls.Count == before, "Reanudar produjo evaluaciones extra.");
             Assert(resumed.State.BudgetUsed == run.State.BudgetUsed, "Reanudar cambió el presupuesto consumido.");
             Assert(resumed.State.Cursor == run.State.Cursor, "Reanudar movió el cursor.");
-            if (run.State.BudgetUsed == campaign.MaximumEvaluations)
-                Assert(run.BudgetExhausted, "Presupuesto al tope sin marcar agotamiento.");
+            Assert(resumed.BudgetExhausted, "Reanudar perdió el agotamiento de presupuesto.");
+
+            // Las evaluaciones inválidas también consumen presupuesto y no entran al frente.
+            DesignEvaluation Bad(DesignCandidate c) => new(
+                c.Id, StudyStatus.NonConverged, Array.Empty<StudyPoint>(),
+                new double?[] { null }, DesignFeasibility.Ok, null, 0);
+            var invalidRecorder = new Recorder(Bad);
+            var invalidRun = DesignEngine.Run(exact, invalidRecorder);
+            Assert(invalidRun.State.BudgetUsed == exact.MaximumEvaluations,
+                $"Las evaluaciones inválidas deben consumir presupuesto: {invalidRun.State.BudgetUsed} != {exact.MaximumEvaluations}.");
+            Assert(invalidRun.BudgetExhausted, "Agotamiento con evaluaciones inválidas sin marcar.");
+            Assert(invalidRecorder.Calls.Count == invalidRun.State.BudgetUsed, "Las llamadas inválidas deben igualar el presupuesto consumido.");
+            Assert(invalidRun.ParetoFront.Count == 0, "Evaluaciones inválidas entraron al frente Pareto.");
+            Assert(invalidRun.Evaluations.All(e => e.Outcome == DesignOutcome.NonConverged), "Inválidas mal clasificadas.");
         });
 
         check("Design engine frente Pareto: dominancia declarada, minimización y empates conservados", () =>
@@ -196,6 +262,151 @@ public static class DesignEngineChecks
                 Assert(e.Outcome == DesignEngine.Classify(e), "Clasificación inconsistente.");
             }
             Assert(run.ParetoFront.Count >= 1, "Frente Pareto vacío tras integración 4T.");
+        });
+
+        check("Design engine pausa adaptativa: fase y base persistidas, reanudación coincide con ininterrumpida", () =>
+        {
+            // Muestra 4 (ids 0-4 = línea base + 4 LHS). La cancelación ocurre tras evaluar la última
+            // muestra LHS (id 4), así la pausa cae en la frontera LHS→adaptativa: la fase debe seguir
+            // "adaptive" y la base persistida conservarse (corrección de la revisión OPT-02).
+            var campaign = Campaign(4, 12, adaptive: true, seed: 4242);
+            var referenceRecorder = new Recorder(ScoreSum);
+            var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+            Assert(!uninterrupted.Cancelled && uninterrupted.State.Phase == "done", "Referencia no terminó.");
+
+            using var cts = new CancellationTokenSource();
+            var recorder = new Recorder(ScoreSum, cts, adaptiveBoundary: 4);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+            Assert(paused.State.Phase == "adaptive", $"La fase pausada debe ser 'adaptive', obtuvo '{paused.State.Phase}'.");
+            Assert(paused.State.AdaptiveActive, "La búsqueda adaptativa debe quedar activa tras pausar.");
+            Assert(paused.State.AdaptiveBaseId >= 0, "La base adaptativa persistida debe conservarse.");
+            string json = JsonSerializer.Serialize(paused.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            var resumedRecorder = new Recorder(ScoreSum);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
+            AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls, resumedRecorder.Calls, referenceRecorder.Calls);
+        });
+
+        check("Design engine pausa por excepción: OCE del evaluador deja sonda pendiente y reanudación la recupera", () =>
+        {
+            // Muestra 3 (ids 0-3 = línea base + 3 LHS). El evaluador cancela y lanza OCE en la primera
+            // sonda adaptativa (id 4), registrando la llamada antes de lanzar. La pausa deja el cursor
+            // identificando la sonda pendiente; la reanudación la reintenta (id 4 duplicado en llamadas).
+            var campaign = Campaign(3, 10, adaptive: true, seed: 4242);
+            var referenceRecorder = new Recorder(ScoreSum);
+            var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+            Assert(!uninterrupted.Cancelled && uninterrupted.State.Phase == "done", "Referencia no terminó.");
+
+            using var cts = new CancellationTokenSource();
+            var recorder = new Recorder(ScoreSum, cts, adaptiveBoundary: 4, throwAtAdaptive: true);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+            Assert(paused.State.Phase == "adaptive", $"La fase pausada debe ser 'adaptive', obtuvo '{paused.State.Phase}'.");
+            Assert(paused.State.Cursor == paused.State.Proposals.Count - 1,
+                $"El cursor debe identificar la sonda pendiente: {paused.State.Cursor} != {paused.State.Proposals.Count - 1}.");
+            Assert(paused.State.BudgetUsed == campaign.SampleSize + 1,
+                $"Presupuesto pausado esperado {campaign.SampleSize + 1}, obtuvo {paused.State.BudgetUsed}.");
+
+            var resumedRecorder = new Recorder(ScoreSum);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, paused.State);
+            Assert(!resumed.Cancelled, "La ejecución reanudada no terminó.");
+            // La secuencia de llamadas reanudada coincide con la de referencia desde la sonda pendiente (id 4).
+            Assert(resumedRecorder.Ids.SequenceEqual(referenceRecorder.Ids.Skip(4)),
+                $"Secuencia reanudada {string.Join(",", resumedRecorder.Ids)} != referencia desde id 4 {string.Join(",", referenceRecorder.Ids.Skip(4))}.");
+            Assert(resumed.State.BudgetUsed > paused.State.BudgetUsed, "La reanudación debe consumir presupuesto.");
+            Assert(resumed.State.Cursor == resumed.State.Proposals.Count, "El cursor debe quedar sin pendiente tras reanudar.");
+        });
+
+        check("Design engine mejora persistida: AdaptiveBaseId se actualiza en el estado, no solo en locales", () =>
+        {
+            // Doble determinista: puntuación = id del candidato. Como MeanPower maximiza, cada sonda
+            // adaptativa (id > muestra) domina a la mejor anterior → mejora garantizada e independiente
+            // de los valores LHS. La mejora debe persistirse en state.AdaptiveBaseId (corrección OPT-02).
+            DesignEvaluation ScoreId(DesignCandidate c) => new(
+                c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { c.Id }, DesignFeasibility.Ok, null, 0);
+            var campaign = Campaign(4, 12, adaptive: true, seed: 4242);
+            using var cts = new CancellationTokenSource();
+            // Cancela tras evaluar la primera sonda adaptativa (id 5 = muestra + 1): la mejora debe quedar persistida.
+            var recorder = new Recorder(ScoreId, cts, adaptiveBoundary: 5);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+            Assert(paused.State.AdaptiveBaseId > campaign.SampleSize,
+                $"La base adaptativa persistida debe superar la muestra ({paused.State.AdaptiveBaseId} <= {campaign.SampleSize}): la mejora no se persistió.");
+            string json = JsonSerializer.Serialize(paused.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            Assert(reloaded.AdaptiveBaseId == paused.State.AdaptiveBaseId, "El checkpoint perdió la base adaptativa persistida.");
+        });
+
+        check("Design engine cuantización: sondas adaptativas caen en la rejilla de fabricación", () =>
+        {
+            // Doble NegId: puntuación = −id, así la línea base (id 0, spark 20) es siempre la mejor
+            // (independiente de la semilla). La sonda +2.5 desde spark 20 → 22.5 → cuantiza a 25 (paso 5).
+            // Sin la corrección OPT-02 la sonda sería 22.5 (fuera de rejilla).
+            DesignEvaluation NegId(DesignCandidate c) => new(
+                c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { -c.Id }, DesignFeasibility.Ok, null, 0);
+            var campaign = Campaign(3, 10, adaptive: true, seed: 4242, step: 5);
+            var recorder = new Recorder(NegId);
+            var run = DesignEngine.Run(campaign, recorder);
+            Assert(!run.Cancelled, "Ejecución cancelada inesperadamente.");
+            // La primera sonda adaptativa (id 4) debe cuantizar a 25, no a 22.5.
+            Assert(run.State.Proposals.Count > 4, "No se emitió ninguna sonda adaptativa.");
+            Assert(run.State.Proposals[4][0] == 25,
+                $"La sonda +2.5 desde spark 20 debe cuantizar a 25, obtuvo {run.State.Proposals[4][0]:R}.");
+            // Toda propuesta debe estar en la rejilla {10,15,20,25,30}.
+            foreach (var proposal in run.State.Proposals)
+                Assert(proposal[0] >= 10 && proposal[0] <= 30 && (proposal[0] - 10) % 5 == 0,
+                    $"Propuesta fuera de rejilla: {proposal[0]:R}.");
+        });
+
+        check("Design engine restricciones no finitas: NaN/Inf rechazan y excluyen del frente", () =>
+        {
+            // Punto de referencia con valores finitos; se altera un campo por vez con NaN/Inf.
+            StudyPoint Point(double pressure, double temperature, double power) =>
+                new(1000, power, power, 10, .8, .001, 100, pressure, temperature, 1, 0, 0, 0);
+            var finite = new[] { Point(1e6, 1500, 5000) };
+            // Control: observaciones finitas → factible.
+            var ok = DesignConstraintSet.Evaluate(new[]
+            {
+                new DesignConstraint("p", DesignConstraintKind.MaxPeakPressurePa, 2e6, true),
+                new DesignConstraint("t", DesignConstraintKind.MaxPeakTemperatureK, 2000, false),
+                new DesignConstraint("w", DesignConstraintKind.MinMeanPowerW, 1000, false)
+            }, finite);
+            Assert(ok.Feasible, "Observaciones finitas no son factibles.");
+            // NaN en presión (dura) → rechaza.
+            var nanPressure = DesignConstraintSet.Evaluate(new[]
+            {
+                new DesignConstraint("p", DesignConstraintKind.MaxPeakPressurePa, 2e6, true)
+            }, new[] { Point(double.NaN, 1500, 5000) });
+            Assert(!nanPressure.Feasible, "NaN en presión dura no rechaza.");
+            // Inf en temperatura (blanda) → rechaza (falla cerrada, independientemente de la dureza).
+            var infTemp = DesignConstraintSet.Evaluate(new[]
+            {
+                new DesignConstraint("t", DesignConstraintKind.MaxPeakTemperatureK, 2000, false)
+            }, new[] { Point(1e6, double.PositiveInfinity, 5000) });
+            Assert(!infTemp.Feasible, "Inf en temperatura blanda no rechaza (falla cerrada).");
+            // NaN en potencia media (blanda, MinMeanPowerW) → rechaza.
+            var nanPower = DesignConstraintSet.Evaluate(new[]
+            {
+                new DesignConstraint("w", DesignConstraintKind.MinMeanPowerW, 1000, false)
+            }, new[] { Point(1e6, 1500, double.NaN) });
+            Assert(!nanPower.Feasible, "NaN en potencia blanda no rechaza (falla cerrada).");
+            // Violación blanda finita → factible pero con violación registrada.
+            var softBreach = DesignConstraintSet.Evaluate(new[]
+            {
+                new DesignConstraint("w", DesignConstraintKind.MinMeanPowerW, 6000, false)
+            }, new[] { Point(1e6, 1500, 5000) });
+            Assert(softBreach.Feasible && softBreach.Violations.Count == 1,
+                "Violación blanda finita debe ser factible con violación registrada.");
+            // Exclusión del frente: una evaluación no factible no es elegible ni entra al frente Pareto.
+            var objectives = new[] { new StudyObjective(ObjectiveKind.MeanPower) };
+            var infeasibleEval = new DesignEvaluation(0, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { 5000 }, new DesignFeasibility(false, new[] { new DesignViolation("p", double.NaN, 2e6) }), null, 0);
+            Assert(!infeasibleEval.Eligible, "Evaluación no factible marcada elegible.");
+            var front = DesignEngine.ParetoFront(objectives, new[] { infeasibleEval });
+            Assert(front.Count == 0, "Evaluación no factible entró al frente Pareto.");
         });
     }
 }

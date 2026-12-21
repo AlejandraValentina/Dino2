@@ -111,7 +111,8 @@ public sealed class DesignResultRecord
 public sealed class DesignViolationRecord
 {
     public string ConstraintId { get; set; } = "";
-    public double Observed { get; set; }
+    /// <summary>Observación persistida; null = no finita (NaN/Inf): el veredicto de factibilidad es el que gobierna.</summary>
+    public double? Observed { get; set; }
     public double Limit { get; set; }
 }
 
@@ -255,15 +256,21 @@ public static class DesignEngine
         for (int d = 0; d < normalized.Length; d++)
         {
             var spec = campaign.Parameters[d];
-            double value = spec.Minimum + normalized[d] * (spec.Maximum - spec.Minimum);
-            if (spec.Step > 0)
-            {
-                double k = Math.Round((value - spec.Minimum) / spec.Step, MidpointRounding.AwayFromZero);
-                value = Math.Clamp(spec.Minimum + k * spec.Step, spec.Minimum, spec.Maximum);
-            }
-            values[d] = value;
+            values[d] = QuantizeStep(campaign, d, spec, spec.Minimum + normalized[d] * (spec.Maximum - spec.Minimum));
         }
         return values;
+    }
+
+    /// <summary>
+    /// Cuantiza un valor al paso de fabricación de la dimensión d (0 = continuo), acotando a [min, max].
+    /// Lo aplican tanto el LHS como las sondas adaptativas: toda propuesta emitida queda en la rejilla
+    /// de fabricación antes de deduplicar y evaluar (corrección de la revisión OPT-02).
+    /// </summary>
+    internal static double QuantizeStep(DesignCampaign campaign, int d, DesignParameterSpec spec, double value)
+    {
+        if (spec.Step <= 0) return Math.Clamp(value, spec.Minimum, spec.Maximum);
+        double k = Math.Round((value - spec.Minimum) / spec.Step, MidpointRounding.AwayFromZero);
+        return Math.Clamp(spec.Minimum + k * spec.Step, spec.Minimum, spec.Maximum);
     }
 
     private static void EvaluateNext(DesignCampaign campaign, IDesignEvaluator evaluator, DesignSearchState state,
@@ -311,6 +318,12 @@ public static class DesignEngine
     /// reduce el paso a la mitad y se cierra la dimensión. Termina cuando todos los pasos quedan por
     /// debajo de (max−min)·AdaptiveTolerance, al agotar el presupuesto o al cancelar. Las sondas ya
     /// evaluadas se reutilizan sin consumir presupuesto (caché de vector exacto).
+    ///
+    /// Pausa/reanudación (corrección de la revisión OPT-02): al cancelar, el cursor identifica la
+    /// sonda pendiente (emitida pero no evaluada), la fase sigue "adaptive" y el mejor candidato
+    /// persistido (AdaptiveBaseId) se conserva; la reanudación evalúa la pendiente y continúa la
+    /// misma dimensión. Las mejoras de dominancia se persisten en AdaptiveBaseId, no solo en locales.
+    /// Todas las sondas se cuantizan al paso de fabricación antes de deduplicar y evaluar.
     /// </summary>
     private static void Probe(DesignCampaign campaign, IDesignEvaluator evaluator, DesignSearchState state,
         List<DesignEvaluation> evaluations, IProgress<DesignProgress>? progress, CancellationToken cancellation)
@@ -335,18 +348,18 @@ public static class DesignEngine
 
         while (state.AdaptiveActive && !state.Cancelled && !state.BudgetExhausted)
         {
-            // Frontera de reanudación: hay una sonda pendiente (emitida antes de evaluar).
+            // Frontera de reanudación: hay una sonda pendiente (cursor la identifica; aún no evaluada).
             if (state.Cursor < state.Proposals.Count)
             {
                 if (cancellation.IsCancellationRequested) { state.Cancelled = true; break; }
                 if (state.BudgetUsed >= campaign.MaximumEvaluations) { Exhaust(state); break; }
                 var pending = state.Proposals[state.Cursor];
                 var candidate = new DesignCandidate(state.Cursor, pending);
-                state.Cursor++;
                 DesignEvaluation evaluation;
                 try { evaluation = evaluator.Evaluate(candidate, cancellation); }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-                { state.Cancelled = true; break; } // cursor apunta a la pendiente; la reanudación la evalúa
+                { state.Cancelled = true; break; } // el cursor sigue identificando la pendiente; la reanudación la evalúa
+                state.Cursor++;
                 state.BudgetUsed++;
                 evaluations.Add(evaluation);
                 Append(state, evaluation);
@@ -354,7 +367,7 @@ public static class DesignEngine
                 if (state.BudgetUsed >= campaign.MaximumEvaluations) Exhaust(state);
                 var pref = evaluation.Eligible ? PreferenceVector(campaign.Objectives, evaluation) : null;
                 if (pref is not null && Dominates(pref, bestScores))
-                { best = candidate.Id; bestValues = pending; bestScores = pref; }
+                { best = candidate.Id; state.AdaptiveBaseId = best; bestValues = pending; bestScores = pref; }
                 continue;
             }
 
@@ -374,19 +387,31 @@ public static class DesignEngine
             bool improved = false;
             foreach (double sign in new[] { 1.0, -1.0 })
             {
-                double value = Math.Clamp(bestValues[d] + sign * steps[d], spec.Minimum, spec.Maximum);
+                // Revisa el token entre sondas: la cancelación pausa en la frontera inmediata, sin emitir más.
+                if (cancellation.IsCancellationRequested) { state.Cancelled = true; break; }
+                double value = QuantizeStep(campaign, d, spec, bestValues[d] + sign * steps[d]);
                 if (value == bestValues[d]) continue; // límite del intervalo: sin sonda en esa dirección
                 var probe = (double[])bestValues.Clone();
                 probe[d] = value;
-                if (AlreadyEvaluated(state, probe)) continue; // caché: sin presupuesto
+                int cached = AlreadyEvaluatedIndex(state, probe);
+                if (cached >= 0)
+                {
+                    // Caché: sin presupuesto. Se reutiliza el resultado persistido y se aplica la misma
+                    // dominancia que en la ejecución ininterrumpida, para que la mejora quede registrada.
+                    var cachedPref = evaluations[cached].Eligible ? PreferenceVector(campaign.Objectives, evaluations[cached]) : null;
+                    if (cachedPref is not null && Dominates(cachedPref, bestScores))
+                    { best = cached; state.AdaptiveBaseId = best; bestValues = probe; bestScores = cachedPref; improved = true; }
+                    continue;
+                }
                 if (state.BudgetUsed >= campaign.MaximumEvaluations) { Exhaust(state); break; }
                 var candidate = new DesignCandidate(state.Proposals.Count, probe);
                 state.Proposals.Add(probe);
-                state.Cursor = state.Proposals.Count;
+                state.Cursor = state.Proposals.Count - 1; // el cursor identifica la sonda pendiente hasta evaluarla
                 DesignEvaluation evaluation;
                 try { evaluation = evaluator.Evaluate(candidate, cancellation); }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-                { state.Cancelled = true; break; } // cursor apunta a la pendiente emitida
+                { state.Cancelled = true; break; } // cursor identifica la pendiente; la reanudación la evalúa
+                state.Cursor++;
                 state.BudgetUsed++;
                 evaluations.Add(evaluation);
                 Append(state, evaluation);
@@ -394,14 +419,20 @@ public static class DesignEngine
                 if (state.BudgetUsed >= campaign.MaximumEvaluations) Exhaust(state);
                 var pref = evaluation.Eligible ? PreferenceVector(campaign.Objectives, evaluation) : null;
                 if (pref is not null && Dominates(pref, bestScores))
-                { best = candidate.Id; bestValues = probe; bestScores = pref; improved = true; }
+                { best = candidate.Id; state.AdaptiveBaseId = best; bestValues = probe; bestScores = pref; improved = true; }
                 if (state.BudgetExhausted || state.Cancelled) break;
             }
+            if (state.Cancelled) break; // no se reduce el paso ni se avanza la dimensión: la reanudación repite esta
             if (!improved) steps[d] /= 2; // reducción de paso en una pasada sin mejora
             state.AdaptiveDimension = (d + 1) % steps.Length;
         }
-        state.AdaptiveActive = false;
-        if (state.Phase != DonePhase) state.Phase = DonePhase;
+        // Solo se cierra la búsqueda si terminó de verdad: al cancelar o agotar, la fase "adaptive"
+        // y el mejor persistido se conservan para la reanudación (corrección de la revisión OPT-02).
+        if (!state.Cancelled && !state.BudgetExhausted)
+        {
+            state.AdaptiveActive = false;
+            if (state.Phase != DonePhase) state.Phase = DonePhase;
+        }
     }
 
     /// <summary>Mejor candidato elegible por el objetivo 0 (preferencia); empate: id menor. −1 si no hay elegibles.</summary>
@@ -419,11 +450,12 @@ public static class DesignEngine
         return best;
     }
 
-    private static bool AlreadyEvaluated(DesignSearchState state, double[] values)
+    /// <summary>Índice de la propuesta ya evaluada con el mismo vector exacto (caché); −1 si no existe.</summary>
+    private static int AlreadyEvaluatedIndex(DesignSearchState state, double[] values)
     {
         for (int i = 0; i < state.Cursor; i++)
-            if (DesignCandidate.Same(state.Proposals[i], values)) return true;
-        return false;
+            if (DesignCandidate.Same(state.Proposals[i], values)) return i;
+        return -1;
     }
 
     private static double[] PreferenceVector(IReadOnlyList<StudyObjective> objectives, DesignEvaluation evaluation) =>
@@ -457,7 +489,7 @@ public static class DesignEngine
             Scores = evaluation.Scores.ToArray(),
             Feasible = evaluation.Feasibility.Feasible,
             Violations = evaluation.Feasibility.Violations
-                .Select(v => new DesignViolationRecord { ConstraintId = v.ConstraintId, Observed = v.Observed, Limit = v.Limit })
+                .Select(v => new DesignViolationRecord { ConstraintId = v.ConstraintId, Observed = double.IsFinite(v.Observed) ? v.Observed : null, Limit = v.Limit })
                 .ToList(),
             Error = evaluation.Error
         });
@@ -467,6 +499,6 @@ public static class DesignEngine
     private static DesignEvaluation Reconstruct(DesignResultRecord record) => new(
         record.CandidateId, record.Status, Array.Empty<StudyPoint>(), record.Scores,
         new DesignFeasibility(record.Feasible, record.Violations
-            .Select(v => new DesignViolation(v.ConstraintId, v.Observed, v.Limit)).ToArray()),
+            .Select(v => new DesignViolation(v.ConstraintId, v.Observed ?? double.NaN, v.Limit)).ToArray()),
         record.Error, 0);
 }
