@@ -321,6 +321,33 @@ Test("Two-zone flame geometry couples pending fresh volume and flags correlation
     Assert(burnedPoint.BurnedVolumeM3>seededPoint.BurnedVolumeM3,
         "Hot products did not expand the second-zone volume while retaining its fresh-mass history.");
 
+    // REG-SCI-01: an exhausted unburned zone holds no fresh mixture to entrain.
+    // Resolve substitutes the burned-gas temperature there, so the empirical
+    // correlation domain must not reject that substituted value; the entrainment
+    // rate stays zero and pending mixture keeps burning through its burn-up time.
+    // Fully burned stoichiometric products scaled to the entrained mass. ExhaustMixture
+    // clamps the roundoff oxygen to zero, keeping every species nonnegative so the state
+    // passes Validate while the unburned zone stays empty (massU = 0 <= 1e-14).
+    double[] exhaustedProducts=SpeciesThermodynamics.ExhaustMixture(SpeciesThermodynamics.StoichiometricAfr)
+        .Select(x=>x*.001).ToArray();
+    var exhaustedZone=new TwoZoneState(.001,.001,.001,new double[5],0,exhaustedProducts,
+        SpeciesThermodynamics.Energy(exhaustedProducts,1800),new double[5]);
+    exhaustedZone.Validate();
+    var exhaustedPoint=TwoZoneThermodynamics.Resolve(exhaustedZone,volume);
+    Assert(exhaustedPoint.UnburnedTemperatureK>700,
+        "Exhausted-zone point did not substitute the burned-gas temperature.");
+    var exhaustedGeometry=EntrainmentTwoZoneCoupler.Evaluate(exhaustedZone,volume,chamber,.02,1,0,5,parameters);
+    Assert(exhaustedGeometry.Status==EntrainmentCouplingStatus.InsideDomain,
+        "Exhausted unburned zone was rejected by the substituted-temperature domain check.");
+    Assert(exhaustedGeometry.EntrainmentRateKgPerS==0,
+        "Exhausted unburned zone must not entrain fresh mixture.");
+    // The guard must remain effective whenever fresh mass exists: a genuinely
+    // out-of-range fresh temperature is still rejected, not silently accepted.
+    var hotFresh=TwoZoneState.Initialize(fresh,800);
+    var hotFreshGeometry=EntrainmentTwoZoneCoupler.Evaluate(hotFresh,volume,chamber,.02,1,0,5,parameters);
+    Assert(hotFreshGeometry.Status==EntrainmentCouplingStatus.OutsideCorrelationDomain,
+        "The correlation domain guard must still reject out-of-range fresh temperature.");
+
     var none=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.02,.01),1e-8);
     var head=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.038,.005),1e-8);
     var piston=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.002,.005),1e-8);

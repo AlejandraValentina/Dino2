@@ -1,0 +1,11 @@
+{
+  "verdict": "fix",
+  "summary": "El diff es exclusivamente documental y cubre la ubicación en Core, objetivos, restricciones, presupuesto y muestreo. Sin embargo, el contrato de evaluación no es directamente compatible con StudyObjective, la clasificación de restricciones duras no está representada por el estado que se propone reutilizar y el informe afirma incorrectamente que puede reutilizarse StudyVerification.Refine. Estas inconsistencias impiden validar sin reservas el criterio de no duplicación de Studies.",
+  "findings": [
+    "Contrato de objetivos incompleto: docs/autonomy/reports/OPT-01-research.md:48-49 propone reutilizar StudyObjective pero introduce DesignPoint como curva común. StudyObjective.Evaluate solamente acepta IReadOnlyList<StudyPoint> (src/Dino2.Core/Studies/StudyObjective.cs:36), y StudyPoint contiene campos ausentes de DesignPoint (src/Dino2.Core/Studies/StudyRunner.cs:8-12). No se especifica el adaptador entre ambos contratos. Debe usarse StudyPoint como contrato común —como ya hace el adaptador 2T en MultiTwoStrokeStudy.cs:115-125— o documentarse una conversión que permita evaluar los objetivos sin reimplementar sus fórmulas.",
+    "Clasificación de restricciones no cerrada: OPT-01-research.md:48 propone reutilizar StudyStatus, pero las líneas 65-69 exigen clasificar una restricción dura como Infeasible. StudyStatus solo define Completed, Inadmissible, NonConverged y NumericalFailure (StudyRunner.cs:6). El diseño debe mapear explícitamente la violación a Inadmissible con motivo estructurado o definir un estado propio que conserve separadamente el StudyStatus del solver y el resultado de restricciones.",
+    "Falsa reutilización de refinamiento: OPT-01-implementation.md:59 afirma que se reutiliza StudyVerification.Classify/Refine, pero Refine es private y exclusivo de FourStrokeConfiguration (StudyVerification.cs:97-112). Solo Classify es público. Además, ya existe una vía 2T específica en MultiTwoStrokeComparison.Verify/Refine (MultiTwoStrokeStudy.cs:164-234). La traza y el diseño deben corregir esa afirmación y especificar una API compartida viable o las rutas 4T/2T existentes, evitando copiar el algoritmo de refinamiento."
+  ],
+  "followups": [],
+  "contextGaps": []
+}
