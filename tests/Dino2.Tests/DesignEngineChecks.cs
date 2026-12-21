@@ -866,6 +866,22 @@ public static class DesignEngineChecks
             Near(s.LinearCoefficient, 2, 1e-12, "Coeficiente lineal");
             Near(s.NormalizedCoefficient, 40, 1e-9, "Coeficiente normalizado (2 × rango 20)");
             Assert(s.Pairs == 36 && s.Samples == 9, $"Pares/muestras esperados 36/9, obtuvo {s.Pairs}/{s.Samples}.");
+            // Regresión revisión OPT-03 (contrato unificado): en minimización el coeficiente se
+            // ajusta sobre la preferencia (−score) y el signo se invierte; las pendientes |Δ| no cambian.
+            var minimizing = new DesignCampaign("test-min-sens", FourStrokeConfiguration.Example with { Speeds = new(1000, 2000, 500) },
+                new[] { DesignParameterSpec.FromStudy(StudyParameter.Spark, 10, 30, 0) },
+                new[] { new StudyObjective(ObjectiveKind.MinimumBsfc) },
+                Array.Empty<DesignConstraint>(), 12345, 3, 4, false);
+            double[][] minValues = { new double[] { 15.0 }, new double[] { 10 }, new double[] { 30 }, new double[] { 20 } };
+            double[] minScores = { 30, 20, 60, 40 }; // score = 2·valor crudo
+            var minEvaluations = minValues.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { minScores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var minSensitivity = DesignInsights.Sensitivity(minimizing, minEvaluations, minValues);
+            Assert(minSensitivity.Count == 1, $"Se esperaba un parámetro sensible minimizador, obtuvo {minSensitivity.Count}.");
+            Near(minSensitivity[0].LinearCoefficient, -2, 1e-12, "Coeficiente sobre la preferencia (minimización invierte el signo)");
+            Near(minSensitivity[0].NormalizedCoefficient, -40, 1e-9, "Coeficiente normalizado minimizador (−2 × rango 20)");
+            Near(minSensitivity[0].MinimumSlope, 2, 1e-12, "Pendiente mínima (|Δ| conserva el signo físico)");
+            Assert(minSensitivity[0].Samples == 4, $"Muestras minimizador esperadas 4, obtuvo {minSensitivity[0].Samples}.");
         });
 
         check("Design engine sensibilidad: no elegibles y refinamiento adaptativo excluidos; parámetro sin variación omitido", () =>
@@ -974,6 +990,10 @@ public static class DesignEngineChecks
             Assert(minRecommendations.Count == 1, $"Se esperaba un cambio recomendado minimizador, obtuvo {minRecommendations.Count}.");
             Near(minRecommendations[0].RecommendedValue, 10, 1e-12, "Valor recomendado minimizador (menor puntuación)");
             Near(minRecommendations[0].ExpectedGain, 5, 1e-9, "Ganancia esperada minimizador");
+            // Regresión revisión OPT-03: el coeficiente se ajusta sobre la preferencia (contrato
+            // declarado del XML), no sobre la puntuación cruda; en minimización el signo se invierte.
+            Near(minRecommendations[0].LinearCoefficient, -1, 1e-12,
+                "Coeficiente lineal sobre la preferencia (minimización invierte el signo respecto al crudo +1)");
             // Sin base elegible (id 0 infeasible): sin cambio defendible → lista vacía.
             var noBase = TwoParamCampaign(3, 10, seed: 99);
             double[][] noBaseValues = { new double[] { 15.0, 8 }, new double[] { 25, 8 }, new double[] { 20, 8 }, new double[] { 12, 8 } };
@@ -1100,6 +1120,43 @@ public static class DesignEngineChecks
                 Array.Empty<StudyPoint>(), new double?[] { bestAtBase[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
             Assert(DesignInsights.Recommendations(campaign, bestAtBaseEvaluations, values).Count == 0,
                 "Con la base como mejor punto observado no debía haber cambios recomendados.");
+        });
+
+        check("Design engine cambios recomendados: refinamiento adaptativo elegible incluido (regresión revisión OPT-03)", () =>
+        {
+            // Caso determinista de la revisión 2 (maximización, SampleSize=1): base id=0 (15, 100),
+            // muestra id=1 (10, 90) y refinamiento adaptativo id=2 (30, 200). El mejor cambio
+            // observado está en el refinamiento (+100); el método antiguo descartaba todo
+            // id > SampleSize, elegía la base y devolvía lista vacía pese a la mejora elegible.
+            var campaign = Campaign(1, 3, adaptive: true);
+            double[][] values = { new double[] { 15.0 }, new double[] { 10 }, new double[] { 30 } };
+            double[] scores = { 100, 90, 200 };
+            var evaluations = values.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { scores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var recommendations = DesignInsights.Recommendations(campaign, evaluations, values);
+            Assert(recommendations.Count == 1, $"Se esperaba un cambio recomendado con el refinamiento, obtuvo {recommendations.Count}.");
+            var r = recommendations[0];
+            Near(r.CurrentValue, 15, 1e-12, "Valor actual (base)");
+            Near(r.RecommendedValue, 30, 1e-12, "Valor recomendado (refinamiento adaptativo id=2)");
+            Near(r.ExpectedGain, 100, 1e-9, "Ganancia observada base→refinamiento");
+            Assert(r.BestCandidateId == 2, $"BestCandidateId esperado 2 (refinamiento adaptativo), obtuvo {r.BestCandidateId}.");
+            Near(r.BaseScore, 100, 1e-12, "Puntuación base");
+            Near(r.CurrentScore, 200, 1e-12, "Puntuación del refinamiento");
+            // Coeficiente sobre las evaluaciones observadas (ids 0-2): pendiente de (15,100),(10,90),(30,200).
+            Near(r.LinearCoefficient, 75.0 / 13.0, 1e-12, "Coeficiente lineal sobre la muestra observada");
+            // La exclusión adaptativa se conserva en sensibilidad: solo ids ≤ SampleSize (0-1),
+            // pendiente (90−100)/(10−15) = 2; el refinamiento no sesga la estimación.
+            var sensitivity = DesignInsights.Sensitivity(campaign, evaluations, values);
+            Assert(sensitivity.Count == 1, $"Se esperaba un parámetro sensible, obtuvo {sensitivity.Count}.");
+            Near(sensitivity[0].LinearCoefficient, 2, 1e-12, "Coeficiente de sensibilidad (muestra inicial, sin refinamiento)");
+            Assert(sensitivity[0].Samples == 2, $"Sensibilidad debía usar solo la muestra inicial (2 puntos), obtuvo {sensitivity[0].Samples}.");
+            // Un refinamiento no elegible (infeasible) no se incluye: la elegibilidad sigue filtrando;
+            // con ids 0-1 la base (100) supera a la muestra (90) y no hay cambio defendible.
+            var infeasibleRefinement = new DesignEvaluation(2, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { 200 }, new DesignFeasibility(false, new[] { new DesignViolation("p", 1e6, 2e6) }), null, 0);
+            var mixed = new[] { evaluations[0], evaluations[1], infeasibleRefinement };
+            Assert(DesignInsights.Recommendations(campaign, mixed, values).Count == 0,
+                "Con refinamiento no elegible y base como mejor punto no debía haber cambio recomendado.");
         });
 
         check("Design engine insights integración 4T: conclusiones con simulador real y curvas", () =>

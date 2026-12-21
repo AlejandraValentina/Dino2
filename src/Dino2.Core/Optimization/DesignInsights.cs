@@ -5,8 +5,9 @@ namespace Dino2.Core.Optimization;
 /// <summary>
 /// Sensibilidad de un parámetro sobre el objetivo (OPT-03, diseño OPT-01): diferencias finitas por
 /// pares sobre la muestra inicial (rango de |Δobjetivo/Δparámetro|) y coeficiente lineal de mínimos
-/// cuadrados como estimador robusto. <see cref="NormalizedCoefficient"/> = coeficiente × (máx−mín)
-/// de la campaña: cambio de objetivo al recorrer todo el rango editable del parámetro.
+/// cuadrados sobre la preferencia del objetivo como estimador robusto. <see cref="NormalizedCoefficient"/>
+/// = coeficiente × (máx−mín) de la campaña: cambio de preferencia al recorrer todo el rango editable
+/// del parámetro (en minimización el signo se invierte, coherente con <see cref="StudyObjective.Preference"/>).
 /// </summary>
 public sealed record DesignSensitivity(string ParameterId, double MinimumSlope, double MaximumSlope,
     double SlopeRange, double LinearCoefficient, double NormalizedCoefficient, int Pairs, int Samples);
@@ -21,10 +22,13 @@ public sealed record DesignInteraction(string ParameterA, string ParameterB, dou
 
 /// <summary>
 /// Cambio recomendado por parámetro (OPT-03): mover el parámetro desde su valor de la línea base
-/// hasta el valor del mejor punto observado de la muestra (máxima preferencia). ExpectedGain =
+/// hasta el valor del mejor punto observado (máxima preferencia entre todas las evaluaciones
+/// elegibles, incluida la muestra inicial y el refinamiento adaptativo). ExpectedGain =
 /// ganancia observada de preferencia entre la base y ese punto (evidencia real, no extrapolación
-/// lineal); LinearCoefficient y SlopeRange son evidencia adicional del ajuste lineal.
-/// BestCandidateId identifica el punto observado que respalda el cambio (trazabilidad).
+/// lineal); LinearCoefficient (ajuste lineal sobre la preferencia, calculado sobre las mismas
+/// evaluaciones elegibles observadas) y SlopeRange (estimador sin sesgo adaptativo de la muestra
+/// inicial) son evidencia adicional. BestCandidateId identifica el punto observado que respalda
+/// el cambio (trazabilidad).
 /// </summary>
 public sealed record DesignRecommendation(string ParameterId, double CurrentValue, double RecommendedValue,
     double ExpectedGain, double LinearCoefficient, double SlopeRange, double BaseScore, double CurrentScore,
@@ -45,7 +49,10 @@ public sealed record DesignComparison(int CandidateId, int ReferenceId, StudyVer
 /// <see cref="StudyObjective.Preference"/> (no reimplementa fórmulas de objetivos) y
 /// <see cref="StudyVerification.ClassifySingle"/> (no duplica la lógica de veredicto en Studies).
 /// Solo evaluaciones elegibles (factibles + puntuaciones finitas) y objetivo 0 por defecto (el que
-/// gobierna la búsqueda adaptativa). Ajustes por mínimos cuadrados con eliminación gaussiana,
+/// gobierna la búsqueda adaptativa). La sensibilidad y las interacciones usan solo la muestra inicial
+/// (id ≤ SampleSize, sin sesgo adaptativo); las recomendaciones usan todas las evaluaciones
+/// elegibles observadas (incluido el refinamiento adaptativo), porque el mejor cambio observado
+/// puede estar fuera de la muestra inicial. Ajustes por mínimos cuadrados con eliminación gaussiana,
 /// pivoteo parcial y guarda de pivote cero (variable libre → 0, determinista, sin lanzar).
 /// </summary>
 public static class DesignInsights
@@ -55,7 +62,8 @@ public static class DesignInsights
     /// gobierna la búsqueda adaptativa). Usa solo evaluaciones elegibles de la muestra inicial
     /// (id ≤ SampleSize): cobertura amplia, sin el sesgo del afinado adaptativo. Requiere al menos
     /// un par de evaluaciones elegibles con valores distintos del parámetro; los parámetros sin
-    /// datos suficientes se omiten (documentado). Slopes = |Δobjetivo/Δparámetro| por par.
+    /// datos suficientes se omiten (documentado). Slopes = |Δobjetivo/Δparámetro| por par; el
+    /// coeficiente lineal se ajusta sobre la preferencia del objetivo (signo según minimice/maximice).
     /// </summary>
     public static IReadOnlyList<DesignSensitivity> Sensitivity(DesignCampaign campaign,
         IReadOnlyList<DesignEvaluation> evaluations, IReadOnlyList<double[]> values, int objectiveIndex = 0)
@@ -64,7 +72,8 @@ public static class DesignInsights
         ArgumentNullException.ThrowIfNull(evaluations);
         ArgumentNullException.ThrowIfNull(values);
         ValidateObjective(campaign, objectiveIndex);
-        var sample = InitialSample(campaign, evaluations, values, objectiveIndex);
+        var objective = campaign.Objectives[objectiveIndex];
+        var sample = EligibleSample(campaign, evaluations, values, objectiveIndex);
         var result = new List<DesignSensitivity>();
         for (int d = 0; d < campaign.Parameters.Count; d++)
         {
@@ -82,7 +91,7 @@ public static class DesignInsights
                     pairs++;
                 }
             if (pairs == 0) continue; // parámetro sin variación en la muestra: sin sensibilidad medible
-            double coefficient = LinearCoefficient(sample, d, objectiveIndex);
+            double coefficient = LinearCoefficient(sample, d, objective);
             double normalized = coefficient * (spec.Maximum - spec.Minimum);
             result.Add(new DesignSensitivity(spec.Id, minSlope, maxSlope, maxSlope - minSlope,
                 coefficient, normalized, pairs, sample.Count));
@@ -100,17 +109,20 @@ public static class DesignInsights
     private sealed record SamplePoint(int CandidateId, double[] Values, double Score);
 
     /// <summary>
-    /// Evaluaciones elegibles de la muestra inicial (id ≤ SampleSize) con puntuación finita del
-    /// objetivo. Excluye el afinado adaptativo (id &gt; SampleSize) para no sesgar la sensibilidad.
+    /// Evaluaciones elegibles con puntuación finita del objetivo. Con <paramref name="initialOnly"/>
+    /// (sensibilidad/interacciones) se excluye el afinado adaptativo (id &gt; SampleSize) para no
+    /// sesgar la estimación; sin esa exclusión (recomendaciones) se incluye todo el cambio
+    /// observado, porque el mejor punto puede estar en el refinamiento adaptativo.
     /// </summary>
-    private static List<SamplePoint> InitialSample(DesignCampaign campaign,
-        IReadOnlyList<DesignEvaluation> evaluations, IReadOnlyList<double[]> values, int objectiveIndex)
+    private static List<SamplePoint> EligibleSample(DesignCampaign campaign,
+        IReadOnlyList<DesignEvaluation> evaluations, IReadOnlyList<double[]> values, int objectiveIndex,
+        bool initialOnly = true)
     {
         var sample = new List<SamplePoint>();
         for (int i = 0; i < evaluations.Count && i < values.Count; i++)
         {
             var evaluation = evaluations[i];
-            if (evaluation.CandidateId > campaign.SampleSize) continue;
+            if (initialOnly && evaluation.CandidateId > campaign.SampleSize) continue;
             if (!evaluation.Eligible) continue;
             if (evaluation.Scores.Count <= objectiveIndex) continue;
             var score = evaluation.Scores[objectiveIndex];
@@ -121,20 +133,24 @@ public static class DesignInsights
     }
 
     /// <summary>
-    /// Coeficiente lineal de mínimos cuadrados (pendiente física) de la puntuación sobre el valor
-    /// del parámetro d. Fórmula cerrada exacta para un predictor; denominador cero (valores
-    /// idénticos) → 0, determinista.
+    /// Coeficiente lineal de mínimos cuadrados (pendiente física) de la preferencia del objetivo
+    /// (<see cref="StudyObjective.Preference"/>) sobre el valor del parámetro d: en minimización
+    /// el signo se invierte respecto a la puntuación cruda, de modo que el coeficiente describe
+    /// "qué dirección mejora" de forma coherente con el resto del módulo (mejor punto, ganancia
+    /// observada, ventaja A/B). Fórmula cerrada exacta para un predictor; denominador cero
+    /// (valores idénticos) → 0, determinista.
     /// </summary>
-    private static double LinearCoefficient(List<SamplePoint> sample, int d, int objectiveIndex)
+    private static double LinearCoefficient(List<SamplePoint> sample, int d, StudyObjective objective)
     {
         double sumX = 0, sumY = 0, sumXX = 0, sumXY = 0;
         int n = sample.Count;
         foreach (var p in sample)
         {
+            double y = objective.Preference(p.Score);
             sumX += p.Values[d];
-            sumY += p.Score;
+            sumY += y;
             sumXX += p.Values[d] * p.Values[d];
-            sumXY += p.Values[d] * p.Score;
+            sumXY += p.Values[d] * y;
         }
         double denominator = n * sumXX - sumX * sumX;
         if (denominator == 0) return 0;
@@ -156,7 +172,7 @@ public static class DesignInsights
         ArgumentNullException.ThrowIfNull(evaluations);
         ArgumentNullException.ThrowIfNull(values);
         ValidateObjective(campaign, objectiveIndex);
-        var sample = InitialSample(campaign, evaluations, values, objectiveIndex);
+        var sample = EligibleSample(campaign, evaluations, values, objectiveIndex);
         var result = new List<DesignInteraction>();
         for (int d = 0; d < campaign.Parameters.Count; d++)
             for (int e = d + 1; e < campaign.Parameters.Count; e++)
@@ -250,16 +266,20 @@ public static class DesignInsights
     /// <summary>
     /// Cambio recomendado por parámetro (OPT-03). Requiere línea base elegible (id 0): sin una base
     /// válida no hay cambio defendible. Candidato recomendado = el valor del parámetro en el mejor
-    /// punto observado de la muestra (máxima preferencia, empate: primero, determinista); ExpectedGain
-    /// = ganancia observada de preferencia entre la base y ese punto (Preference(best) − Preference(base)
-    /// &gt; 0), es decir, evidencia real, no una extrapolación lineal que pueda contradecir la dirección
-    /// observada. LinearCoefficient (ajuste lineal sobre la preferencia) y SlopeRange se reportan como
-    /// evidencia adicional; no condicionan la recomendación. Se omite el parámetro si el mejor punto
-    /// no cambia su valor respecto a la base, y no hay cambios si la base es el mejor punto observado
-    /// (o empata con él): sin mejora observada no hay cambio defendible. BestCandidateId hace
-    /// trazable la evidencia. Limitación: la ganancia es el efecto conjunto base→mejor punto; en
-    /// campañas multidimensionales la recomendación por parámetro es el valor de ese punto, no una
-    /// descomposición del efecto por parámetro.
+    /// punto observado entre todas las evaluaciones elegibles, incluida la muestra inicial y el
+    /// refinamiento adaptativo (id &gt; SampleSize): la exclusión adaptativa se conserva solo en
+    /// sensibilidad/interacciones (estimación sin sesgo), no en la selección del mejor cambio
+    /// observado. Máxima preferencia, empate: primero, determinista. ExpectedGain = ganancia
+    /// observada de preferencia entre la base y ese punto (Preference(best) − Preference(base)
+    /// &gt; 0), es decir, evidencia real, no una extrapolación lineal que pueda contradecir la
+    /// dirección observada. LinearCoefficient (ajuste lineal sobre la preferencia, sobre las mismas
+    /// evaluaciones elegibles observadas) y SlopeRange (estimador sin sesgo adaptativo de la muestra
+    /// inicial) se reportan como evidencia adicional; no condicionan la recomendación. Se omite el
+    /// parámetro si el mejor punto no cambia su valor respecto a la base, y no hay cambios si la base
+    /// es el mejor punto observado (o empata con él): sin mejora observada no hay cambio defendible.
+    /// BestCandidateId hace trazable la evidencia. Limitación: la ganancia es el efecto conjunto
+    /// base→mejor punto; en campañas multidimensionales la recomendación por parámetro es el valor
+    /// de ese punto, no una descomposición del efecto por parámetro.
     /// </summary>
     public static IReadOnlyList<DesignRecommendation> Recommendations(DesignCampaign campaign,
         IReadOnlyList<DesignEvaluation> evaluations, IReadOnlyList<double[]> values, int objectiveIndex = 0)
@@ -268,9 +288,11 @@ public static class DesignInsights
         ArgumentNullException.ThrowIfNull(evaluations);
         ArgumentNullException.ThrowIfNull(values);
         ValidateObjective(campaign, objectiveIndex);
-        var sample = InitialSample(campaign, evaluations, values, objectiveIndex);
-        if (sample.Count == 0) return Array.Empty<DesignRecommendation>();
         var objective = campaign.Objectives[objectiveIndex];
+        // Todas las evaluaciones elegibles observadas, incluido el refinamiento adaptativo:
+        // el mejor cambio observado puede estar fuera de la muestra inicial (corrección revisión 2).
+        var sample = EligibleSample(campaign, evaluations, values, objectiveIndex, initialOnly: false);
+        if (sample.Count == 0) return Array.Empty<DesignRecommendation>();
 
         // Línea base elegible (id 0): referencia del cambio recomendado.
         int baseIndex = -1;
@@ -286,7 +308,8 @@ public static class DesignInsights
         double baseScore = evaluations[baseIndex].Scores[objectiveIndex]!.Value;
         var baseValues = values[baseIndex];
 
-        // Mejor punto observado de la muestra por preferencia (empate: primero, determinista).
+        // Mejor punto observado entre las evaluaciones elegibles por preferencia (empate: primero,
+        // determinista). Incluye el refinamiento adaptativo (id > SampleSize).
         var best = sample[0];
         double bestPreference = objective.Preference(best.Score);
         foreach (var p in sample)
@@ -308,7 +331,7 @@ public static class DesignInsights
             double currentValue = baseValues[d];
             double recommendedValue = best.Values[d];
             if (recommendedValue == currentValue) continue; // el mejor punto no cambia este parámetro: sin cambio
-            double coefficient = LinearCoefficient(sample, d, objectiveIndex);
+            double coefficient = LinearCoefficient(sample, d, objective);
             double slopeRange = sensitivities.FirstOrDefault(s => s.ParameterId == spec.Id)?.SlopeRange ?? 0;
             result.Add(new DesignRecommendation(spec.Id, currentValue, recommendedValue, observedGain,
                 coefficient, slopeRange, baseScore, best.Score, best.CandidateId));
