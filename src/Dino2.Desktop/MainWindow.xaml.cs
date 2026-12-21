@@ -83,8 +83,7 @@ public partial class MainWindow : EngineDocument
     {
         double Read(int i)
         {
-            if (!double.TryParse(inputs[i].Text.Trim().Replace(',', '.'), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value))
+            if (!FieldValidation.TryParseInvariant(inputs[i].Text, out var value))
             {
                 inputs[i].Focus();
                 throw new ArgumentException($"Revise el campo {i + 1}: introduzca un número finito sin separadores de miles.");

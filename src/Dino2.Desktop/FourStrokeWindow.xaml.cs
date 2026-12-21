@@ -214,6 +214,7 @@ public partial class FourStrokeWindow : EngineDocument
                 RegisterName(input.Name, input);
                 System.Windows.Automation.AutomationProperties.SetName(input, ParameterControl.Label(parameter.Label));
                 fields.Add(parameter.Key, input); panel.Children.Add(label); panel.Children.Add(editor);
+                panel.Children.Add(FieldValidation.ErrorLabel(input));
                 FieldValidation.Attach(input, text => FieldValidation.Invariant(text, parameter.Integer));
                 input.TextChanged += (_, _) =>
                 {
@@ -459,8 +460,7 @@ public partial class FourStrokeWindow : EngineDocument
         foreach (var (key, box) in fields)
         {
             var formatError = box.IsEnabled ? FieldValidation.Invariant(box.Text, EngineParameter.All.First(p => p.Key == key).Integer) : null;
-            FieldValidation.SetIsInvalid(box, formatError is not null);
-            FieldValidation.SetMessage(box, formatError);
+            FieldValidation.Apply(box, formatError);
         }
         inputIssue = null;
         inputIssueField = null;
@@ -476,8 +476,7 @@ public partial class FourStrokeWindow : EngineDocument
             if (match is not null)
             {
                 inputIssueField = fields[match.Key];
-                FieldValidation.SetIsInvalid(inputIssueField, true);
-                if (FieldValidation.GetMessage(inputIssueField) is null) FieldValidation.SetMessage(inputIssueField, inputIssue);
+                FieldValidation.Apply(inputIssueField, FieldValidation.GetMessage(inputIssueField) ?? inputIssue);
             }
         }
         InputProblem.Content = inputIssue is null ? null :
@@ -527,6 +526,10 @@ public partial class FourStrokeWindow : EngineDocument
             if (FieldValidation.Invalid(tab).Contains(inputIssueField)) { ParameterTabs.SelectedItem = tab; break; }
         ParameterReference.Focus(inputIssueField);
     }
+
+    private static string FieldLabel(TextBox box) =>
+        EngineParameter.All.FirstOrDefault(p => "Field_" + p.Key == box.Name) is { } parameter
+            ? ParameterControl.Label(parameter.Label) : box.Name;
 
     private FourStrokeConfiguration ReadConfiguration(bool validate = true)
     {
@@ -889,10 +892,7 @@ public partial class FourStrokeWindow : EngineDocument
 
     private double DisplayTorque(double nm) => workshop is { } project ? EngineeringReport.Torque(nm, project.Display) : nm;
 
-    private double DisplayPressure(double pascal) => pascal / (workshop?.Display.Pressure switch
-    {
-        "psi" => 6894.757293168, "kPa" => 1000, _ => 100000
-    });
+    private double DisplayPressure(double pascal) => pascal / UnitFactors.PaTo(workshop?.Display.Pressure);
 
     private double PvPressure(double pascal) => PvLog?.IsChecked == true ? Math.Log10(DisplayPressure(pascal)) : DisplayPressure(pascal);
 
@@ -1140,7 +1140,8 @@ public partial class FourStrokeWindow : EngineDocument
         var invalid = FieldValidation.Invalid(ParameterTabs).ToList();
         rows.Add(invalid.Count == 0
             ? new("Correcta", "Formato numérico de los campos", "Todos los campos se leen como número.")
-            : new("Bloqueante", $"{invalid.Count} campo(s) con formato inválido", "Revisá el campo marcado en rojo (coma o punto decimal, sin separadores de miles).",
+            : new("Bloqueante", $"{invalid.Count} campo(s) con formato inválido",
+                $"Revisá '{FieldLabel(invalid[0])}' (marcado en rojo): coma o punto decimal, sin separadores de miles.",
                 () => ParameterReference.Focus(invalid[0])));
         FourStrokeConfiguration? config = null;
         try { config = ReadConfiguration(); }

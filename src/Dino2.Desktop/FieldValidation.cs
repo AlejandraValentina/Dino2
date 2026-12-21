@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace Dino2.Desktop;
 
@@ -52,18 +55,53 @@ public static class FieldValidation
         return integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue) ? NotAnInteger : null;
     }
 
+    private static readonly ConditionalWeakTable<TextBox, TextBlock> InlineErrors = new();
+
+    /// <summary>
+    /// Aplica el resultado de validación al campo: resaltado, mensaje, texto de ayuda accesible
+    /// (lectores de pantalla) y etiqueta inline registrada con <see cref="ErrorLabel"/>.
+    /// </summary>
+    internal static void Apply(TextBox box, string? message)
+    {
+        SetIsInvalid(box, message is not null);
+        SetMessage(box, message);
+        AutomationProperties.SetHelpText(box, message ?? string.Empty);
+        if (InlineErrors.TryGetValue(box, out var label))
+        {
+            label.Text = message ?? string.Empty;
+            label.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    /// <summary>
+    /// Etiqueta inline (texto de error visible sin ayuda emergente) asociada al campo. Se crea una vez;
+    /// el contenedor la agrega junto al campo para que se muestre por campo.
+    /// </summary>
+    internal static TextBlock ErrorLabel(TextBox box)
+    {
+        if (!InlineErrors.TryGetValue(box, out var label))
+        {
+            var brush = Application.Current?.TryFindResource("Dino2.Brushes.Error") as Brush ?? Brushes.Firebrick;
+            label = new TextBlock
+            {
+                Foreground = brush,
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(2, 2, 0, 0),
+                Visibility = Visibility.Collapsed
+            };
+            InlineErrors.Add(box, label);
+        }
+        return label;
+    }
+
     /// <summary>
     /// Revalida el campo al cambiar su texto o su habilitación. Un campo deshabilitado no participa del cálculo
     /// y nunca se marca.
     /// </summary>
     internal static void Attach(TextBox box, Func<string, string?> problem)
     {
-        void Check()
-        {
-            string? message = box.IsEnabled ? problem(box.Text) : null;
-            SetIsInvalid(box, message is not null);
-            SetMessage(box, message);
-        }
+        void Check() => Apply(box, box.IsEnabled ? problem(box.Text) : null);
         box.TextChanged += (_, _) => Check();
         box.IsEnabledChanged += (_, _) => Check();
         Check();

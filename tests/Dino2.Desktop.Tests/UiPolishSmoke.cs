@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -52,6 +53,36 @@ internal static class UiPolishSmoke
             Check(!duct.IsEnabled && !FieldValidation.GetIsInvalid(duct), "un campo deshabilitado no se marca");
             duct.Text = "450";
             Check(!FieldValidation.Invalid(window).Any(), "sin campos inválidos tras corregir");
+
+            // UX-02: matriz de parseo y errores accionables por campo (etiqueta inline + ayuda accesible)
+            bore.Text = "1e3";
+            Check(!FieldValidation.GetIsInvalid(bore), "la notación exponencial se acepta");
+            bore.Text = "1.500,5";
+            Check(FieldValidation.GetIsInvalid(bore) && FieldValidation.GetMessage(bore) == FieldValidation.NotANumber,
+                "los separadores de miles se rechazan");
+            bore.Text = "NaN";
+            Check(FieldValidation.GetIsInvalid(bore), "NaN se rechaza");
+            bore.Text = "Infinity";
+            Check(FieldValidation.GetIsInvalid(bore), "el infinito se rechaza");
+            bore.Text = "80";
+            var inline = FieldValidation.ErrorLabel(bore);
+            Check(inline.Visibility == Visibility.Collapsed, "un campo válido oculta la etiqueta inline");
+            Check(((StackPanel)bore.Parent).Children.Contains(inline), "la etiqueta inline vive en el contenedor del campo");
+            bore.Text = "8o";
+            Check(inline.Visibility == Visibility.Visible && inline.Text == FieldValidation.NotANumber,
+                "un campo inválido muestra la etiqueta inline con el mensaje accionable");
+            Check(AutomationProperties.GetHelpText(bore) == FieldValidation.NotANumber,
+                "el texto de ayuda accesible repite el mensaje accionable");
+            bore.Text = "80";
+            Check(inline.Visibility == Visibility.Collapsed && AutomationProperties.GetHelpText(bore) == "",
+                "corregir el campo limpia la etiqueta inline y la ayuda");
+            var rpm = Field("RpmStart");
+            rpm.Text = "3.5";
+            Check(FieldValidation.GetMessage(rpm) == FieldValidation.NotAnInteger, "un decimal se rechaza en campo entero");
+            rpm.Text = "99999999999";
+            Check(FieldValidation.GetMessage(rpm) == FieldValidation.NotAnInteger, "un entero fuera de rango se rechaza");
+            rpm.Text = "2000";
+            Check(!FieldValidation.GetIsInvalid(rpm), "las RPM vuelven a ser válidas");
 
             var burn = (ComboBox)window.FindName("BurnLawChoice");
             for (int model = 0; model <= 8; model++)
