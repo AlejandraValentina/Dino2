@@ -12,9 +12,11 @@ namespace Dino2.Core.Optimization;
 /// NumericalFailure; excepciones de dominio → Inadmissible). Evalúa los objetivos de la campaña
 /// sobre el contrato común <see cref="StudyPoint"/> y las restricciones con
 /// <see cref="DesignConstraintSet"/>. No duplica fórmulas: reutiliza <see cref="StudyObjective"/>
-/// y el simulador existente.
+/// y el simulador existente. Con <see cref="IScaledDesignEvaluator"/> expone la misma evaluación a
+/// precisión de malla ×scale (OPT-04), reutilizando el criterio exacto de refinamiento de
+/// <see cref="StudyVerification"/>.
 /// </summary>
-public sealed class FourStrokeDesignEvaluator : IDesignEvaluator
+public sealed class FourStrokeDesignEvaluator : IDesignEvaluator, IScaledDesignEvaluator
 {
     private readonly DesignCampaign campaign;
     private readonly IReadOnlyList<StudyPoint>? baseline;
@@ -30,9 +32,22 @@ public sealed class FourStrokeDesignEvaluator : IDesignEvaluator
         this.baseline = baseline;
     }
 
-    public DesignEvaluation Evaluate(DesignCandidate candidate, CancellationToken cancellation)
+    /// <summary>Evaluación en la malla base (×1): idéntica a <see cref="EvaluateAtScale"/> con escala 1.</summary>
+    public DesignEvaluation Evaluate(DesignCandidate candidate, CancellationToken cancellation) =>
+        EvaluateAtScale(candidate, 1, cancellation);
+
+    /// <summary>
+    /// Evalúa el candidato con la malla ×scale (OPT-04): scale = 1 es la malla base; scale &gt; 1
+    /// refinada con el criterio exacto de <see cref="StudyVerification.Refine"/> (paso angular y
+    /// tolerancias divididos por scale², celdas de conducto por scale). Un refinamiento que excede
+    /// los límites del solver (paso &lt; 0.025°, conductos &gt; 256 celdas) se mapea con el criterio
+    /// del evaluador (ArgumentException → Inadmissible con motivo), de modo que la revalidación lo
+    /// reporta como no revalidable en vez de lanzar.
+    /// </summary>
+    public DesignEvaluation EvaluateAtScale(DesignCandidate candidate, int scale, CancellationToken cancellation)
     {
         ArgumentNullException.ThrowIfNull(candidate);
+        if (scale < 1) throw new ArgumentOutOfRangeException(nameof(scale), "La escala de malla debe ser ≥ 1.");
         var clock = Stopwatch.StartNew();
         try
         {
@@ -41,6 +56,7 @@ public sealed class FourStrokeDesignEvaluator : IDesignEvaluator
             for (int i = 0; i < campaign.Parameters.Count; i++)
                 configuration = campaign.Parameters[i].Write(configuration, candidate.Values[i]);
             configuration.Validate(false);
+            if (scale > 1) configuration = StudyVerification.Refine(configuration, scale);
             var result = EngineSimulation.Run(configuration, cancellation);
             var failure = result.Failures.FirstOrDefault();
             var status = failure?.Kind switch
