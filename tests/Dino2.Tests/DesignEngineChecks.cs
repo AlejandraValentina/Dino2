@@ -269,7 +269,10 @@ public static class DesignEngineChecks
             // Muestra 4 (ids 0-4 = línea base + 4 LHS). La cancelación ocurre tras evaluar la última
             // muestra LHS (id 4), así la pausa cae en la frontera LHS→adaptativa: la fase debe seguir
             // "adaptive" y la base persistida conservarse (corrección de la revisión OPT-02).
-            var campaign = Campaign(4, 12, adaptive: true, seed: 4242);
+            // Paso continuo (step 0): con rejilla de fabricación el LHS puede deduplicar y las sondas
+            // pueden cuantizar al mejor (ambas direcciones se omiten), y el disparador por id nunca
+            // llega a evaluarse; la cuantización se prueba en la comprobación "cuantización".
+            var campaign = Campaign(4, 12, adaptive: true, seed: 4242, step: 0);
             var referenceRecorder = new Recorder(ScoreSum);
             var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
             Assert(!uninterrupted.Cancelled && uninterrupted.State.Phase == "done", "Referencia no terminó.");
@@ -293,7 +296,9 @@ public static class DesignEngineChecks
             // Muestra 3 (ids 0-3 = línea base + 3 LHS). El evaluador cancela y lanza OCE en la primera
             // sonda adaptativa (id 4), registrando la llamada antes de lanzar. La pausa deja el cursor
             // identificando la sonda pendiente; la reanudación la reintenta (id 4 duplicado en llamadas).
-            var campaign = Campaign(3, 10, adaptive: true, seed: 4242);
+            // Paso continuo (step 0): garantiza que la primera sonda se evalúa (disparador determinista);
+            // con rejilla de fabricación la sonda puede cuantizar al mejor y omitirse.
+            var campaign = Campaign(3, 10, adaptive: true, seed: 4242, step: 0);
             var referenceRecorder = new Recorder(ScoreSum);
             var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
             Assert(!uninterrupted.Cancelled && uninterrupted.State.Phase == "done", "Referencia no terminó.");
@@ -309,12 +314,15 @@ public static class DesignEngineChecks
                 $"Presupuesto pausado esperado {campaign.SampleSize + 1}, obtuvo {paused.State.BudgetUsed}.");
 
             var resumedRecorder = new Recorder(ScoreSum);
+            // Run muta el checkpoint en sitio (resumed.State y paused.State son el mismo objeto):
+            // capturar el presupuesto pausado antes de reanudar para comparar de verdad.
+            int pausedBudget = paused.State.BudgetUsed;
             var resumed = DesignEngine.Run(campaign, resumedRecorder, default, paused.State);
             Assert(!resumed.Cancelled, "La ejecución reanudada no terminó.");
             // La secuencia de llamadas reanudada coincide con la de referencia desde la sonda pendiente (id 4).
             Assert(resumedRecorder.Ids.SequenceEqual(referenceRecorder.Ids.Skip(4)),
                 $"Secuencia reanudada {string.Join(",", resumedRecorder.Ids)} != referencia desde id 4 {string.Join(",", referenceRecorder.Ids.Skip(4))}.");
-            Assert(resumed.State.BudgetUsed > paused.State.BudgetUsed, "La reanudación debe consumir presupuesto.");
+            Assert(resumed.State.BudgetUsed > pausedBudget, "La reanudación debe consumir presupuesto.");
             Assert(resumed.State.Cursor == resumed.State.Proposals.Count, "El cursor debe quedar sin pendiente tras reanudar.");
         });
 
@@ -323,10 +331,12 @@ public static class DesignEngineChecks
             // Doble determinista: puntuación = id del candidato. Como MeanPower maximiza, cada sonda
             // adaptativa (id > muestra) domina a la mejor anterior → mejora garantizada e independiente
             // de los valores LHS. La mejora debe persistirse en state.AdaptiveBaseId (corrección OPT-02).
+            // Paso continuo (step 0): la primera sonda adaptativa (id 5) se evalúa siempre, de modo que
+            // la cancelación tras evaluarla es determinista (con rejilla puede cuantizar al mejor y omitirse).
             DesignEvaluation ScoreId(DesignCandidate c) => new(
                 c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
                 new double?[] { c.Id }, DesignFeasibility.Ok, null, 0);
-            var campaign = Campaign(4, 12, adaptive: true, seed: 4242);
+            var campaign = Campaign(4, 12, adaptive: true, seed: 4242, step: 0);
             using var cts = new CancellationTokenSource();
             // Cancela tras evaluar la primera sonda adaptativa (id 5 = muestra + 1): la mejora debe quedar persistida.
             var recorder = new Recorder(ScoreId, cts, adaptiveBoundary: 5);
