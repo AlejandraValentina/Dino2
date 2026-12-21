@@ -55,7 +55,8 @@ internal static class UiPolishSmoke
             Check(!FieldValidation.Invalid(window).Any(), "sin campos inválidos tras corregir");
 
             // UX-02: matriz de parseo y errores accionables por campo (etiqueta inline + ayuda accesible)
-            bore.Text = "1e3";
+            // 8e1 = 80 mm, dentro del rango de diámetro (20–200 mm) para no mezclar el chequeo de formato con el de rango.
+            bore.Text = "8e1";
             Check(!FieldValidation.GetIsInvalid(bore), "la notación exponencial se acepta");
             bore.Text = "1.500,5";
             Check(FieldValidation.GetIsInvalid(bore) && FieldValidation.GetMessage(bore) == FieldValidation.NotANumber,
