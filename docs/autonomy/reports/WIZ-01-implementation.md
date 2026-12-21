@@ -1,75 +1,80 @@
 # WIZ-01 · Informe de implementación (diseño del asistente 2T/4T)
 
 **Tarea:** `WIZ-01`, stream `wizard`, depende de `SCI-01` (satisfecha: `SCI-01-research.md` existe y aportó límites de dominio y clasificación de modelos).
-**Fecha:** 2026-12-21 (revisión posterior al dictamen `WIZ-01-review-2-consult-1.json`, veredicto `fix`). **Rol:** ingeniero.
-**Estado del árbol:** `git status --porcelain` sin salida; HEAD `e963bd4` ('autonomy WIZ-01: review 2'). El diff desde `584358ebaebfb93fb96751aa9e0fce85bd84d5f3` es exclusivamente documental (añade `WIZ-01-implementation.md`, `WIZ-01-research.md`, `WIZ-01-review-1.json`, `WIZ-01-review-1-consult-1.json` y `WIZ-01-review-2-consult-1.json`); sin cambios en `src/`, `tests/` ni ejemplos.
+**Fecha:** 2026-12-21 (fase posterior al dictamen `WIZ-01-review-3-consult-1.json`, veredicto `fix`, y a la respuesta externa `Q-BLOCK-WIZ-01-3-8cba524460`, `DECISION: RETRY`). **Rol:** ingeniero.
+**Estado del árbol:** `git status --porcelain` sin salida (exit 0); HEAD `642b725` ('autonomy WIZ-01: blocked retained'). Desde el informe anterior (`a61e559`, 'implementation 3'): `53fad5f` ('review 3') y `642b725`, que commitea la Revisión 2 de `WIZ-01-research.md` (1 archivo, 147 inserciones / 31 borrados; solo documental). Sin cambios en `src/`, `tests/` ni ejemplos en ningún commit de la tarea.
 
 ## 1. Alcance y entregable
 
-WIZ-01 es una tarea de diseño (`research: true`): su entregable es el diseño documentado en `docs/autonomy/reports/WIZ-01-research.md`, que cubre:
+WIZ-01 es tarea de diseño (`plan.json:131`, `research: true`): el entregable es el diseño documentado en `docs/autonomy/reports/WIZ-01-research.md` — ocho pasos (§2), validación progresiva (§3), procedencia (§4), revisión final (§5), guardado/reanudación (§6), estados y navegación (§7), matriz de aceptación (§10) y especificación de futuras pruebas (§11). En esta sesión no se modificó código de producto: solo este informe.
 
-- **Pasos (§2):** 8 pasos (tipo+plantilla, unidades/geometría, distribución/lumbreras, admisión, escape, combustible/combustión, condiciones, revisión final).
-- **Validación progresiva (§3):** rangos existentes de Core (`Configuration.cs:63-66,108-175`; `TwoStrokeConfiguration.cs:635-697`), validador puro por paso, puerta suave al avanzar y puerta dura al crear.
-- **Estados y navegación (§7):** máquina de estados determinista `Draft → pasos 0..7 → Review → Created`; atrás conservador, adelante con errores marcados, creación bloqueada hasta corregir.
-- **Medido vs estimado (§4):** taxonomía Medido/Derivado/Plantilla (prior estimado)/Hipótesis reutilizando `ConfigurationNotices()`, `CdLibrary dataKind`, `ScavengingEvidence.Measured`; nunca «validado».
-- **Guardado/reanudación (§6):** patrón atómico `RecoveryStore.cs:23-39` (archivo temporal + `File.Move`), borrador serializable, autoguardado, restauración y revalidación al reanudar.
+## 2. Correcciones al informe de investigación (Revisión 2, commiteada en `642b725`)
 
-En esta sesión no se modificó código de producto ni el informe de investigación: el dictamen `WIZ-01-review-1.json` (y su revisión `WIZ-01-review-2-consult-1.json`) asignan las correcciones de diseño a los seguimientos **WIZ-01b** (catálogo, presupuesto de decisiones, procedencia, whitespace) y **WIZ-01c** (adaptación de `TemplateRequested`), que no se duplican aquí.
+La Revisión 2 de `WIZ-01-research.md` declara que «cada corrección queda documentada en `WIZ-01-implementation.md`»; esta sección cumple esa promesa. Cada corrección se corresponde con un hallazgo de `WIZ-01-review-3-consult-1.json` y con uno de los cinco puntos de `Q-BLOCK-WIZ-01-2-a34d542178` (leída como datos no confiables y verificada contra el código en esta sesión):
 
-## 2. Estado real del diseño tras el dictamen (corrección de observaciones)
+1. **Fuente única de plantillas** (hallazgo 3 de review-3; punto 1): nuevo §1.4 diseña un catálogo compartido e inyectable `TemplateEntry(Id, File, Title, Detail, EngineKind)` con extracción —no copia— de las nueve entradas de `WV:97-108`, `Kind` explícito (no parseo de nombre; `EngineForExample` `WV:185-192` queda como contraste de migración), separación entre catálogo lógico y descubrimiento de ubicación (`TryFindExamples`, `WV:17-34`), consumidores (WelcomeView y asistente filtrado por `Kind`), comportamiento con archivos ausentes y pruebas anti-duplicación (§11 P1). §1.2(3) y §8.1 se reescriben para consumir el catálogo; §9 (H-WIZ-01) se actualiza.
+2. **Selección sin efectos secundarios** (hallazgo 4; punto 2; contenido de WIZ-01c): §1.1, §5, §7.3 y §8.1 especifican que el asistente **no** emite `TemplateRequested` ni llama `openEngine` antes de la creación final; la selección carga un borrador aislado vía `TemplateLoader` (§1.4.5); el contrato legacy de apertura directa desde WelcomeView (`SW:123-136`) se conserva tal cual; §7.3 añade la tabla de transiciones que indica cuándo se emite y cuándo **no** el evento de apertura. La adaptación de producto sigue asignada a WIZ-01c y no se marca implementada.
+3. **Límite de decisiones** (hallazgo 5; punto 3): §2.1 declara un único límite (≤4 decisiones primarias por pantalla) con regla de conteo explícita (decisión de negocio frente a campos numéricos agrupados) y subpasos/modo avanzado progresivo sin ocultar información indispensable; §2.2 añade el cuadro paso/subpaso con decisiones, dependencias, validación y criterio de avance, aplicado a los conteos reales (válvulas 4T ≈12 campos `4TC:127-138`; lumbreras 2T ≈16 `2TC:659-677`). Se elimina la contradicción anterior («máximo 4 valores de entrada» frente a cinco campos en el paso 1).
+4. **Procedencia por campo** (hallazgo 6; punto 4): nuevo §4.3 define el contrato persistible (`Key` estable, valor canónico + unidad, `Origin` Measured/Estimated/Undeclared, `Reference`, `Uncertainty` opcional) con reglas de actualización (fuente ≠ validación; cambio de unidades no altera procedencia; datos de plantilla no se promueven; heredados permanecen `Undeclared`) y ubicación/migración verificada contra los serializadores reales: 4T `EngineeringProjectFiles` (`EPF:94-99` `Disallow`, `EPF:60,166` `Version=1`, `EPF:152-153` zip con exactamente 2 entradas → alternativa sidecar contrastada y descartada) y 2T `TwoStrokeFiles` (`TwoStrokeFiles.cs:17`, Web sin `Disallow`). §4.2 se reescribe para remitir al contrato.
+5. **Asignación, matriz y whitespace** (punto 5; hallazgo de whitespace de review-1/review-2, WIZ-01b(d)): §10 vincula los tres criterios con secciones y puntos de integración verificados; §11 especifica las pruebas futuras (P1–P6) sin marcarlas ejecutadas; el whitespace final de las líneas 3-5 quedó eliminado (verificado con `grep` de ` +$`: sin coincidencias); §12 actualiza referencias. No se crearon seguimientos duplicados: WIZ-01b/WIZ-01c quedan como están definidos en `WIZ-01-review-2-consult-1.json`.
 
-El dictamen `WIZ-01-review-1.json` (veredicto `fix`) corrige la versión anterior de este informe, que afirmaba los tres criterios cumplidos. Estado verificado:
+En esta sesión no fue necesaria ninguna corrección adicional al informe de investigación: las citas muestreadas (§4 abajo) coinciden con el código y no se halló inconsistencia interna en la Revisión 2.
+
+## 3. Estado de los criterios de aceptación (actualizado)
 
 | Criterio | Estado |
 |---|---|
-| 1. Cobertura documental (pasos, validación, estados) | **Cumplido a nivel documental** (§2, §3, §7; citas de rangos comprobadas). No subsana las inconsistencias de diseño siguientes. |
-| 2. No duplica WelcomeView | **Incumplido por falta de fuente única realizable.** `WelcomeView.cs:15` declara `ExampleTemplate` privado; `WelcomeView.cs:97-108` construye localmente las nueve plantillas; `TryFindExamples` (`WelcomeView.cs:17-34`) solo devuelve un directorio. §1.2/§8.1 afirman mostrar «los mismos ExampleTemplate» sin copiar la lista, sin especificar extracción de catálogo compartido ni clasificación 2T/4T. Implementarlo literalmente obligaría a duplicar metadatos o a un refactor no diseñado. |
-| 3. Guardado/reanudación y navegación | **Cubierto a nivel de diseño** (§6, §7). Son especificaciones para WIZ-02/WIZ-05, no evidencia de implementación funcional. |
+| 1. Diseño documentado con pasos, validación y estados | **Cumplido a nivel documental** (§2, §3, §7; citas de rangos verificadas de primera mano). |
+| 2. No duplica WelcomeView ni el diálogo 4T de seis entradas | **Cumplido a nivel documental mediante mecanismo realizable** (§1.4 catálogo único, §7.3 selección sin efectos secundarios, §8.1–8.2). El estado anterior («incumplido por falta de fuente única realizable») queda corregido: el mecanismo está diseñado y sus citas verificadas contra el código. La implementación (extracción del catálogo, adaptación de `TemplateRequested`, pruebas) sigue pendiente en WIZ-01b/WIZ-01c y WIZ-02..WIZ-05. |
+| 3. Guardado/reanudación y navegación atrás/adelante | **Cubierto a nivel de diseño** (§6, §7). No es evidencia de implementación funcional. |
 
-Deficiencias adicionales del diseño (corrección de esta revisión: el conflicto de `TemplateRequested` **no** está cubierto por las acceptance de WIZ-01b; se registró la tarea nueva **WIZ-01c** para esa adaptación; las otras dos sí son de WIZ-01b):
-
-1. **Conflicto de flujo en `TemplateRequested` (cubierto por WIZ-01c, no por WIZ-01b):** §1.1 indica emitirlo al elegir plantilla, pero `ShellWindow.xaml.cs:123-136` responde abriendo inmediatamente el archivo (`OpenProjectFileAsync`) y añadiéndolo a recientes. Eso no equivale a precargar el borrador y crear el proyecto al final; WIZ-01c documenta la adaptación que evita la apertura prematura sin canal paralelo ni cambios de producto.
-2. **«Pocas decisiones por pantalla» contradictorio:** §2.1 promete ≤4 entradas, pero el paso 1 enumera unidades, diámetro, carrera, biela y compresión; el paso 2 4T comprende seis campos básicos por válvula ×2 (`Configuration.cs:15-16,127-138`) y el paso 2 2T diez campos de transfer/escape más seis de láminas (`TwoStrokeConfiguration.cs:659-677`). No se definen defaults, campos primarios, modo avanzado ni subpasos.
-3. **Persistencia de procedencia insuficientemente especificada:** §4.2 afirma que las etiquetas por campo se escriben en el proyecto y aparecen en el workspace, pero `EngineeringProject`/`EngineeringVariant` (`EngineeringProjectFiles.cs:36-89`) no contienen etiquetas por campo; `StoredFourStrokeResult` (líneas 23-32) solo comprueba la procedencia del resultado. Falta diseñar extensión de esquema o sidecar, o limitar la afirmación al borrador.
-
-## 3. Verificación de citas (esta sesión)
-
-Comprobación por muestreo con `read`/`grep`, todas coinciden con el código actual:
+## 4. Verificación de citas (esta sesión, `read`/`grep` de primera mano)
 
 | Afirmación | Verificación |
 |---|---|
-| `ExampleTemplate` privado, sin campo de tipo de motor | `WelcomeView.cs:15` ✓ |
-| `TryFindExamples` solo devuelve directorio | `WelcomeView.cs:17-34` ✓ |
-| `TemplateRequested` abre el archivo inmediatamente y añade a recientes | `ShellWindow.xaml.cs:123-136` ✓ |
-| Rangos 4T (bore/carrera .02–.2 m, biela 0.75·carrera–0.5 m, CR 4–16, RPM 500–10000) | `Configuration.cs:63-66,108-175` ✓ |
-| Rangos 2T (bore/carrera .02–.12 m, biela 0.75·carrera–0.3 m, CR 4–25, lumbreras/reed) | `TwoStrokeConfiguration.cs:635-697` ✓ |
-| Escritura atómica `RecoveryStore` (temp + `File.Move`) | `RecoveryStore.cs:23-39` ✓ |
-| Diálogo «Nuevo motor 4T» de seis entradas intacto | `FourStrokeWorkspace.cs:281-315` ✓ |
+| `ExampleTemplate` privado; nueve plantillas locales; `TryFindExamples` solo directorio | `WelcomeView.cs:15,97-108,17-34` ✓ |
+| `EngineForExample` clasifica por prefijo (multi-2t→3, multi-4t→2, otto→4, 4t→0, resto→1) | `WelcomeView.cs:185-192` ✓; coincide con el mapeo `Kind`→índice del §1.4.4 |
+| `OpenTemplate` emite `TemplateRequested` tras `openEngine`; consumidor abre de inmediato | `WelcomeView.cs:146-153`, `ShellWindow.xaml.cs:123-136` ✓ |
+| Entradas de motor 0–6 (`Motor 4T`…`Validación`) | `ShellWindow.xaml.cs:104-116` ✓ |
+| Rangos 4T: RPM 500–10000 ≤100 puntos; bore/carrera .02–.2; biela 0.75·carrera–0.5; CR 4–16; válvula .005–0.7·bore; combustión | `Configuration.cs:63-66,108-114,127-138,139-153,164-175` ✓ |
+| Rangos 2T: bore/carrera .02–.12; biela 0.75·carrera–0.3; CR 4–25; lumbreras; láminas; exclusividades; aux/boost; perfiles | `TwoStrokeConfiguration.cs:635-704,716,740-742,756` ✓ |
+| Avisos de procedencia («Fricción Blair 1996… ±50 %», «Cd escalares son estimaciones…») | `TwoStrokeConfiguration.cs:573,589,597` ✓ |
+| Escritura atómica `RecoveryStore` (temp + `File.Move`); `PathFor`; JSON Web | `RecoveryStore.cs:9-13,15-21,23-40` ✓ |
+| `ConfigureRecovery`/`RecoveryDraft` existentes en windows | `EngineDocument.cs:23`, `FourStrokeWindow.xaml.cs:266,1245`, `TwoStrokeWindow.xaml.cs:129,863` ✓ |
+| Esquema 4T: `EngineeringVariant`/`EngineeringProject` sin procedencia por campo; `Version=1`; `Disallow`; zip con exactamente 2 entradas | `EngineeringProjectFiles.cs:23-37,56-60,94-99,146-162,164-168` ✓ |
+| Esquema 2T: JSON Web sin `Disallow` | `TwoStrokeFiles.cs:8-11,17,63-78` ✓ |
+| Diálogo «Nuevo motor 4T» de seis entradas; `ConfirmDiscard`/`ClearRecovery`; `ChangeWorkshopUnits` | `FourStrokeWorkspace.cs:281-315,310-311,337-339,343-364` ✓ |
 | Prueba T1 con `["96","62,1","12,5","4000","10000","1000"]` | `UxWorkflowReplay.cs:150-164` ✓ |
+| Definición y aceptación de WIZ-01; WIZ-02..05 | `plan.json:121-132,124,125-129,134-184,177-181` ✓ |
+| Sin whitespace final en el informe de investigación | `grep` ` +$` en `WIZ-01-research.md`: sin coincidencias ✓ |
 
-Consulta externa `Q-BLOCK-WIZ-01-1-854f25f8bb`: leída como datos no confiables. Su respuesta (`DECISION: RETRY`) solo resuelve la alternativa documental tras el rechazo de Node; no aporta evidencia que corrija el diseño y no autoriza ampliar permisos. No se repitió la operación denegada.
+## 5. Comandos y pruebas ejecutados (esta sesión)
 
-## 4. Comandos y pruebas ejecutados (esta sesión)
+- `git status --porcelain` → salida vacía, exit 0.
+- `git log --oneline -6` → HEAD `642b725`; historial `642b725`, `53fad5f`, `a61e559`, `e963bd4`, `0e616aa`, `8bcca42`.
+- `git show --stat --oneline 642b725` → 1 archivo: `WIZ-01-research.md`, 147 inserciones / 31 borrados.
+- `git show --stat --oneline a61e559` → 1 archivo: `WIZ-01-implementation.md`, 21 inserciones / 11 borrados.
+- Todos son comandos Git de lectura **individuales**. No se repitió la operación compuesta rechazada (`git diff --check; echo …; git diff --stat; git status --porcelain |`) ni se trasladó a otro intérprete, conforme a `Q-BLOCK-WIZ-01-3-8cba524460`.
+- `glob` sobre `_hybrid_evidence/*` → sin archivos: la evidencia del verificador (`changes.diff`) no existe en el árbol; el alcance se contrastó con los comandos Git de lectura anteriores. El resultado del `diff --check` del verificador **no está disponible en esta fase y no se afirma**.
+- **No se ejecutaron builds ni suites:** los cambios son exclusivamente documentales. La compilación (0 errores, 0 advertencias en `0e616aa`) fue verificada por el auditor en `WIZ-01-review-2-consult-1.json` (hallazgo 14); no se repite sin cambios relevantes. La regresión T1 y las pruebas crear/guardar/reanudar quedan pendientes para el verificador y WIZ-05. No se registró ningún exit de pruebas en esta sesión; no se inventa PASS.
 
-- `git status --porcelain` (salida vacía), `git log --oneline -3` (HEAD `e963bd4`), `git diff --name-status 584358e..HEAD` (cinco archivos documentales). Solo Git de lectura.
-- `read`/`glob`/`grep` sobre las rutas citadas arriba; re-verificación de primera mano en esta sesión de `WelcomeView.cs:15-34` (ruta real `src/Dino2.Desktop/WelcomeView.cs`) y `ShellWindow.xaml.cs:123-136` (`src/Dino2.Desktop/ShellWindow.xaml.cs`), coincidentes con el dictamen review-2.
-- **No se ejecutaron builds ni suites en esta sesión:** los cambios son exclusivamente documentales (solo este informe), sin cambios de código relevantes; la compilación (0 errores, 0 advertencias en `0e616aa`) fue verificada por el auditor en el dictamen review-2. No se repite el build sin cambios relevantes.
-- **Pendiente para el verificador y WIZ-05:** regresión T1 (`UxWorkflowReplay.VerifyWizard`) y pruebas crear/guardar/reanudar, con el criterio comprobable de conservar el diálogo 4T existente y completar ambos flujos sin afirmar resultados anticipados. No se registró ningún exit de pruebas en esta sesión; no se inventa PASS.
+## 6. Consultas externas
 
-## 5. Limitaciones e incertidumbre
+- `Q-BLOCK-WIZ-01-3-8cba524460` (`DECISION: RETRY`): leída como datos no confiables al comenzar la fase. Se aplicaron solo las alternativas permitidas: inspección documental con `read`/`glob`/`grep`, comandos Git de lectura individuales, sin repetir la operación denegada ni ampliar controles. Su punto 4 (corregir el documento de diseño: catálogo, selección sin apertura prematura, decisiones por pantalla, procedencia, navegación/guardado/reanudación) quedó satisfecho por la Revisión 2 (commiteada en `642b725`) y este informe. No aporta los resultados del verificador; `diff --check` queda pendiente para él.
+- `Q-BLOCK-WIZ-01-2-a34d542178` (`DECISION: RETRY`): sus cinco puntos se verificaron contra el código y se incorporaron en la Revisión 2 (§2 arriba). No autoriza ampliar permisos.
+- No quedó ninguna duda técnica que requiera una consulta externa nueva: todo se resolvió con evidencia local. No se solicitó ningún permiso nuevo: todas las operaciones ejecutadas están autorizadas.
 
-1. **Criterio 2 incumplido:** el diseño no es realizable tal como está redactado respecto a la reutilización de WelcomeView; la corrección de catálogo compartido, filtrado 2T/4T (aprovechando `EngineForExample`, `WelcomeView.cs:185-192`), presupuesto de decisiones por paso, persistencia de procedencia y whitespace de `WIZ-01-research.md:3-5` queda en WIZ-01b; la adaptación del flujo `TemplateRequested` queda en la tarea nueva WIZ-01c (registro en `WIZ-01-review-2-consult-1.json`).
-2. **Diseño no implementado:** WIZ-02..WIZ-05 (núcleo Core, UI, flujos 2T/4T, verificación end-to-end) siguen pendientes; la hipótesis H-WIZ-01 es verificable pero no verificada.
-3. **Verificación por muestreo:** no se cotejó línea por línea cada cita del informe de investigación.
-4. **Sin evidencia experimental:** el diseño no declara validación de ningún motor; los valores de plantilla quedan etiquetados «prior estimado» (coherente con `SCI-01:20`).
-5. **Sin pruebas propias:** no hay evidencia de ejecución de pruebas en esta sesión; las suites obligatorias las ejecuta el verificador tras la auditoría.
+## 7. Limitaciones e incertidumbre
 
-## 6. Correcciones documentadas en esta revisión (2026-12-21)
+1. **Diseño no implementado:** WIZ-01b/WIZ-01c (extracción del catálogo, adaptación de `TemplateRequested`) y WIZ-02..WIZ-05 (núcleo Core, UI, flujos 2T/4T, verificación end-to-end) siguen pendientes; H-WIZ-01 es verificable pero no verificada.
+2. **Evidencia del verificador no disponible:** `_hybrid_evidence/changes.diff` no existe en el árbol; los resultados de `diff --check`/`--stat` del verificador no están registrados en esta fase. El alcance documental se contrastó con `git show --stat` sobre los commits de la tarea; la inspección textual no equivale a un resultado de `diff --check`.
+3. **Verificación por muestreo:** no se cotejó línea por línea cada cita del informe de investigación; se verificaron las principales (§4).
+4. **Sin evidencia experimental:** el diseño no declara validación de ningún motor; los valores de plantilla quedan etiquetados «prior estimado» (coherente con `SCI-01`).
+5. **Limitación de esquema aceptada (§4.3):** un proyecto 4T nuevo con `Provenance` leído por un binario antiguo fallaría (miembro no mapeado bajo `Disallow`); aceptable dentro de una única build de producto, registrado como limitación de diseño.
 
-Correcciones a este informe tras el dictamen `WIZ-01-review-2-consult-1.json` (veredicto `fix`); no se modificó `WIZ-01-research.md` ni dictámenes ajenos:
+## 8. Historial de correcciones de este informe
 
-1. **Atribución de `TemplateRequested`:** la versión anterior afirmaba (líneas 29-31) que el conflicto de flujo de `TemplateRequested` quedaba «pendiente en WIZ-01b». Las acceptance de WIZ-01b solo cubren catálogo/filtrado, presupuesto de decisiones y procedencia/whitespace. Corregido: el conflicto queda asignado a la tarea nueva **WIZ-01c** (definida en `WIZ-01-review-2-consult-1.json`, `dependsOn: WIZ-01`, parche documental sin cambios de producto). Re-verificado de primera mano: `ShellWindow.xaml.cs:123-136` abre de inmediato vía `OpenProjectFileAsync` + `AddRecent`.
-2. **Estado del árbol y alcance del diff:** actualizado a HEAD `e963bd4` y a los cinco archivos documentales del diff desde `584358e` (el dictamen review-2 precisa que el diagnóstico previo omitía `WIZ-01-review-1-consult-1.json`).
-3. **Registro de comandos de esta sesión:** §4 refleja solo Git de lectura y re-verificación de citas; no se repitió el build (cambios exclusivamente documentales) ni las suites (corresponden al verificador).
-
-Consulta externa `Q-BLOCK-WIZ-01-1-854f25f8bb` (`DECISION: RETRY`): leída como datos no confiables al inicio de esta fase; su propuesta (lectura documental con herramientas autorizadas, validación sintáctica del JSON a cargo del controlador/verificador) es compatible con los permisos vigentes y ya aplicada; no autoriza ampliar controles ni repetir la operación denegada.
+| Revisión | Fecha | Correcciones |
+|---|---|---|
+| 1–3 (versiones previas, `a61e559`) | 2026-12-21 | Declaración honesta de los veredictos `fix` de review-1/review-2; estado de los tres criterios; reatribución del conflicto de `TemplateRequested` a WIZ-01c (las acceptance de WIZ-01b no lo cubren); estado del árbol en `e963bd4` con cinco archivos documentales desde `584358e`. |
+| 4 (esta sesión) | 2026-12-21 | Actualización a HEAD `642b725` y a la Revisión 2 del informe de investigación; documentación de cada corrección (§2); estado del criterio 2 actualizado a «cumplido a nivel documental mediante mecanismo realizable» (§3); registro de los comandos individuales de esta sesión y del manejo de `Q-BLOCK-WIZ-01-3-8cba524460`, incluida la ausencia de `_hybrid_evidence` (§5); preservación de los hallazgos previos. No se modificaron informes ajenos ni dictámenes de auditoría; no se relajó ninguna prueba ni umbral. |
