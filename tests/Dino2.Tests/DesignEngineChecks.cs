@@ -21,6 +21,21 @@ public static class DesignEngineChecks
         new[] { new StudyObjective(ObjectiveKind.MeanPower) },
         constraints ?? Array.Empty<DesignConstraint>(), seed, sampleSize, budget, adaptive);
 
+    // Campaña de dos parámetros (avance + compresión), paso continuo: cubre la reanudación
+    // multidimensional (corrección OPT-02: dirección de sonda y mejora persistidas).
+    private static DesignCampaign TwoParamCampaign(int sampleSize, int budget, long seed, double step = 0) => new(
+        "test-2d", FourStrokeConfiguration.Example with { Speeds = new(1000, 2000, 500) },
+        new[] { DesignParameterSpec.FromStudy(StudyParameter.Spark, 10, 30, step),
+                DesignParameterSpec.FromStudy(StudyParameter.Compression, 4, 16, step) },
+        new[] { new StudyObjective(ObjectiveKind.MeanPower) },
+        Array.Empty<DesignConstraint>(), seed, sampleSize, budget, true);
+
+    // Doble ScoreId: puntuación = id del candidato. Como MeanPower maximiza, toda sonda adaptativa
+    // (id creciente) domina a la mejor anterior: mejora garantizada e independiente de los valores LHS.
+    private static DesignEvaluation ScoreId(DesignCandidate c) => new(
+        c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+        new double?[] { c.Id }, DesignFeasibility.Ok, null, 0);
+
     // Doble determinista: puntuación = suma de valores (función pura del candidato), siempre factible.
     private static DesignEvaluation ScoreSum(DesignCandidate c) => new(
         c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
@@ -369,6 +384,87 @@ public static class DesignEngineChecks
             foreach (var proposal in run.State.Proposals)
                 Assert(proposal[0] >= 10 && proposal[0] <= 30 && (proposal[0] - 10) % 5 == 0,
                     $"Propuesta fuera de rejilla: {proposal[0]:R}.");
+        });
+
+        check("Design engine pausa multidimensional: dirección y mejora persistidas, reanudación sin repetir la sonda positiva", () =>
+        {
+            // Campaña de dos parámetros (avance + compresión), paso continuo. Doble ScoreId: puntuación
+            // = id, así toda sonda adaptativa domina a la mejor anterior (mejora garantizada e
+            // independiente de los valores LHS). El presupuesto agota la ejecución de forma determinista.
+            var campaign = TwoParamCampaign(3, 12, seed: 4242);
+            var referenceRecorder = new Recorder(ScoreId);
+            var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+            Assert(uninterrupted.BudgetExhausted && uninterrupted.State.Phase == "done",
+                "La referencia debe agotar el presupuesto y terminar.");
+            // La referencia debe haber cubierto más de una dimensión (avance y compresión).
+            Assert(referenceRecorder.Ids.Count > campaign.SampleSize + 2,
+                $"La referencia debe emitir sondas en ambas dimensiones: {referenceRecorder.Ids.Count} llamadas.");
+
+            // Pausa tras evaluar la primera sonda adaptativa (id = muestra+1, dirección +): mejora
+            // positiva confirmada y sonda negativa aún no emitida (frontera exacta del defecto OPT-02).
+            using var cts = new CancellationTokenSource();
+            var recorder = new Recorder(ScoreId, cts, adaptiveBoundary: campaign.SampleSize + 1);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+            Assert(paused.State.Phase == "adaptive", $"La fase pausada debe ser 'adaptive', obtuvo '{paused.State.Phase}'.");
+            Assert(paused.State.Cursor == paused.State.Proposals.Count,
+                "La pausa debe quedar entre sondas (sin pendiente): la cancelación es en la frontera inmediata.");
+            Assert(paused.State.AdaptiveBaseId > campaign.SampleSize,
+                $"La mejora positiva debe persistirse: base {paused.State.AdaptiveBaseId} <= muestra {campaign.SampleSize}.");
+            Assert(paused.State.AdaptiveSign == -1,
+                $"La dirección persistida debe ser negativa tras la sonda positiva: {paused.State.AdaptiveSign}.");
+            Assert(paused.State.AdaptiveImproved, "La mejora acumulada de la pasada debe persistirse.");
+
+            string json = JsonSerializer.Serialize(paused.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            Assert(reloaded.AdaptiveSign == -1 && reloaded.AdaptiveImproved && reloaded.AdaptiveBaseId == paused.State.AdaptiveBaseId,
+                "El checkpoint JSON perdió dirección, mejora o base persistidas.");
+            var resumedRecorder = new Recorder(ScoreId);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
+            AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls, resumedRecorder.Calls, referenceRecorder.Calls);
+            // El defecto corregido: la reanudación no vuelve a invocar la sonda positiva ya evaluada.
+            Assert(!resumedRecorder.Ids.Contains(campaign.SampleSize + 1),
+                $"La reanudación repitió la sonda positiva {campaign.SampleSize + 1}: {string.Join(",", resumedRecorder.Ids)}.");
+        });
+
+        check("Design engine pausa multidimensional por excepción: sonda negativa pendiente conserva dirección y presupuesto", () =>
+        {
+            // Dos parámetros, paso continuo. Doble NegId (puntuación = −id): la sonda positiva no mejora
+            // (id mayor = peor) y la negativa se emite como vector nuevo (no coincide con el mejor
+            // anterior). El evaluador cancela y lanza OCE en la segunda sonda adaptativa (id = muestra+2,
+            // dirección −). La reanudación evalúa la pendiente una sola vez y cierra la pasada sin
+            // reiniciar la dimensión ni repetir la sonda positiva.
+            // Nota: con un doble que mejora en la sonda positiva, la sonda negativa coincide con el vector
+            // del mejor anterior y cae en caché (sin evaluación); por eso este caso usa NegId.
+            DesignEvaluation NegId(DesignCandidate c) => new(
+                c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { -c.Id }, DesignFeasibility.Ok, null, 0);
+            var campaign = TwoParamCampaign(3, 10, seed: 4242);
+            var referenceRecorder = new Recorder(NegId);
+            var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+            Assert(uninterrupted.BudgetExhausted && uninterrupted.State.Phase == "done",
+                "La referencia debe agotar el presupuesto y terminar.");
+
+            using var cts = new CancellationTokenSource();
+            var recorder = new Recorder(NegId, cts, adaptiveBoundary: campaign.SampleSize + 2, throwAtAdaptive: true);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+            Assert(paused.State.Cursor == paused.State.Proposals.Count - 1,
+                $"El cursor debe identificar la sonda negativa pendiente: {paused.State.Cursor} != {paused.State.Proposals.Count - 1}.");
+            Assert(paused.State.AdaptiveSign == -1,
+                $"La dirección pendiente debe ser negativa: {paused.State.AdaptiveSign}.");
+            Assert(paused.State.BudgetUsed == campaign.SampleSize + 2,
+                $"Presupuesto pausado esperado {campaign.SampleSize + 2}, obtuvo {paused.State.BudgetUsed}.");
+
+            var resumedRecorder = new Recorder(NegId);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, paused.State);
+            Assert(!resumed.Cancelled, "La ejecución reanudada no terminó.");
+            // La sonda pendiente (id muestra+2) se reintenta una sola vez y la secuencia coincide con la
+            // referencia desde esa sonda: sin repetir la sonda positiva ni la dimensión.
+            Assert(resumedRecorder.Ids.SequenceEqual(referenceRecorder.Ids.Skip(campaign.SampleSize + 2)),
+                $"Secuencia reanudada {string.Join(",", resumedRecorder.Ids)} != referencia desde id {campaign.SampleSize + 2} {string.Join(",", referenceRecorder.Ids.Skip(campaign.SampleSize + 2))}.");
+            Assert(resumed.State.BudgetUsed == campaign.MaximumEvaluations,
+                $"Presupuesto reanudado esperado {campaign.MaximumEvaluations}, obtuvo {resumed.State.BudgetUsed}.");
         });
 
         check("Design engine restricciones no finitas: NaN/Inf rechazan y excluyen del frente", () =>

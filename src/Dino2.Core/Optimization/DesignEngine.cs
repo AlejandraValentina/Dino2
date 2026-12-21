@@ -93,6 +93,17 @@ public sealed class DesignSearchState
     public int AdaptiveDimension { get; set; }
     public double[] AdaptiveSteps { get; set; } = Array.Empty<double>();
     public bool AdaptiveActive { get; set; }
+    /// <summary>
+    /// Dirección de la sonda de la pasada en curso (+1 = +paso, −1 = −paso). Se persiste para que
+    /// la reanudación continúe la misma pasada sin repetir la sonda positiva (corrección OPT-02,
+    /// defecto de dirección perdida al cancelar entre sondas).
+    /// </summary>
+    public int AdaptiveSign { get; set; } = 1;
+    /// <summary>
+    /// Indica si la pasada de la dimensión en curso ya mejoró al mejor candidato. Se persiste para
+    /// que la reanudación conserve la reducción de paso correcta (corrección OPT-02).
+    /// </summary>
+    public bool AdaptiveImproved { get; set; }
     public bool Cancelled { get; set; }
     public bool BudgetExhausted { get; set; }
 }
@@ -127,7 +138,7 @@ public sealed class DesignViolationRecord
 public static class DesignEngine
 {
     /// <summary>Versión estable del algoritmo: cambiar la semántica de búsqueda exige incrementarla e invalidar checkpoints viejos.</summary>
-    public const string Version = "opt-02-design-v1";
+    public const string Version = "opt-02-design-v2";
 
     internal const string LhsPhase = "lhs";
     internal const string AdaptivePhase = "adaptive";
@@ -319,10 +330,12 @@ public static class DesignEngine
     /// debajo de (max−min)·AdaptiveTolerance, al agotar el presupuesto o al cancelar. Las sondas ya
     /// evaluadas se reutilizan sin consumir presupuesto (caché de vector exacto).
     ///
-    /// Pausa/reanudación (corrección de la revisión OPT-02): al cancelar, el cursor identifica la
-    /// sonda pendiente (emitida pero no evaluada), la fase sigue "adaptive" y el mejor candidato
-    /// persistido (AdaptiveBaseId) se conserva; la reanudación evalúa la pendiente y continúa la
-    /// misma dimensión. Las mejoras de dominancia se persisten en AdaptiveBaseId, no solo en locales.
+    /// Pausa/reanudación determinista (corrección OPT-02, defecto de dirección/mejora): la dirección
+    /// de la sonda (AdaptiveSign) y la mejora acumulada de la pasada (AdaptiveImproved) se persisten,
+    /// igual que la base (AdaptiveBaseId) y la sonda pendiente que el cursor identifica. La
+    /// reanudación no reinicia la pasada en la dirección positiva ni repite una sonda ya emitida:
+    /// evalúa la pendiente (si existe), avanza la dirección exactamente una vez y conserva el
+    /// indicador de mejora, de modo que la trayectoria coincide con la ejecución ininterrumpida.
     /// Todas las sondas se cuantizan al paso de fabricación antes de deduplicar y evaluar.
     /// </summary>
     private static void Probe(DesignCampaign campaign, IDesignEvaluator evaluator, DesignSearchState state,
@@ -339,6 +352,8 @@ public static class DesignEngine
                 initialSteps[d] = (campaign.Parameters[d].Maximum - campaign.Parameters[d].Minimum) / 8;
             state.AdaptiveSteps = initialSteps;
             state.AdaptiveDimension = 0;
+            state.AdaptiveSign = 1;
+            state.AdaptiveImproved = false;
         }
 
         int best = state.AdaptiveBaseId;
@@ -348,7 +363,11 @@ public static class DesignEngine
 
         while (state.AdaptiveActive && !state.Cancelled && !state.BudgetExhausted)
         {
-            // Frontera de reanudación: hay una sonda pendiente (cursor la identifica; aún no evaluada).
+            int d = state.AdaptiveDimension;
+            bool passDone = false;
+
+            // Frontera de reanudación: hay una sonda pendiente (emitida pero no evaluada). Su dirección
+            // es la persistida (AdaptiveSign); al evaluarla se avanza la dirección exactamente una vez.
             if (state.Cursor < state.Proposals.Count)
             {
                 if (cancellation.IsCancellationRequested) { state.Cancelled = true; break; }
@@ -367,30 +386,48 @@ public static class DesignEngine
                 if (state.BudgetUsed >= campaign.MaximumEvaluations) Exhaust(state);
                 var pref = evaluation.Eligible ? PreferenceVector(campaign.Objectives, evaluation) : null;
                 if (pref is not null && Dominates(pref, bestScores))
-                { best = candidate.Id; state.AdaptiveBaseId = best; bestValues = pending; bestScores = pref; }
-                continue;
+                { best = candidate.Id; state.AdaptiveBaseId = best; bestValues = pending; bestScores = pref; state.AdaptiveImproved = true; }
+                // Avance de dirección: la pendiente pertenecía a la dirección persistida.
+                if (state.AdaptiveSign > 0) state.AdaptiveSign = -1;
+                else { state.AdaptiveSign = 1; passDone = true; }
             }
 
-            int d = state.AdaptiveDimension;
-            var spec = campaign.Parameters[d];
-            double range = spec.Maximum - spec.Minimum;
-            if (steps[d] < range * AdaptiveTolerance)
+            // Pasada cerrada por la sonda negativa pendiente: reducir paso y avanzar de dimensión una vez.
+            if (passDone)
             {
-                steps[d] = 0; // dimensión convergida: cerrarla
-                if (steps.All(s => s <= 0)) { state.AdaptiveActive = false; break; }
+                if (state.Cancelled) break;
+                if (!state.AdaptiveImproved) steps[d] /= 2;
+                state.AdaptiveImproved = false; // pasada siguiente: indicador reiniciado
                 state.AdaptiveDimension = (d + 1) % steps.Length;
                 continue;
             }
-            if (cancellation.IsCancellationRequested) { state.Cancelled = true; break; }
-            if (state.BudgetUsed >= campaign.MaximumEvaluations) { Exhaust(state); break; }
 
-            bool improved = false;
-            foreach (double sign in new[] { 1.0, -1.0 })
+            if (state.Cursor >= state.Proposals.Count)
+            {
+                var spec = campaign.Parameters[d];
+                double range = spec.Maximum - spec.Minimum;
+                if (steps[d] < range * AdaptiveTolerance)
+                {
+                    steps[d] = 0; // dimensión convergida: cerrarla
+                    if (steps.All(s => s <= 0)) { state.AdaptiveActive = false; break; }
+                    state.AdaptiveDimension = (d + 1) % steps.Length;
+                    continue;
+                }
+            }
+
+            // Bucle de sondas en la dirección persistida (+1 y luego −1), una transición por sonda.
+            while (true)
             {
                 // Revisa el token entre sondas: la cancelación pausa en la frontera inmediata, sin emitir más.
                 if (cancellation.IsCancellationRequested) { state.Cancelled = true; break; }
+                var spec = campaign.Parameters[d];
+                double sign = state.AdaptiveSign > 0 ? 1.0 : -1.0;
                 double value = QuantizeStep(campaign, d, spec, bestValues[d] + sign * steps[d]);
-                if (value == bestValues[d]) continue; // límite del intervalo: sin sonda en esa dirección
+                if (value == bestValues[d]) // límite del intervalo: sin sonda en esa dirección
+                {
+                    if (state.AdaptiveSign > 0) { state.AdaptiveSign = -1; continue; }
+                    state.AdaptiveSign = 1; passDone = true; break;
+                }
                 var probe = (double[])bestValues.Clone();
                 probe[d] = value;
                 int cached = AlreadyEvaluatedIndex(state, probe);
@@ -400,8 +437,9 @@ public static class DesignEngine
                     // dominancia que en la ejecución ininterrumpida, para que la mejora quede registrada.
                     var cachedPref = evaluations[cached].Eligible ? PreferenceVector(campaign.Objectives, evaluations[cached]) : null;
                     if (cachedPref is not null && Dominates(cachedPref, bestScores))
-                    { best = cached; state.AdaptiveBaseId = best; bestValues = probe; bestScores = cachedPref; improved = true; }
-                    continue;
+                    { best = cached; state.AdaptiveBaseId = best; bestValues = probe; bestScores = cachedPref; state.AdaptiveImproved = true; }
+                    if (state.AdaptiveSign > 0) { state.AdaptiveSign = -1; continue; }
+                    state.AdaptiveSign = 1; passDone = true; break;
                 }
                 if (state.BudgetUsed >= campaign.MaximumEvaluations) { Exhaust(state); break; }
                 var candidate = new DesignCandidate(state.Proposals.Count, probe);
@@ -419,11 +457,14 @@ public static class DesignEngine
                 if (state.BudgetUsed >= campaign.MaximumEvaluations) Exhaust(state);
                 var pref = evaluation.Eligible ? PreferenceVector(campaign.Objectives, evaluation) : null;
                 if (pref is not null && Dominates(pref, bestScores))
-                { best = candidate.Id; state.AdaptiveBaseId = best; bestValues = probe; bestScores = pref; improved = true; }
+                { best = candidate.Id; state.AdaptiveBaseId = best; bestValues = probe; bestScores = pref; state.AdaptiveImproved = true; }
                 if (state.BudgetExhausted || state.Cancelled) break;
+                if (state.AdaptiveSign > 0) { state.AdaptiveSign = -1; continue; }
+                state.AdaptiveSign = 1; passDone = true; break;
             }
             if (state.Cancelled) break; // no se reduce el paso ni se avanza la dimensión: la reanudación repite esta
-            if (!improved) steps[d] /= 2; // reducción de paso en una pasada sin mejora
+            if (!state.AdaptiveImproved) steps[d] /= 2; // reducción de paso en una pasada sin mejora
+            state.AdaptiveImproved = false; // pasada siguiente: indicador reiniciado
             state.AdaptiveDimension = (d + 1) % steps.Length;
         }
         // Solo se cierra la búsqueda si terminó de verdad: al cancelar o agotar, la fase "adaptive"
