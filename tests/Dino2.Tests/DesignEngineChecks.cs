@@ -330,16 +330,22 @@ public static class DesignEngineChecks
             Assert(paused.State.BudgetUsed == campaign.SampleSize + 1,
                 $"Presupuesto pausado esperado {campaign.SampleSize + 1}, obtuvo {paused.State.BudgetUsed}.");
 
+            // Instancia independiente vía checkpoint JSON (corrección de la revisión OPT-02): la
+            // reanudación debe reconstruir la transición exacta desde el estado persistido, no sobre
+            // paused.State mutado (Run muta el checkpoint en sitio).
+            string json = JsonSerializer.Serialize(paused.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            Assert(reloaded.Cursor == paused.State.Cursor && reloaded.BudgetUsed == paused.State.BudgetUsed,
+                "El checkpoint JSON perdió el cursor o el presupuesto de la sonda pendiente.");
             var resumedRecorder = new Recorder(ScoreSum);
-            // Run muta el checkpoint en sitio (resumed.State y paused.State son el mismo objeto):
-            // capturar el presupuesto pausado antes de reanudar para comparar de verdad.
-            int pausedBudget = paused.State.BudgetUsed;
-            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, paused.State);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
             Assert(!resumed.Cancelled, "La ejecución reanudada no terminó.");
-            // La secuencia de llamadas reanudada coincide con la de referencia desde la sonda pendiente (id 4).
-            Assert(resumedRecorder.Ids.SequenceEqual(referenceRecorder.Ids.Skip(4)),
-                $"Secuencia reanudada {string.Join(",", resumedRecorder.Ids)} != referencia desde id 4 {string.Join(",", referenceRecorder.Ids.Skip(4))}.");
-            Assert(resumed.State.BudgetUsed > pausedBudget, "La reanudación debe consumir presupuesto.");
+            // Comparación contractual completa: la sonda pendiente (id 4) se reintenta una sola vez y
+            // el estado adaptativo completo (base/dimensión/pasos/activa/dirección/mejora), propuestas,
+            // resultados, secuencia de llamadas y frente coinciden con la referencia ininterrumpida.
+            // La llamada abortada (id 4) queda registrada en el pausado; el reintento está en
+            // resumedCalls. Se compara excluyendo el intento abortado explícitamente registrado.
+            AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls.SkipLast(1).ToArray(), resumedRecorder.Calls, referenceRecorder.Calls);
             Assert(resumed.State.Cursor == resumed.State.Proposals.Count, "El cursor debe quedar sin pendiente tras reanudar.");
         });
 
@@ -569,11 +575,99 @@ public static class DesignEngineChecks
             AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls.SkipLast(1).ToArray(), resumedRecorder.Calls, referenceRecorder.Calls);
         });
 
+        check("Design engine mejora negativa: pausa tras pasada con mejora de la sonda negativa persiste la nueva base", () =>
+        {
+            // Doble LowSparkScore (puntuación = −avance): la sonda positiva desde el mejor LHS no
+            // mejora (avance mayor = peor) y la negativa sí (avance menor = mejor). La pasada se cierra
+            // con mejora: el paso NO se reduce y la base pasa a la sonda negativa (corrección de la
+            // revisión OPT-02: antes no había pausa tras una mejora obtenida por la sonda negativa).
+            DesignEvaluation LowSparkScore(DesignCandidate c) => new(
+                c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { -c.Values[0] }, DesignFeasibility.Ok, null, 0);
+            var campaign = TwoParamCampaign(3, 10, seed: 4242);
+            var referenceRecorder = new Recorder(LowSparkScore);
+            var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+            Assert(uninterrupted.BudgetExhausted && uninterrupted.State.Phase == "done",
+                "La referencia debe agotar el presupuesto y terminar.");
+            Assert(referenceRecorder.Ids.Count == campaign.MaximumEvaluations,
+                $"La referencia debe evaluar exactamente {campaign.MaximumEvaluations} candidatos, obtuvo {referenceRecorder.Ids.Count}.");
+
+            using var cts = new CancellationTokenSource();
+            // Cancela tras evaluar la sonda negativa (id muestra+2): la mejora queda en la base y la
+            // pasada se cierra sin reducción de paso (indicador reiniciado al cerrar).
+            var recorder = new Recorder(LowSparkScore, cts, adaptiveBoundary: campaign.SampleSize + 2);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+            Assert(paused.State.AdaptiveBaseId == campaign.SampleSize + 2,
+                $"La mejora de la sonda negativa debe persistirse en la base: {paused.State.AdaptiveBaseId} != {campaign.SampleSize + 2}.");
+            Assert(paused.State.AdaptiveDimension == 1,
+                $"La dimensión debe avanzar tras la pasada con mejora: {paused.State.AdaptiveDimension} != 1.");
+            Assert(paused.State.AdaptiveSteps[0] == (campaign.Parameters[0].Maximum - campaign.Parameters[0].Minimum) / 8,
+                $"Una pasada con mejora no reduce el paso: {paused.State.AdaptiveSteps[0]:R}.");
+            Assert(!paused.State.AdaptiveImproved, "El indicador se reinicia al cerrar la pasada con mejora.");
+
+            string json = JsonSerializer.Serialize(paused.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            Assert(reloaded.AdaptiveBaseId == campaign.SampleSize + 2,
+                "El checkpoint JSON perdió la base actualizada por la mejora negativa.");
+            var resumedRecorder = new Recorder(LowSparkScore);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
+            AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls, resumedRecorder.Calls, referenceRecorder.Calls);
+        });
+
+        check("Design engine OCE en sonda negativa con mejora: el reintento actualiza base y trayectoria (regresión OPT-02)", () =>
+        {
+            // Doble LowSparkScore con OCE en la sonda negativa (id muestra+2, dirección −): la mejora
+            // aún no está registrada (la sonda está pendiente). El reintento de la reanudación debe
+            // registrarla (base = sonda negativa, pasada sin reducción de paso); si no, los pasos y la
+            // dimensión divergirían de la referencia y el comparador completo fallaría. Las pruebas OCE
+            // anteriores usaban NegId, donde el reintento nunca mejora (corrección de la revisión).
+            DesignEvaluation LowSparkScore(DesignCandidate c) => new(
+                c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { -c.Values[0] }, DesignFeasibility.Ok, null, 0);
+            var campaign = TwoParamCampaign(3, 10, seed: 4242);
+            var referenceRecorder = new Recorder(LowSparkScore);
+            var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+            Assert(uninterrupted.BudgetExhausted && uninterrupted.State.Phase == "done",
+                "La referencia debe agotar el presupuesto y terminar.");
+            Assert(referenceRecorder.Ids.Count == campaign.MaximumEvaluations,
+                $"La referencia debe evaluar exactamente {campaign.MaximumEvaluations} candidatos, obtuvo {referenceRecorder.Ids.Count}.");
+
+            using var cts = new CancellationTokenSource();
+            var recorder = new Recorder(LowSparkScore, cts, adaptiveBoundary: campaign.SampleSize + 2, throwAtAdaptive: true);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+            Assert(paused.State.Cursor == paused.State.Proposals.Count - 1,
+                $"El cursor debe identificar la sonda negativa pendiente: {paused.State.Cursor} != {paused.State.Proposals.Count - 1}.");
+            Assert(paused.State.AdaptiveSign == -1,
+                $"La dirección pendiente debe seguir siendo negativa: {paused.State.AdaptiveSign}.");
+            Assert(paused.State.AdaptiveBaseId != campaign.SampleSize + 2,
+                $"La mejora de la pendiente no debe estar registrada antes del reintento: base {paused.State.AdaptiveBaseId}.");
+            Assert(paused.State.BudgetUsed == campaign.SampleSize + 2,
+                $"Presupuesto pausado esperado {campaign.SampleSize + 2}, obtuvo {paused.State.BudgetUsed}.");
+
+            string json = JsonSerializer.Serialize(paused.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            Assert(reloaded.AdaptiveSign == -1 && reloaded.BudgetUsed == paused.State.BudgetUsed,
+                "El checkpoint JSON perdió dirección o presupuesto de la sonda pendiente.");
+            var resumedRecorder = new Recorder(LowSparkScore);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
+            Assert(!resumed.Cancelled, "La ejecución reanudada no terminó.");
+            // La llamada abortada (id muestra+2) queda registrada en el pausado; el reintento está en
+            // resumedCalls. Se compara excluyendo el intento abortado explícitamente registrado.
+            AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls.SkipLast(1).ToArray(), resumedRecorder.Calls, referenceRecorder.Calls);
+            Assert(resumedRecorder.Ids.Contains(campaign.SampleSize + 2),
+                $"El reintento debe evaluar la sonda negativa pendiente: {string.Join(",", resumedRecorder.Ids)}.");
+        });
+
         check("Design engine pausa tras pasada sin mejora: reanudación conserva reducción de paso y avance de dimensión", () =>
         {
-            // Pausa (token, sin excepción) tras evaluar la sonda positiva que NO mejora (doble NegId):
-            // AdaptiveImproved=false y dirección −1 persistidos. La reanudación cierra la pasada, reduce
-            // el paso y avanza la dimensión exactamente como la ejecución ininterrumpida.
+            // Pausa (token, sin excepción) tras cerrar la pasada completa (doble NegId: la sonda
+            // positiva y la negativa NO mejoran). La cancelación se detecta en la frontera de la
+            // siguiente sonda, después de que la transición de cierre se aplicó: paso reducido a la
+            // mitad, dimensión avanzada e indicador reiniciado. La reanudación debe continuar desde
+            // la nueva dimensión con el paso reducido, sin volver a reducirla (corrección de la
+            // revisión OPT-02: antes la pausa caía antes de la sonda negativa y de la transición).
             DesignEvaluation NegId(DesignCandidate c) => new(
                 c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
                 new double?[] { -c.Id }, DesignFeasibility.Ok, null, 0);
@@ -582,25 +676,90 @@ public static class DesignEngineChecks
             var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
             Assert(uninterrupted.BudgetExhausted && uninterrupted.State.Phase == "done",
                 "La referencia debe agotar el presupuesto y terminar.");
+            // La referencia debe haber cubierto ambas dimensiones (avance y compresión).
+            Assert(referenceRecorder.Ids.Count > campaign.SampleSize + 2,
+                $"La referencia debe emitir sondas en ambas dimensiones: {referenceRecorder.Ids.Count} llamadas.");
 
             using var cts = new CancellationTokenSource();
-            var recorder = new Recorder(NegId, cts, adaptiveBoundary: campaign.SampleSize + 1);
+            // Cancela tras evaluar la sonda negativa (id muestra+2): la pasada de la dimensión 0 queda
+            // cerrada y su transición aplicada cuando la pausa se hace efectiva.
+            var recorder = new Recorder(NegId, cts, adaptiveBoundary: campaign.SampleSize + 2);
             var paused = DesignEngine.Run(campaign, recorder, cts.Token);
             Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
             Assert(paused.State.Cursor == paused.State.Proposals.Count,
                 "La pausa debe quedar entre sondas (sin pendiente): la cancelación es en la frontera inmediata.");
+            Assert(paused.State.BudgetUsed == campaign.SampleSize + 3,
+                $"Presupuesto pausado esperado {campaign.SampleSize + 3} (línea base + muestra + 2 sondas), obtuvo {paused.State.BudgetUsed}.");
             Assert(!paused.State.AdaptiveImproved, "La pasada sin mejora no debe registrar mejora acumulada.");
-            Assert(paused.State.AdaptiveSign == -1,
-                $"La dirección persistida debe ser negativa tras la sonda positiva: {paused.State.AdaptiveSign}.");
+            Assert(paused.State.AdaptiveDimension == 1,
+                $"La dimensión debe haber avanzado tras cerrar la pasada: {paused.State.AdaptiveDimension} != 1.");
+            Assert(paused.State.AdaptiveSteps[0] == (campaign.Parameters[0].Maximum - campaign.Parameters[0].Minimum) / 16,
+                $"El paso de la dimensión cerrada debe quedar reducido a la mitad: {paused.State.AdaptiveSteps[0]:R}.");
+            Assert(paused.State.AdaptiveSign == 1,
+                $"La dirección debe volver a positiva al cerrar la pasada: {paused.State.AdaptiveSign}.");
 
             string json = JsonSerializer.Serialize(paused.State);
             var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            Assert(reloaded.AdaptiveDimension == 1 && reloaded.AdaptiveSign == 1 && !reloaded.AdaptiveImproved,
+                "El checkpoint JSON perdió la transición de cierre de pasada.");
             var resumedRecorder = new Recorder(NegId);
             var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
+            // Comparación completa: la reanudación continúa en la dimensión 1 con el paso reducido;
+            // no vuelve a reducir el paso de la dimensión 0 ni reinicia la pasada.
             AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls, resumedRecorder.Calls, referenceRecorder.Calls);
-            // La referencia debe haber cubierto ambas dimensiones (avance y compresión) y reducir pasos.
-            Assert(referenceRecorder.Ids.Count > campaign.SampleSize + 2,
-                $"La referencia debe emitir sondas en ambas dimensiones: {referenceRecorder.Ids.Count} llamadas.");
+        });
+
+        check("Design engine puntuaciones no finitas: pausa, recarga JSON y continuación con NaN e infinitos (regresión OPT-02)", () =>
+        {
+            // Defecto demostrado de persistencia: Classify admite y clasifica evaluaciones Completed
+            // con puntuaciones NaN/Inf, y Append las copiaba sin normalizar; el veredicto JSON
+            // predeterminado rechaza NaN/Inf, por lo que una pausa tras NonFiniteObjective producía un
+            // checkpoint no guardable por el propio mecanismo de las pruebas. Con la normalización a
+            // ausencia (clasificación conservada), el ciclo pausa → serialización → recarga
+            // independiente → continuación debe funcionar para NaN y ambos infinitos.
+            var campaign = TwoParamCampaign(3, 10, seed: 4242);
+            foreach (var bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            {
+                // La primera sonda adaptativa (id muestra+1) devuelve una puntuación no finita; el
+                // resto usa ScoreSum (suma de valores, siempre factible y finita).
+                DesignEvaluation NonFiniteProbe(DesignCandidate c) => c.Id == campaign.SampleSize + 1
+                    ? new DesignEvaluation(c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                        new double?[] { bad }, DesignFeasibility.Ok, null, 0)
+                    : ScoreSum(c);
+
+                var referenceRecorder = new Recorder(NonFiniteProbe);
+                var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+                Assert(uninterrupted.BudgetExhausted && uninterrupted.State.Phase == "done",
+                    $"La referencia debe agotar el presupuesto y terminar (puntuación {bad}).");
+                Assert(referenceRecorder.Ids.Count == campaign.MaximumEvaluations,
+                    $"La referencia debe evaluar exactamente {campaign.MaximumEvaluations} candidatos, obtuvo {referenceRecorder.Ids.Count}.");
+
+                using var cts = new CancellationTokenSource();
+                var recorder = new Recorder(NonFiniteProbe, cts, adaptiveBoundary: campaign.SampleSize + 1);
+                var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+                Assert(paused.Cancelled, "La ejecución pausada no reportó cancelación.");
+                var record = paused.State.Results.FirstOrDefault(r => r.CandidateId == campaign.SampleSize + 1);
+                Assert(record is not null && record.Status == StudyStatus.Completed && record.Feasible &&
+                    record.Scores.Length == 1 && !record.Scores[0].HasValue,
+                    $"La puntuación no finita debe persistirse normalizada a ausencia con su estado (puntuación {bad}).");
+
+                // Serialización con el veredicto JSON predeterminado: antes de la corrección lanzaba
+                // (NaN/Inf no serializables); ahora el checkpoint es guardable y recargable.
+                string json = JsonSerializer.Serialize(paused.State);
+                var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+                Assert(reloaded.Results.First(r => r.CandidateId == campaign.SampleSize + 1).Scores[0] is null,
+                    "El checkpoint JSON perdió la normalización de la puntuación no finita.");
+
+                var resumedRecorder = new Recorder(NonFiniteProbe);
+                var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
+                AssertSameAsUninterrupted(campaign, uninterrupted, resumed, recorder.Calls, resumedRecorder.Calls, referenceRecorder.Calls);
+                // La clasificación se conserva a través del checkpoint y la inválida queda fuera del frente.
+                var resumedEval = resumed.Evaluations.First(e => e.CandidateId == campaign.SampleSize + 1);
+                Assert(resumedEval.Outcome == DesignOutcome.NonFiniteObjective,
+                    $"La clasificación NonFiniteObjective debe conservarse tras recarga (puntuación {bad}).");
+                Assert(!resumed.ParetoFront.Contains(campaign.SampleSize + 1),
+                    "La evaluación no finita entró al frente Pareto.");
+            }
         });
 
         check("Design engine candidato inválido en sonda: pausa tras evaluación inválida y reanudación idéntica", () =>

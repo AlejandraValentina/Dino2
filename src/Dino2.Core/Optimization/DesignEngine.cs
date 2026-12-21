@@ -75,7 +75,9 @@ public sealed record DesignRun(DesignSearchState State, IReadOnlyList<DesignEval
 /// semilla, estado completo del PRNG, matriz LHS normalizada, cursor, propuestas emitidas,
 /// resultados con puntuaciones y veredictos de restricciones, estado adaptativo y presupuesto
 /// consumado. Las curvas no se persisten (son reproducibles desde candidato + campaña): el
-/// checkpoint conserva decisiones, no datos.
+/// checkpoint conserva decisiones, no datos. Serializable con el veredicto JSON predeterminado:
+/// las puntuaciones no finitas se normalizan a ausencia al persistir (corrección OPT-02), de modo
+/// que una pausa tras una evaluación NonFiniteObjective produce un checkpoint guardable y recargable.
 /// </summary>
 public sealed class DesignSearchState
 {
@@ -108,7 +110,14 @@ public sealed class DesignSearchState
     public bool BudgetExhausted { get; set; }
 }
 
-/// <summary>Resultado persistido de un candidato: suficiente para reanudar sin reevaluar (puntuaciones, veredicto, estado).</summary>
+/// <summary>
+/// Resultado persistido de un candidato: suficiente para reanudar sin reevaluar (puntuaciones,
+/// veredicto, estado). Las puntuaciones no finitas (NaN/±Inf) se normalizan a <c>null</c> al
+/// persistir (corrección OPT-02, defecto de checkpoint no serializable): el veredicto JSON
+/// predeterminado rechaza NaN/Inf, y la clasificación <see cref="DesignOutcome.NonFiniteObjective"/>
+/// se conserva porque <c>Classify</c> trata puntuación ausente y no finita igual (mismo criterio que
+/// <see cref="DesignViolationRecord.Observed"/>).
+/// </summary>
 public sealed class DesignResultRecord
 {
     public int CandidateId { get; set; }
@@ -545,7 +554,11 @@ public static class DesignEngine
         {
             CandidateId = evaluation.CandidateId,
             Status = evaluation.Status,
-            Scores = evaluation.Scores.ToArray(),
+            // Normalización no finita (corrección OPT-02): NaN/±Inf no son serializables con el
+            // veredicto JSON predeterminado; se persisten como ausencia de puntuación válida.
+            // Classify conserva la clasificación NonFiniteObjective (ausente ≡ no finito) y
+            // Eligible/Pareto siguen excluyéndolas. Mismo criterio que Observed abajo.
+            Scores = evaluation.Scores.Select(s => s.HasValue && double.IsFinite(s.Value) ? s.Value : (double?)null).ToArray(),
             Feasible = evaluation.Feasibility.Feasible,
             Violations = evaluation.Feasibility.Violations
                 .Select(v => new DesignViolationRecord { ConstraintId = v.ConstraintId, Observed = double.IsFinite(v.Observed) ? v.Observed : null, Limit = v.Limit })
