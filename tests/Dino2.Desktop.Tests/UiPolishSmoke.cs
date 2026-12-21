@@ -97,8 +97,9 @@ internal static class UiPolishSmoke
         finally { window.Close(); }
 
         // UX-02: errores accionables por campo también en el flujo Otto (MainWindow), con limpieza al corregir.
+        // El borrador vive en el directorio de la prueba (bin, excluido del índice Git), nunca en TEMP externo.
         var otto = new MainWindow();
-        string draft = Path.Combine(Path.GetTempPath(), "dino2-ux02-otto-" + Guid.NewGuid().ToString("N") + ".json");
+        string draft = Path.Combine(AppContext.BaseDirectory, "dino2-ux02-otto-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
             otto.SaveTo(draft);
