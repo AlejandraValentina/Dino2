@@ -1,0 +1,76 @@
+# OPT-01 — Diseño del motor de optimización de diseño (informe de implementación)
+
+- Tarea: `OPT-01` (stream `optimization`, `docs/autonomy/plan.json:186-197`), depende de `INT-01` (satisfecha: `docs/autonomy/reports/INT-01-implementation.md`).
+- Objetivo: diseño del motor de optimización de diseño independiente de UI (objetivos de potencia pico y potencia/par en banda RPM, restricciones físicas y de fabricación, línea base inmutable, parámetros y límites editables, muestreo inicial reproducible); la implementación corresponde a `OPT-02`.
+- Estado Git al inicio de esta fase: rama `autonomous/work/opt-01`, HEAD `6979513` ("autonomy OPT-01: research"), árbol de trabajo limpio (verificado con `git status --porcelain=v1 -b` y `git log --oneline -10`, solo lectura).
+- Fecha de ejecución: 2026-12-20.
+- Consultas externas: sin respuestas OPT-01 en `docs/autonomy/consultations/answers/` (verificado con `read` del directorio y `glob` de requests); no se crearon solicitudes ni permisos; todas las decisiones se resuelven con evidencia local.
+
+## Método
+
+- Reuso del checkpoint de investigación: el diseño está completo en `docs/autonomy/reports/OPT-01-research.md` (commit `6979513`); no se reescribe ni se reinicia desde cero.
+- Verificación de las referencias de código del diseño con `read`/`glob`/`grep` (sin pipelines de PowerShell, sin redirecciones, sin variables shell, sin git de escritura).
+- Tarea de diseño sin cambios de código: no hay pruebas afectadas ni fallo que reproducir; no se repiten suites ni builds sin cambios relevantes (presupuesto de comandos). La verificación del diseño es la comprobación estática de referencias (tabla siguiente).
+- Registro de fase `.git/dino2-autonomy/OPT-01-implement-phase-memory.json`: solo lecturas previas en esta fase; sin pruebas ni escrituras registradas antes de esta sesión.
+
+## Verificación de referencias del diseño (evidencia de esta sesión)
+
+| Referencia del diseño | Verificación |
+|---|---|
+| `StudyPlan`: ≤96 variantes, ≤240/120 puntos RPM, workers ≤4, `DuctWork` | Confirmado en `src/Dino2.Core/Studies/StudyPlan.cs:12-18,91-97` |
+| `StudyObjective`: 6 objetivos (`PeakPower`, `PeakTorque`, `MeanPower`, `MeanTorque`, `HighTorqueLimitedLowLoss`, `MinimumBsfc`), bandas RPM, promedio trapecial uniforme | Confirmado en `src/Dino2.Core/Studies/StudyObjective.cs:3,36-60,66-73` |
+| `StudyRunner.Solve`: `ModelDomainException`→`Inadmissible`, base id 0 primero, workers ≤4, `ResultProvenance.Capture` | Confirmado en `src/Dino2.Core/Studies/StudyRunner.cs:37,57,74,87-100` |
+| `StudyParameters.All`: 18 parámetros con límites físicos (`Minimum`/`Maximum`) y lectura/escritura vía `with` | Confirmado en `src/Dino2.Core/Studies/StudyParameters.cs:6-11,24-56` |
+| `StudyVerification`: refinamiento ×1/×2/×4, paso angular ≥0,025°, celdas ≤256, `Classify` función pura reutilizable | Confirmado en `src/Dino2.Core/Studies/StudyVerification.cs:97-112,114-136` |
+| `MultiTwoStrokeStudy`: costo estimado ≤160, puntos ≤36, `Cost` | Confirmado en `src/Dino2.Core/TwoStroke/MultiTwoStrokeStudy.cs:27-29,34-48` |
+| `CalibrationEngine`: `Random(seed)` semilla 1601, coordinate/simplex, estado de continuación | Confirmado en `src/Dino2.Core/Calibration/CalibrationEngine.cs:12-14,37-53` |
+| `EngineSimulation.Run` despacha sobrealimentación media / termoquímico / Otto | Confirmado en `src/Dino2.Core/Thermochemistry/ReactiveSimulator.cs:9-16` |
+| INT-01 C2: pulsaciones intra-ciclo no resueltas en el modo medio | Confirmado en `src/Dino2.Core/Supercharging/FourStrokeSupercharging.cs:14-15` |
+| Patrón de consumo UI: `Task.Run` + progreso, `Rank` | Confirmado en `src/Dino2.Desktop/StudyPanel.xaml.cs:219,306` |
+| Archivos de estudio con procedencia | Confirmado en `src/Dino2.Storage/StudyFiles.cs:72-77`, `src/Dino2.Storage/MultiFiles.cs:231` |
+| Hash SHA256 de identidad de campaña/configuración | Confirmado en `src/Dino2.Storage/PhysicalCalibrationService.cs:425-427` (corrección de cita, ver abajo) |
+
+Todas las referencias del diseño coinciden con el código actual; ninguna decisión de diseño queda sin sustento local.
+
+## Corrección al informe de investigación (documentada)
+
+- Corrección 1 (única): las citas `PhysicalCalibrationService.cs:426-428` (3 lugares: fila de persistencia/procedencia, "Línea base inmutable", "Presupuesto, pausa y reanudación") se corrigieron a `src/Dino2.Storage/PhysicalCalibrationService.cs:425-427`.
+- Motivo: el archivo vive en el proyecto `Dino2.Storage` (no en `Dino2.Core`), y la verificación de identidad (hash SHA256 de la campaña y de la configuración base, con `InvalidDataException` si no coincide) ocupa las líneas 425-427; la línea 428 es una sentencia ajena al patrón.
+- Hallazgos y decisiones de diseño preservados; no cambia ningún resultado. No se modificó ningún otro informe ni dictamen de auditoría.
+
+## Archivos
+
+- Modificado: `docs/autonomy/reports/OPT-01-research.md` (solo corrección de citas; 3 reemplazos).
+- Nuevo: `docs/autonomy/reports/OPT-01-implementation.md` (este informe).
+- Sin cambios de código de producto, pruebas, controles ni orquestador; sin push; la rama la administra el orquestador.
+
+## Pruebas ejecutadas
+
+| Comando | Resultado |
+|---|---|
+| Ninguno | Tarea de diseño sin cambios de código: no hay pruebas afectadas ni fallo que reproducir. Las suites completas ya están registradas en `docs/autonomy/reports/INT-01-implementation.md` (build 0 advertencias/0 errores; FourStroke 25/25; Reactive 23/24 con FAIL C1; Multicylinder PASS; TwoStroke PASS; Studies 7/7) y no se repiten sin cambios relevantes (instrucción de presupuesto). |
+
+La verificación de esta fase es estática (tabla de referencias): todas las referencias del diseño fueron comprobadas contra el código actual y coinciden, salvo la cita corregida arriba. No se inventa ningún PASS de suite en esta sesión.
+
+## Traza de aceptación
+
+- "Diseño documentado en docs/autonomy/ con objetivos, restricciones, presupuesto y muestreo": cubierto por `docs/autonomy/reports/OPT-01-research.md` (secciones "Diseño propuesto": contratos de evaluación, restricciones duras/blandas de fabricación y físicas, muestreo LHS con PRNG version-estable, presupuesto de 128 evaluaciones con workers ≤4 y tope de tiempo, pausa/reanudación con checkpoint).
+- "Independiente de UI (Core)": espacio de nombres `Dino2.Core.Optimization` sin WPF; consumo vía el patrón `StudyPanel`/CLI (`Task.Run` + `IProgress`), verificado en `src/Dino2.Desktop/StudyPanel.xaml.cs:219`.
+- "No duplica Studies ni Calibration": reutiliza `StudyObjective`, `StudyStatus`, `StudyParameters.All`, `StudyVerification.Classify`/`Refine` y los patrones de persistencia/procedencia; la búsqueda del optimizador de diseño (maximización con restricciones: LHS + sonda adaptativa por coordenadas + frente Pareto) es un contrato distinto del ajuste por mínimos cuadrados a observaciones de `CalibrationEngine`.
+
+## Limitaciones e incertidumbre
+
+- El costo por evaluación del solver (segundos–minutos según conductos/RPM) no se midió en esta sesión; el presupuesto inicial (128 evaluaciones) es una propuesta con precedente de tope de variantes (`StudyPlan.MaximumVariants`=96), sujeta a medición en OPT-02.
+- Pasos de fabricación y valores por defecto de restricciones físicas (presión/temperatura pico máximas): sin fuente local; no se inventan; quedan como metadatos editables pendientes de entrada del usuario/ingeniería. Bloquea solo los valores por defecto, no el diseño ni la implementación.
+- INT-01 C1: regiones de parámetros pueden ser infactibles por dominio de correlación (EVO tardío); el optimizador las clasifica como inválidas, no las corrige.
+- INT-01 C2: en sobrealimentación media no se resuelven pulsaciones intra-ciclo; cualquier ganancia atribuida al optimizador en ese modo queda acotada por ese límite documentado.
+- Sin validación experimental de resultados de optimización: son predicciones del modelo, no potencia de banco.
+- La factibilidad del adaptador 2T depende de mapear la curva de `MultiTwoStrokeEvaluation.Curve` al contrato común; se apoya en que `MultiTwoStrokeStudy` ya produce curvas evaluables (`src/Dino2.Core/TwoStroke/MultiTwoStrokeStudy.cs:10-12,50`).
+- Las pruebas deterministas de muestreo, pausa/reanudación y presupuesto corresponden a OPT-02 (suite `Dino2.Tests`), no a esta tarea de diseño.
+
+## Pendientes / tareas derivadas
+
+1. **OPT-02** implementa este diseño: `DesignCampaign`, `DesignEvaluator` (4T y 2T), LHS con PRNG documentado, presupuesto, pausa/reanudación determinista, clasificación de inválidos; pruebas en `Dino2.Tests`.
+2. **OPT-03** añade sensibilidad/interacciones y frente Pareto con curvas A/B reutilizando `StudyVerification.Classify`.
+3. **OPT-04** revalidación ×2/×4 con la precisión del solver y pruebas de persistencia; proyecto original intacto salvo aceptación explícita.
+4. Entrada de usuario/ingeniería pendiente: pasos de fabricación y valores por defecto de restricciones físicas.

@@ -27,7 +27,7 @@
 | `CalibrationEngine` | Ajuste por mínimos cuadrados acotado a observaciones físicas: PRNG sembrado (`Random(seed)`, semilla 1601 por defecto), multiarranque, búsqueda coordinate/simplex, estado de continuación `CalibrationSearchState`, checkpoints, presupuesto `maximumEvaluations` | `src/Dino2.Core/Calibration/CalibrationEngine.cs:12-57`; `CalibrationSearchState.cs` |
 | `EngineSimulation.Run` | Punto de entrada 4T: despacha sobrealimentación media / termoquímico / Otto según la configuración | `src/Dino2.Core/Thermochemistry/ReactiveSimulator.cs:9-16` |
 | `TwoStrokeStudy` / `MultiTwoStrokeStudy` | Rejilla 2T que reutiliza `StudyObjective`/`StudyStatus`; tope propio de costo (160) y puntos (36) | `src/Dino2.Core/TwoStroke/MultiTwoStrokeStudy.cs:20-30,34-48` |
-| Persistencia y procedencia | JSON con hash SHA256 de entrada (`PhysicalCalibrationService.cs:426-428`), `ResultProvenance.Capture` (`StudyRunner.cs:74`), archivos de estudio en `Dino2.Storage` (`StudyFiles.cs:72`, `MultiFiles.cs:231`) | ver referencias |
+| Persistencia y procedencia | JSON con hash SHA256 de entrada (`src/Dino2.Storage/PhysicalCalibrationService.cs:425-427`), `ResultProvenance.Capture` (`StudyRunner.cs:74`), archivos de estudio en `Dino2.Storage` (`StudyFiles.cs:72`, `MultiFiles.cs:231`) | ver referencias |
 | Patrón de consumo UI | Desktop ejecuta `StudyRunner.Run` en `Task.Run` con progreso (`src/Dino2.Desktop/StudyPanel.xaml.cs:219,306`); el núcleo no depende de WPF | ver referencia |
 
 ### Hallazgos de INT-01 relevantes para el diseño (dependencia satisfecha)
@@ -51,7 +51,7 @@
 
 ### Línea base inmutable
 
-- `DesignBaseline` captura la configuración base una sola vez al crear la campaña: registro inmutable + hash SHA256 de la configuración serializada (patrón `ResultProvenance`/`PhysicalCalibrationService.cs:426-428`).
+- `DesignBaseline` captura la configuración base una sola vez al crear la campaña: registro inmutable + hash SHA256 de la configuración serializada (patrón `ResultProvenance`/`src/Dino2.Storage/PhysicalCalibrationService.cs:425-427`).
 - Todos los candidatos se derivan con `with` (copia funcional, como `StudyParameters`); ninguna operación modifica la base. La base se reevalúa en cada revalidación con la precisión del solver, y los veredictos se expresan como ventaja contra la base (patrón `StudyVerification`).
 
 ### Parámetros y límites editables
@@ -88,7 +88,7 @@
 ### Presupuesto, pausa y reanudación
 
 - Presupuesto: contador de evaluaciones con tope editable (propuesta inicial 128, precedentes: `StudyPlan.MaximumVariants`=96 y tope de trabajo 1D), tope de tiempo de pared, workers ≤4 (`StudyPlan.MaximumWorkers`), y estimación de costo por evaluación reutilizando `StudyPlan.DuctWork` (4T) y `MultiTwoStrokeStudy.Cost` (2T) para acotar campañas antes de ejecutar.
-- Pausa/cancelación/reanudación: `DesignSearchState` serializable (cursor, PRNG, mejor vector, evaluaciones, reservas) siguiendo el patrón `CalibrationSearchState` + checkpoint con hash SHA256 de la entrada de campaña (`PhysicalCalibrationService.cs:426-428`). La reanudación es determinista: misma semilla + mismo cursor → misma secuencia de propuestas.
+- Pausa/cancelación/reanudación: `DesignSearchState` serializable (cursor, PRNG, mejor vector, evaluaciones, reservas) siguiendo el patrón `CalibrationSearchState` + checkpoint con hash SHA256 de la entrada de campaña (`src/Dino2.Storage/PhysicalCalibrationService.cs:425-427`). La reanudación es determinista: misma semilla + mismo cursor → misma secuencia de propuestas.
 - Pruebas deterministas de pausa/reanudación y presupuesto quedan para OPT-02 (suite `Dino2.Tests`, para no crear un proyecto fuera de las suites autorizadas del verificador).
 
 ### Revalidación de mejores candidatos (diseño para OPT-04)
