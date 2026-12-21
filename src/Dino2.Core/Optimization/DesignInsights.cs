@@ -20,12 +20,15 @@ public sealed record DesignSensitivity(string ParameterId, double MinimumSlope, 
 public sealed record DesignInteraction(string ParameterA, string ParameterB, double CrossCoefficient, int Samples);
 
 /// <summary>
-/// Cambio recomendado por parámetro (OPT-03): dirección = signo del coeficiente lineal sobre la
-/// preferencia del objetivo, ganancia esperada = extrapolación lineal local desde la base, y
-/// evidencia con coeficiente, rango de pendientes por pares y puntuaciones base/candidato.
+/// Cambio recomendado por parámetro (OPT-03): mover el parámetro desde su valor de la línea base
+/// hasta el valor del mejor punto observado de la muestra (máxima preferencia). ExpectedGain =
+/// ganancia observada de preferencia entre la base y ese punto (evidencia real, no extrapolación
+/// lineal); LinearCoefficient y SlopeRange son evidencia adicional del ajuste lineal.
+/// BestCandidateId identifica el punto observado que respalda el cambio (trazabilidad).
 /// </summary>
 public sealed record DesignRecommendation(string ParameterId, double CurrentValue, double RecommendedValue,
-    double ExpectedGain, double LinearCoefficient, double SlopeRange, double BaseScore, double CurrentScore);
+    double ExpectedGain, double LinearCoefficient, double SlopeRange, double BaseScore, double CurrentScore,
+    int BestCandidateId);
 
 /// <summary>
 /// Comparación A/B (OPT-03): curvas de candidato y referencia, ventaja de preferencia y veredicto
@@ -93,8 +96,8 @@ public static class DesignInsights
             throw new ArgumentOutOfRangeException(nameof(objectiveIndex), "El objetivo indicado no existe en la campaña.");
     }
 
-    /// <summary>Punto de muestra: valores del candidato y puntuación del objetivo (ya finita y elegible).</summary>
-    private sealed record SamplePoint(double[] Values, double Score);
+    /// <summary>Punto de muestra: id del candidato, valores y puntuación del objetivo (ya finita y elegible).</summary>
+    private sealed record SamplePoint(int CandidateId, double[] Values, double Score);
 
     /// <summary>
     /// Evaluaciones elegibles de la muestra inicial (id ≤ SampleSize) con puntuación finita del
@@ -112,7 +115,7 @@ public static class DesignInsights
             if (evaluation.Scores.Count <= objectiveIndex) continue;
             var score = evaluation.Scores[objectiveIndex];
             if (score is not double finite || !double.IsFinite(finite)) continue;
-            sample.Add(new SamplePoint(values[i], finite));
+            sample.Add(new SamplePoint(evaluation.CandidateId, values[i], finite));
         }
         return sample;
     }
@@ -246,14 +249,17 @@ public static class DesignInsights
 
     /// <summary>
     /// Cambio recomendado por parámetro (OPT-03). Requiere línea base elegible (id 0): sin una base
-    /// válida no hay cambio defendible. Dirección = signo del coeficiente lineal sobre la preferencia
-    /// del objetivo (Preference = −score si minimiza, +score si maximiza). Candidato recomendado = el
-    /// valor del parámetro en el mejor punto observado de la muestra (máxima preferencia), es decir,
-    /// una evidencia real, no una extrapolación libre. Ganancia esperada = extrapolación lineal local
-    /// desde la base hasta ese valor (coeficiente sobre preferencia × Δvalor). Evidencia: coeficiente,
-    /// rango de pendientes por pares y puntuaciones base/mejor. Solo parámetros con coeficiente
-    /// lineal distinto de cero. La ganancia es una estimación lineal (puede sub/sobreestimar con
-    /// interacciones); la mejor puntuación observada es la evidencia empírica.
+    /// válida no hay cambio defendible. Candidato recomendado = el valor del parámetro en el mejor
+    /// punto observado de la muestra (máxima preferencia, empate: primero, determinista); ExpectedGain
+    /// = ganancia observada de preferencia entre la base y ese punto (Preference(best) − Preference(base)
+    /// &gt; 0), es decir, evidencia real, no una extrapolación lineal que pueda contradecir la dirección
+    /// observada. LinearCoefficient (ajuste lineal sobre la preferencia) y SlopeRange se reportan como
+    /// evidencia adicional; no condicionan la recomendación. Se omite el parámetro si el mejor punto
+    /// no cambia su valor respecto a la base, y no hay cambios si la base es el mejor punto observado
+    /// (o empata con él): sin mejora observada no hay cambio defendible. BestCandidateId hace
+    /// trazable la evidencia. Limitación: la ganancia es el efecto conjunto base→mejor punto; en
+    /// campañas multidimensionales la recomendación por parámetro es el valor de ese punto, no una
+    /// descomposición del efecto por parámetro.
     /// </summary>
     public static IReadOnlyList<DesignRecommendation> Recommendations(DesignCampaign campaign,
         IReadOnlyList<DesignEvaluation> evaluations, IReadOnlyList<double[]> values, int objectiveIndex = 0)
@@ -288,21 +294,24 @@ public static class DesignInsights
             double preference = objective.Preference(p.Score);
             if (preference > bestPreference) { best = p; bestPreference = preference; }
         }
+        // Base = mejor punto (o empate): sin mejora observada, ningún cambio es defendible.
+        if (best.CandidateId == 0) return Array.Empty<DesignRecommendation>();
+        // Ganancia observada de preferencia base→mejor punto (evidencia real, estrictamente positiva).
+        double observedGain = bestPreference - objective.Preference(baseScore);
+        if (observedGain <= 0) return Array.Empty<DesignRecommendation>();
 
         var sensitivities = Sensitivity(campaign, evaluations, values, objectiveIndex);
         var result = new List<DesignRecommendation>();
         for (int d = 0; d < campaign.Parameters.Count; d++)
         {
             var spec = campaign.Parameters[d];
-            double coefficient = LinearCoefficient(sample, d, objectiveIndex);
-            double preferenceCoefficient = objective.Minimizes ? -coefficient : coefficient;
-            if (preferenceCoefficient == 0) continue; // sin señal lineal: sin cambio recomendado
             double currentValue = baseValues[d];
             double recommendedValue = best.Values[d];
-            double expectedGain = preferenceCoefficient * (recommendedValue - currentValue);
+            if (recommendedValue == currentValue) continue; // el mejor punto no cambia este parámetro: sin cambio
+            double coefficient = LinearCoefficient(sample, d, objectiveIndex);
             double slopeRange = sensitivities.FirstOrDefault(s => s.ParameterId == spec.Id)?.SlopeRange ?? 0;
-            result.Add(new DesignRecommendation(spec.Id, currentValue, recommendedValue, expectedGain,
-                coefficient, slopeRange, baseScore, best.Score));
+            result.Add(new DesignRecommendation(spec.Id, currentValue, recommendedValue, observedGain,
+                coefficient, slopeRange, baseScore, best.Score, best.CandidateId));
         }
         return Array.AsReadOnly(result.ToArray());
     }
@@ -313,6 +322,10 @@ public static class DesignInsights
     /// evaluaciones pasadas (deben traerse Points; las recargadas del checkpoint traen Points vacíos,
     /// documentado). La ventaja es Preference(candidate) − Preference(reference); el veredicto la
     /// interpreta sin banda empírica (el refinamiento ×2/×4 es alcance de OPT-04).
+    /// Solo compara evaluaciones elegibles (convergidas, factibles y con puntuaciones finitas): si
+    /// cualquiera de los dos lados no es elegible (p. ej. un candidato Completed con Feasibility=false
+    /// al violar una restricción dura), la comparación se clasifica Unavailable sin ventaja fabricada
+    /// y las curvas se conservan; un diseño prohibido no puede declararse Superior.
     /// </summary>
     public static DesignComparison Compare(DesignCampaign campaign, DesignEvaluation candidate,
         DesignEvaluation reference, int objectiveIndex = 0)
@@ -325,6 +338,9 @@ public static class DesignInsights
             throw new ArgumentException("El candidato y la referencia deben ser distintos.");
         if (candidate.Scores.Count <= objectiveIndex || reference.Scores.Count <= objectiveIndex)
             throw new ArgumentException("Las evaluaciones no traen la puntuación del objetivo indicado.");
+        if (!candidate.Eligible || !reference.Eligible)
+            return new DesignComparison(candidate.CandidateId, reference.CandidateId, StudyVerdict.Unavailable,
+                null, candidate.Points, reference.Points);
         var objective = campaign.Objectives[objectiveIndex];
         double? advantage = candidate.Scores[objectiveIndex] is double c && reference.Scores[objectiveIndex] is double r
             && double.IsFinite(c) && double.IsFinite(r)

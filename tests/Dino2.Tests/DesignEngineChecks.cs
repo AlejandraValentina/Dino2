@@ -956,7 +956,8 @@ public static class DesignEngineChecks
             Assert(r.ParameterId == "Spark", $"Parámetro esperado Spark, obtuvo {r.ParameterId}.");
             Near(r.CurrentValue, 15, 1e-12, "Valor actual (base)");
             Near(r.RecommendedValue, 30, 1e-12, "Valor recomendado (mejor punto observado)");
-            Near(r.ExpectedGain, 15, 1e-9, "Ganancia esperada (coeficiente de preferencia × Δvalor)");
+            Near(r.ExpectedGain, 15, 1e-9, "Ganancia observada (preferencia del mejor punto − preferencia de la base)");
+            Assert(r.BestCandidateId == 2, $"BestCandidateId esperado 2 (mejor punto observado), obtuvo {r.BestCandidateId}.");
             Near(r.LinearCoefficient, 1, 1e-12, "Coeficiente lineal");
             Near(r.BaseScore, 100, 1e-12, "Puntuación base");
             Near(r.CurrentScore, 115, 1e-12, "Puntuación del mejor punto");
@@ -987,8 +988,8 @@ public static class DesignEngineChecks
             };
             Assert(DesignInsights.Recommendations(noBase, noBaseEvaluations, noBaseValues).Count == 0,
                 "Sin base elegible no debía haber cambios recomendados.");
-            // Parámetro sin señal lineal (coeficiente 0): se omite; solo Spark aparece.
-            // Base elegible con Compression constante: coeficiente 0 → sin recomendación para ese parámetro.
+            // Parámetro sin cambio en el mejor punto: se omite; solo Spark aparece.
+            // Base elegible con Compression constante: el mejor punto no cambia su valor → sin recomendación.
             var constantParam = TwoParamCampaign(3, 10, seed: 99);
             double[][] constantValues = { new double[] { 15.0, 8 }, new double[] { 25, 8 }, new double[] { 20, 8 }, new double[] { 12, 8 } };
             double[] constantScores = { 100, 200, 150, 120 };
@@ -1040,6 +1041,65 @@ public static class DesignEngineChecks
                 Array.Empty<double?>(), DesignFeasibility.Ok, null, 0), reference); }
             catch (ArgumentException) { threw = true; }
             Assert(threw, "Puntuación ausente debía lanzar ArgumentException.");
+        });
+
+        check("Design engine comparación A/B: evaluaciones no elegibles no se clasifican (regresión revisión OPT-03)", () =>
+        {
+            var campaign = Campaign(3, 6, adaptive: false);
+            StudyPoint Point(double power) => new(1000, power, power, 10, .8, .001, 100, 1e6, 1500, 1, 0, 0, 0);
+            DesignEvaluation Eval(int id, double score, StudyStatus status = StudyStatus.Completed,
+                DesignFeasibility? feasibility = null, string? error = null) => new(
+                id, status, new[] { Point(score) }, new double?[] { score },
+                feasibility ?? DesignFeasibility.Ok, error, 0);
+            var reference = Eval(0, 5000);
+            // Candidato Completed con puntuación finita pero Feasibility=false (restricción dura
+            // violada, caso que FourStrokeDesignEvaluator puede producir): no puede declararse
+            // Superior frente a una referencia válida.
+            var infeasibleCandidate = Eval(1, 6000, feasibility: new DesignFeasibility(false, new[] { new DesignViolation("p", 1e6, 2e6) }));
+            var comparison = DesignInsights.Compare(campaign, infeasibleCandidate, reference);
+            Assert(comparison.Verdict == StudyVerdict.Unavailable, $"Veredicto esperado Unavailable, obtuvo {comparison.Verdict}.");
+            Assert(comparison.Advantage is null, "Ventaja no debía fabricarse con candidato no elegible.");
+            Assert(comparison.CandidateCurve.Count == 1 && comparison.ReferenceCurve.Count == 1,
+                "Las curvas se conservan aunque la comparación no sea clasificable.");
+            // Referencia no elegible (infeasible) frente a candidato válido: tampoco se clasifica.
+            var infeasibleReference = Eval(2, 4000, feasibility: new DesignFeasibility(false, new[] { new DesignViolation("p", 1e6, 2e6) }));
+            var otherSide = DesignInsights.Compare(campaign, Eval(3, 6000), infeasibleReference);
+            Assert(otherSide.Verdict == StudyVerdict.Unavailable, $"Veredicto esperado Unavailable, obtuvo {otherSide.Verdict}.");
+            Assert(otherSide.Advantage is null, "Ventaja no debía fabricarse con referencia no elegible.");
+            // Candidato no convergido con puntuación finita: tampoco es elegible.
+            var nonConverged = Eval(4, 6000, status: StudyStatus.NonConverged);
+            var nc = DesignInsights.Compare(campaign, nonConverged, reference);
+            Assert(nc.Verdict == StudyVerdict.Unavailable, $"Veredicto esperado Unavailable, obtuvo {nc.Verdict}.");
+            Assert(nc.Advantage is null, "Ventaja no debía fabricarse con candidato no convergido.");
+        });
+
+        check("Design engine cambios recomendados: coherencia con la evidencia observada (regresión revisión OPT-03)", () =>
+        {
+            // Caso no monótono demostrado en la revisión: coeficiente lineal positivo (8/7) pero el
+            // mejor punto observado es id=1 en 10. La recomendación debe ser 15→10 con la ganancia
+            // observada +100, no una extrapolación lineal −40/7 que contradice la dirección y la
+            // mejora observada.
+            var campaign = Campaign(3, 6, adaptive: false);
+            double[][] values = { new double[] { 15.0 }, new double[] { 10 }, new double[] { 20 }, new double[] { 30 } };
+            double[] scores = { 50, 150, 140, 140 };
+            var evaluations = values.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { scores[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            var recommendations = DesignInsights.Recommendations(campaign, evaluations, values);
+            Assert(recommendations.Count == 1, $"Se esperaba un cambio recomendado, obtuvo {recommendations.Count}.");
+            var r = recommendations[0];
+            Near(r.CurrentValue, 15, 1e-12, "Valor actual (base)");
+            Near(r.RecommendedValue, 10, 1e-12, "Valor recomendado (mejor punto observado)");
+            Near(r.ExpectedGain, 100, 1e-9, "Ganancia observada base→mejor punto");
+            Assert(r.ExpectedGain > 0, "La ganancia recomendada contradice la mejora observada.");
+            Assert(r.BestCandidateId == 1, $"BestCandidateId esperado 1 (mejor punto observado), obtuvo {r.BestCandidateId}.");
+            Near(r.LinearCoefficient, 8.0 / 7.0, 1e-12, "Coeficiente lineal (evidencia adicional, no condiciona la dirección)");
+            // Base = mejor punto observado: sin mejora observada no hay cambio defendible
+            // (antes se emitía CurrentValue==RecommendedValue con ExpectedGain=0).
+            double[] bestAtBase = { 150, 50, 140, 140 };
+            var bestAtBaseEvaluations = values.Select((v, i) => new DesignEvaluation(i, StudyStatus.Completed,
+                Array.Empty<StudyPoint>(), new double?[] { bestAtBase[i] }, DesignFeasibility.Ok, null, 0)).ToArray();
+            Assert(DesignInsights.Recommendations(campaign, bestAtBaseEvaluations, values).Count == 0,
+                "Con la base como mejor punto observado no debía haber cambios recomendados.");
         });
 
         check("Design engine insights integración 4T: conclusiones con simulador real y curvas", () =>
