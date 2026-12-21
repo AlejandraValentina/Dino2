@@ -336,6 +336,9 @@ public static class DesignEngine
     /// reanudación no reinicia la pasada en la dirección positiva ni repite una sonda ya emitida:
     /// evalúa la pendiente (si existe), avanza la dirección exactamente una vez y conserva el
     /// indicador de mejora, de modo que la trayectoria coincide con la ejecución ininterrumpida.
+    /// La transición posterior a cada evaluación (dominancia, avance de dirección, cierre de pasada,
+    /// reducción de paso y avance de dimensión) es idéntica en la ruta normal y en la ruta de sonda
+    /// pendiente, y ambas comprueban <c>BudgetExhausted</c>/<c>Cancelled</c> antes de aplicarla.
     /// Todas las sondas se cuantizan al paso de fabricación antes de deduplicar y evaluar.
     /// </summary>
     private static void Probe(DesignCampaign campaign, IDesignEvaluator evaluator, DesignSearchState state,
@@ -368,6 +371,10 @@ public static class DesignEngine
 
             // Frontera de reanudación: hay una sonda pendiente (emitida pero no evaluada). Su dirección
             // es la persistida (AdaptiveSign); al evaluarla se avanza la dirección exactamente una vez.
+            // pendingExhausted: la pendiente consumió la última evaluación; la transición posterior se
+            // unifica con la ruta normal (sin avance de dirección ni cierre de pasada, pero con la cola
+            // de reducción de paso/avance de dimensión que la referencia sí ejecuta).
+            bool pendingExhausted = false;
             if (state.Cursor < state.Proposals.Count)
             {
                 if (cancellation.IsCancellationRequested) { state.Cancelled = true; break; }
@@ -387,8 +394,14 @@ public static class DesignEngine
                 var pref = evaluation.Eligible ? PreferenceVector(campaign.Objectives, evaluation) : null;
                 if (pref is not null && Dominates(pref, bestScores))
                 { best = candidate.Id; state.AdaptiveBaseId = best; bestValues = pending; bestScores = pref; state.AdaptiveImproved = true; }
-                // Avance de dirección: la pendiente pertenecía a la dirección persistida.
-                if (state.AdaptiveSign > 0) state.AdaptiveSign = -1;
+                // Transición posterior unificada con la ruta normal (corrección OPT-02: divergencia al
+                // agotar desde una sonda pendiente): si se canceló, se sale sin cierre de pasada (la
+                // reanudación repite esta); si el presupuesto se agotó, no se avanza la dirección ni se
+                // cierra la pasada, pero la cola de reducción de paso/avance de dimensión se ejecuta igual
+                // que en la referencia ininterrumpida.
+                if (state.Cancelled) break;
+                if (state.BudgetExhausted) pendingExhausted = true;
+                else if (state.AdaptiveSign > 0) state.AdaptiveSign = -1;
                 else { state.AdaptiveSign = 1; passDone = true; }
             }
 
@@ -402,6 +415,10 @@ public static class DesignEngine
                 continue;
             }
 
+            // Con la pendiente agotada no se emiten más sondas ni se revisan límites: la cola de cierre
+            // de pasada se ejecuta igual que en la referencia (que también sale del bucle exterior).
+            if (!pendingExhausted)
+            {
             if (state.Cursor >= state.Proposals.Count)
             {
                 var spec = campaign.Parameters[d];
@@ -461,6 +478,7 @@ public static class DesignEngine
                 if (state.BudgetExhausted || state.Cancelled) break;
                 if (state.AdaptiveSign > 0) { state.AdaptiveSign = -1; continue; }
                 state.AdaptiveSign = 1; passDone = true; break;
+            }
             }
             if (state.Cancelled) break; // no se reduce el paso ni se avanza la dimensión: la reanudación repite esta
             if (!state.AdaptiveImproved) steps[d] /= 2; // reducción de paso en una pasada sin mejora
