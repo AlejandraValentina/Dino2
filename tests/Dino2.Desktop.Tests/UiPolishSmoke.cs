@@ -26,6 +26,36 @@ internal static class UiPolishSmoke
               ScientificPlot.TickLabel(3000, 1000) == "3000",
             "las etiquetas usan los decimales del paso y no agregan separadores de miles");
 
+        // UX-03: escalado (ComputeFit puro) y rendimiento del cursor (Nearest ordenado).
+        var normal = new Rect(0, 0, 1920, 1040);
+        Check(DesktopLayout.ComputeFit(new Size(1100, 720), new Size(810, 520), normal) == new Size(1100, 720),
+            "ComputeFit no modifica una ventana que ya cabe en el área útil");
+        var fitted = DesktopLayout.ComputeFit(new Size(1100, 720), new Size(810, 520), new Rect(0, 0, 533, 400));
+        Check(fitted.Width > 0 && fitted.Height > 0 && fitted.Width <= 513 && fitted.Height <= 380,
+            "ComputeFit no supera el área útil menos 20 aunque quede bajo el mínimo nominal");
+        Check(DesktopLayout.ComputeFit(new Size(1100, 720), new Size(810, 520), new Rect(0, 0, 830, 540)) == new Size(810, 520),
+            "ComputeFit con área útil igual al mínimo más 20 devuelve el mínimo");
+        Check(DesktopLayout.ComputeFit(new Size(1100, 720), new Size(810, 520), new Rect(10, 30, 1920, 1040)) == new Size(1100, 720),
+            "ComputeFit ignora el origen del área útil (barra de tareas a la izquierda o arriba)");
+        Check(DesktopLayout.ComputeFit(new Size(1100, 720), new Size(810, 520), new Rect(0, 0, 10, 10)) == new Size(0, 0),
+            "ComputeFit nunca devuelve un tamaño negativo");
+
+        var sweep = Enumerable.Range(0, 200).Select(i => new Point(i * 10.0, Math.Sin(i / 7.0) * 5)).ToArray();
+        var rng = new Random(7);
+        var extent = new Rect(0, -5, 1990, 10);
+        bool same = true;
+        for (int i = 0; i < 50; i++)
+        {
+            var location = new Point(rng.Next(0, 2000), rng.Next(-5, 5));
+            if (ScientificPlot.Nearest(sweep, location, extent) != ScientificPlot.Nearest(sweep, location, extent, true))
+                same = false;
+        }
+        Check(same, "Nearest ordenado coincide con el barrido lineal en lecturas deterministas");
+        Check(ScientificPlot.IsMonotonicX(sweep) && !ScientificPlot.IsMonotonicX([new(1, 0), new(0, 0)]),
+            "IsMonotonicX acepta X creciente y rechaza X decreciente");
+        Check(ScientificPlot.IsMonotonicX([new(1, 0), new(double.NaN, 1), new(2, 0)]),
+            "IsMonotonicX tolera huecos NaN");
+
         var plot = new ScientificPlot { Caption = "Potencia [kW]" };
         plot.SetLines([new("A", [new(2000, 7.1), new(4000, 19.228)], Brushes.SteelBlue)]);
         double top = plot.View.Bottom, step = ScientificPlot.NiceStep(top, 5);

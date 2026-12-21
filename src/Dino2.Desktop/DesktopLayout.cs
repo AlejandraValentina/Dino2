@@ -10,12 +10,47 @@ namespace Dino2.Desktop;
 
 internal static class DesktopLayout
 {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, object> DpiRefit = new();
+
+    /// <summary>Tamaño que debe tener la ventana: respeta el mínimo nominal solo si el área útil lo permite;
+    /// nunca supera el área útil menos 20 px y nunca es negativo.</summary>
+    internal static Size ComputeFit(Size requested, Size minimum, Rect workArea)
+    {
+        double width = Math.Min(Math.Max(requested.Width, minimum.Width), Math.Max(0, workArea.Width - 20));
+        double height = Math.Min(Math.Max(requested.Height, minimum.Height), Math.Max(0, workArea.Height - 20));
+        return new Size(width, height);
+    }
+
     internal static void Fit(Window window)
     {
-        var work = SystemParameters.WorkArea;
-        window.Width = Math.Max(window.MinWidth, Math.Min(window.Width, work.Width - 20));
-        window.Height = Math.Max(window.MinHeight, Math.Min(window.Height, work.Height - 20));
+        ApplyFit(window, SystemParameters.WorkArea);
         if (window is MetroWindow metro) ApplyChrome(metro);
+        AttachDpiRefit(window);
+    }
+
+    private static void ApplyFit(Window window, Rect workArea)
+    {
+        var size = ComputeFit(new Size(window.Width, window.Height), new Size(window.MinWidth, window.MinHeight), workArea);
+        // Si el área útil es menor que el mínimo nominal, se rebaja el mínimo para que la ventana
+        // quepa (el contenido desplazará en vez de desbordar fuera de la pantalla).
+        if (size.Width < window.MinWidth) window.MinWidth = size.Width;
+        if (size.Height < window.MinHeight) window.MinHeight = size.Height;
+        window.Width = size.Width;
+        window.Height = size.Height;
+    }
+
+    /// <summary>Al cambiar el DPI/monitor, reajusta solo si la ventana excede la nueva área útil;
+    /// no agranda una ventana ya redimensionada por el usuario.</summary>
+    private static void AttachDpiRefit(Window window)
+    {
+        if (DpiRefit.TryGetValue(window, out _)) return;
+        DpiRefit.Add(window, new object());
+        window.DpiChanged += (_, _) =>
+        {
+            var work = SystemParameters.WorkArea;
+            if (window.Width > Math.Max(0, work.Width - 20) || window.Height > Math.Max(0, work.Height - 20))
+                ApplyFit(window, work);
+        };
     }
 
     private static void ApplyChrome(MetroWindow window)
