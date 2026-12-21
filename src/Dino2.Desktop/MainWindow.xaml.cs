@@ -43,6 +43,7 @@ public partial class MainWindow : EngineDocument
             FieldValidation.Attach(input, text => FieldValidation.Invariant(text, rpm));
             Fields.Children.Add(label);
             Fields.Children.Add(input);
+            Fields.Children.Add(FieldValidation.ErrorLabel(input));
             input.TextChanged += (_, _) =>
             {
                 if (populating) return;
@@ -86,7 +87,7 @@ public partial class MainWindow : EngineDocument
             if (!FieldValidation.TryParseInvariant(inputs[i].Text, out var value))
             {
                 inputs[i].Focus();
-                throw new ArgumentException($"Revise el campo {i + 1}: introduzca un número finito sin separadores de miles.");
+                throw new ArgumentException($"Revise «{System.Windows.Automation.AutomationProperties.GetName(inputs[i])}»: introduzca un número finito sin separadores de miles.");
             }
             return value;
         }

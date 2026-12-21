@@ -186,7 +186,9 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             RegisterName(box.Name, box);
             network.Add(key, box);
             FieldValidation.Attach(box, FieldValidation.Flexible);
-            Label(Group(key[0] == 'A' ? "Colector de admisión" : "Colector de escape"), caption, box);
+            var group = Group(key[0] == 'A' ? "Colector de admisión" : "Colector de escape");
+            Label(group, caption, box);
+            group.Children.Add(FieldValidation.ErrorLabel(box));
             box.TextChanged += (_, _) => Edited();
         }
 
@@ -198,6 +200,7 @@ public partial class MultiTwoStrokeWindow : EngineDocument
             var (presentation, target) = ParameterControl.Build(field.Label, box);
             var panel = Group(field.Group);
             Label(panel, ParameterControl.Label(field.Label), target, presentation);
+            panel.Children.Add(FieldValidation.ErrorLabel(box));
             box.TextChanged += (_, _) => Edited();
         }
         Group("Combustión y pérdidas").Children.Add(equilibrium);

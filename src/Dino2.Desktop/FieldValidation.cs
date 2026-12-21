@@ -49,11 +49,18 @@ public static class FieldValidation
     /// <summary>Criterio del editor multicilíndrico 4T: cultura actual o invariante.</summary>
     internal static string? CurrentOrInvariant(string text, bool integer = false)
     {
-        if ((!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) &&
-             !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) || !double.IsFinite(value))
-            return NotANumber;
+        if (!TryParseCurrentOrInvariant(text, out double value)) return NotANumber;
         return integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue) ? NotAnInteger : null;
     }
+
+    /// <summary>
+    /// Parseo compartido (cultura actual o invariante, finito) usado por <see cref="CurrentOrInvariant"/> y por
+    /// los lectores de valores de Multicylinder, GeneralizedMulticylinder y Supercharging, que conservan su mensaje.
+    /// </summary>
+    internal static bool TryParseCurrentOrInvariant(string text, out double value) =>
+        (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) ||
+         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) &&
+        double.IsFinite(value);
 
     private static readonly ConditionalWeakTable<TextBox, TextBlock> InlineErrors = new();
 

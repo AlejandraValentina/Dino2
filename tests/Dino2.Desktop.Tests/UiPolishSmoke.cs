@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -94,5 +95,35 @@ internal static class UiPolishSmoke
             }
         }
         finally { window.Close(); }
+
+        // UX-02: errores accionables por campo también en el flujo Otto (MainWindow), con limpieza al corregir.
+        var otto = new MainWindow();
+        string draft = Path.Combine(Path.GetTempPath(), "dino2-ux02-otto-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            otto.SaveTo(draft);
+            TextBox boreOtto = (TextBox)otto.FindName("Input0");
+            boreOtto.Text = "8o";
+            var ottoInline = FieldValidation.ErrorLabel(boreOtto);
+            Check(ottoInline.Visibility == Visibility.Visible && ottoInline.Text == FieldValidation.NotANumber,
+                "el flujo Otto muestra la etiqueta inline con el mensaje accionable");
+            Check(AutomationProperties.GetHelpText(boreOtto) == FieldValidation.NotANumber,
+                "la ayuda accesible del flujo Otto repite el mensaje accionable");
+            TextBox rpmOtto = (TextBox)otto.FindName("Input8");
+            rpmOtto.Text = "1000.5";
+            Check(FieldValidation.GetMessage(rpmOtto) == FieldValidation.NotAnInteger,
+                "las RPM del flujo Otto exigen enteros");
+            boreOtto.Text = "80";
+            rpmOtto.Text = "2000";
+            Check(ottoInline.Visibility == Visibility.Collapsed &&
+                  AutomationProperties.GetHelpText(boreOtto) == "",
+                "corregir los campos del flujo Otto limpia la etiqueta inline y la ayuda");
+            otto.LoadFrom(draft); // Populate reinicia dirty para cerrar sin diálogo.
+        }
+        finally
+        {
+            if (File.Exists(draft)) File.Delete(draft);
+            otto.Close();
+        }
     }
 }

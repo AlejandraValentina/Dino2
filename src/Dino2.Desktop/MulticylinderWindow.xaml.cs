@@ -169,6 +169,7 @@ burnLaw.ItemTemplate = new DataTemplate(typeof(ComboBoxItem)) { VisualTree = new
             FieldValidation.Attach(box, text => FieldValidation.CurrentOrInvariant(text));
             var (presentation, target) = ParameterControl.Build(caption, box);
             Label(panel, ParameterControl.Label(caption), target, presentation);
+            panel.Children.Add(FieldValidation.ErrorLabel(box));
             box.TextChanged += (_, _) => Changed();
         }
     }
@@ -206,9 +207,8 @@ burnLaw.ItemTemplate = new DataTemplate(typeof(ComboBoxItem)) { VisualTree = new
     private static string Format(double value) => value.ToString("R", CultureInfo.CurrentCulture);
     private static double Value(TextBox box, string label, bool whole = false)
     {
-        if ((!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double d) &&
-             !double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ||
-            !double.IsFinite(d) || (whole && (d != Math.Truncate(d) || d is < int.MinValue or > int.MaxValue)))
+        if (!FieldValidation.TryParseCurrentOrInvariant(box.Text, out double d) ||
+            (whole && (d != Math.Truncate(d) || d is < int.MinValue or > int.MaxValue)))
             throw new ArgumentException($"Revisá el valor de {label}.");
         return d;
     }
