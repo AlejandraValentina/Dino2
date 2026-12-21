@@ -1,0 +1,15 @@
+{
+  "verdict": "pass",
+  "summary": "Los cambios, exclusivamente documentales, cubren los tres criterios de WIZ-01 a nivel de diseño y corrigen el defecto de creación final señalado anteriormente. La entrega en memoria, la adquisición de ruta al guardar y el comportamiento ante errores quedan especificados sin presentar la implementación o sus pruebas como ya realizadas.",
+  "findings": [
+    "Alcance: _hybrid_evidence/changes.diff solo contiene adiciones bajo docs/autonomy/reports; no modifica src/, tests/ ni ejemplos. No se evidencian regresiones de código atribuibles a estos cambios.",
+    "Criterio 1 cubierto: WIZ-01-research.md §2 y §2.2 documentan los ocho pasos, subpasos, decisiones, dependencias y criterios de avance; §3 define validación progresiva con puerta suave y puerta dura; §7 especifica estados y transiciones. El alcance aprobado es el diseño, no una funcionalidad ya implementada.",
+    "Criterio 2 cubierto: §1.4 diseña la extracción de las nueve entradas de WelcomeView hacia un catálogo compartido con Kind explícito, consumidores comunes y carga mediante TemplateLoader sin apertura ni modificación de recientes. §8.2 conserva CreateWorkshopProject y su diálogo existente como flujo alternativo, sin duplicarlo.",
+    "El defecto anterior de creación final queda corregido en §5, §7.3 y P3: el asistente entrega la configuración editada en memoria, sin TemplateRequested, openEngine ni AddRecent; projectPath permanece null hasta el guardado explícito. Esta alternativa es coherente con FourStrokeWorkspace.cs:304-314, que valida, establece projectPath=null y entrega el proyecto mediante UseWorkshop. FourStrokeWindow.xaml.cs:1078-1088 y TwoStrokeWindow.xaml.cs:817-834 confirman que los flujos de guardado asignan posteriormente una ruta propia.",
+    "El comportamiento ante errores de creación ya está definido: rechazo de Validate o fallo de entrega conserva el borrador, mantiene el estado Draft, no importa al workspace ni altera recientes; solo la entrega exitosa limpia el borrador y produce Created. P3 establece cómo comprobarlo posteriormente.",
+    "Criterio 3 cubierto: §6 especifica autoguardado, reanudación, restauración de valores y procedencia, revalidación y limpieza; RecoveryStore.cs:23-45 confirma la escritura temporal atómica y la lectura serializada reutilizadas por el diseño. §7 define atrás/adelante conservando valores y errores. §4.3 y P4-P5 concretan la persistencia y sus comprobaciones sin declararlas aprobadas.",
+    "P1-P6, la regresión T1 y las pruebas funcionales de creación, guardado y reanudación permanecen pendientes de WIZ-02..WIZ-05 y de la verificación posterior. No se afirma que se hayan ejecutado ni que hayan pasado; no se requieren seguimientos adicionales porque ese trabajo ya está planificado."
+  ],
+  "followups": [],
+  "contextGaps": []
+}
