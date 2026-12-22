@@ -11,6 +11,21 @@ namespace Dino2.Desktop;
 internal static class DesktopLayout
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, object> DpiRefit = new();
+    private sealed record Nominal(Size Value);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, Nominal> NominalMinimum = new();
+
+    /// <summary>Mínimo nominal de la ventana, capturado la primera vez que se ajusta (antes de cualquier
+    /// rebaja por área útil pequeña). Sirve para restaurar la restricción de tamaño mínimo al volver a
+    /// un área útil mayor, sin perderla de forma permanente.</summary>
+    internal static Size NominalMinimumFor(Window window)
+    {
+        if (!NominalMinimum.TryGetValue(window, out var nominal))
+        {
+            nominal = new Nominal(new Size(window.MinWidth, window.MinHeight));
+            NominalMinimum.Add(window, nominal);
+        }
+        return nominal.Value;
+    }
 
     /// <summary>Tamaño que debe tener la ventana: respeta el mínimo nominal solo si el área útil lo permite;
     /// nunca supera el área útil menos 20 px y nunca es negativo.</summary>
@@ -28,19 +43,22 @@ internal static class DesktopLayout
         AttachDpiRefit(window);
     }
 
-    private static void ApplyFit(Window window, Rect workArea)
+    internal static void ApplyFit(Window window, Rect workArea)
     {
-        var size = ComputeFit(new Size(window.Width, window.Height), new Size(window.MinWidth, window.MinHeight), workArea);
-        // Si el área útil es menor que el mínimo nominal, se rebaja el mínimo para que la ventana
-        // quepa (el contenido desplazará en vez de desbordar fuera de la pantalla).
-        if (size.Width < window.MinWidth) window.MinWidth = size.Width;
-        if (size.Height < window.MinHeight) window.MinHeight = size.Height;
+        var nominal = NominalMinimumFor(window);
+        var size = ComputeFit(new Size(window.Width, window.Height), nominal, workArea);
+        // Si el área útil es menor que el mínimo nominal, se rebaja el mínimo al tamaño resultante para
+        // que la ventana quepa (el contenido desplazará en vez de desbordar fuera de la pantalla);
+        // cuando el área útil lo permite, el mínimo nominal se restaura (no se pierde la restricción).
+        window.MinWidth = Math.Min(nominal.Width, size.Width);
+        window.MinHeight = Math.Min(nominal.Height, size.Height);
         window.Width = size.Width;
         window.Height = size.Height;
     }
 
-    /// <summary>Al cambiar el DPI/monitor, reajusta solo si la ventana excede la nueva área útil;
-    /// no agranda una ventana ya redimensionada por el usuario.</summary>
+    /// <summary>Al cambiar el DPI/monitor, reajusta solo si la ventana excede la nueva área útil o si su
+    /// mínimo quedó rebajado y el nuevo área útil permite restaurar el nominal; no agranda una ventana
+    /// ya redimensionada por el usuario que ya cabe.</summary>
     private static void AttachDpiRefit(Window window)
     {
         if (DpiRefit.TryGetValue(window, out _)) return;
@@ -48,8 +66,10 @@ internal static class DesktopLayout
         window.DpiChanged += (_, _) =>
         {
             var work = SystemParameters.WorkArea;
-            if (window.Width > Math.Max(0, work.Width - 20) || window.Height > Math.Max(0, work.Height - 20))
-                ApplyFit(window, work);
+            var nominal = NominalMinimumFor(window);
+            bool exceeds = window.Width > Math.Max(0, work.Width - 20) || window.Height > Math.Max(0, work.Height - 20);
+            bool degraded = window.MinWidth < nominal.Width || window.MinHeight < nominal.Height;
+            if (exceeds || degraded) ApplyFit(window, work);
         };
     }
 

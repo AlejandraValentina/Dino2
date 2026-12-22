@@ -466,66 +466,80 @@ public class ScientificPlot : FrameworkElement
     }
 
     /// <summary>Geometría de la curva. En líneas monótonas con más de dos puntos por columna de
-    /// píxel se diezma a un punto por columna, conservando los extremos por columna (mínimo y máximo
-    /// Y en pantalla, en orden de índice) y las rupturas por NaN; se conservan el primer y el último
-    /// punto de cada tramo. Las líneas no monótonas (p–V) se dibujan completas.</summary>
-    private static Geometry BuildPath(PlotLine line, Func<Point, Point> map, Rect area, bool monotonicX)
+    /// píxel se diezma a como máximo cuatro puntos por columna (primer punto, mínimo Y, máximo Y y
+    /// último punto, en orden de índice), de modo que se conservan los extremos de cada tramo y las
+    /// rupturas por NaN; las líneas no monótonas (p–V) se dibujan completas.</summary>
+    internal static Geometry BuildPath(PlotLine line, Func<Point, Point> map, Rect area, bool monotonicX)
     {
         var result = new StreamGeometry();
         using (var context = result.Open())
         {
-            bool continueLine = false;
-            if (!monotonicX || line.Points.Count <= 2 * Math.Max(1, area.Width))
+            foreach (var figure in BuildPathPoints(line, map, area, monotonicX))
             {
-                foreach (var point in line.Points)
-                {
-                    if (!Finite(point)) { continueLine = false; continue; }
-                    if (continueLine) context.LineTo(map(point), true, false);
-                    else context.BeginFigure(map(point), false, false);
-                    continueLine = true;
-                }
-            }
-            else
-            {
-                var bucket = new List<Point>();
-                void Flush()
-                {
-                    if (bucket.Count == 0) return;
-                    int min = 0, max = 0;
-                    for (int i = 1; i < bucket.Count; i++)
-                    {
-                        if (bucket[i].Y < bucket[min].Y) min = i;
-                        if (bucket[i].Y > bucket[max].Y) max = i;
-                    }
-                    var first = bucket[Math.Min(min, max)];
-                    var second = bucket[Math.Max(min, max)];
-                    if (continueLine)
-                    {
-                        context.LineTo(first, true, false);
-                        if (!first.Equals(second)) context.LineTo(second, true, false);
-                    }
-                    else
-                    {
-                        context.BeginFigure(first, false, false);
-                        if (!first.Equals(second)) context.LineTo(second, false, false);
-                    }
-                    continueLine = true;
-                    bucket.Clear();
-                }
-                int column = int.MinValue;
-                foreach (var point in line.Points)
-                {
-                    if (!Finite(point)) { Flush(); continueLine = false; continue; }
-                    var screen = map(point);
-                    int current = (int)Math.Floor(screen.X - area.Left);
-                    if (current != column) { Flush(); column = current; }
-                    bucket.Add(screen);
-                }
-                Flush();
+                context.BeginFigure(figure[0], false, false);
+                for (int i = 1; i < figure.Count; i++)
+                    context.LineTo(figure[i], true, false);
             }
         }
         result.Freeze();
         return result;
+    }
+
+    /// <summary>Figuras de puntos que dibuja <see cref="BuildPath"/> (una lista por tramo). Se expone
+    /// para poder asertar el diezmar y las rupturas NaN sin inspeccionar la geometría congelada.</summary>
+    internal static List<List<Point>> BuildPathPoints(PlotLine line, Func<Point, Point> map, Rect area, bool monotonicX)
+    {
+        var figures = new List<List<Point>>();
+        List<Point>? current = null;
+        void AddPoint(Point point)
+        {
+            if (current is null) { current = new List<Point> { point }; figures.Add(current); }
+            else current.Add(point);
+        }
+
+        if (!monotonicX || line.Points.Count <= 2 * Math.Max(1, area.Width))
+        {
+            foreach (var point in line.Points)
+            {
+                if (!Finite(point)) { current = null; continue; }
+                AddPoint(map(point));
+            }
+        }
+        else
+        {
+            var bucket = new List<Point>();
+            void Flush()
+            {
+                if (bucket.Count == 0) return;
+                int min = 0, max = 0;
+                for (int i = 1; i < bucket.Count; i++)
+                {
+                    if (bucket[i].Y < bucket[min].Y) min = i;
+                    if (bucket[i].Y > bucket[max].Y) max = i;
+                }
+                // Emite en orden de índice los extremos de la columna: primer punto, mínimo Y,
+                // máximo Y y último punto. Así se conservan los extremos de cada tramo (el primero
+                // y el último punto de la línea) y los valles/cumbres por columna.
+                int lo = Math.Min(min, max), hi = Math.Max(min, max), last = bucket.Count - 1;
+                void Emit(int index) => AddPoint(bucket[index]);
+                Emit(0);
+                if (lo != 0) Emit(lo);
+                if (hi != lo) Emit(hi);
+                if (last != 0 && last != lo && last != hi) Emit(last);
+                bucket.Clear();
+            }
+            int column = int.MinValue;
+            foreach (var point in line.Points)
+            {
+                if (!Finite(point)) { Flush(); current = null; continue; }
+                var screen = map(point);
+                int screenColumn = (int)Math.Floor(screen.X - area.Left);
+                if (screenColumn != column) { Flush(); column = screenColumn; }
+                bucket.Add(screen);
+            }
+            Flush();
+        }
+        return figures;
     }
 
     private static Pen MakePen(Brush color, double width, bool dashed = false)
