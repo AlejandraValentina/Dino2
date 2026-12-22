@@ -104,11 +104,46 @@ internal static class CalibrationSmoke
         Console.WriteLine("PASS calibration Desktop installs a Cd map into a reloadable 2T project and rejects a missing declared face");
         string refinePath = Path.Combine(output, "calibration-refinement.json");
         var refinement = await window.RefinePhysicalAsync(refinePath);
-        if (refinement.Categories.Count != 4 || refinement.SolverEvaluations < 1 || !File.Exists(refinePath) ||
-            !status.Text.Contains("Refinamiento físico", StringComparison.Ordinal))
-            throw new Exception("Desktop refinement exploration did not run the solver-in-the-loop variants.");
-        Console.WriteLine("PASS calibration Desktop exercises solver-in-the-loop refinement exploration and publishes its categories");
+        if (!File.Exists(refinePath) || !status.Text.Contains("Refinamiento físico", StringComparison.Ordinal))
+            throw new Exception("Desktop refinement exploration did not publish its artifact and state.");
+        ValidateRefinementEvidence(refinement);
+        var persistedRefinement = JsonSerializer.Deserialize<PhysicalRefinementResult>(File.ReadAllText(refinePath), options)!;
+        ValidateRefinementEvidence(persistedRefinement);
+        Console.WriteLine("PASS calibration Desktop exercises solver-in-the-loop refinement exploration and records Evaluated variants in its artifact");
+        var allFailed = new PhysicalRefinementResult(refinement.CampaignName, refinement.ConfigurationSha256,
+            refinement.SolverKind, refinement.ParameterVectorSha256,
+            [new("spatial", "Failed", "controlled all-variant failure", null, []),
+             new("temporal", "Failed", "controlled all-variant failure", null, []),
+             new("periodic", "Failed", "controlled all-variant failure", null, []),
+             new("joint", "Failed", "controlled all-variant failure", null, [])],
+            refinement.Method, refinement.Classification)
+        { SolverEvaluations = 3 };
+        try
+        {
+            ValidateRefinementEvidence(allFailed);
+            throw new Exception("Refinement smoke accepted an exploration where all variants failed.");
+        }
+        catch (Exception ex) when (ex.Message.Contains("no complete Evaluated variant evidence", StringComparison.Ordinal)) { }
+        Console.WriteLine("PASS calibration Desktop refinement smoke rejects an exploration where all variants failed");
         window.Close();
         Console.WriteLine("PASS calibration Desktop loads a physical campaign, displays classification/diagnostics and persists outputs");
+    }
+
+    /// <summary>Acceptance condition of the refinement smoke: this configuration has spatial, temporal and periodic
+    /// refinable controls, so the four expected categories must be Evaluated, each with solver evaluations attributable
+    /// to its own variant and a comparison result. Baseline runs alone (counted in SolverEvaluations) are not enough.</summary>
+    internal static void ValidateRefinementEvidence(PhysicalRefinementResult refinement)
+    {
+        if (refinement.Categories.Count != 4)
+            throw new Exception("Refinement exploration must produce the four expected categories.");
+        if (refinement.Categories.Any(category => category.Status != "Evaluated"))
+            throw new Exception("Refinement exploration has no complete Evaluated variant evidence; Failed, NotApplicable or AtControlLimit categories cannot be accepted as refinement.");
+        foreach (var category in refinement.Categories)
+        {
+            if (category.AdditionalNominalSolverRuns < 1)
+                throw new Exception($"Refinement category {category.Category} has no solver evaluation attributable to its variant.");
+            if (category.ErrorBudget is null)
+                throw new Exception($"Refinement category {category.Category} has no comparison result against the baseline.");
+        }
     }
 }

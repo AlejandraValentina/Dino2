@@ -615,7 +615,11 @@ public static class PhysicalCalibrationService
                         throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} declares route {o.Route}, but the campaign solver is {c.SolverKind}.");
                     if (o.AngleDeg is not null)
                         throw new InvalidDataException($"{o.Id}: cycle-scalar solver-derived operators do not accept a crank phase; use a phase-resolved observable channel.");
-                    SolverDerivedOperators.Resolve(new(o.OperatorId, o.Route, o.Component, o.Plane, o.PositionM.Value, 0, o.Unit));
+                    var resolved = SolverDerivedOperators.Resolve(new(o.OperatorId, o.Route, o.Component, o.Plane, o.PositionM.Value, 0, o.Unit));
+                    // A component=cylinder solver-derived operator predicts per cylinder; on multi-cylinder networks the
+                    // cylinder selection is part of the contract and must be present before any extraction (no global metric exists).
+                    if (resolved.Component == "cylinder" && c.SolverKind.StartsWith("multi-", StringComparison.Ordinal) && o.Cylinder is null)
+                        throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} with component cylinder on a multi-cylinder network requires an explicit cylinder selection.");
                 }
             }
             else

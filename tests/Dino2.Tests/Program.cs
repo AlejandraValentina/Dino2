@@ -1168,6 +1168,7 @@ Check("INT-04 combustion heat release reaches the multi-4T solver per cylinder a
     }
     RejectCampaign(release with { Id = "foreign-route", Route = "four-stroke" }, "declares route four-stroke");
     RejectCampaign(release with { Id = "phased-scalar", AngleDeg = 100 }, "do not accept a crank phase");
+    RejectCampaign(release with { Id = "missing-cylinder", Cylinder = null }, "requires an explicit cylinder selection");
     var accepted = campaign with { ConfigurationFile = config, Observations = [release], Starts = 1, MaximumEvaluations = 2 };
     string campaignPath = Path.Combine(temporary, "int-04-multi-release.json");
     File.WriteAllText(campaignPath, JsonSerializer.Serialize(accepted, options));
