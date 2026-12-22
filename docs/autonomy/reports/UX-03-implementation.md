@@ -1,6 +1,6 @@
 # UX-03 — Informe de implementación (stream ux)
 
-**Fecha:** 2026-12-21 · **Rama:** `autonomous/work/ux-03` · **Commit:** `ad4e557 "autonomy UX-03: blocked retained"` · **Estado:** implementación commiteada; verificación UI completa **bloqueada** (ver §4).
+**Fecha:** 2026-12-21 · **Rama:** `autonomous/work/ux-03` · **Commit base:** `ad4e557 "autonomy UX-03: blocked retained"` (código) + `901369a` (informe). **Estado:** ronda 2 con corrección del bucle infinito de `NearestSorted` aplicada en el árbol de trabajo (sin commitear; el orquestador administra ramas); prueba focalizada `--ui-polish` **en verde (27/27)**; verificación DPI real multimonitor sigue pendiente.
 
 ## 1. Alcance
 
@@ -92,4 +92,38 @@ Opciones para el humano (limitadas y puntuales, no un permiso general de ejecuci
 ## 7. Conclusión
 
 La implementación de UX-03 está commiteada (`ad4e557`) con cambios acotados a `DesktopLayout`, `ScientificPlot` y sus aserciones, sin tocar manifiesto, controles ni pruebas previas. La verificación completa queda bloqueada por denegación ACP y se escala como `HUMAN_REQUIRED`; la aceptación de los criterios 1–3 queda pendiente del verificador o de la autorización humana puntual.
+
+## 8. Ronda 2 (2026-12-21): corrección del colgante del precheck
+
+### 8.1 Hallazgo concreto (fuente: respuesta externa Q-BLOCK-UX-03-2-2c86883fe6, verificada en código)
+
+El precheck de la suite completa (`Dino2.Desktop.Tests`, selector por defecto) se colgó tras la línea `PASS ui ComputeFit nunca devuelve un tamaño negativo`: ventana `Dino2 – Otto ideal – ui-roundtrip.json` sin responder, CPU alta sostenida, log detenido desde 20:08:43. El último PASS no era el punto defectuoso: la operación siguiente en `UiPolishSmoke.Run` es el bucle de equivalencia de `Nearest`.
+
+**Causa raíz confirmada por inspección:** `ScientificPlot.NearestSorted` calculaba el punto medio como `lo + hi / 2`. Con `lo > 0` esto puede (a) exceder `hi − 1` → `IndexOutOfRange`, o (b) repetir el mismo estado sin avanzar → **bucle infinito**. Con los datos del test (`X = i·10`, 200 puntos) y ubicaciones aleatorias, cualquier lectura con `X` intermedio (p. ej. 700 → `lo=51, hi=101 → mid=101 → hi=101` sin cambio) engancha el hilo UI indefinidamente. Afecta también a producción: `OnMouseMove` usa esta ruta para líneas monótonas con ≥64 puntos, por lo que el hover podía congelar la ventana.
+
+### 8.2 Corrección aplicada
+
+| Archivo | Cambio | Caso de regresión |
+|---|---|---|
+| `src/Dino2.Desktop/ScientificPlot.cs` | `mid = lo + (hi - lo) / 2` (punto medio real) | El bucle anterior se reproduce con ubicaciones intermedias; ahora la búsqueda converge |
+| `tests/Dino2.Desktop.Tests/UiPolishSmoke.cs` | +9: barrido determinista de 315 ubicaciones (`x` de −100 a 2100, paso 7) comparando `Nearest` ordenado vs. lineal | Antes del fix: cuelgue/crash; después: PASS. No se relajó ninguna aserción previa |
+
+Sin cambios de controles, permisos, manifiesto ni criterios de aceptación. Diff limitado a esos dos archivos (árbol de trabajo, sin commitear).
+
+### 8.3 Pruebas ejecutadas en ronda 2
+
+| Comando | Resultado |
+|---|---|
+| `dotnet build tests/Dino2.Desktop.Tests -c Release --nologo` | Compilación correcta, 0 advertencias, 0 errores (26,7 s) |
+| `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ui-polish artifacts/verification/ux-03-round2` | **27/27 PASS**, proceso terminó dentro del timeout de 180 s (el colgante anterior superó 40 min sin exit). Incluye las 5 aserciones `ComputeFit`, la equivalencia aleatoria, la nueva regresión de barrido determinista, `IsMonotonicX`, eje vertical y validación de campos/selector |
+
+El runner no reportó error ni código distinto de cero; la ejecución fue focal (selector `--ui-polish`), autorizada por la respuesta externa (`retryAllowed=true`); no se repitió la suite completa ni la invocación denegada anterior.
+
+### 8.4 Limitaciones vigentes (sin cambio)
+
+- **Criterio 1 (DPI real multimonitor):** sigue sin evidencia; T3 (Windows real, escalas 100/125/150 %, arrastre entre monitores) requiere hardware y acción del operador. Las capturas offscreen no equivalen a DPI real.
+- **Criterio 2 (rendimiento):** H3 sigue sin medición (T4 no ejecutado); el cambio `Nearest`/`BuildPath` se justifica por complejidad, no por métrica.
+- **Criterio 3 (sin pérdida):** la equivalencia `Nearest` ordenado vs. lineal se verificó en 50 lecturas aleatorias + 315 deterministas; no exhaustiva en todos los empates posibles. `DpiChanged` solo verificado por revisión de código.
+- **Suite completa:** las suites de aceptación (incluidas `DesktopAuditSmoke`, `ShellSmoke`, etc.) las ejecuta el verificador tras la auditoría; no se re-ejecutan aquí sin cambios relevantes fuera del área afectada.
+- **Incertidumbre:** la causa raíz se demostró por inspección del algoritmo y por la coincidencia exacta con el punto de detención del log; no se capturó un volcado del hilo (no hay mecanismo autorizado para eso en este entorno).
 

@@ -51,6 +51,16 @@ internal static class UiPolishSmoke
                 same = false;
         }
         Check(same, "Nearest ordenado coincide con el barrido lineal en lecturas deterministas");
+        // Regresión UX-03 ronda 2: barrido determinista de toda la vista. El punto medio buggy
+        // (lo + hi/2) enganchaba el hilo con lecturas intermedias (bucle infinito) o salía de rango.
+        bool sameSweep = true;
+        for (double x = -100; x <= 2100; x += 7)
+        {
+            var location = new Point(x, Math.Sin(x) * 5);
+            if (ScientificPlot.Nearest(sweep, location, extent) != ScientificPlot.Nearest(sweep, location, extent, true))
+                sameSweep = false;
+        }
+        Check(sameSweep, "Nearest ordenado coincide con el barrido lineal en un barrido determinista de toda la vista");
         Check(ScientificPlot.IsMonotonicX(sweep) && !ScientificPlot.IsMonotonicX([new(1, 0), new(0, 0)]),
             "IsMonotonicX acepta X creciente y rechaza X decreciente");
         Check(ScientificPlot.IsMonotonicX([new(1, 0), new(double.NaN, 1), new(2, 0)]),

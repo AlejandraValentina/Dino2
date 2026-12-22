@@ -291,7 +291,8 @@ public class ScientificPlot : FrameworkElement
         int lo = 0, hi = points.Count;
         while (lo < hi)
         {
-            int mid = lo + hi / 2;
+            // Punto medio real: lo + hi/2 puede salir de rango o repetir el estado (bucle infinito).
+            int mid = lo + (hi - lo) / 2;
             if (points[mid].X >= location.X) hi = mid; else lo = mid + 1;
         }
         int a = lo, b = lo - 1;
