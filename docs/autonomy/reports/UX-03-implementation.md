@@ -1,6 +1,6 @@
 # UX-03 — Informe de implementación (stream ux)
 
-**Fecha:** 2026-12-21 · **Rama:** `autonomous/work/ux-03` · **Commit base:** `ad4e557 "autonomy UX-03: blocked retained"` (código) + `901369a` (informe). **Estado:** ronda 2 con corrección del bucle infinito de `NearestSorted` aplicada en el árbol de trabajo (sin commitear; el orquestador administra ramas); prueba focalizada `--ui-polish` **en verde (27/27)**; verificación DPI real multimonitor sigue pendiente.
+**Fecha:** 2026-12-21 · **Rama:** `autonomous/work/ux-03` · **Commits:** `ad4e557`+`901369a` (rondas 1–2), `011d5fd` (fix colgante, auditado), `f25431f` (ronda 3: correcciones del dictamen). **Estado:** ronda 3 con las correcciones del dictamen `UX-03-review-1-consult-2.json` aplicadas y probadas en verde (36 aserciones + 2 mediciones); verificación DPI real multimonitor sigue pendiente (hardware del operador).
 
 ## 1. Alcance
 
@@ -126,4 +126,41 @@ El runner no reportó error ni código distinto de cero; la ejecución fue focal
 - **Criterio 3 (sin pérdida):** la equivalencia `Nearest` ordenado vs. lineal se verificó en 50 lecturas aleatorias + 315 deterministas; no exhaustiva en todos los empates posibles. `DpiChanged` solo verificado por revisión de código.
 - **Suite completa:** las suites de aceptación (incluidas `DesktopAuditSmoke`, `ShellSmoke`, etc.) las ejecuta el verificador tras la auditoría; no se re-ejecutan aquí sin cambios relevantes fuera del área afectada.
 - **Incertidumbre:** la causa raíz se demostró por inspección del algoritmo y por la coincidencia exacta con el punto de detención del log; no se capturó un volcado del hilo (no hay mecanismo autorizado para eso en este entorno).
+
+## 9. Ronda 3 (2026-12-21): correcciones del dictamen `UX-03-review-1-consult-2.json`
+
+### 9.1 Hallazgos del auditor → archivo, corrección y caso de regresión
+
+| Hallazgo (dictamen) | Archivo y corrección | Caso de regresión añadido |
+|---|---|---|
+| (a) `BuildPath` documentaba conservar primer/último punto de cada tramo pero emitía solo min/max Y por columna; sin aserción del diezmar | `ScientificPlot.cs`: nuevo `BuildPathPoints` (internal, figuras de puntos) emite por columna en orden de índice primer punto, mínimo Y, máximo Y y último punto (≤4 por columna); docstring alineado; `BuildPath` pasa a internal para probarlo sin inspeccionar geometría congelada | 4 aserciones: línea densa monótona (4000 pts → 1 figura de 1200 = 3 por columna), conservación del primer/último punto de la línea, 9 figuras por huecos NaN con extremos de tramo y sin NaN emitido, línea no monótona (p–V) dibujada completa (120/120) |
+| (b) Equivalencia de `Nearest` solo probada en curva monótona sin NaN; `NearestSorted` con NaN y fallback no monótono sin regresión directa | Sin cambio de código (ruta ya existente); se añaden regresiones directas | 2 aserciones: barrido de equivalencia ordenado vs. lineal en curva con huecos NaN (`x` −10..410, paso 3); fallback `monotonicX:false` equivale a la sobrecarga de referencia en 60 lecturas deterministas (semilla 11) |
+| (c) `ApplyFit` rebajaba `MinWidth/MinHeight` de forma permanente y `DpiChanged` no restauraba el mínimo nominal al volver a un monitor mayor | `DesktopLayout.cs`: `NominalMinimumFor` captura el mínimo nominal la primera vez (`ConditionalWeakTable`, sin retener la ventana); `ApplyFit` fija `Min = min(nominal, tamaño)` (rebaja solo mientras el área útil es menor); el refit `DpiChanged` se dispara también si el mínimo quedó rebajado y el nuevo área útil permite restaurar | 2 aserciones: con área útil 533×400 los mínimos bajan a 513×380 y el tamaño a 513×380; al reaplicar con área 1920×1040 los mínimos se restauran a 810×520 |
+| Criterio 2 sin medición y sin artefacto verificable en el árbol; `--ui-polish` no registraba evidencia | `UiPolishSmoke.cs`: `Run(outputDirectory)` escribe `ux-03-evidence.txt` con todas las líneas; `Program.cs` pasa el directorio de salida (selector `--ui-polish` y suite por defecto). Medición determinista añadida: mediana de 5 de hover (200 lecturas sobre 20 000 puntos ordenados) y de geometría (20 000 puntos, diezmar vs. completo) | Las mediciones se registran en §9.3; al estar `artifacts/` en `.gitignore`, la evidencia verificable del árbol es este informe |
+| Criterio 1 (DPI real multimonitor) sin evidencia | **No corregible en este entorno** (requiere hardware/operador; follow-up UX-03-F1). Las capturas offscreen no equivalen a DPI real del sistema | Queda pendiente para el verificador/operador; no se afirma cumplimiento |
+
+Sin cambios de controles, manifiesto, permisos ni criterios de aceptación; ninguna aserción previa se relajó ni eliminó (el diff de la ronda 3 solo añade).
+
+### 9.2 Comandos ejecutados y resultados reales
+
+| Comando | Resultado |
+|---|---|
+| `dotnet build tests/Dino2.Desktop.Tests -c Release --nologo` | Compilación correcta, 0 advertencias, 0 errores (32,63 s) |
+| `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ui-polish artifacts/verification/ux-03-round3` | Ejecución completada: 36 líneas `PASS ui` + 2 líneas de medición (ver §9.3). `UiPolishSmoke.Run` terminó (escribió `ux-03-evidence.txt`, última sentencia del método), por lo que `RunWpf` devolvió 0; sin error en stderr ni excepción |
+
+No se repitió la suite completa ni la invocación denegada de la ronda 1; la suite de aceptación (incluido el roundtrip de `MainWindow`, selector por defecto) queda para el verificador.
+
+### 9.3 Medición de rendimiento (criterio 2; misma máquina, mediana de 5)
+
+- **Hover (200 lecturas sobre 20 000 puntos monótonos):** ruta ordenada **1,237 ms** vs. barrido lineal **62,422 ms** → mejora real ~50× en esta máquina; coherente con O(log n + ventana) vs. O(n).
+- **Geometría (20 000 puntos, vista de 1000 px):** diezmar **7,069 ms** vs. completo **7,516 ms** → mejora solo leve (~6 %) en esta medición: el coste está dominado por la construcción de la geometría, no por el número de puntos emitidos. El beneficio del diezmar queda justificado por el detalle acotado (envoltorio min/max + extremos de tramo por columna) y por curvas mucho más densas que el ancho de píxeles, no por esta métrica.
+
+**Incertidumbre registrada:** las cifras son de esta máquina y de este ensayo determinista; no extrapolan a hardware distinto ni a interacciones reales de arrastre. El criterio 2 se da por cumplido como «rendimiento mejorado o justificado» con estos datos; la exigencia externa de demostrar procesamiento de eventos durante cambios DPI/tamaño reales sigue en UX-03-F1.
+
+### 9.4 Limitaciones vigentes tras la ronda 3
+
+- **Criterio 1:** sigue pendiente de DPI real/transición multimonitor (follow-up UX-03-F1, operador/verificador). `DpiChanged` verificado por aserciones de `ApplyFit` y revisión de código, no por arrastre entre monitores.
+- **Criterio 3:** equivalencias de `Nearest` verificadas en lecturas deterministas (50 aleatorias + 315 de barrido + NaN + fallback no monótono), no exhaustivas en todos los empates posibles.
+- **Evidencia:** `artifacts/verification/ux-03-round3/` existe en el disco pero `artifacts/` está en `.gitignore`; la evidencia verificable del árbol son las líneas de §9.2–9.3 y este informe.
+- **Roundtrip de `MainWindow`:** no ejecutado aquí (suite por defecto, reservada al verificador).
 
