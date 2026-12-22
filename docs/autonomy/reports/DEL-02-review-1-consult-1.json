@@ -1,0 +1,10 @@
+{
+  "verdict": "fix",
+  "summary": "README.md y Directory.Build.props coinciden en la versión 1.7.0, y los destinos de los enlaces documentales añadidos están respaldados por la copia o por el manifiesto. Sin embargo, la documentación de uso contiene una instrucción de activación de entrainment en Desktop que no es viable y contradice el bloqueo E13; por tanto, DEL-02 aún no cumple todos los criterios. No se ejecutaron pruebas; las suites finales quedan para el verificador local.",
+  "findings": [
+    "docs/manual-desktop.md afirma que entrainment «se activa desde las opciones físicas con BurnLaw.EntrainmentTwoZone». Esa ruta no existe en el editor: src/Dino2.Desktop/ScientificOptionsWindow.cs:13-30 y 63-84 muestran que las opciones editables de 2T y 4T no incluyen BurnLaw ni Entrainment, y las líneas 89-95 configuran UnmappedMemberHandling.Disallow, por lo que añadir esa propiedad al JSON no constituye una vía admitida. Además, evidence/dino2-1.7-entrainment/DESKTOP.md:3 declara que no se expone selector ni editor de entrainment, y MATRIZ-LIMITACIONES.csv:14 (E13) mantiene Desktop/persistencia BLOQUEADO. Debe sustituirse la instrucción por el estado real de disponibilidad y sus límites, sin presentar entrainment como utilizable desde ese editor.",
+    "docs/autonomy/reports/DEL-02-implementation.md declara cubierto el criterio de uso basándose en la existencia del enum BurnLaw.EntrainmentTwoZone y en lecturas generales, pero no comprueba que el flujo documentado sea admitido por Desktop. Esa validación es insuficiente y queda desmentida por el editor y las evidencias E13 citadas; el informe debe corregirse junto con el manual."
+  ],
+  "followups": [],
+  "contextGaps": []
+}
