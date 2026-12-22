@@ -611,6 +611,10 @@ public static class PhysicalCalibrationService
                         throw new InvalidDataException($"{o.Id}: observable {o.Observable} has no solver-derived observation operator.");
                     if (o.OperatorId != family + ":" + o.Observable || o.Route is null || o.Component is null || o.PositionM is null)
                         throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} requires its registered route, component and chamber position.");
+                    if (o.Route != c.SolverKind)
+                        throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} declares route {o.Route}, but the campaign solver is {c.SolverKind}.");
+                    if (o.AngleDeg is not null)
+                        throw new InvalidDataException($"{o.Id}: cycle-scalar solver-derived operators do not accept a crank phase; use a phase-resolved observable channel.");
                     SolverDerivedOperators.Resolve(new(o.OperatorId, o.Route, o.Component, o.Plane, o.PositionM.Value, 0, o.Unit));
                 }
             }
@@ -1555,6 +1559,7 @@ public static class PhysicalCalibrationService
                     var member = p.Cylinders.Single(x => x.CylinderNumber == c);
                     return o.Observable switch { "pumping_work_j" => member.PumpingWorkJ,
                         "wall_heat_j" => member.Trace.Count == 0 ? throw new CalibrationEvaluationException("TraceUnavailable", $"{o.Id}: no cylinder heat trace.") : member.Trace[^1].WallHeatJ,
+                        "heat_released_j" => member.Trace.Count == 0 ? throw new CalibrationEvaluationException("TraceUnavailable", $"{o.Id}: no cylinder heat trace.") : member.Trace[^1].HeatReleasedJ,
                         "cylinder_temperature_k" => member.PeakTemperatureK,
                         _ => throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no per-cylinder scalar {o.Observable}.") };
                 }

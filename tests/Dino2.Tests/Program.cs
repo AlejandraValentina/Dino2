@@ -1121,7 +1121,9 @@ Check("INT-04 campaign validation binds solver-derived operators to route, compo
     }
     RejectCampaign(friction with { Id = "wrong-family", OperatorId = Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
         Observable = "brake_power_w", Unit = "W" }, "has no solver-derived observation operator");
-    RejectCampaign(friction with { Id = "wrong-route", Route = "two-stroke" }, "do not match the registered operator");
+    RejectCampaign(friction with { Id = "wrong-route", Route = "two-stroke" }, "declares route two-stroke");
+    RejectCampaign(friction with { Id = "wrong-route-permutation", Route = "multi-four-stroke" }, "declares route multi-four-stroke");
+    RejectCampaign(friction with { Id = "phased-scalar", AngleDeg = 100 }, "do not accept a crank phase");
     RejectCampaign(friction with { Id = "wrong-unit", Unit = "Pa" }, "requires units J, not Pa");
     RejectCampaign(friction with { Id = "missing-position", PositionM = null }, "requires its registered route");
     var accepted = campaign with { ConfigurationFile = config, Observations = [friction], Starts = 1, MaximumEvaluations = 2 };
@@ -1129,6 +1131,49 @@ Check("INT-04 campaign validation binds solver-derived operators to route, compo
     var result = PhysicalCalibrationService.Run(campaignPath, resultPath);
     Assert(result.Classification == "synthetic-solver-verification-only" && result.SolverEvaluations >= 1,
         "The bound friction operator did not reach the 4T solver prediction path.");
+    PhysicalObservation release = friction with
+    {
+        Id = "release-bound", Observable = "heat_released_j", Measured = 900,
+        OperatorId = Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        Component = "cylinder"
+    };
+    var acceptedRelease = campaign with { ConfigurationFile = config, Observations = [release], Starts = 1, MaximumEvaluations = 2 };
+    string releasePath = Path.Combine(temporary, "int-04-release-operator.json");
+    File.WriteAllText(releasePath, JsonSerializer.Serialize(acceptedRelease, options));
+    var releaseResult = PhysicalCalibrationService.Run(releasePath, resultPath + "release");
+    Assert(releaseResult.Classification == "synthetic-solver-verification-only" && releaseResult.SolverEvaluations >= 1,
+        "The bound combustion heat release operator did not reach the 4T solver prediction path.");
+});
+
+Check("INT-04 combustion heat release reaches the multi-4T solver per cylinder and rejects foreign routes and phase", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    string source = Path.GetFullPath("examples/physical-multi-4t-adapter-campaign.json");
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    PhysicalObservation release = campaign.Observations[0] with
+    {
+        Id = "multi-release", Observable = "heat_released_j", Unit = "J", Measured = 900, StandardUncertainty = 50,
+        AngleDeg = null, Cylinder = 1,
+        OperatorId = Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        Route = "multi-four-stroke", Component = "cylinder", PositionM = 0
+    };
+    void RejectCampaign(PhysicalObservation observation, string fragment)
+    {
+        string path = Path.Combine(temporary, "int-04-multi-reject-" + observation.Id + ".json");
+        File.WriteAllText(path, JsonSerializer.Serialize(campaign with { ConfigurationFile = config, Observations = [observation] }, options));
+        try { PhysicalCalibrationService.Run(path, path + ".result"); }
+        catch (InvalidDataException ex) when (ex.Message.Contains(fragment, StringComparison.Ordinal)) { return; }
+        throw new Exception($"Campaign accepted an invalid solver-derived binding for {observation.Id}.");
+    }
+    RejectCampaign(release with { Id = "foreign-route", Route = "four-stroke" }, "declares route four-stroke");
+    RejectCampaign(release with { Id = "phased-scalar", AngleDeg = 100 }, "do not accept a crank phase");
+    var accepted = campaign with { ConfigurationFile = config, Observations = [release], Starts = 1, MaximumEvaluations = 2 };
+    string campaignPath = Path.Combine(temporary, "int-04-multi-release.json");
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(accepted, options));
+    var result = PhysicalCalibrationService.Run(campaignPath, campaignPath + ".result");
+    Assert(result.Classification == "synthetic-solver-verification-only" && result.SolverEvaluations >= 1,
+        "The bound combustion heat release operator did not reach the multi-4T per-cylinder prediction path.");
 });
 
 DesignToolsChecks.Register(Check);

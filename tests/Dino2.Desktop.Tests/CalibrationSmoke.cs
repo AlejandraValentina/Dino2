@@ -1,9 +1,11 @@
 using System.IO;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Text.Json;
 using Dino2.Core.Calibration;
 using Dino2.Desktop;
+using Dino2.Storage;
 
 namespace Dino2.Desktop.Tests;
 
@@ -70,8 +72,42 @@ internal static class CalibrationSmoke
         install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (!status.Text.Contains("cara declarada", StringComparison.Ordinal))
             throw new Exception("Cd map installation accepted a missing declared face.");
+        var cdObservations = new List<CdMapCalibrationObservation>();
+        foreach (string direction in new[] { "forward", "reverse" })
+            foreach (double aperture in new[] { .001, .003 })
+                foreach (double ratio in new[] { .05, 1.0 })
+                {
+                    double cd = .52 + .1 * aperture / .003 + .05 * (1 - ratio) + (direction == "reverse" ? -.04 : 0);
+                    cdObservations.Add(new($"transfer-{direction}-{aperture:R}-{ratio:R}", aperture, ratio, direction, "transfer", cd, .01));
+                }
+        const string sourceHash = "65D35B9D4C133770A7E7B685D2C30A19B009CC3E67685837E8BE0DDDF6AF92B2";
+        var cdFit = CdMapCalibrator.Fit(new CdMapCalibrationRequest(cdObservations, sourceHash, "synthetic", MaximumEvaluations: 400,
+            SolverOpeningTransform: [new(.001, 0), new(.003, 1)]));
+        string fitPath = Path.Combine(output, "calibration-cd-map-fit.json");
+        File.WriteAllText(fitPath, JsonSerializer.Serialize(cdFit, options));
+        string projectPath = Path.GetFullPath("examples/2t-125cc.json");
+        string installedPath = Path.Combine(output, "calibration-installed-2t.json");
+        try
+        {
+            window.InstallCdMap(fitPath, projectPath, installedPath);
+            throw new Exception("Cd map installation accepted a missing declared face through the internal entry point.");
+        }
+        catch (InvalidDataException ex) when (ex.Message.Contains("cara declarada", StringComparison.Ordinal)) { }
         mapFace.Text = "transfer";
-        Console.WriteLine("PASS calibration Desktop exposes refinement exploration and validates Cd map installation inputs");
+        var installed = window.InstallCdMap(fitPath, projectPath, installedPath);
+        var reloaded = TwoStrokeFiles.Load(installedPath);
+        if (installed.Target != "aggregate-transfer-0d" || installed.Face != "transfer" || installed.Direction != "forward" ||
+            installed.GridNodes != 4 || installed.ObservedCoverageFraction != 1 || installed.SourceSha256 != sourceHash ||
+            !File.Exists(installedPath) || reloaded.Current.Transfer.DischargeMap is null ||
+            !status.Text.Contains("instalado", StringComparison.Ordinal))
+            throw new Exception("Cd map installation did not publish an installed, reloadable 2T project.");
+        Console.WriteLine("PASS calibration Desktop installs a Cd map into a reloadable 2T project and rejects a missing declared face");
+        string refinePath = Path.Combine(output, "calibration-refinement.json");
+        var refinement = await window.RefinePhysicalAsync(refinePath);
+        if (refinement.Categories.Count != 4 || refinement.SolverEvaluations < 1 || !File.Exists(refinePath) ||
+            !status.Text.Contains("Refinamiento físico", StringComparison.Ordinal))
+            throw new Exception("Desktop refinement exploration did not run the solver-in-the-loop variants.");
+        Console.WriteLine("PASS calibration Desktop exercises solver-in-the-loop refinement exploration and publishes its categories");
         window.Close();
         Console.WriteLine("PASS calibration Desktop loads a physical campaign, displays classification/diagnostics and persists outputs");
     }
