@@ -121,7 +121,9 @@ public static class EntrainmentTwoZoneCoupler
             LaminarFlameSpeedCorrelation.MetghalchiKeck1982Isooctane =>
                 ConditionedBurn.LaminarSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction),
             LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric =>
-                ConditionedBurn.Metghalchi1977IsooctaneSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction),
+                massU > 1e-14
+                    ? ConditionedBurn.Metghalchi1977IsooctaneSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction)
+                    : ExhaustedMetghalchi1977Closure(point, residualFraction),
             _ => throw new ArgumentOutOfRangeException(nameof(parameters.LaminarCorrelation))
         };
         if ((turbulenceSpeedOverrideMPerS is double ut && (!double.IsFinite(ut) || ut < 0)) ||
@@ -170,4 +172,21 @@ public static class EntrainmentTwoZoneCoupler
             rate, tau, target, radius, geometry.FrontAreaM2, geometry.SweptVolumeM3 - target,
             contacts.Head, contacts.Piston, contacts.Liner);
     }
+
+    // Exhausted unburned zone with the 1977 stoichiometric fit: there is no fresh
+    // mixture to entrain (rate is zero above), but Resolve substitutes a burned-gas
+    // temperature and a common pressure that may lie outside the thesis fit domain
+    // (298-750 K, 0.4-40 atm, phi=1, residual 0-0.2). This closure projects that
+    // state onto the fit domain and uses phi=1, the only condition of the fit. The
+    // returned sl is a numerical closure, not a physical flame speed at the burned
+    // temperature; it keeps tau=scale/sl finite and positive so pending mixture
+    // continues burning first-order. Its timing is uncertain relative to any
+    // extrapolated or in-range fresh value. Fresh-mixture calls keep the domain
+    // guard and the original 1977 evaluation above.
+    private static double ExhaustedMetghalchi1977Closure(TwoZoneOperatingPoint point, double residualFraction) =>
+        ConditionedBurn.Metghalchi1977IsooctaneSpeed(
+            Math.Clamp(point.BurnedTemperatureK, 298, 750),
+            Math.Clamp(point.PressurePa, .4 * 101325, 40 * 101325),
+            1,
+            Math.Clamp(residualFraction, 0, .2));
 }
