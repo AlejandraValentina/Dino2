@@ -95,7 +95,14 @@ public partial class MainWindow : EngineDocument
         {
             double value = Read(i);
             if (value != Math.Truncate(value) || value < 1 || value > 30_000)
-                throw new ArgumentException("Las RPM y el paso deben ser enteros entre 1 y 30000.");
+            {
+                // UX-02: identificar el campo responsable (etiqueta accesible), enfocarlo y marcarlo.
+                string field = System.Windows.Automation.AutomationProperties.GetName(inputs[i]);
+                string message = $"{field}: las RPM y el paso deben ser enteros entre 1 y 30000.";
+                inputs[i].Focus();
+                FieldValidation.Apply(inputs[i], message);
+                throw new ArgumentException(message);
+            }
             return (int)value;
         }
         var config = new OttoConfiguration(Read(0) / 1000, Read(1) / 1000, Read(2),

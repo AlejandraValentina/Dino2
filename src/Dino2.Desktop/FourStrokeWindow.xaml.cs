@@ -468,7 +468,8 @@ public partial class FourStrokeWindow : EngineDocument
         catch (ArgumentException error)
         {
             inputIssue = error.Message;
-            var match = EngineParameter.All.FirstOrDefault(p => error.Message.Contains(p.Label, StringComparison.CurrentCultureIgnoreCase))
+            // UX-02: el mensaje de campo usa la etiqueta mostrada; emparejar con esa misma etiqueta.
+            var match = EngineParameter.All.FirstOrDefault(p => error.Message.Contains(ParameterUnits.For(p, workshop?.Display).Label, StringComparison.CurrentCultureIgnoreCase))
                 ?? EngineParameter.All.FirstOrDefault(p => p.Label.Split('[')[0].Trim().Length >= 8 &&
                     error.Message.Contains(p.Label.Split('[')[0].Trim(), StringComparison.CurrentCultureIgnoreCase));
             if (match is null && error.Message.Contains("RPM", StringComparison.OrdinalIgnoreCase))
@@ -527,9 +528,11 @@ public partial class FourStrokeWindow : EngineDocument
         ParameterReference.Focus(inputIssueField);
     }
 
-    private static string FieldLabel(TextBox box) =>
+    // UX-02: la verificación debe nombrar el campo con la etiqueta que el usuario ve ahora
+    // (unidades conmutadas), no con la etiqueta nativa SI.
+    private string FieldLabel(TextBox box) =>
         EngineParameter.All.FirstOrDefault(p => "Field_" + p.Key == box.Name) is { } parameter
-            ? ParameterControl.Label(parameter.Label) : box.Name;
+            ? ParameterUnits.For(parameter, workshop?.Display).Label : box.Name;
 
     private FourStrokeConfiguration ReadConfiguration(bool validate = true)
     {
@@ -550,11 +553,11 @@ public partial class FourStrokeWindow : EngineDocument
             (parameter.Key == "LocalTolerance" && config.Ducts is not null) ||
             (parameter.Key == "DurationDeg" && config.Thermochemistry?.BurnLaw == BurnLaw.ConditionScaledWiebe) ||
             (parameter.Key == "Lhv" && config.Thermochemistry is not null)) return config;
-        if (!FieldValidation.TryParseInvariant(fields[parameter.Key].Text, out double value))
-            throw new ArgumentException("Número inválido en " + parameter.Label);
-        if (parameter.Integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue))
-            throw new ArgumentException("Se requiere un entero en " + parameter.Label);
         var units = ParameterUnits.For(parameter, workshop?.Display);
+        if (!FieldValidation.TryParseInvariant(fields[parameter.Key].Text, out double value))
+            throw new ArgumentException("Número inválido en " + units.Label);
+        if (parameter.Integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue))
+            throw new ArgumentException("Se requiere un entero en " + units.Label);
         return value == units.ToDisplay(parameter.Get(config) * parameter.Scale) ? config :
             parameter.Set(config, units.FromDisplay(value) / parameter.Scale);
     }
