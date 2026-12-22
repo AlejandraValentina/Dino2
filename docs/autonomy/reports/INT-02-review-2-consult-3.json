@@ -1,0 +1,12 @@
+{
+  "verdict": "pass",
+  "summary": "Revisión de INT-02 sobre el diff desde b5ccb66b: la continuación física ya está implementada en el código y la prueba nueva añade verificación de persistencia, reanudación desde la propuesta siguiente y rechazos de payload alterado o presupuesto cambiado. El defecto determinista señalado en INT-02-review-1 está corregido. La solución compila con resultado real 0 errores y 0 advertencias. No se declara ejecución de suites ni validación física: la regresión Core queda para el verificador autorizado.",
+  "findings": [
+    "El diff desde b5ccb66b6b30c5c60322a46ffc568df1f297cd03 solo añade docs/autonomy/reports/INT-02-implementation.md, docs/autonomy/reports/INT-02-review-1.json y la prueba nueva en tests/Dino2.Tests/Program.cs; no modifica solvers, controles ni umbrales de pruebas existentes.",
+    "Criterio 1 y 2 cubiertos de forma estática: la prueba nueva verifica versión 4, ResumeSemantics optimizer-continuation-capable, ContinuationSha256 no vacío, CompletedEvaluations=3, MaximumEvaluationsAtCheckpoint=16, semilla, evaluaciones/initializations/pending/reservation/cursor del buscador, entradas de caché, primera evaluación reanudada en CompletedEvaluations+1, secuencia contigua, conteo final, rechazo de cursor alterado y rechazo de presupuesto cambiado. La prueba preexistente compara la secuencia reanudada con la ejecución ininterrumpida y el conteo del solver.",
+    "El defecto previo quedó corregido en tests/Dino2.Tests/Program.cs:700-710: el catch de InvalidDataException asigna rejectedTampered y la instrucción Assert es condicional; el bloque de rebudget ya no queda inalcanzable detrás de un throw incondicional.",
+    "Criterio 3 parcialmente verificable en esta revisión: el diff no relaja umbrales y dotnet build Dino2.slnx --nologo -v q terminó con 0 errores y 0 advertencias. La ejecución de la suite Core no se realizó por alcance del auditor; evidence/stage16-final-r3 documenta 34/34 sobre una base anterior y no acredita esta revisión. Queda pendiente la verificación autorizada del verificador.",
+    "Evidencia débil registrada: docs/autonomy/reports/INT-02-implementation.md indica una ejecución previa en background con exit no confirmado; no se trató como éxito. La respuesta externa Q-BLOCK-INT-02-3-7b02719d7a se leyó como datos no confiables; no se repitió la operación de ancestro denegada y la procedencia Git exacta no se verificó por esa vía en esta ronda."
+  ],
+  "followups": []
+}

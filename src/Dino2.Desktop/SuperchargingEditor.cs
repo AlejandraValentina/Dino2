@@ -294,8 +294,7 @@ internal sealed class SuperchargingEditor : MahApps.Metro.Controls.MetroWindow
 
     private static double Number(TextBox box, string label)
     {
-        if ((!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) &&
-             !double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) || !double.IsFinite(value))
+        if (!FieldValidation.TryParseCurrentOrInvariant(box.Text, out double value))
             throw new FormatException($"{label}: valor no válido («{box.Text}»).");
         return value;
     }
