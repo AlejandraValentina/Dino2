@@ -102,6 +102,19 @@ public static class EntrainmentTwoZoneCoupler
                 double.NaN, parameters.IntegralScaleToBore * chamber.BoreM, double.NaN, double.NaN,
                 double.NaN, double.NaN, double.NaN, double.NaN, false, false, false);
 
+        // Exhausted unburned zone (massU <= 1e-14): there is no fresh mixture to
+        // entrain (rate is zero below), but sl is still evaluated at the substituted
+        // burned-gas temperature (~2009 K in the REG-SCI-01 case), far outside the
+        // 350-700 K practical range. ConditionedBurn.LaminarSpeed (Metghalchi & Keck
+        // 1982) has no upper temperature bound, so sl is a power-law extrapolation and
+        // tau = scale/sl is correspondingly shortened (roughly an order of magnitude or
+        // more versus any in-range fresh temperature). This is acceptable only as a
+        // non-cancelling closure: entrainment is zero, and pending mixture keeps
+        // burning first-order through this tau (TwoZoneThermodynamics burn-up rate).
+        // The extrapolated magnitude is unvalidated and uncertain; it is not a physical
+        // fresh-mixture flame speed. The 1977 correlation instead rejects temperatures
+        // above 750 K. Documentation only; no physics, domain range or tolerance is
+        // changed here.
         double flameTemperature = massU > 1e-14 ? point.UnburnedTemperatureK : point.BurnedTemperatureK;
         double sl = parameters.LaminarCorrelation switch
         {

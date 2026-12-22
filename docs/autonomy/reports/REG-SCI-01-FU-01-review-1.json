@@ -1,0 +1,31 @@
+{
+  "verdict": "pass",
+  "summary": "El parche cumple los cuatro criterios dentro de su alcance documental. El comentario divulga la evaluación de sl a aproximadamente 2009 K, la extrapolación fuera del rango 350-700 K y su efecto sobre tau; explica el cierre mediante arrastre nulo y combustión pendiente de primer orden, declarando expresamente la incertidumbre. El diff no modifica código ejecutable, rangos ni tolerancias. La compilación 0 advertencias/0 errores consta en el informe de implementación; su confirmación independiente y las suites finales quedan para el verificador local.",
+  "findings": [
+    "Criterio 1 cumplido: EntrainmentTwoZoneCoupler.cs:105-117 documenta que, con massU <= 1e-14, sl se evalúa a la temperatura de gases quemados sustituida (~2009 K en el caso REG-SCI-01), fuera del rango práctico 350-700 K, y que ConditionedBurn.LaminarSpeed extrapola la ley de potencias sin cota superior, acortando tau = scale/sl.",
+    "Criterio 2 cumplido: el mismo comentario explica que la tasa de arrastre es cero y que la mezcla pendiente continúa quemándose de primer orden mediante tau, de modo que el cierre no cancela la combustión. También declara que la magnitud extrapolada es incierta y no está validada físicamente, evitando una falsa validación. TwoZoneThermodynamics.cs:206-222 confirma el arrastre nulo y el término pending/BurnUpTimeS.",
+    "Criterio 3 cumplido: el diff completo desde 8b327e05cdefa0fba6c2e9e441da42202cdd99b7 contiene dos informes nuevos y 13 líneas de comentario en el acoplador; no cambia ninguna línea ejecutable, literal físico, rango de correlación o tolerancia. No se aprecian regresiones introducidas por el parche.",
+    "Criterio 4 respaldado por la evidencia declarada: docs/autonomy/reports/REG-SCI-01-FU-01-implementation.md registra dotnet build tests/Dino2.Reactive.Tests -c Release --nologo con 0 advertencias y 0 errores, además de una ejecución acotada 2/2. El paquete no incluye un log independiente y esta auditoría no ejecutó compilación ni pruebas; el verificador debe confirmar dotnet build Dino2.slnx --nologo -v q y ejecutar las suites previstas.",
+    "El hallazgo que originó este seguimiento queda cerrado: el dictamen REG-SCI-01-review-1-consult-5 señalaba precisamente la omisión de la extrapolación y del acortamiento de tau, ahora divulgados tanto en código como en el informe.",
+    "Hallazgo preexistente no bloqueante y fuera del alcance de este parche: la rama Metghalchi1977ThesisIsooctaneStoichiometric omite la guarda de dominio cuando massU <= 1e-14, pero después llama a una función que rechaza temperaturas superiores a 750 K. Con una temperatura quemada sustituida mayor que ese límite puede producirse ArgumentOutOfRangeException. Se registra un seguimiento separado; no es una regresión de este cambio ni un criterio de REG-SCI-01-FU-01."
+  ],
+  "followups": [
+    {
+      "id": "REG-SCI-01-FU-02",
+      "stream": "integration",
+      "title": "Definir y probar la correlación laminar 1977 en zona no quemada agotada",
+      "objective": "Reproducir y resolver el comportamiento de EntrainmentTwoZoneCoupler con massU <= 1e-14, temperatura de gases quemados sustituida superior a 750 K y LaminarCorrelation = Metghalchi1977ThesisIsooctaneStoichiometric. La inspección estática indica que la omisión de la guarda en zona agotada no evita la posterior excepción de Metghalchi1977IsooctaneSpeed. Definir un comportamiento coherente con arrastre cero y combustión pendiente sin declarar válida una extrapolación fuera de dominio ni alterar la rama 1982.",
+      "acceptance": [
+        "Una prueba reproducible construye la zona agotada con temperatura quemada superior a 750 K y caracteriza la ruta 1977; tras la corrección no debe producirse una excepción espuria atribuible únicamente a la temperatura sustituida.",
+        "El rechazo de dominio para mezcla fresca fuera del rango 298-750 K debe permanecer cubierto por una prueba de regresión.",
+        "El tratamiento elegido para sl, tau y la mezcla pendiente debe quedar justificado y su incertidumbre documentada, sin extrapolar silenciosamente la correlación 1977.",
+        "No se alteran la correlación 1982, las tolerancias ni los comportamientos corregidos por REG-SCI-01 y documentados por REG-SCI-01-FU-01.",
+        "Compilación con 0 advertencias y 0 errores y suites pertinentes superadas por el verificador local."
+      ],
+      "dependsOn": [
+        "REG-SCI-01"
+      ]
+    }
+  ],
+  "contextGaps": []
+}
