@@ -1122,7 +1122,7 @@ Check("INT-04 campaign validation binds solver-derived operators to route, compo
     RejectCampaign(friction with { Id = "wrong-family", OperatorId = Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
         Observable = "brake_power_w", Unit = "W" }, "has no solver-derived observation operator");
     RejectCampaign(friction with { Id = "wrong-route", Route = "two-stroke" }, "do not match the registered operator");
-    RejectCampaign(friction with { Id = "wrong-unit", Unit = "Pa" }, "input unit is invalid");
+    RejectCampaign(friction with { Id = "wrong-unit", Unit = "Pa" }, "requires units J, not Pa");
     RejectCampaign(friction with { Id = "missing-position", PositionM = null }, "requires its registered route");
     var accepted = campaign with { ConfigurationFile = config, Observations = [friction], Starts = 1, MaximumEvaluations = 2 };
     File.WriteAllText(campaignPath, JsonSerializer.Serialize(accepted, options));

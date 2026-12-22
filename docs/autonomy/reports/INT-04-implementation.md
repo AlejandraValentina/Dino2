@@ -22,11 +22,26 @@ Tarea: Aceptación de operadores L/T/A/J/C/F y smoke Desktop de instalación/ref
 5. `tests/Dino2.Desktop.Tests/CalibrationSmoke.cs`: comprueba RefineButton deshabilitado antes de correr y habilitado tras el resultado (exploración de refinamiento expuesta), estado del panel de instalación (destino, índice de ruta deshabilitado en destino 0) y rechazo visible de cara no declarada al pulsar Instalar.
 6. `tests/Dino2.Desktop.Tests/Program.cs`: selector focalizado `--calibration-smoke <salida>` (patrón existente).
 
+## Ronda de corrección (dictamen del auditor)
+
+Hallazgos del auditor y correcciones (misma causa raíz, dos grupos INT-04 en FAIL):
+
+| Hallazgo | Archivo | Corrección | Caso de regresión |
+|---|---|---|---|
+| `ArgumentException: Duplicate observation operator combustion-heat-release-v1:heat_released_j` en `CreateSolverDerivedRegistry` (registro repetido del mismo Id para `four-stroke` y `multi-four-stroke`; `Register` rechazaba Ids duplicados) | `src/Dino2.Core/Calibration/ScientificOperators.cs` | Clave compuesta `(Id, Route)` en `ObservationOperatorRegistry`; `Resolve` busca por Id y exige coincidencia de ruta/componente/plano, conservando los mensajes de error previos ("Unknown observation operator", "do not match the registered operator"). El contrato C queda registrado por ruta sin cambiar el Id público `combustion-heat-release-v1:heat_released_j` exigido por la validación de campaña. | Grupos INT-04 (resolución multi-4T aceptada, 2T rechazada, unidad/componente/ruta erróneos rechazados, Id desconocido rechazado) |
+| `TypeInitializationException` en `PhysicalCalibrationService..cctor` | `src/Dino2.Storage/PhysicalCalibrationService.cs` (sin cambios; efecto del duplicado) | Se corrige con el mismo cambio de registro; el `.cctor` ya no lanza. | Grupo INT-04 de validación de campaña (`Run` end-to-end) |
+| Fragmento esperado `"input unit is invalid"` en la prueba de campaña que el camino real no produce: la validación rechaza primero en la puerta de unidades del observable (`PhysicalCalibrationService.cs:597`, mensaje "friction_work_j requires units J, not Pa") | `tests/Dino2.Tests/Program.cs:1125` | Se ajusta el fragmento esperado a `"requires units J, not Pa"`; el caso sigue exigiendo rechazo con `InvalidDataException` antes de optimizar (no se relaja: la puerta de unidades es más estricta que `Resolve`). | `RejectCampaign(wrong-unit)` |
+
+Nota de proceso: el primer `dotnet build` fue Debug y la prueba corre en Release; el binario Release estaba desactualizado y reprodujo el fallo viejo. Se compiló con `-c Release` antes de reejecutar.
+
 ## Comandos y resultados
 
-- `dotnet build --nologo -v q` → Compilación correcta, 0 advertencias, 0 errores (exit 0).
-- `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` → PENDIENTE (proceso en background, sin exit confirmado; se registrará al terminar).
-- `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --calibration-smoke artifacts/verification/calibration-int04` → PENDIENTE (se ejecuta tras la prueba Core; usa la ruta autorizada artifacts/verification).
+- `dotnet build --nologo -v q` (Debug) → Compilación correcta, 0 advertencias, 0 errores (exit 0). No bastaba para la prueba Release.
+- `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` (binario Release viejo) → 0/2 FAIL, exit 1 (duplicado, como dictaminó el auditor).
+- `dotnet build -c Release --nologo -v q` → Compilación correcta, 0 advertencias, 0 errores (exit 0).
+- `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` → 1/2 (grupo de registro PASS; campaña falló por el fragmento `wrong-unit`), exit 1.
+- Tras el ajuste del fragmento y rebuild Release: `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` → `PASS INT-04 solver-derived friction and combustion operators accept the solver contract and reject wrong channels`, `PASS INT-04 campaign validation binds solver-derived operators to route, component and observable`, 2/2 test groups passed, exit 0.
+- `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --calibration-smoke artifacts/verification/calibration-int04` → completado en primer plano, 4 PASS (cancelación+checkpoint, reanudación idéntica, exploración de refinamiento y validación de instalación Cd, carga/clasificación/diagnósticos); el ejecutor no reportó exit distinto de cero y quedaron escritos 7 artefactos en `artifacts/verification/calibration-int04` (resultados, checkpoint y campaña de cancelación).
 
 ## Limitaciones e incertidumbre
 
@@ -34,3 +49,5 @@ Tarea: Aceptación de operadores L/T/A/J/C/F y smoke Desktop de instalación/ref
 - C en 2T queda bloqueado por canal (sin métrica de liberación de calor); no se inventa un predictor.
 - F solo en four-stroke: las métricas multi-2T/multi-4T no producen `friction_work_j`.
 - Resultados de INT-02/INT-03 en background siguen sin exit confirmado; no se usan como evidencia de ejecución.
+- El cambio de registro toca código compartido (`ObservationOperatorRegistry`); solo se ejecutaron las pruebas focales afectadas y el smoke Desktop de calibración (que ejercita la ruta de presión de cilindro con el nuevo registro). La batería completa queda para el verificador del orquestador.
+- El smoke Desktop de instalación de mapa cubre estados, validación de entrada y disponibilidad de Refinar; la instalación efectiva completa del mapa sigue cubierta a nivel Core (`CdMapCalibrationInstaller.Install`) y no se automatizó vía diálogos WPF.

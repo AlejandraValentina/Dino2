@@ -17,7 +17,9 @@ public sealed record ObservationOperatorRequest(string OperatorId, string Route,
 
 public sealed class ObservationOperatorRegistry
 {
-    private readonly Dictionary<string, ObservationOperatorDefinition> definitions = new(StringComparer.Ordinal);
+    // The same operator contract may be registered once per route (e.g. combustion heat release on 4T and multi-4T);
+    // the key is therefore (Id, Route), not Id alone.
+    private readonly Dictionary<(string Id, string Route), ObservationOperatorDefinition> definitions = new();
     public IReadOnlyCollection<ObservationOperatorDefinition> Definitions => definitions.Values;
 
     public void Register(ObservationOperatorDefinition definition)
@@ -27,13 +29,15 @@ public sealed class ObservationOperatorRegistry
             string.IsNullOrWhiteSpace(definition.Version) || string.IsNullOrWhiteSpace(definition.InputUnit) ||
             string.IsNullOrWhiteSpace(definition.OutputUnit) || definition.MaximumKa is <= 0)
             throw new ArgumentException("Observation operator metadata is incomplete or invalid.");
-        if (!definitions.TryAdd(definition.Id, definition)) throw new ArgumentException($"Duplicate observation operator {definition.Id}.");
+        if (!definitions.TryAdd((definition.Id, definition.Route), definition))
+            throw new ArgumentException($"Duplicate observation operator {definition.Id} for route {definition.Route}.");
     }
 
     public ObservationOperatorDefinition Resolve(ObservationOperatorRequest request)
     {
-        if (!definitions.TryGetValue(request.OperatorId, out var d)) throw new InvalidDataException($"Unknown observation operator {request.OperatorId}.");
-        if (d.Route != request.Route || d.Component != request.Component || d.Plane != request.Plane)
+        var candidates = definitions.Values.Where(d => d.Id == request.OperatorId).ToList();
+        if (candidates.Count == 0) throw new InvalidDataException($"Unknown observation operator {request.OperatorId}.");
+        var d = candidates.FirstOrDefault(c => c.Route == request.Route && c.Component == request.Component && c.Plane == request.Plane) ??
             throw new InvalidDataException("Observation route, component, and plane do not match the registered operator.");
         if (!double.IsFinite(request.PositionM) || request.PositionM < 0 || !double.IsFinite(request.PhaseRad) || request.Unit != d.InputUnit)
             throw new InvalidDataException("Observation position, phase, or input unit is invalid for this operator.");
