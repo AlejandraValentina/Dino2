@@ -25,6 +25,7 @@ public static class PhysicalCalibrationService
     private static readonly JsonSerializerOptions ConfigJson = new(JsonSerializerDefaults.Web)
     { IgnoreReadOnlyProperties = true, Converters = { new JsonStringEnumConverter() } };
     private static readonly ObservationOperatorRegistry ExperimentalOperators = Dino2ExperimentalObservationOperators.CreateRegistry();
+    private static readonly ObservationOperatorRegistry SolverDerivedOperators = Dino2ExperimentalObservationOperators.CreateSolverDerivedRegistry();
 
     /// <summary>Profile a physical parameter by fixing it at every grid point and rerunning the physical optimizer for nuisance terms.</summary>
     public static LikelihoodProfileResult Profile(string campaignPath, string parameterName, IReadOnlyList<double> grid,
@@ -602,8 +603,16 @@ public static class PhysicalCalibrationService
                 PhysicalTraceObservations.Validate(o, c.SolverKind);
             else if (o.Plane == "solver-derived")
             {
-                if (o.OperatorId is not null || o.SensorResponse is not null)
-                    throw new InvalidDataException($"{o.Id}: solver-derived observations cannot carry an unrelated experimental operator or sensor response.");
+                if (o.SensorResponse is not null)
+                    throw new InvalidDataException($"{o.Id}: solver-derived observations cannot carry an unrelated experimental sensor response.");
+                if (o.OperatorId is not null)
+                {
+                    string family = Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor(o.Observable) ??
+                        throw new InvalidDataException($"{o.Id}: observable {o.Observable} has no solver-derived observation operator.");
+                    if (o.OperatorId != family + ":" + o.Observable || o.Route is null || o.Component is null || o.PositionM is null)
+                        throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} requires its registered route, component and chamber position.");
+                    SolverDerivedOperators.Resolve(new(o.OperatorId, o.Route, o.Component, o.Plane, o.PositionM.Value, 0, o.Unit));
+                }
             }
             else
             {

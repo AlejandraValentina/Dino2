@@ -51,12 +51,37 @@ public sealed class ObservationOperatorRegistry
 public static class Dino2ExperimentalObservationOperators
 {
     public const string CylinderPressureTransducer = "cylinder-pressure-transducer-v1";
+    public const string FrictionWork = "friction-work-v1";
+    public const string CombustionHeatRelease = "combustion-heat-release-v1";
     public static ObservationOperatorRegistry CreateRegistry()
     {
         var registry = new ObservationOperatorRegistry();
         foreach (string route in new[] { "two-stroke", "four-stroke", "multi-two-stroke", "multi-four-stroke" })
             registry.Register(new(CylinderPressureTransducer + ":" + route, route, "cylinder", "combustion-chamber-flush", "m-from-PMS-reference",
                 "calibrated-first-order-transducer", "Pa", "Pa", "1", RequiresPhase: true));
+        return registry;
+    }
+
+    /// <summary>Solver-derived observation operators: channels whose prediction is produced by the existing solver cycle metrics.
+    /// L/T/A/J already ship through the specialized trace/acoustic channels (PhysicalTraceObservations, AcousticMouthObservation);
+    /// only channels without a registered operator contract appear here.</summary>
+    public static string? SolverDerivedOperatorFor(string observable) => observable switch
+    {
+        "friction_work_j" => FrictionWork,
+        "heat_released_j" => CombustionHeatRelease,
+        _ => null
+    };
+
+    public static ObservationOperatorRegistry CreateSolverDerivedRegistry()
+    {
+        var registry = new ObservationOperatorRegistry();
+        // F: friction work scalar, produced only by the 4T solver metrics (friction_work_j).
+        registry.Register(new(FrictionWork + ":friction_work_j", "four-stroke", "engine", "solver-derived", "cycle-scalar",
+            "friction-work", "J", "J", "1"));
+        // C: combustion heat release scalar, produced by the 4T and multi-4T solvers (heat_released_j).
+        foreach (string route in new[] { "four-stroke", "multi-four-stroke" })
+            registry.Register(new(CombustionHeatRelease + ":heat_released_j", route, "cylinder", "solver-derived", "cycle-scalar",
+                "combustion-heat-release", "J", "J", "1"));
         return registry;
     }
 }

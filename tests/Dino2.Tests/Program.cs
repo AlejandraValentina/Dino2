@@ -1071,6 +1071,66 @@ Check("Reed modal bank reports structural frequency, damping and contact guard",
     throw new Exception("Linear modal operator continued through seat contact.");
 });
 
+Check("INT-04 solver-derived friction and combustion operators accept the solver contract and reject wrong channels", () =>
+{
+    var registry = Dino2ExperimentalObservationOperators.CreateSolverDerivedRegistry();
+    Assert(Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor("friction_work_j") == Dino2ExperimentalObservationOperators.FrictionWork &&
+        Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor("heat_released_j") == Dino2ExperimentalObservationOperators.CombustionHeatRelease &&
+        Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor("cylinder_pressure_pa") is null,
+        "Solver-derived operator mapping does not match the registered channels.");
+    var friction = registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "engine", "solver-derived", 0, 0, "J"));
+    Assert(friction.OutputUnit == "J" && friction.RequiresPhase == false, "Friction operator lost its cycle-scalar contract.");
+    var release = registry.Resolve(new(Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        "multi-four-stroke", "cylinder", "solver-derived", 0, 0, "J"));
+    Assert(release.Route == "multi-four-stroke", "Combustion operator lost its network route.");
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "two-stroke", "engine", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "engine", "solver-derived", 0, 0, "Pa")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "cylinder", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        "two-stroke", "cylinder", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new("friction-work-v1:heat_released_j", "four-stroke", "engine", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "engine", "solver-derived", -1, 0, "J")));
+});
+
+Check("INT-04 campaign validation binds solver-derived operators to route, component and observable", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    string source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    string campaignPath = Path.Combine(temporary, "int-04-friction-operator.json");
+    string resultPath = Path.Combine(temporary, "int-04-friction-operator-result.json");
+    PhysicalObservation friction = campaign.Observations[0] with
+    {
+        Id = "friction-bound", Observable = "friction_work_j", Unit = "J", Measured = 500, StandardUncertainty = 50,
+        OperatorId = Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        Route = "four-stroke", Component = "engine", PositionM = 0
+    };
+    void RejectCampaign(PhysicalObservation observation, string fragment)
+    {
+        string path = Path.Combine(temporary, "int-04-reject-" + observation.Id + ".json");
+        File.WriteAllText(path, JsonSerializer.Serialize(campaign with { ConfigurationFile = config, Observations = [observation] }, options));
+        try { PhysicalCalibrationService.Run(path, resultPath + observation.Id); }
+        catch (InvalidDataException ex) when (ex.Message.Contains(fragment, StringComparison.Ordinal)) { return; }
+        throw new Exception($"Campaign accepted an invalid solver-derived binding for {observation.Id}.");
+    }
+    RejectCampaign(friction with { Id = "wrong-family", OperatorId = Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        Observable = "brake_power_w", Unit = "W" }, "has no solver-derived observation operator");
+    RejectCampaign(friction with { Id = "wrong-route", Route = "two-stroke" }, "do not match the registered operator");
+    RejectCampaign(friction with { Id = "wrong-unit", Unit = "Pa" }, "input unit is invalid");
+    RejectCampaign(friction with { Id = "missing-position", PositionM = null }, "requires its registered route");
+    var accepted = campaign with { ConfigurationFile = config, Observations = [friction], Starts = 1, MaximumEvaluations = 2 };
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(accepted, options));
+    var result = PhysicalCalibrationService.Run(campaignPath, resultPath);
+    Assert(result.Classification == "synthetic-solver-verification-only" && result.SolverEvaluations >= 1,
+        "The bound friction operator did not reach the 4T solver prediction path.");
+});
+
 DesignToolsChecks.Register(Check);
 Stage13Checks.Register(Check);
 DesignEngineChecks.Register(Check);
@@ -1078,6 +1138,8 @@ if (args is ["--dino2-1.7-components"])
     checks.RemoveAll(test => test.Name != "1.7 entrainment components: confined sphere geometry and conservative two-step burn-up");
 if (args is ["--design-core"])
     checks.RemoveAll(test => !test.Name.StartsWith("Design engine"));
+if (args is ["--int-04-operators"])
+    checks.RemoveAll(test => !test.Name.StartsWith("INT-04"));
 
 int failures = 0;
 try

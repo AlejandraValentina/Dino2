@@ -33,6 +33,7 @@ internal static class Program
         if (args is ["--options-rejection"]) { ScientificOptionsRejectionSmoke.Run(); return 0; }
         if (args is ["--ui-polish", var polishOutput]) return RunWpf(polishOutput, _ => { UiPolishSmoke.Run(); return Task.CompletedTask; });
         if (args is ["--shell-smoke", var smokeOutput]) return RunWpf(smokeOutput, ShellSmoke.Run);
+        if (args is ["--calibration-smoke", var calibrationOutput]) return RunWpf(calibrationOutput, CalibrationSmoke.Run);
         if (args is ["--ux-phase0", var uxOutput]) return RunWpf(uxOutput, UxPhase0Smoke.Run);
         if (args is ["--ux-phase1", var workspaceOutput]) return RunWpf(workspaceOutput, UxPhase1Smoke.Run);
         if (args is ["--ux-replay", var replayOutput]) return RunWpf(replayOutput, UxWorkflowReplay.Run);

@@ -20,14 +20,15 @@ internal static class CalibrationSmoke
         var acoustic = (Button)window.FindName("AcousticAuxButton");
         var thermal = (Button)window.FindName("ThermalAuxButton");
         var cdMap = (Button)window.FindName("CdMapAuxButton");
+        var refine = (Button)window.FindName("RefineButton");
         var info = (TextBlock)window.FindName("CampaignInfo");
         if (!run.IsEnabled || export.IsEnabled || profile.IsEnabled || !acoustic.IsEnabled || !thermal.IsEnabled || !cdMap.IsEnabled ||
-            !info.Text.Contains("synthetic", StringComparison.Ordinal))
+            refine.IsEnabled || !info.Text.Contains("synthetic", StringComparison.Ordinal))
             throw new Exception("Campaign metadata or initial command states are not visible.");
         string resultPath = Path.Combine(output, "calibration-physical-ui.json");
         var result = window.RunPhysicalCampaign(resultPath);
         if (result.Classification != "synthetic-solver-verification-only" ||
-            !File.Exists(resultPath) || !File.Exists(result.CalibratedConfigurationPath) || !export.IsEnabled || !profile.IsEnabled)
+            !File.Exists(resultPath) || !File.Exists(result.CalibratedConfigurationPath) || !export.IsEnabled || !profile.IsEnabled || !refine.IsEnabled)
             throw new Exception("Physical calibration UI did not retain its classification and outputs.");
         var diagnostics = (DataGrid)window.FindName("Parameters");
         if (diagnostics.Items.Count == 0) throw new Exception("Physical parameter diagnostics are not shown.");
@@ -58,6 +59,19 @@ internal static class CalibrationSmoke
             continued.SolverEvaluations != result.SolverEvaluations)
             throw new Exception("Desktop did not restore the completed search and reproduce its diagnostic tail.");
         Console.WriteLine("PASS calibration Desktop restores a persisted physical search and publishes diagnostics");
+        var mapFace = (TextBox)window.FindName("MapFace");
+        var mapTarget = (ComboBox)window.FindName("MapTarget");
+        var mapIndex = (TextBox)window.FindName("MapPathIndex");
+        var install = (Button)window.FindName("InstallCdMapButton");
+        var status = (TextBlock)window.FindName("Status");
+        if (mapTarget.Items.Count == 0 || mapIndex.IsEnabled)
+            throw new Exception("Cd map installation panel lost its target grid or route index state.");
+        mapFace.Text = "";
+        install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (!status.Text.Contains("cara declarada", StringComparison.Ordinal))
+            throw new Exception("Cd map installation accepted a missing declared face.");
+        mapFace.Text = "transfer";
+        Console.WriteLine("PASS calibration Desktop exposes refinement exploration and validates Cd map installation inputs");
         window.Close();
         Console.WriteLine("PASS calibration Desktop loads a physical campaign, displays classification/diagnostics and persists outputs");
     }
