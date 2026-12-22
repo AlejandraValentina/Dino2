@@ -1,0 +1,7 @@
+{
+  "verdict": "pass",
+  "summary": "Los tres criterios quedan cubiertos por el diff con APIs públicas y regresiones específicas. Sensitivity e Interactions calculan sobre la muestra inicial elegible y omiten estimaciones no identificables; Compare conserva las curvas A/B y evita clasificar como Superior/Inferior cuando cualquier lado no es elegible; Recommendations incluye ahora el refinamiento adaptativo elegible, selecciona por preferencia y expone ganancia observada, puntuaciones y BestCandidateId. Las pruebas añadidas cubren el mejor candidato id=2 con id>SampleSize, la exclusión del refinamiento en sensibilidad y el coeficiente de preferencia -1 al minimizar, corrigiendo los dos defectos de la revisión 2. No encontré defectos o regresiones demostrables con la evidencia disponible. La nueva cobertura adaptativa es determinística con dobles; la integración 4T existente usa adaptive:false y no se toma como prueba end-to-end adaptativa. Revisión exclusivamente estática: no ejecuté pruebas. El verificador local debe compilar Dino2.slnx y ejecutar las suites completas; criterio verificable: compilación sin errores y ninguna prueba fallida.",
+  "findings": [],
+  "followups": [],
+  "contextGaps": []
+}

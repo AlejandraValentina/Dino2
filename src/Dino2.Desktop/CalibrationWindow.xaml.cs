@@ -31,6 +31,8 @@ public partial class CalibrationWindow : EngineDocument
         DesktopLayout.Shortcut(this, Key.E, ModifierKeys.Control, ExportButton);
         FieldValidation.Attach(MapPathIndex, text => int.TryParse(text, out int index) && index >= 0
             ? null : "Ingresá un índice de ruta entero no negativo.");
+        if (MapPathIndex.Parent is StackPanel pathPanel)
+            pathPanel.Children.Add(FieldValidation.ErrorLabel(MapPathIndex));
         Closing += (_, e) => e.Cancel = !CanCloseDocument();
     }
 

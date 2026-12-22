@@ -14,6 +14,7 @@
 | Acoplamiento de válvulas, lumbreras y colectores | [Etapa 12](etapa12.md) |
 | Calibración, límites y veredicto de etapa 16 | [Etapa 16](etapa16-calibracion.md) · [Consolidación oficial en main](consolidacion-etapa16-main.md) |
 | Datos, identificación y evaluación experimental | [4T](validacion-experimental.md) · [2T](datos-experimentales-2t.md) |
+| Combustión entrainment dos zonas (1.7, opt-in), límites y regresión | [Dictamen 1.7](../evidence/dino2-1.7-entrainment/DICTAMEN-FINAL.md) · [Matriz de limitaciones](../evidence/dino2-1.7-entrainment/MATRIZ-LIMITACIONES.csv) · [Regresión](../evidence/dino2-1.7-entrainment/REGRESION.md) |
 
 ## Referencias de modelo
 

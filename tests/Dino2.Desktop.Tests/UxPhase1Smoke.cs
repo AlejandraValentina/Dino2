@@ -116,8 +116,14 @@ internal static class UxPhase1Smoke
             invalidRpm.Text = "12000";
             Check(!((Button)window.FindName("CalculateButton")).IsEnabled && FieldValidation.GetIsInvalid(invalidRpm),
                 "invalid RPM blocked without deleting A");
+            Check(FieldValidation.GetMessage(invalidRpm) is not null &&
+                FieldValidation.ErrorLabel(invalidRpm).Visibility == Visibility.Visible &&
+                FieldValidation.ErrorLabel(invalidRpm).Text == FieldValidation.GetMessage(invalidRpm),
+                "the blocking flow shows an inline actionable label on the field");
             invalidRpm.Text = "3000";
             Check(((Button)window.FindName("CalculateButton")).IsEnabled, "correction enables retry");
+            Check(FieldValidation.ErrorLabel(invalidRpm).Visibility == Visibility.Collapsed,
+                "correcting the field hides the inline label");
             Check(updated.Replace(variant with { NumericalOverride = true }).CurrentResult(variant with { NumericalOverride = true }) is not null,
                 "explicit numerical override preserves equivalent result");
             trace.WriteLine("T13,RPM inválida y revisión de numérica común,4,0,,parcial,Preserva historial y permite reintento");

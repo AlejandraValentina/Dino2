@@ -124,6 +124,7 @@ public partial class TwoStrokeWindow
             var labelControl = new Label { Content = displayLabel, Target = target, Padding = new Thickness(0, 6, 0, 3) };
             panel.Children.Add(labelControl);
             panel.Children.Add(editor);
+            panel.Children.Add(FieldValidation.ErrorLabel(input));
             input.ToolTip = HelpFor(displayLabel);
             if (IsAdvancedField(label))
             {

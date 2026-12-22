@@ -341,12 +341,51 @@ Test("Two-zone flame geometry couples pending fresh volume and flags correlation
         "Exhausted unburned zone was rejected by the substituted-temperature domain check.");
     Assert(exhaustedGeometry.EntrainmentRateKgPerS==0,
         "Exhausted unburned zone must not entrain fresh mixture.");
+
+    // REG-SCI-01-FU-02: the 1977 stoichiometric fit rejects temperatures above
+    // 750 K, so the exhausted-zone closure must project the substituted state
+    // onto the fit domain instead of evaluating it outside that domain.
+    Assert(exhaustedPoint.BurnedTemperatureK>750,
+        "Exhausted-zone fixture did not produce a substituted burned-gas temperature above the 1977 fit range.");
+    Save("reg-sci-01-fu-02-exhausted-1977.json", new
+    {
+        BurnedTemperatureK=exhaustedPoint.BurnedTemperatureK,
+        PressurePa=exhaustedPoint.PressurePa,
+        UnburnedTemperatureK=exhaustedPoint.UnburnedTemperatureK,
+        EquivalenceRatio=1.0,
+        ResidualFraction=0.0,
+        ClosureTemperatureK=Math.Clamp(exhaustedPoint.BurnedTemperatureK,298,750),
+        ClosurePressurePa=Math.Clamp(exhaustedPoint.PressurePa,.4*101325,40*101325)
+    });
+    var exhausted1977Parameters=parameters with
+    {
+        LaminarCorrelation=LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric
+    };
+    var exhausted1977Geometry=EntrainmentTwoZoneCoupler.Evaluate(exhaustedZone,volume,chamber,.02,1,0,5,
+        exhausted1977Parameters);
+    Assert(exhausted1977Geometry.Status==EntrainmentCouplingStatus.InsideDomain,
+        "Exhausted 1977 correlation state was rejected despite zero fresh mixture.");
+    Assert(exhausted1977Geometry.EntrainmentRateKgPerS==0,
+        "Exhausted 1977 correlation state must not entrain fresh mixture.");
+    Assert(double.IsFinite(exhausted1977Geometry.LaminarSpeedMPerS)&&exhausted1977Geometry.LaminarSpeedMPerS>0&&
+        double.IsFinite(exhausted1977Geometry.BurnUpTimeS)&&exhausted1977Geometry.BurnUpTimeS>0,
+        "Exhausted 1977 closure must keep sl and tau finite and positive.");
+    Near(exhausted1977Geometry.BurnUpTimeS,exhausted1977Geometry.IntegralScaleM/exhausted1977Geometry.LaminarSpeedMPerS,1e-12);
+    double exhausted1977Closure=ConditionedBurn.Metghalchi1977IsooctaneSpeed(
+        Math.Clamp(exhaustedPoint.BurnedTemperatureK,298,750),
+        Math.Clamp(exhaustedPoint.PressurePa,.4*101325,40*101325),1,0);
+    Near(exhausted1977Geometry.LaminarSpeedMPerS,exhausted1977Closure,1e-12);
+
     // The guard must remain effective whenever fresh mass exists: a genuinely
     // out-of-range fresh temperature is still rejected, not silently accepted.
     var hotFresh=TwoZoneState.Initialize(fresh,800);
     var hotFreshGeometry=EntrainmentTwoZoneCoupler.Evaluate(hotFresh,volume,chamber,.02,1,0,5,parameters);
     Assert(hotFreshGeometry.Status==EntrainmentCouplingStatus.OutsideCorrelationDomain,
         "The correlation domain guard must still reject out-of-range fresh temperature.");
+    var hotFresh1977Geometry=EntrainmentTwoZoneCoupler.Evaluate(hotFresh,volume,chamber,.02,1,0,5,
+        exhausted1977Parameters);
+    Assert(hotFresh1977Geometry.Status==EntrainmentCouplingStatus.OutsideCorrelationDomain,
+        "The 1977 domain guard must still reject fresh temperature above 750 K.");
 
     var none=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.02,.01),1e-8);
     var head=ConfinedFlameGeometry.Contacts(chamber,new(0,0,.038,.005),1e-8);
