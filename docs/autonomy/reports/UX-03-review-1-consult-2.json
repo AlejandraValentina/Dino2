@@ -1,0 +1,50 @@
+{
+  "verdict": "fix",
+  "summary": "Auditoria independiente UX-03 (revision 1, consult 2) desde la base 747b12957e08327552de8e8d8d4249c3ae76fcac hasta HEAD 011d5fd. El diff git diff --name-status lista solo 4 archivos: docs/autonomy/reports/UX-03-implementation.md (nuevo), src/Dino2.Desktop/DesktopLayout.cs, src/Dino2.Desktop/ScientificPlot.cs y tests/Dino2.Desktop.Tests/UiPolishSmoke.cs. Compilacion propia: dotnet build Dino2.slnx --nologo -v q -> 0 advertencias / 0 errores (39.92 s); git status --short vacio antes y despues (exit 0). La causa raiz del colgante senalada en la respuesta externa Q-BLOCK-UX-03-2-2c86883fe6 (punto medio incorrecto mid = lo + hi / 2 en NearestSorted) esta corregida en 011d5fd con mid = lo + (hi - lo) / 2 y una regresion de barrido determinista. No obstante, los criterios de aceptacion no quedan cubiertos por evidencia verificable: falta DPI real multimonitor, falta medicion de rendimiento y hay huecos de regresion en BuildPath/ApplyFit. Veredicto 'fix'; las suites obligatorias quedan al verificador.",
+  "findings": [
+    "Alcance y build verificados: git diff --name-status 747b129..HEAD muestra solo los 4 archivos citados; no hay cambios en controles, manifiesto ni pruebas ajenas. dotnet build Dino2.slnx --nologo -v q termino con 0 advertencias y 0 errores; git status --short vacio antes y despues. No se ejecuto dotnet run/test ni se consulto PID.",
+    "Correccion del bucle infinito verificada por diff: git show ad4e557 confirma que NearestSorted uso 'int mid = lo + hi / 2'; git show 011d5fd muestra el cambio a 'int mid = lo + (hi - lo) / 2' y la nueva asercion de barrido determinista (x de -100 a 2100, paso 7) en UiPolishSmoke.cs. La respuesta externa Q-BLOCK-UX-03-2-2c86883fe6 describe el colgante tras el PASS de ComputeFit; la siguiente operacion en UiPolishSmoke.Run es el bucle de equivalencia de Nearest, coherente con la causa raiz. La revision estatica del algoritmo corregido converge (lo < hi, mid real) y la build compila.",
+    "Criterio 1 (Escalado/DPI verificado en distintas resoluciones) no cubierto: ComputeFit tiene 5 aserciones puras y el informe reconoce que la transicion DpiChanged y el DPI real multimonitor no estan verificados (UX-03-implementation.md:70,124-126). No hay evidencia en el arbol (glob **/*UX-03* solo devuelve el informe; no hay artefactos ni logs bajo rutas autorizadas). Las capturas offscreen existentes no equivalen a DPI real del sistema. Queda pendiente para el verificador u operador.",
+    "Criterio 2 (Rendimiento responsive mejorado o justificado) sin medicion: el informe declara H3 como hipotesis y T4 no ejecutado (UX-03-implementation.md:71,125). La justificacion por complejidad (O(log n + ventana) y diezmar por columna) existe, pero la respuesta externa exige demostrar que la ventana sigue procesando eventos durante cambios DPI/tamano y que el roundtrip termina sin bucle. El informe afirma 27/27 PASS en --ui-polish, pero esa ejecucion no esta registrada en el arbol (no hay artefacto/log verificable) y el selector --ui-polish no cubre el roundtrip de MainWindow (Program.cs:104-111); por tanto la evidencia es debil y no se acepta como cumplimiento.",
+    "Criterio 3 (Sin perdida de prestaciones) con huecos: (a) BuildPath con diezmar por columna no tiene ninguna asercion; el comentario dice que conserva el primer y ultimo punto de cada tramo, pero el codigo emite solo min/max Y por columna (ScientificPlot.cs:490-513), una divergencia documental y una posible perdida de detalle no acotada por prueba. (b) La equivalencia de Nearest solo se prueba en una curva monotonica sin huecos NaN; NearestSorted con NaN y el fallback no monotonico no tienen regresion directa. (c) DesktopLayout.ApplyFit rebaja MinWidth/MinHeight de forma permanente cuando el area util es menor que el minimo (DesktopLayout.cs:36-37) y DpiChanged no restaura el minimo nominal (DesktopLayout.cs:48-53), lo que puede perder la restriccion de tamano minimo al volver a un monitor mayor. No es una regresion demostrada por prueba, pero es un riesgo de prestacion.",
+    "Respuesta externa tratada como datos no confiables: su DECISION: RETRY y la descripcion del colgante son coherentes con el diff y con el codigo actual; no se modificaron permisos ni controles, no se ejecuto ningun comando externo ni se repitio la invocacion denegada. La aceptacion completa que exige la respuesta (DPI real, roundtrip sin bucle, todas las pruebas originales) no esta cubierta por la evidencia actual; se registra como pendiente no bloqueante para el verificador."
+  ],
+  "followups": [
+    {
+      "id": "UX-03-F1",
+      "stream": "ux",
+      "title": "Verificar DPI real y transicion multimonitor",
+      "objective": "Demostrar que la ventana procesa eventos durante cambios DPI/tamano y que el refit DpiChanged ajusta solo cuando excede el area util, con evidencia en resoluciones/escalas reales.",
+      "acceptance": [
+        "Evidencia de DPI real (100/125/150 %) o transicion entre monitores con logs/capturas",
+        "El flujo roundtrip termina sin bucle y preserva el estado",
+        "Las suites Desktop originales pasan"
+      ],
+      "dependsOn": ["UX-03"]
+    },
+    {
+      "id": "UX-03-F2",
+      "stream": "ux",
+      "title": "Medir rendimiento de hover/resize",
+      "objective": "Establecer linea base y medicion antes/despues de Nearest ordenado y diezmar por columna en curvas densas, con limites explicitos.",
+      "acceptance": [
+        "Metricas de hover/render registradas en la misma maquina",
+        "El ensayo focal tiene limite de tiempo y un timeout cuenta como fallo",
+        "No se falsea PASS ni se retiran pruebas"
+      ],
+      "dependsOn": ["UX-03"]
+    },
+    {
+      "id": "UX-03-F3",
+      "stream": "ux",
+      "title": "Cubrir regresiones de BuildPath y minimos de ventana",
+      "objective": "Anadir aserciones del diezmar por columna (envoltorio, rupturas NaN, fallback no monotonico) y del refit DpiChanged; restaurar MinWidth/MinHeight nominales cuando el area util lo permite.",
+      "acceptance": [
+        "Nueva asercion de BuildPath con datos densos y NaN",
+        "Asercion de DpiChanged o evidencia de restauracion de minimos",
+        "Sin perder la restriccion de tamano minimo nominal"
+      ],
+      "dependsOn": ["UX-03"]
+    }
+  ]
+}
