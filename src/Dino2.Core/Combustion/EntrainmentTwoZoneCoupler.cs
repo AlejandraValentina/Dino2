@@ -102,13 +102,28 @@ public static class EntrainmentTwoZoneCoupler
                 double.NaN, parameters.IntegralScaleToBore * chamber.BoreM, double.NaN, double.NaN,
                 double.NaN, double.NaN, double.NaN, double.NaN, false, false, false);
 
+        // Exhausted unburned zone (massU <= 1e-14): there is no fresh mixture to
+        // entrain (rate is zero below), but sl is still evaluated at the substituted
+        // burned-gas temperature (~2009 K in the REG-SCI-01 case), far outside the
+        // 350-700 K practical range. ConditionedBurn.LaminarSpeed (Metghalchi & Keck
+        // 1982) has no upper temperature bound, so sl is a power-law extrapolation and
+        // tau = scale/sl is correspondingly shortened (roughly an order of magnitude or
+        // more versus any in-range fresh temperature). This is acceptable only as a
+        // non-cancelling closure: entrainment is zero, and pending mixture keeps
+        // burning first-order through this tau (TwoZoneThermodynamics burn-up rate).
+        // The extrapolated magnitude is unvalidated and uncertain; it is not a physical
+        // fresh-mixture flame speed. The 1977 correlation instead rejects temperatures
+        // above 750 K. Documentation only; no physics, domain range or tolerance is
+        // changed here.
         double flameTemperature = massU > 1e-14 ? point.UnburnedTemperatureK : point.BurnedTemperatureK;
         double sl = parameters.LaminarCorrelation switch
         {
             LaminarFlameSpeedCorrelation.MetghalchiKeck1982Isooctane =>
                 ConditionedBurn.LaminarSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction),
             LaminarFlameSpeedCorrelation.Metghalchi1977ThesisIsooctaneStoichiometric =>
-                ConditionedBurn.Metghalchi1977IsooctaneSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction),
+                massU > 1e-14
+                    ? ConditionedBurn.Metghalchi1977IsooctaneSpeed(flameTemperature, point.PressurePa, equivalenceRatio, residualFraction)
+                    : ExhaustedMetghalchi1977Closure(point, residualFraction),
             _ => throw new ArgumentOutOfRangeException(nameof(parameters.LaminarCorrelation))
         };
         if ((turbulenceSpeedOverrideMPerS is double ut && (!double.IsFinite(ut) || ut < 0)) ||
@@ -157,4 +172,21 @@ public static class EntrainmentTwoZoneCoupler
             rate, tau, target, radius, geometry.FrontAreaM2, geometry.SweptVolumeM3 - target,
             contacts.Head, contacts.Piston, contacts.Liner);
     }
+
+    // Exhausted unburned zone with the 1977 stoichiometric fit: there is no fresh
+    // mixture to entrain (rate is zero above), but Resolve substitutes a burned-gas
+    // temperature and a common pressure that may lie outside the thesis fit domain
+    // (298-750 K, 0.4-40 atm, phi=1, residual 0-0.2). This closure projects that
+    // state onto the fit domain and uses phi=1, the only condition of the fit. The
+    // returned sl is a numerical closure, not a physical flame speed at the burned
+    // temperature; it keeps tau=scale/sl finite and positive so pending mixture
+    // continues burning first-order. Its timing is uncertain relative to any
+    // extrapolated or in-range fresh value. Fresh-mixture calls keep the domain
+    // guard and the original 1977 evaluation above.
+    private static double ExhaustedMetghalchi1977Closure(TwoZoneOperatingPoint point, double residualFraction) =>
+        ConditionedBurn.Metghalchi1977IsooctaneSpeed(
+            Math.Clamp(point.BurnedTemperatureK, 298, 750),
+            Math.Clamp(point.PressurePa, .4 * 101325, 40 * 101325),
+            1,
+            Math.Clamp(residualFraction, 0, .2));
 }

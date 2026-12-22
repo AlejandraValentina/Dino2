@@ -14,6 +14,8 @@ Abrí **Proyecto y variantes** en el espacio de trabajo. Importá el motor actua
 
 Usá **Opciones físicas…** en 2T y en los editores de red. En 4T monocilíndrico está en **Avanzada**. El editor usa JSON con unidades SI y muestra el valor de cada opción. `null` desactiva una opción opcional. Las estaciones de un conducto se introducen en orden desde su depósito, por ejemplo `[ { "positionM": 0.055, "diameterM": 0.037 } ]`. Los campos de oxidación parcial, boca radial, disco rotativo, restricción localizada y pared por superficies usan los mismos nombres que las configuraciones de la campaña. Aplicá los cambios y guardá la variante antes de calcular. La validación física de cada familia controla las combinaciones admitidas. [Configuraciones de la campaña](../evidence/real-engines/REPRODUCIR.md)
 
+La ley de combustión entrainment de dos zonas (1.7) **no se puede activar desde Desktop**: no hay selector ni editor de entrainment, las opciones físicas de 2T y 4T no incluyen `BurnLaw` ni entrainment, y su validación JSON rechaza miembros no mapeados, así que agregar `BurnLaw.EntrainmentTwoZone` al editor no es una vía admitida. Desktop y su persistencia quedan **bloqueados** (E13) hasta un modelo de motor aceptado con trazas reales del solver; la ley predeterminada sigue siendo Wiebe y el banco cuasidemensional permanece bloqueado para simulación normal. En el solver, la validación de esa ley exige iso-octano, especies congeladas y motor atmosférico sin conductos ni oxidación parcial. [Dictamen 1.7](../evidence/dino2-1.7-entrainment/DICTAMEN-FINAL.md) · [Matriz de limitaciones 1.7](../evidence/dino2-1.7-entrainment/MATRIZ-LIMITACIONES.csv)
+
 En **Estudios 2T**, la referencia conserva las opciones físicas activas. Elegí los parámetros disponibles como ejes y comprobá los estados antes de ordenar candidatos. En un resultado periódico, el CSV de exportación incluye el balance por ciclo y sus canales disponibles. La traza angular y el campo espacial de presión siguen siendo archivos separados.
 
 ### Campañas de calibración
@@ -115,6 +117,10 @@ Desde la pantalla principal abrí **Multicilíndrico 4T**. El ejemplo cargado ti
 - **Guardar proyecto** conserva configuraciones, curvas, contrastes y el estudio ejecutado. **Exportar CSV** guarda la curva actual o A si es la única calculada. Las pestañas ofrecen los CSV de ciclo, resumen por cilindro, A/B y estudio. El menú contextual de los gráficos permite ajustar vista, desplazarse tras ampliar y exportar PNG.
 
 Las presiones son absolutas. El par instantáneo representa los gases. Las pérdidas del cigüeñal se estiman como trabajo medio por ciclo. Los casos disponibles sirven para reproducir la verificación numérica. [Modelo y límites](modelo-multicilindrico-4t.md).
+
+## Sobrealimentación y turbocompresores (1.5/1.6)
+
+En **Multicilíndrico 4T**, el botón **Sobrealimentación…** abre el editor «Sobrealimentación y turbocompresores» para parametrizar compresor, turbina, wastegate, intercooler y bypass sobre la red gaseosa del cilindro. Los ejemplos **turbo-l4-mapped.d4m** y **supercharging-v8-roots.d4m** se abren con el botón **Abrir…** de la ventana Multicilíndrico 4T (filtro `.d4m`); la bienvenida solo reabre proyectos recientes ya abiertos. En el modo de admisión prescrita el estado advierte que la potencia neta no es realista. El dominio de sobrealimentación con combustión entrainment no está verificado. [Dictamen 1.5](../evidence/dino2-1.5-supercharging/DICTAMEN-FINAL.md) · [Dictamen 1.6](../evidence/dino2-1.6-turbocharging/DICTAMEN-FINAL.md)
 
 ## Motor multicilíndrico 2T
 

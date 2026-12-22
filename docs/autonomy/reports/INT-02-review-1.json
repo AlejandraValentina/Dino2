@@ -1,0 +1,12 @@
+{
+  "verdict": "fix",
+  "summary": "La continuación y su persistencia están presentes en el código actual, pero la nueva prueba contiene un fallo determinista que impide validar los criterios y haría fallar la regresión Core. La evidencia histórica de 34/34 grupos es anterior a este cambio y no lo valida.",
+  "findings": [
+    "Defecto demostrado en tests/Dino2.Tests/Program.cs:699-701: tras capturar la InvalidDataException esperada para el checkpoint manipulado, el catch está vacío y la siguiente instrucción throw new Exception(\"A tampered continuation payload was accepted.\") se ejecuta igualmente. Por tanto, la prueba falla tanto si el servicio rechaza correctamente la manipulación como si la acepta.",
+    "El bloque de cambio de presupuesto en tests/Dino2.Tests/Program.cs:703-708 queda detrás de ese throw incondicional y nunca se alcanza durante una ejecución normal de la prueba. En consecuencia, el informe afirma una comprobación de rechazo por rebudget que el código añadido no puede completar.",
+    "El criterio de regresión Core no queda respaldado: docs/autonomy/reports/INT-02-implementation.md remite a una sección de pruebas que no existe y no incluye salida ni resultado actual. Además, evidence/stage16-final-r3/README.md documenta 34/34 grupos sobre una base anterior y antes de añadir esta prueba defectuosa, por lo que no constituye evidencia de regresión del cambio revisado.",
+    "La persistencia de cursor, propuesta pendiente, inicializaciones, reservas y caché sí tiene respaldo estático en CalibrationSearchState.cs, CalibrationEngine.cs y PhysicalCalibrationService.cs, y la prueba preexistente compara la secuencia reanudada con la ejecución ininterrumpida. No obstante, la prueba nueva debe corregirse y la suite debe verificarla localmente antes de aceptar INT-02."
+  ],
+  "followups": [],
+  "contextGaps": []
+}

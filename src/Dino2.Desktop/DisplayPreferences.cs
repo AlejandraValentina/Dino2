@@ -49,11 +49,11 @@ internal sealed class DisplayPreferences
         {
             if (caption.Contains("[bar",StringComparison.Ordinal) && Magnitudes.Pressure is "kPa" or "psi")
                 return (caption.Replace("[bar","[" + Magnitudes.Pressure),
-                    Magnitudes.Pressure == "kPa" ? 100 : 100000 / 6894.757293168, 0);
+                    UnitFactors.PaTo("bar") / UnitFactors.PaTo(Magnitudes.Pressure), 0);
             if (caption.EndsWith("[K]",StringComparison.Ordinal) && Magnitudes.Temperature == "°C")
-                return (caption.Replace("[K]","[°C]"),1,-273.15);
+                return (caption.Replace("[K]","[°C]"),1,UnitFactors.KelvinCelsiusOffset);
             if (caption.EndsWith("[N·m]",StringComparison.Ordinal) && Magnitudes.Torque == "lbf·ft")
-                return (caption.Replace("[N·m]","[lbf·ft]"),1/1.3558179483314,0);
+                return (caption.Replace("[N·m]","[lbf·ft]"),UnitFactors.NmTo("lbf·ft"),0);
         }
         return (caption,1,0);
     }

@@ -50,7 +50,7 @@ internal static class EngineeringReport
     internal static double Power(double watts, EngineeringDisplay display) =>
         watts / (display.Power == "HP" ? DisplayPreferences.WattsPerHp : 1000);
 
-    internal static double Torque(double nm, EngineeringDisplay display) => display.Torque == "lbf·ft" ? nm / 1.3558179483314 : nm;
+    internal static double Torque(double nm, EngineeringDisplay display) => display.Torque == "lbf·ft" ? nm / UnitFactors.NmPerLbfFt : nm;
 
     internal static void Export(string path, EngineeringProject project, byte[]? curves)
     {
