@@ -102,6 +102,22 @@ Comandos y resultados (esta ronda):
 - `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` → 3/3 PASS, sin líneas FAIL (contrato del runner: exit 0 cuando `failures == 0`): registro/resolución con casos negativos (0.04 s), campaña 4T con ruta/posición/unidad/fase y Run positivos de F y C (2.81 s), multi-4T con ruta cruzada, fase, caso negativo sin cilindro y Run positivo de C por cilindro (69.2 s).
 - `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --calibration-smoke artifacts/verification/calibration-int04-round4` → 6 PASS en primer plano (cancelación+checkpoint, reanudación idéntica, instalación Cd recargable + cara vacía rechazada, refinamiento con 4 categorías, rechazo de exploración all-`Failed`, carga/clasificación/diagnósticos); `RunWpf` solo retorna 0 si el smoke completa sin excepción, y se imprimió la última línea tras `window.Close()`. 10 artefactos en la carpeta nueva `artifacts/verification/calibration-int04-round4`; `calibration-refinement.json` registra 4× `status: Evaluated`, `additionalNominalSolverRuns: 1` por variante, `solverEvaluations: 5` y `numericalIdentificationStatus: LimitedByNumericalSpread` (`power-5000` supera el presupuesto σ=0.3; resultado científico registrado en el artefacto, no condición de aceptación del smoke).
 
+## Ronda 5 — verificación del estado comprometido tras el precheck interrumpido
+
+Estado al inicio (checkpoint reusado, sin reexploración general):
+
+- `git status`/`git diff`: árbol de trabajo limpio; los cambios de las rondas 3–4 (incluida la instrumentación START/PASS del runner) están comprometidos (`git log`: `4cd3cc6` implementation 2, `e59f521` implementation 1, `db58b7c` review 3, `cafaf0b` implementation 3). No hay trabajo parcial sin comprometer.
+- Último dictamen (`INT-04-review-3.json`, verdict `fix`): sus dos hallazgos ya fueron corregidos en la ronda 3 y verificados en la ronda 4; esta ronda solo confirmó por lectura que las correcciones siguen en el código comprometido:
+  - Falsa aceptación de C multi-4T con `Cylinder=null` → `src/Dino2.Storage/PhysicalCalibrationService.cs:622` exige cilindro explícito para operadores `Component=cylinder` en redes multi ("requires an explicit cylinder selection"); caso de regresión `missing-cylinder` en `tests/Dino2.Tests/Program.cs`.
+  - Smoke de refinamiento débil → `tests/Dino2.Desktop.Tests/CalibrationSmoke.cs:135` `ValidateRefinementEvidence` exige 4 categorías `Evaluated`, `AdditionalNominalSolverRuns >= 1` y `ErrorBudget` no nulo, aplicado al resultado vivo y al artefacto; caso negativo all-`Failed` en `:123`.
+- No hay dictamen posterior a review-3 ni respuesta externa nueva pendiente; la respuesta Q-BLOCK-INT-04-1-032d6a30ca (RETRY) ya fue procesada en la ronda 3.
+- Observación del precheck del orquestador (`INT-04-precheck-Dino2.Tests`, watchdog, límite total de ejecución en el último grupo "Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver"): ya registrada en la ronda 4; es un límite de tiempo del orquestador, no un fallo de prueba, y no se repitió la suite completa (corresponde al verificador autorizado).
+
+Comandos y resultados (esta ronda, sin cambios de código; no se repitió el build porque el binario Release comprometido coincide con el árbol):
+
+- `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` → 3/3 PASS, sin líneas FAIL, exit 0: registro/resolución (0.02 s), campaña 4T con ruta/posición/unidad/fase y Run positivos de F y C (2.84 s), multi-4T con ruta cruzada, fase, caso negativo sin cilindro y Run positivo de C por cilindro (58.74 s).
+- No se repitió el smoke Desktop: no hubo cambios de código desde la ronda 4, y sus artefactos quedan conservados en `artifacts/verification/calibration-int04-round4` (10 artefactos, `calibration-refinement.json` con 4× `Evaluated`).
+
 ## Limitaciones e incertidumbre
 
 - El smoke Desktop ejecuta instalación y refinamiento reales mediante puntos de entrada internos sin diálogos (`InstallCdMap`, `RefinePhysicalAsync`); los diálogos WPF de selección de archivos no se automatizan, pero el flujo positivo (instalación recargable y refinamiento con 4 categorías) queda ejercitado desde Desktop, no solo en Core.
