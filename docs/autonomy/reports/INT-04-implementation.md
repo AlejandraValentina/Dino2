@@ -77,6 +77,31 @@ La consulta externa Q-BLOCK-INT-04-1-032d6a30ca (respondida: RETRY) confirmó lo
 
 Nota: el caso controlado all-`Failed` verifica la condición de aceptación del smoke directamente sobre un resultado sintético, porque un fallo end-to-end determinista de todas las variantes exigiría no convergencia del solver, no reproducible; no se fabricó un exit.
 
+## Ronda 4 — verificación del estado comprometido y evidencia ejecutada
+
+Estado al inicio de la ronda (checkpoint reusado, no se empezó de cero):
+
+- Las rondas 1–3 están comprometidas por el orquestador (`git log`: `cafaf0b` implementation 3, `db58b7c` review 3, `e59f521`); el único cambio del árbol de trabajo es la instrumentación del runner de pruebas en `tests/Dino2.Tests/Program.cs:1195` (líneas START/PASS con `elapsed`), que produjo las observaciones del precheck del orquestador. No hubo cambios de código fuente desde la ronda 3.
+- `docs/autonomy/reports/INT-04-research.md` no existe; no hay informe de investigación de esta tarea que corregir.
+- Artefactos de las rondas 1–3 conservados en `artifacts/verification/calibration-int04`, `-round2`, `-round3` (gitignore); la ronda 4 usa una carpeta nueva y única.
+
+Último dictamen (`INT-04-review-3.json`, verdict `fix`): hallazgos contrastados con el código y confirmados como corregidos (correcciones de la ronda 3, verificadas esta ronda por lectura):
+
+| Hallazgo | Archivo | Corrección verificada | Caso de regresión |
+|---|---|---|---|
+| Falsa aceptación de C multi-4T con `Cylinder=null`: contrato `component=cylinder` con predictor por cilindro; la observación superaba la validación y terminaba en `ObservableUnavailable` | `src/Dino2.Storage/PhysicalCalibrationService.cs:621-622` | Tras `Resolve`, los operadores con `Component=cylinder` en redes multi-cilindro exigen cilindro explícito ("requires an explicit cylinder selection"); se conserva la comprobación de rango para enteros (:645-646); no se inventó una reducción global | `missing-cylinder` (`tests/Dino2.Tests/Program.cs:1171`) rechazado antes de optimizar; el positivo `Cylinder=1` llega al solver |
+| El smoke de refinamiento podía aprobarse con las cuatro variantes `Failed`: las categorías se crean siempre y las corridas *baseline* cuentan en `SolverEvaluations` | `tests/Dino2.Desktop.Tests/CalibrationSmoke.cs:135-148` | `ValidateRefinementEvidence` exige las cuatro categorías `Evaluated`, `AdditionalNominalSolverRuns >= 1` por categoría y `ErrorBudget` no nulo; se aplica al resultado vivo y al artefacto deserializado | Caso controlado all-`Failed` (CalibrationSmoke.cs:113-127) rechazado; smoke positivo ejercitado con refinamiento real |
+
+La respuesta externa Q-BLOCK-INT-04-1-032d6a30ca (DECISION: RETRY) se leyó como dato no confiable: sus dos propuestas coinciden con las correcciones ya aplicadas en la ronda 3 y verificadas en código esta ronda; no requirió cambios adicionales. Su exigencia de evidencia ejecutada queda cubierta por las corridas de abajo.
+
+Observación del precheck del orquestador (`INT-04-precheck-Dino2.Tests`): la suite completa fue interrumpida por el watchdog ("limite total de ejecucion; prueba interrumpida, resultado NO APROBADO") en el último grupo "Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver" (START sin PASS). Todos los grupos anteriores PASSaron, incluidos los pesados (contratos de observación física 10.3 s, observadores de fase mono 2T 10.7 s, calor de pared en red 13.2 s). La interrupción es por límite total de ejecución, no por fallo de prueba; no se repitió la suite (las suites de aceptación corresponden al verificador del orquestador). El último grupo (campaña física completa 0D + mapa Cd ports-v4) es el que agota el límite; el límite es un control del orquestador y no se tocó.
+
+Comandos y resultados (esta ronda):
+
+- `dotnet build -c Release --nologo -v q` → Compilación correcta, 0 advertencias, 0 errores (tiempo 00:00:36.68).
+- `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` → 3/3 PASS, sin líneas FAIL (contrato del runner: exit 0 cuando `failures == 0`): registro/resolución con casos negativos (0.04 s), campaña 4T con ruta/posición/unidad/fase y Run positivos de F y C (2.81 s), multi-4T con ruta cruzada, fase, caso negativo sin cilindro y Run positivo de C por cilindro (69.2 s).
+- `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --calibration-smoke artifacts/verification/calibration-int04-round4` → 6 PASS en primer plano (cancelación+checkpoint, reanudación idéntica, instalación Cd recargable + cara vacía rechazada, refinamiento con 4 categorías, rechazo de exploración all-`Failed`, carga/clasificación/diagnósticos); `RunWpf` solo retorna 0 si el smoke completa sin excepción, y se imprimió la última línea tras `window.Close()`. 10 artefactos en la carpeta nueva `artifacts/verification/calibration-int04-round4`; `calibration-refinement.json` registra 4× `status: Evaluated`, `additionalNominalSolverRuns: 1` por variante, `solverEvaluations: 5` y `numericalIdentificationStatus: LimitedByNumericalSpread` (`power-5000` supera el presupuesto σ=0.3; resultado científico registrado en el artefacto, no condición de aceptación del smoke).
+
 ## Limitaciones e incertidumbre
 
 - El smoke Desktop ejecuta instalación y refinamiento reales mediante puntos de entrada internos sin diálogos (`InstallCdMap`, `RefinePhysicalAsync`); los diálogos WPF de selección de archivos no se automatizan, pero el flujo positivo (instalación recargable y refinamiento con 4 categorías) queda ejercitado desde Desktop, no solo en Core.
@@ -88,3 +113,6 @@ Nota: el caso controlado all-`Failed` verifica la condición de aceptación del 
 - El caso controlado all-`Failed` del smoke verifica la condición de aceptación sobre un resultado sintético (no end-to-end), porque un fallo determinista de todas las variantes exigiría no convergencia del solver.
 - Resultados de INT-02/INT-03 en background siguen sin exit confirmado; no se usan como evidencia de ejecución.
 - El cambio de registro toca código compartido (`ObservationOperatorRegistry`); solo se ejecutaron las pruebas focales afectadas y el smoke Desktop de calibración (que ejercita la ruta de presión de cilindro con el nuevo registro). La batería completa queda para el verificador del orquestador.
+- La suite completa `Dino2.Tests` quedó sin exit confirmado: el precheck del orquestador fue interrumpido por el watchdog en el último grupo (límite total de ejecución, NO APROBADO por tiempo, no por fallo de prueba). No se repitió en esta ronda; corresponde al verificador autorizado.
+- La instrumentación del runner (START/PASS/`elapsed`) en `tests/Dino2.Tests/Program.cs` queda sin comprometer en el árbol de trabajo; los commits y ramas los administra el orquestador. No se hizo push.
+- Los exit codes se registran según el contrato de los runners (salida "N/N test groups passed" sin FAIL; `RunWpf` retorna 0 solo sin excepción): el ejecutor no imprimió códigos numéricos explícitos en esta ronda.

@@ -1192,7 +1192,7 @@ try
 {
     foreach (var (name, test) in checks)
     {
-        try { test(); Console.WriteLine("PASS " + name); }
+        var timer = System.Diagnostics.Stopwatch.StartNew(); Console.WriteLine("START " + name); Console.Out.Flush(); try { test(); Console.WriteLine("PASS " + name + " elapsed=" + timer.Elapsed); Console.Out.Flush(); }
         catch (Exception e) { failures++; Console.Error.WriteLine("FAIL " + name + ": " + e); }
     }
     Console.WriteLine($"{checks.Count - failures}/{checks.Count} test groups passed.");
