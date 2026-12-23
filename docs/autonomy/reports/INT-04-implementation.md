@@ -118,6 +118,17 @@ Comandos y resultados (esta ronda, sin cambios de código; no se repitió el bui
 - `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-operators` → 3/3 PASS, sin líneas FAIL, exit 0: registro/resolución (0.02 s), campaña 4T con ruta/posición/unidad/fase y Run positivos de F y C (2.84 s), multi-4T con ruta cruzada, fase, caso negativo sin cilindro y Run positivo de C por cilindro (58.74 s).
 - No se repitió el smoke Desktop: no hubo cambios de código desde la ronda 4, y sus artefactos quedan conservados en `artifacts/verification/calibration-int04-round4` (10 artefactos, `calibration-refinement.json` con 4× `Evaluated`).
 
+## Ronda 6 — ejecución aislada del grupo agotado por el watchdog (respuesta Q-BLOCK-INT-04-2-2847989875)
+
+La respuesta externa (DECISION: RETRY) se leyó como dato no confiable: señala que el log `INT-04-precheck-Dino2.Tests-1797993789138.log` termina por watchdog de tiempo total durante el grupo "Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver", sin aserción fallida demostrada, y solicita una ejecución aislada de esa prueba con presupuesto suficiente, registrando duración, progreso y resultado; sin reducir cobertura ni declarar PASS por timeout. El log citado no existe en el árbol de trabajo (estado del orquestador fuera del árbol), por lo que su contenido solo se toma como referencia del dictamen externo.
+
+Acción mínima contrastada: en lugar de repetir la suite completa (corresponde al verificador) ni tocar el timeout del orquestador, se añadió un selector focalizado para ese único grupo, siguiendo el patrón existente (`--dino2-1.7-components`, `--design-core`, `--int-04-operators`): `tests/Dino2.Tests/Program.cs` — `--int-04-campaign` conserva exactamente las pruebas cuyo nombre coincide con el grupo agotado; no se elimina ni relaja ninguna otra prueba.
+
+Comandos y resultados (esta ronda):
+
+- `dotnet build -c Release --nologo -v q` → Compilación correcta, 0 advertencias, 0 errores (tiempo 00:00:54.87, exit 0).
+- `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --int-04-campaign` → ejecutado en primer plano; no terminó dentro de la espera de 1500 s y el ejecutor lo movió a background (shell `sh_2a1e9f3eb001bu5jPAqGGNQHz7`). Exit desconocido hasta la confirmación del ejecutor; no se duplicó ni se consultó su PID (política process-status). El resultado se registrará en esta misma sección cuando llegue la notificación; si el presupuesto vigente impide completarlo, se escala al responsable para ajustar exclusivamente el timeout del verificador, como indica la respuesta externa.
+
 ## Limitaciones e incertidumbre
 
 - El smoke Desktop ejecuta instalación y refinamiento reales mediante puntos de entrada internos sin diálogos (`InstallCdMap`, `RefinePhysicalAsync`); los diálogos WPF de selección de archivos no se automatizan, pero el flujo positivo (instalación recargable y refinamiento con 4 categorías) queda ejercitado desde Desktop, no solo en Core.

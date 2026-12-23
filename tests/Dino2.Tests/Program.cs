@@ -1186,6 +1186,8 @@ if (args is ["--design-core"])
     checks.RemoveAll(test => !test.Name.StartsWith("Design engine"));
 if (args is ["--int-04-operators"])
     checks.RemoveAll(test => !test.Name.StartsWith("INT-04"));
+if (args is ["--int-04-campaign"])
+    checks.RemoveAll(test => test.Name != "Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver");
 
 int failures = 0;
 try
