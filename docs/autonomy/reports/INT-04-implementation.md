@@ -145,6 +145,15 @@ Comandos y resultados (esta ronda):
 - La ejecución aislada `--int-04-campaign` en background (ronda 6) sigue sin notificación de finalización: exit **UNKNOWN** según la política process-status; no se duplicó ni se consultó su PID.
 - No se repitieron build ni pruebas focales: no hubo cambios de código desde la ronda 6 (binario Release comprometido coincide con el árbol); los resultados de las rondas 4–6 quedan registrados arriba y los artefactos conservados en `artifacts/verification/calibration-int04{,-round2,-round3,-round4}`.
 
+## Ronda 9 — cierre de fase tras respuesta externa HUMAN_REQUIRED (sin cambios de código)
+
+- Estado al inicio (checkpoint reusado): `git status`/`git diff` limpios; todos los cambios de las rondas 1–8 comprometidos por el orquestador. No hay trabajo parcial, ni informes ajenos que corregir (`INT-04-research.md` no existe).
+- Último dictamen disponible (`INT-04-review-3.json`, verdict `fix`): sus dos hallazgos (cilindro explícito para C multi-4T y evidencia de refinamiento `Evaluated` en el smoke) fueron corregidos en la ronda 3 y verificados en las rondas 4–5; no hay dictamen posterior.
+- Respuesta externa `Q-BLOCK-INT-04-3-2cb3b45f1b.md` leída como dato no confiable: **DECISION: HUMAN_REQUIRED** — no hay reintento autorizado; el responsable debe evaluar el motivo de bloqueo y aprobar o denegar la reanudación. Consecuencia operativa: la ejecución aislada `--int-04-campaign` en background (ronda 6, shell `sh_2a1e9f3eb001bu5jPAqGGNQHz7`) **no se repite**; su exit permanece UNKNOWN según la política process-status (no se duplicó, no se consultó su PID, no se fabricó un exit).
+- Corrección de la observación de fase ("Sin progreso verificable tras presupuesto de fase; última herramienta: `dotnet run --int-04-campaign`"): se respeta — no se repite la prueba ni el build (sin cambios de código desde la ronda 6); el progreso verificable de esta fase es la comprobación de estado (árbol limpio, correcciones del dictamen presentes) y el registro de este cierre.
+- No se crearon consultas nuevas ni permisos: la decisión de reanudar la verificación aislada corresponde al responsable humano según la respuesta externa.
+- Evidencia consolidada de las rondas previas (registrada arriba): build Release 0 errores; `--int-04-operators` 3/3 PASS exit 0 (rondas 4–5); smoke Desktop `--calibration-smoke` 6 PASS con artefactos en `artifacts/verification/calibration-int04{,-round2,-round3,-round4}`; suite completa `Dino2.Tests` interrumpida por watchdog del orquestador en el último grupo (límite de tiempo, no fallo de aserción).
+
 ## Limitaciones e incertidumbre
 
 - El smoke Desktop ejecuta instalación y refinamiento reales mediante puntos de entrada internos sin diálogos (`InstallCdMap`, `RefinePhysicalAsync`); los diálogos WPF de selección de archivos no se automatizan, pero el flujo positivo (instalación recargable y refinamiento con 4 categorías) queda ejercitado desde Desktop, no solo en Core.
@@ -158,5 +167,6 @@ Comandos y resultados (esta ronda):
 - El cambio de registro toca código compartido (`ObservationOperatorRegistry`); solo se ejecutaron las pruebas focales afectadas y el smoke Desktop de calibración (que ejercita la ruta de presión de cilindro con el nuevo registro). La batería completa queda para el verificador del orquestador.
 - La suite completa `Dino2.Tests` quedó sin exit confirmado: el precheck del orquestador fue interrumpido por el watchdog en el último grupo (límite total de ejecución, NO APROBADO por tiempo, no por fallo de prueba). No se repitió en esta ronda; corresponde al verificador autorizado.
 - La ejecución aislada focalizada `--int-04-campaign` (ronda 6) quedó en background sin exit confirmado: resultado UNKNOWN, no se duplicó ni se consultó su PID; su verificación con presupuesto suficiente corresponde al verificador autorizado (respuesta Q-BLOCK-INT-04-2-2847989875).
+- La respuesta externa Q-BLOCK-INT-04-3-2cb3b45f1b (HUMAN_REQUIRED, sin reintento autorizado) bloquea cualquier nueva ejecución de ese grupo: la reanudación requiere aprobación humana explícita del responsable; no se amplió ningún permiso ni control.
 - La instrumentación del runner (START/PASS/`elapsed`) en `tests/Dino2.Tests/Program.cs` quedó comprometida por el orquestador (rondas 4–5); los commits y ramas los administra el orquestador. No se hizo push.
 - Los exit codes se registran según el contrato de los runners (salida "N/N test groups passed" sin FAIL; `RunWpf` retorna 0 solo sin excepción): el ejecutor no imprimió códigos numéricos explícitos en esta ronda.
