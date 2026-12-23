@@ -1,0 +1,49 @@
+{
+  "Name": "opt-05-e2e",
+  "CampaignHash": "7DAF3C1F2721EFCFE8DEADA6BE8EA8FBAF62919E51215CEE3CA2472A27067759",
+  "AlgorithmVersion": "opt-02-design-v2",
+  "Cancelled": true,
+  "BudgetExhausted": false,
+  "BudgetUsed": 2,
+  "EvaluationCount": 2,
+  "ParetoFront": [
+    0
+  ],
+  "Evaluations": [
+    {
+      "CandidateId": 0,
+      "Values": [
+        20
+      ],
+      "Status": "Completed",
+      "Outcome": "Feasible",
+      "Scores": [
+        11600.734244979069,
+        12429.534611737081
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    },
+    {
+      "CandidateId": 1,
+      "Values": [
+        12
+      ],
+      "Status": "Completed",
+      "Outcome": "Feasible",
+      "Scores": [
+        11170.060403886737,
+        11719.87902008597
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    }
+  ],
+  "Revalidation": null,
+  "RevalidationSkipped": "pausado: la revalidaci\u00F3n se reintenta al reanudar",
+  "CandidateCurve": null,
+  "ReferenceCurve": null,
+  "Milliseconds": 6144.6112
+}

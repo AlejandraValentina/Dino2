@@ -1449,6 +1449,166 @@ public static class DesignEngineChecks
             }
             catch (ArgumentException) { }
         });
+
+        // ── OPT-05: revalidación del mejor candidato en el flujo completo ──────────────────────
+
+        check("Design engine revalidación tras pausa/reanudación: registro persistido y determinismo", () =>
+        {
+            var campaign = Campaign(4, 12, adaptive: true, seed: 4242);
+            // Referencia ininterrumpida + revalidación con doble determinista (mismo evaluador en ambos brazos).
+            var referenceRecorder = new Recorder(ScoreSum);
+            var uninterrupted = DesignEngine.Run(campaign, referenceRecorder);
+            Assert(!uninterrupted.Cancelled && uninterrupted.State.Phase == "done", "La referencia no terminó.");
+            var referenceScaled = new ScaledDouble((id, scale) => PowerPoint(100 + id + scale));
+            var referenceOutcome = DesignEngine.RevalidateBest(campaign, referenceScaled, uninterrupted.State, uninterrupted.Evaluations);
+            Assert(referenceOutcome.Revalidated, "La revalidación de la referencia debe ejecutarse.");
+            var referenceRecord = referenceOutcome.Revalidation!.ToRecord();
+
+            // Ejecución pausada: la revalidación salta con motivo explícito (no consume presupuesto ni evalúa).
+            using var cts = new CancellationTokenSource();
+            var pausedRecorder = new Recorder(ScoreSum, cts, cancelAt: 3);
+            var paused = DesignEngine.Run(campaign, pausedRecorder, cts.Token);
+            Assert(paused.Cancelled && paused.State.Cancelled, "La ejecución pausada debe estar cancelada.");
+            var pausedScaled = new ScaledDouble((id, scale) => PowerPoint(100 + id + scale));
+            var pausedOutcome = DesignEngine.RevalidateBest(campaign, pausedScaled, paused.State, paused.Evaluations);
+            Assert(!pausedOutcome.Revalidated && pausedOutcome.Skipped == "pausado: la revalidación se reintenta al reanudar",
+                $"La revalidación en pausa debe saltar con motivo explícito: {pausedOutcome.Skipped}.");
+            Assert(paused.State.Revalidation is null, "El estado en pausa no debe tener registro de revalidación.");
+            Assert(pausedScaled.Calls.Count == 0, "La revalidación en pausa no debe invocar al evaluador escalado.");
+
+            // Checkpoint persistido: estado → JSON → recarga (patrón OPT-02).
+            string json = JsonSerializer.Serialize(paused.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+
+            // Reanudar hasta terminar + revalidación.
+            var resumedRecorder = new Recorder(ScoreSum);
+            var resumed = DesignEngine.Run(campaign, resumedRecorder, default, reloaded);
+            Assert(!resumed.Cancelled && resumed.State.Phase == "done", "La ejecución reanudada no terminó.");
+            var resumedScaled = new ScaledDouble((id, scale) => PowerPoint(100 + id + scale));
+            var resumedOutcome = DesignEngine.RevalidateBest(campaign, resumedScaled, resumed.State, resumed.Evaluations);
+            Assert(resumedOutcome.Revalidated, "La revalidación tras reanudar debe ejecutarse.");
+            var resumedRecord = resumedOutcome.Revalidation!.ToRecord();
+
+            // Contrato de búsqueda: pausada+reanudada == ininterrumpida (no se evalúa de más ni se pierde).
+            AssertSameAsUninterrupted(campaign, uninterrupted, resumed, pausedRecorder.Calls, resumedRecorder.Calls, referenceRecorder.Calls);
+
+            // Las decisiones de revalidación son idénticas entre ininterrumpida y pausada+reanudada.
+            Assert(SameRevalidationRecord(resumedRecord, referenceRecord),
+                $"Las decisiones de revalidación difieren entre ininterrumpida y pausada+reanudada: {resumedRecord.CandidateId}/{referenceRecord.CandidateId}.");
+            Assert(resumed.State.Revalidation is not null && SameRevalidationRecord(resumed.State.Revalidation, referenceRecord),
+                "El registro de revalidación debe persistir en el estado reanudado.");
+        });
+
+        check("Design engine revalidación persistida en checkpoint: decisiones conservadas y curvas vacías", () =>
+        {
+            var campaign = Campaign(4, 12, adaptive: true, seed: 4242);
+            var recorder = new Recorder(ScoreSum);
+            var run = DesignEngine.Run(campaign, recorder);
+            Assert(!run.Cancelled && run.State.Phase == "done", "La ejecución no terminó.");
+            var scaled = new ScaledDouble((id, scale) => PowerPoint(100 + id + scale));
+            var outcome = DesignEngine.RevalidateBest(campaign, scaled, run.State, run.Evaluations);
+            Assert(outcome.Revalidated, "La revalidación debe ejecutarse en una ejecución terminada.");
+            var record = outcome.Revalidation!.ToRecord();
+            Assert(run.State.Revalidation is not null && run.State.Revalidation.CandidateId == record.CandidateId,
+                "El registro de revalidación debe persistir en el estado de búsqueda.");
+
+            // Persistencia del checkpoint: estado → JSON → recarga conserva las decisiones.
+            string json = JsonSerializer.Serialize(run.State);
+            var reloaded = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            Assert(reloaded.Revalidation is not null, "El checkpoint recargado debe tener registro de revalidación.");
+            Assert(SameRevalidationRecord(reloaded.Revalidation!, record),
+                "Las decisiones de revalidación se perdieron en la persistencia del checkpoint.");
+            var reconstructed = DesignRevalidation.Reconstruct(reloaded.Revalidation!);
+            Assert(reconstructed.CandidateCurve.Count == 0 && reconstructed.ReferenceCurve.Count == 0,
+                "Las curvas no se persisten: la reconstrucción debe devolverlas vacías.");
+
+            // Checkpoints anteriores a OPT-05 (sin la propiedad) siguen siendo válidos: registro opcional.
+            var legacy = JsonSerializer.Deserialize<DesignSearchState>(
+                JsonSerializer.Serialize(new DesignSearchState { CampaignHash = campaign.CampaignHash }))!;
+            Assert(legacy.Revalidation is null, "Un checkpoint sin revalidación debe recargarse con registro nulo.");
+        });
+
+        check("Design engine revalidación: motivos explícitos de salto (sin elegibles, base mejor)", () =>
+        {
+            var campaign = Campaign(4, 12, adaptive: false, seed: 4242);
+            var scaled = new ScaledDouble((id, scale) => PowerPoint(100));
+
+            // Sin candidato elegible: todas las evaluaciones con puntuación no finita.
+            var nonFinite = new Recorder(c => new DesignEvaluation(c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { double.NaN }, DesignFeasibility.Ok, null, 0));
+            var run = DesignEngine.Run(campaign, nonFinite);
+            Assert(!run.Cancelled && run.State.Phase == "done", "La ejecución con puntuaciones no finitas no terminó.");
+            var outcome = DesignEngine.RevalidateBest(campaign, scaled, run.State, run.Evaluations);
+            Assert(!outcome.Revalidated && outcome.Skipped == "sin candidato elegible: nada que revalidar",
+                $"Debe saltar con motivo 'sin elegible': {outcome.Skipped}.");
+            Assert(run.State.Revalidation is null && scaled.Calls.Count == 0,
+                "El salto por sin elegibles no debe registrar revalidación ni invocar al evaluador.");
+
+            // El mejor candidato es la línea base: sin comparación A/B (DesignRevalidator.Run lanzaría con ids idénticos).
+            var baseBest = new Recorder(c => new DesignEvaluation(c.Id, StudyStatus.Completed, Array.Empty<StudyPoint>(),
+                new double?[] { c.Id == 0 ? 1e9 : c.Id }, DesignFeasibility.Ok, null, 0));
+            var run2 = DesignEngine.Run(campaign, baseBest);
+            Assert(!run2.Cancelled && run2.State.Phase == "done", "La ejecución con mejor base no terminó.");
+            var outcome2 = DesignEngine.RevalidateBest(campaign, scaled, run2.State, run2.Evaluations);
+            Assert(!outcome2.Revalidated && outcome2.Skipped == "el mejor candidato es la línea base: sin comparación A/B",
+                $"Debe saltar con motivo 'base mejor': {outcome2.Skipped}.");
+            Assert(run2.State.Revalidation is null && scaled.Calls.Count == 0,
+                "El salto por base mejor no debe registrar revalidación ni invocar al evaluador.");
+        });
+
+        check("Design engine checkpoint alterado: versión y huella inválidas rechazadas", () =>
+        {
+            var campaign = Campaign(4, 12, adaptive: true, seed: 4242);
+            using var cts = new CancellationTokenSource();
+            var recorder = new Recorder(ScoreSum, cts, cancelAt: 3);
+            var paused = DesignEngine.Run(campaign, recorder, cts.Token);
+            Assert(paused.Cancelled, "La ejecución pausada debe estar cancelada.");
+            string json = JsonSerializer.Serialize(paused.State);
+
+            // Huella de campaña alterada: la reanudación debe rechazar (InvalidDataException).
+            var tamperedHash = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            tamperedHash.CampaignHash = "huella-alterada";
+            try
+            {
+                DesignEngine.Run(campaign, new Recorder(ScoreSum), default, tamperedHash);
+                Assert(false, "El checkpoint con huella alterada debe rechazarse.");
+            }
+            catch (InvalidDataException) { }
+
+            // Versión de algoritmo anterior: la reanudación debe rechazar.
+            var tamperedVersion = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            tamperedVersion.AlgorithmVersion = "opt-01-design";
+            try
+            {
+                DesignEngine.Run(campaign, new Recorder(ScoreSum), default, tamperedVersion);
+                Assert(false, "El checkpoint con versión de algoritmo anterior debe rechazarse.");
+            }
+            catch (InvalidDataException) { }
+
+            // Control: el checkpoint intacto reanuda hasta terminar.
+            var valid = JsonSerializer.Deserialize<DesignSearchState>(json)!;
+            var resumed = DesignEngine.Run(campaign, new Recorder(ScoreSum), default, valid);
+            Assert(!resumed.Cancelled && resumed.State.Phase == "done", "El checkpoint válido debe reanudar hasta terminar.");
+        });
+    }
+
+    // Comparación campo a campo de registros de revalidación (clases mutables sin igualdad por valor).
+    private static bool SameRevalidationRecord(DesignRevalidationRecord a, DesignRevalidationRecord b)
+    {
+        if (a.CandidateId != b.CandidateId || a.ReferenceId != b.ReferenceId || a.Objectives.Count != b.Objectives.Count)
+            return false;
+        for (int i = 0; i < a.Objectives.Count; i++)
+        {
+            var x = a.Objectives[i]; var y = b.Objectives[i];
+            if (x.Verdict != y.Verdict || x.Band != y.Band || x.Levels.Count != y.Levels.Count) return false;
+            for (int j = 0; j < x.Levels.Count; j++)
+            {
+                var lx = x.Levels[j]; var ly = y.Levels[j];
+                if (lx.Scale != ly.Scale || lx.CandidateScore != ly.CandidateScore || lx.ReferenceScore != ly.ReferenceScore ||
+                    lx.Advantage != ly.Advantage || lx.Error != ly.Error) return false;
+            }
+        }
+        return true;
     }
 
     private static IReadOnlyList<DesignRevalidationLevel> objectiveLevels(DesignRevalidation revalidation) =>

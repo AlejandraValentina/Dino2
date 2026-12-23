@@ -219,9 +219,22 @@ if (args.Length == 4 && args[0] == "--calibrate-csv")
     catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
 }
 
+// OPT-05: flujo end-to-end del optimizador de diseño 4T (definir objetivos, ejecutar, pausar,
+// reanudar, clasificar, revalidar). 0 = completada (puede agotar presupuesto), 3 = pausada, 1 = error.
+if (args.Length == 4 && (args[0] == "--design-4t" || args[0] == "--resume-design-4t"))
+{
+    try { return DesignOptimizationCommand.Execute(args[1], args[2], args[3], null, args[0] == "--resume-design-4t"); }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+if (args.Length == 6 && args[0] == "--design-4t" && args[4] == "--pause-after")
+{
+    try { return DesignOptimizationCommand.Execute(args[1], args[2], args[3], args[5], false); }
+    catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+}
+
 if (args.Length is < 2 or > 5 || (args.Length == 5 && args[0] != "--2t"))
 {
-    Console.Error.WriteLine("Uso: Dino2.Cli --experimental tcc-iii|x30 raíz salida.json | --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json [arranques evaluacionesPorPunto] | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --2t proyecto.json curva.csv traza.csv presion.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros]");
+    Console.Error.WriteLine("Uso: Dino2.Cli --experimental tcc-iii|x30 raíz salida.json | --calibrate-physical campaña.json resultado.json | --continue-physical campaña.json resultado.json checkpoint.json | --refine-physical campaña.json resultado.json [fit.json] | --profile-physical campaña.json parámetro v1,v2,... perfil.json [arranques evaluacionesPorPunto] | --calibrate-acoustic datos.csv resultado.json [maxKa] | --calibrate-cd-map request.json resultado.json | --install-cd-map fit.json base-2t.json salida-2t.json target face direction [pathIndex] | --calibrate-thermal request.json resultado.json | --generate-physical-synthetic diseño.json campaña.json truth.json | --calibrate problema.json resultado.json | --calibrate-csv diseño.json mediciones.csv resultado.json | --calibrate-synthetic resultado.json | otto.json resultados.csv | --2t proyecto.json curva.csv traza.csv presion.csv | --4t/--2t/--multi/--multi-2t proyecto.json curva.csv [traza.csv] | --example-4t/--example-2t/--example-transfer-faces-2t proyecto.json | --example-multi/--example-multi-2t proyecto.json cilindros | --example-dynamic-2t/--example-dynamic-multi-2t proyecto.json [cilindros] | --design-4t solicitud.json checkpoint.json resultado.json [--pause-after n] | --resume-design-4t solicitud.json checkpoint.json resultado.json");
     return 2;
 }
 try
