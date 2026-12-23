@@ -1,0 +1,14 @@
+{
+  "verdict": "blocked",
+  "summary": "DEL-03 permanece bloqueado. El delta desde la auditoría anterior solo actualiza el informe: no aporta evidencia nueva de compilación reproducible, portable 1.7.0 con SHA-256 ni extracción limpia. Q-BLOCK-DEL-03-5-2857e215b4 mantiene DECISION: HUMAN_REQUIRED y declara expresamente que no hay reintento autorizado.",
+  "findings": [
+    "Criterio 1 — PARCIAL: se conserva el resultado previamente informado de una compilación Release de Dino2.slnx con 0 advertencias y 0 errores, pero no hay evidencia de dos compilaciones limpias e independientes ni de comparación de huellas de sus salidas. Deterministic=true y una única compilación 0/0 no demuestran reproducibilidad. El cierre verificable requiere documentar ambas compilaciones y comparar las huellas de binarios y manifiestos.",
+    "Criterio 2 — NO CUMPLIDO Y BLOQUEADO: el informe vuelve a confirmar que no se generó el portable 1.7.0 y que no existen artefactos trazables; el diff tampoco aporta ZIP, SHA-256 ni registro de publicación. La existencia o revisión estática de scripts/publish-portable.ps1 no sustituye la generación efectiva del paquete y su hash.",
+    "Criterio 3 — NO CUMPLIDO Y BLOQUEADO: no hay ZIP 1.7.0 ni evidencia de extracción limpia y validación de integridad. Pendiente: recalcular el SHA-256 del ZIP, extraerlo en una ubicación limpia autorizada, comprobar todas las entradas de SHA256SUMS.txt y el conjunto exacto de archivos, rechazar rutas fuera del destino o archivos adicionales, y verificar versión y commit 1.7.0.",
+    "La respuesta externa disponible no concede permisos: indica HUMAN_REQUIRED, ausencia de reintento autorizado y conservación de controles y pruebas. La reanudación humana con controles vigentes tampoco constituye por sí misma autorización para ejecutar el publicador. No procede repetir la operación denegada, usar Bypass ni reducir los criterios.",
+    "El hallazgo previo de trazabilidad sobre docs/autonomy/consultations/requests/Q-PERM-DEL-03-5-7f3a9c21.json no puede confirmarse como resuelto con esta copia: el archivo no está disponible aquí y el diff completo solo contiene tres informes. Esto no demuestra que falte en el repositorio real y no es indispensable para el dictamen, pero la afirmación de resolución del informe queda sin corroboración independiente en el paquete.",
+    "No se aprecian regresiones de producto en el delta porque no modifica código, scripts ni controles. Las suites finales quedan pendientes del verificador local; su no ejecución en esta revisión no es la causa del bloqueo."
+  ],
+  "followups": [],
+  "contextGaps": []
+}
