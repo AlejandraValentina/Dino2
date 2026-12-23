@@ -121,7 +121,7 @@
                   <Label Content="Índice de ruta (desde 0)" Target="{Binding ElementName=MapPathIndex}"/>
                   <TextBox x:Name="MapPathIndex" Text="0" IsEnabled="False"/>
                 </StackPanel>
-                <Button Content="Instalar ajuste Cd en proyecto 2T…" VerticalAlignment="Bottom" Margin="0,0,0,6" Click="InstallCdMap_Click"/>
+                <Button x:Name="InstallCdMapButton" Content="Instalar ajuste Cd en proyecto 2T…" VerticalAlignment="Bottom" Margin="0,0,0,6" Click="InstallCdMap_Click"/>
               </WrapPanel>
             </GroupBox>
           </StackPanel>

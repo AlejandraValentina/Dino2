@@ -233,14 +233,35 @@ public partial class CalibrationWindow : EngineDocument
         string? fitPath = fit.ShowDialog(DialogOwner) == true ? fit.FileName : null;
         var save = new SaveFileDialog { Filter = "Presupuesto de refinamiento (*.json)|*.json", FileName = "physical-refinement.json" };
         if (save.ShowDialog(DialogOwner) != true) return;
-        await RunAuxiliaryAsync(async token =>
+        try { await RefinePhysicalAsync(save.FileName, fitPath); }
+        catch (OperationCanceledException) { Status.Text = "Refinamiento cancelado; la calibración original y sus resultados se conservan."; }
+        catch (Exception ex) { MessageBox.Show(DialogOwner, ex.Message, "Falló el refinamiento físico", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    /// <summary>Dialog-free refinement entry point so automated smokes can exercise the solver-in-the-loop exploration.</summary>
+    internal async Task<PhysicalRefinementResult> RefinePhysicalAsync(string outputPath, string? fitPath = null)
+    {
+        if (physicalCampaignPath is null)
+            throw new InvalidOperationException("Abra una campaña física antes de refinar.");
+        physicalCancellation = new CancellationTokenSource();
+        SynchronizeActions();
+        Status.Text = "Ejecutando refinamiento físico…";
+        try
         {
-            var result = await Task.Run(() => PhysicalCalibrationService.Refine(physicalCampaignPath, save.FileName, fitPath, cancellation: token), token);
+            var result = await Task.Run(() => PhysicalCalibrationService.Refine(physicalCampaignPath, outputPath, fitPath,
+                cancellation: physicalCancellation.Token), CancellationToken.None);
             if (result.AuditedFit is { } assessed) DisplayPhysicalResult(assessed);
             ShowRefinement(result);
-            return $"Refinamiento físico · {result.NumericalIdentificationStatus} · {result.SolverEvaluations} corridas. " +
+            Status.Text = $"Refinamiento físico · {result.NumericalIdentificationStatus} · {result.SolverEvaluations} corridas. " +
                 string.Join(", ", result.Categories.Select(c => c.Category + "=" + c.Status));
-        });
+            return result;
+        }
+        finally
+        {
+            physicalCancellation.Dispose();
+            physicalCancellation = null;
+            SynchronizeActions();
+        }
     }
 
     private void InspectCdNodes_Click(object sender, RoutedEventArgs e)
@@ -250,8 +271,6 @@ public partial class CalibrationWindow : EngineDocument
 
     private void InstallCdMap_Click(object sender, RoutedEventArgs e)
     {
-        string target = (string)((ComboBoxItem)MapTarget.SelectedItem).Tag;
-        string direction = (string)((ComboBoxItem)MapDirection.SelectedItem).Tag;
         string face = MapFace.Text.Trim();
         if (face.Length == 0 || !int.TryParse(MapPathIndex.Text, out int index) || index < 0)
         {
@@ -264,12 +283,21 @@ public partial class CalibrationWindow : EngineDocument
         if (project.ShowDialog(DialogOwner) != true) return;
         var output = new SaveFileDialog { Filter = "Proyecto 2T (*.json)|*.json", FileName = "motor-2t-cd-calibrado.json" };
         if (output.ShowDialog(DialogOwner) != true) return;
-        try
-        {
-            var installed = CdMapCalibrationInstaller.Install(fit.FileName, project.FileName, output.FileName, target, face, direction, index);
-            Status.Text = BankDetails.Text = $"Mapa Cd instalado en {installed.Target} · cara {installed.Face} · {installed.Direction} · cobertura {installed.ObservedCoverageFraction:P0} · {installed.GridNodes} nodos. Proyecto: {installed.OutputConfigurationPath}";
-        }
+        try { InstallCdMap(fit.FileName, project.FileName, output.FileName); }
         catch (Exception ex) { MessageBox.Show(DialogOwner, ex.Message, "No se pudo instalar el mapa Cd", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    /// <summary>Dialog-free installation entry point so automated smokes can exercise a real map installation.</summary>
+    internal InstalledCdMap InstallCdMap(string fitPath, string projectPath, string outputPath)
+    {
+        string target = (string)((ComboBoxItem)MapTarget.SelectedItem).Tag;
+        string direction = (string)((ComboBoxItem)MapDirection.SelectedItem).Tag;
+        string face = MapFace.Text.Trim();
+        if (face.Length == 0 || !int.TryParse(MapPathIndex.Text, out int index) || index < 0)
+            throw new InvalidDataException("Indicá la cara declarada y un índice de ruta entero no negativo.");
+        var installed = CdMapCalibrationInstaller.Install(fitPath, projectPath, outputPath, target, face, direction, index);
+        Status.Text = BankDetails.Text = $"Mapa Cd instalado en {installed.Target} · cara {installed.Face} · {installed.Direction} · cobertura {installed.ObservedCoverageFraction:P0} · {installed.GridNodes} nodos. Proyecto: {installed.OutputConfigurationPath}";
+        return installed;
     }
 
     private void MapTarget_Changed(object sender, SelectionChangedEventArgs e)
