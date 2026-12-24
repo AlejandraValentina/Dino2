@@ -66,3 +66,36 @@ No se ejecutó la suite completa: la deja el verificador/orquestador tras la aud
 | Revisión | Fecha | Correcciones |
 |---|---|---|
 | 1 (esta sesión) | 2026-12-24 | Informe inicial: estado de fase (árbol limpio en `f1f0e7b`, background sin exit conservado), dos hallazgos de navegación corregidos en `WizardChecks.cs` con su contraste de alternativas, evidencia focal exit 0 (12/12), diff acotado, manejo de la consulta externa, limitaciones. No se modificaron informes ajenos ni dictámenes; no se relajó ninguna prueba ni umbral. |
+| 2 (ronda de dictamen) | 2026-12-24 | Se corrige el defecto de la puerta dura apontado por el dictamen `WIZ-02-review-2-consult-11.json` (ver §9): `CanCreate` omite Operating; se añade regresión 4T/2T + guardado/reanudar y corrección mínima en `WizardSession.CanCreate`. Se rectifica la afirmación del primer criterio de §4, que el dictamen invalidó por estático: ahora está respaldada por ejecución real (rojo previo + verde 13/13). |
+
+## 9. Ronda 2 — corrección del dictamen (puerta dura omitía Operating)
+
+**Dictamen de entrada:** `docs/autonomy/reports/WIZ-02-review-2-consult-11.json` (veredicto `fix`, revisión estática sin pruebas). Hallazgos concretos, su relación con archivo, corrección y caso de regresión:
+
+| # | Hallazgo del auditor (evidencia) | Archivo | Corrección | Caso de regresión |
+|---|---|---|---|---|
+| 1 | `CanCreate` usaba `Enumerable.Range(0, (int)WizardStep.Operating)` → genera 0..5 y excluye Operating (=6), contradiciendo el comentario y WIZ-01 §3.2 (pasos 0..6). Secuencia determinista: `Start(FourT).SetField(RpmEnd,12000).GoToReview()` deja Operating inválida pero `CanCreate` true y `Confirm()` produce `Created`. | `src/Dino2.Core/Wizard/WizardSession.cs:128-139` | Se consume el mapa fresco completo (`fresh.Values.All(v => v.IsValid)`) en lugar de re-enumerar el rango. `FreshValidations()` ya cubre 0..Operating (Template/Review son ok por construcción), así que no queda una segunda enumeración que pueda volver a desincronizarse. Alternativa descartada: `(int)WizardStep.Operating + 1` — corregiría el off-by-one pero conserva la enumeración duplicada que originó el defecto. | Nuevo check «Wizard puerta dura: Operating inválido bloquea creación y Confirm (4T y 2T)»: `RpmEnd=12000` → `GoToReview` → Operating inválida, `!CanCreate`, `Confirm` lanza `InvalidOperationException`; corrección al default → `CanCreate` y `Created`; la sesión inválida original sigue en Review (inmutabilidad). Idéntica secuencia en 2T (Operating/CanCreate compartidos). |
+| 2 | Las pruebas no cubrían el defecto: el check de rangos 4T solo comprueba `ValidationFor(Operating)`, sin Review/CanCreate/Confirm; las demás puertas duras usan Geometry o Valvetrain. Los 12/12 focales no demostraban puerta dura completa. | `tests/Dino2.Tests/WizardChecks.cs` | Se añade el check nuevo (arriba) y se extiende el check «archivo atómico» (sin debilitar aserciones previas) con un tercer escenario: `WriteAtomic` de una sesión 4T en Review con Operating inválida → `Load` conserva Review y el error, `!CanCreate`, `Confirm` lanza; corregir → reescribir → `Load` → `CanCreate`/`Created`; sin `*.tmp-*` residual. | Ambos casos fallaron en rojo antes de la corrección (ver §10, ejecución 1) y pasan en verde (ejecución 2). |
+
+**Contraste de alternativas:** se descartó tocar `FreshValidations`/`GoToReview` (correctos: `GoToReview` ya recorre `0..Operating` inclusive y `FreshValidations` valida todos los pasos del enum); no se modificaron `WizardState`, `WizardStepValidator`, `WizardSerialization`, rangos físicos, UI ni controles. No se repitieron defectos ya cerrados (navegación de la ronda 1, H1–H4): sus checks siguen PASS sin cambios.
+
+**Rectificación de §4:** el dictamen invalida la afirmación «Cumplido» del primer criterio porque la puerta dura omitía Operating. Tras la corrección y la ejecución real (§10), el criterio vuelve a estar respaldado: la puerta dura exige los pasos 0..Operating válidos, verificado por regresión ejecutada en 4T, 2T y ruta de guardado/reanudar.
+
+## 10. Comandos y pruebas de la ronda 2 (esta sesión)
+
+Estado inicial: `git status --short` sin salida (exit 0); el trabajo de la ronda 1 está commiteado (sin diff parcial previo que conservar). Registro de fase: la ejecución full-suite en background (`sh_297f57262001h2DHGpE8TD7DGX`, PID 24908) sigue **sin exit confirmado**; no se duplicó, no se consultó el PID, no se trató como exitosa y no se repitió.
+
+1. `dotnet run --project tests/Dino2.Tests -- --wizard` (1.ª, tras añadir regresiones, **antes** de corregir `CanCreate`) → **exit 1**, `11/13 test groups passed`. FAIL esperado y reproductor del defecto: «Wizard puerta dura: Operating inválido bloquea creación y Confirm (4T y 2T)»: `CanCreate true con Operating inválida (la puerta dura omite el paso 6)` y «Wizard archivo atómico…»: `CanCreate true con Operating inválida reanudada`. (Una primera compilación falló por usar `fixed` como identificador — palabra reservada C#; corregido antes de esta ejecución.)
+2. Corrección mínima de `CanCreate` (§9, hallazgo 1).
+3. `dotnet run --project tests/Dino2.Tests -- --wizard` (2.ª, tras la corrección) → `13/13 test groups passed`, todos los checks con PASS y elapsed registrado; el ejecutor no reportó código de salida distinto de cero. Build con `TreatWarningsAsErrors` efectivo.
+4. `git diff --stat` → 2 archivos, +52/−2: `src/Dino2.Core/Wizard/WizardSession.cs` (+4/−2) y `tests/Dino2.Tests/WizardChecks.cs` (+48). `git status --short` → solo esos dos modificados. Alcance acotado.
+
+No se ejecutó la suite completa ni se repitió el proceso en background: la verificación full-suite queda para el verificador/orquestador tras la auditoría. No se ejecutaron otras suites, builds ni comandos externos; no se instaló software ni se modificaron controles.
+
+## 11. Limitaciones e incertidumbre de la ronda 2
+
+1. **Suite completa pendiente:** la verificación full-suite y la resolución del background sin exit siguen siendo del verificador; resultado desconocido, conservado.
+2. **Exit de la ejecución verde:** el ejecutor solo imprimió código de salida en la ejecución roja (exit 1); en la verde no reportó código, se registra como «13/13 PASS, sin exit distinto de cero reportado», no como exit 0 observado directamente.
+3. **Sin UI ni integración:** WIZ-03 (Desktop/`RecoveryStore`) fuera de alcance; el Core mantiene su propio formato y escritor atómico.
+4. **Rangos citados:** la corrección usa el valor default de `RpmEnd` como régimen válido (sin asumir umbrales nuevos); no se verificó exhaustivamente cada rango citado (muestreo, como en la ronda 1).
+5. **`JumpTo` a enum indefinido** vía cast sigue fuera de alcance; la ruta de carga la rechaza `ValidateRestored` (check de JSON corrupto, PASS).

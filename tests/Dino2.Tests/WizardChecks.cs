@@ -165,6 +165,23 @@ public static class WizardChecks
                 var final = WizardSerialization.Load(path2);
                 Assert(final.Status == WizardStatus.Review && final.CanCreate && final.Confirm().Status == WizardStatus.Created,
                     "Recuperar con error→Confirm falló.");
+
+                // Guardar en Review con Operating inválida: reanudar conserva el bloqueo y permite corregir.
+                var path3 = Path.Combine(dir, "operating.json");
+                var badOperating = WizardSession.Start(WizardEngineKind.FourT, now: DateTimeOffset.UnixEpoch)
+                    .SetField(WizardFields.RpmEnd, 12000).GoToReview();
+                WizardSerialization.WriteAtomic(badOperating, path3);
+                var resumedOperating = WizardSerialization.Load(path3);
+                Assert(resumedOperating.Status == WizardStatus.Review && !resumedOperating.ValidationFor(WizardStep.Operating).IsValid,
+                    "Reanudar perdió Review u el error de Operating.");
+                Assert(!resumedOperating.CanCreate, "CanCreate true con Operating inválida reanudada.");
+                Throws<InvalidOperationException>(() => resumedOperating.Confirm(), "Confirm creó con Operating inválida reanudada.");
+                var fixedOperating = resumedOperating.SetField(WizardFields.RpmEnd,
+                    WizardSession.Start(WizardEngineKind.FourT).FieldsFor(WizardStep.Operating)[WizardFields.RpmEnd].Value);
+                WizardSerialization.WriteAtomic(fixedOperating.GoToReview(), path3);
+                var finalOperating = WizardSerialization.Load(path3);
+                Assert(finalOperating.Status == WizardStatus.Review && finalOperating.CanCreate && finalOperating.Confirm().Status == WizardStatus.Created,
+                    "Reanudar→corregir→Confirm falló.");
                 Assert(Directory.GetFiles(dir, "*.tmp-*").Length == 0, "Quedó archivo temporal.");
             }
             finally { Directory.Delete(dir, recursive: true); }
@@ -232,6 +249,37 @@ public static class WizardChecks
             var refreshed = bad.GoToReview();
             Assert(!refreshed.ValidationFor(WizardStep.Valvetrain).IsValid, "GoToReview no refrescó Valvetrain.");
             Assert(!refreshed.CanCreate, "CanCreate true tras refrescar con Valvetrain inválida.");
+        });
+
+        check("Wizard puerta dura: Operating inválido bloquea creación y Confirm (4T y 2T)", () =>
+        {
+            // Régimen fuera de 500–10000: Operating inválida; la puerta dura debe incluir el paso 6 (WIZ-01 §3.2).
+            var fourDefaultEnd = WizardSession.Start(WizardEngineKind.FourT).FieldsFor(WizardStep.Operating)[WizardFields.RpmEnd].Value;
+            var four = WizardSession.Start(WizardEngineKind.FourT, now: DateTimeOffset.UnixEpoch)
+                .SetField(WizardFields.RpmEnd, 12000);
+            Assert(!four.ValidationFor(WizardStep.Operating).IsValid, "Wizard aceptó 12000 RPM en Operating.");
+            var review = four.GoToReview();
+            Assert(!review.ValidationFor(WizardStep.Operating).IsValid, "GoToReview no dejó Operating inválida.");
+            Assert(!review.CanCreate, "CanCreate true con Operating inválida (la puerta dura omite el paso 6).");
+            Throws<InvalidOperationException>(() => review.Confirm(), "Confirm creó con Operating inválida.");
+            var fixedSession = review.SetField(WizardFields.RpmEnd, fourDefaultEnd);
+            Assert(fixedSession.ValidationFor(WizardStep.Operating).IsValid, "Corregir RpmEnd no revalidó Operating.");
+            var review2 = fixedSession.GoToReview();
+            Assert(review2.CanCreate && review2.Confirm().Status == WizardStatus.Created, "Fix→Review→Created falló.");
+            Assert(review.Status == WizardStatus.Review, "Confirm/SetField mutó la sesión inválida original.");
+
+            // 2T: Operating y CanCreate son compartidos; la misma secuencia debe bloquear y permitir la corrección.
+            var twoDefaultEnd = WizardSession.Start(WizardEngineKind.TwoT).FieldsFor(WizardStep.Operating)[WizardFields.RpmEnd].Value;
+            var two = WizardSession.Start(WizardEngineKind.TwoT, now: DateTimeOffset.UnixEpoch)
+                .SetField(WizardFields.RpmEnd, 12000);
+            var reviewTwo = two.GoToReview();
+            Assert(!reviewTwo.ValidationFor(WizardStep.Operating).IsValid, "GoToReview 2T no dejó Operating inválida.");
+            Assert(!reviewTwo.CanCreate, "CanCreate true con Operating inválida en 2T.");
+            Throws<InvalidOperationException>(() => reviewTwo.Confirm(), "Confirm creó con Operating inválida en 2T.");
+            var fixedTwoSession = reviewTwo.SetField(WizardFields.RpmEnd, twoDefaultEnd);
+            var reviewTwoFixed = fixedTwoSession.GoToReview();
+            Assert(reviewTwoFixed.CanCreate && reviewTwoFixed.Confirm().Status == WizardStatus.Created,
+                "Fix→Review→Created falló en 2T.");
         });
 
         check("Wizard SetField: rechaza claves ajenas al motor y valores no finitos", () =>

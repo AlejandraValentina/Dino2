@@ -121,9 +121,11 @@ public sealed record WizardSession
     }
 
     /// <summary>
-    /// Puerta dura de creación (WIZ-01 §7.2): estado Review y pasos 0..6 válidos. Se revalida fresco contra el
+    /// Puerta dura de creación (WIZ-01 §7.2): estado Review y pasos 0..Operating válidos. Se revalida fresco contra el
     /// mapa completo: las validaciones almacenadas pueden estar desactualizadas (p. ej. un bore editado en Review
     /// invalida lumbreras sin revalidar su paso), así que la puerta nunca confía en el registro viejo (WIZ-02).
+    /// Se consume el mapa fresco completo (incluye Operating) en lugar de re-enumerar el rango: una enumeración
+    /// propia omitió Operating (=6) y permitió confirmar con régimen inválido (dictamen WIZ-02 revisión 2).
     /// </summary>
     public bool CanCreate
     {
@@ -131,7 +133,7 @@ public sealed record WizardSession
         {
             if (Status != WizardStatus.Review) return false;
             var fresh = FreshValidations();
-            return Enumerable.Range(0, (int)WizardStep.Operating).All(i => fresh[(WizardStep)i].IsValid);
+            return fresh.Values.All(validation => validation.IsValid);
         }
     }
 
