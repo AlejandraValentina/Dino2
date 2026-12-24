@@ -1,6 +1,6 @@
 # UX-04 — Informe de implementación (stream ux)
 
-**Fecha:** 2026-12-24 · **Tarea:** Verificación de flujo completo tras cambios UX (re-ejecutar `UxWorkflowReplay` y flujos nuevos, registrando evidencia). **Estado:** verificación ejecutada; resultado **PARCIAL** — todos los flujos disponibles pasaron; T11 (`--ux-long-reopen`) queda pendiente: el fixture legado 450 cc fue aportado y verificado por lectura en `.git/dino2-autonomy/fixtures/t01-450cc-4t.json`, pero su ejecución fue denegada por ACP y se escaló con permiso mínimo (`Q-PERM-UX-04-2-9f4c1a7b52`); la suite por defecto queda para el verificador oficial. **Ronda 2 (respuesta al dictamen `UX-04-review-1`): ver §11.**
+**Fecha:** 2026-12-24 · **Tarea:** Verificación de flujo completo tras cambios UX (re-ejecutar `UxWorkflowReplay` y flujos nuevos, registrando evidencia). **Estado (ronda 3):** flujos UX verificados en verde; T11 cerrada con evidencia oficial del verificador (§12.2); suite Desktop completa reservada al verificador oficial. **Estado ronda 1:** verificación ejecutada; resultado **PARCIAL** — todos los flujos disponibles pasaron; T11 (`--ux-long-reopen`) queda pendiente: el fixture legado 450 cc fue aportado y verificado por lectura en `.git/dino2-autonomy/fixtures/t01-450cc-4t.json`, pero su ejecución fue denegada por ACP y se escaló con permiso mínimo (`Q-PERM-UX-04-2-9f4c1a7b52`); la suite por defecto queda para el verificador oficial. **Ronda 2 (respuesta al dictamen `UX-04-review-1`): ver §11. Ronda 3 (reanudación tras decisión humana; evidencia oficial de T11): ver §12.**
 
 ## 1. Hallazgos del auditor anterior
 
@@ -155,3 +155,38 @@ Límite registrado: `DisplayUnitsSmoke.Run()` no recibe directorio (`Program.cs:
 | 3. No se relajan pruebas para aprobar | **Cumplido**: diff solo documental (§11.6); `VerifyLongReopen` y `DisplayUnitsSmoke` intactos |
 
 **Veredicto ronda 2: PARCIAL (sin cambios hacia PASS por omisión).** Bloqueo restante: permiso ACP para el comando único de T11 (Q-PERM-UX-04-2-9f4c1a7b52) y ejecución del verificador oficial (suite por defecto + T11 si no se autoriza la vía focal). Incertidumbre: sin ejecución autorizada no puede afirmarse que T11 pase ni falle; el fixture verificado por lectura solo acredita disponibilidad y compatibilidad estructural con las expectativas del test, no el resultado físico.
+
+## 12. Ronda 3 — reanudación tras decisión humana; evidencia oficial de T11
+
+### 12.1 Decision registrada y alcance
+
+- `Q-BLOCK-UX-04-3-a150c7be4b.md` (`HUMAN_REQUIRED`): sin reintento autorizado por el agente; conservar estado y evidencia. La decisión humana registrada autoriza la reanudación **sin conceder permisos ACP nuevos** ni cambiar criterios de prueba.
+- `Q-PERM-UX-04-2-9f4c1a7b52.md` (`HUMAN_REQUIRED`): el permiso focal de T11 no se concedió por esa vía; exige vía autorizada del verificador, huella del fixture y revisión/build efectivos, y advierte que un PASS de T11 cierra solo ese caso.
+- Aplicado: el verificador oficial ejecutó la receta fija T11 con el fixture de huella comprobada y salida propia. **El agente no ejecutó `--ux-long-reopen` ni ningún comando de prueba en esta ronda**; no se repitió la operación denegada ni se sustituyó por otro ejecutor.
+
+### 12.2 Evidencia oficial de T11 (verificada por lectura, no fabricada)
+
+- Origen: verificador oficial, receta fija T11; el agente solo leyó sus artefactos de salida.
+- Log `.git/dino2-autonomy/UX-04-focused-1798120355895.log` (leído completo, 1 línea): `PASS T11 · barrido histórico de siete regímenes reabierto con potencia y presión idénticas`.
+- CSV `.git/dino2-autonomy/ux04-evidence-fe722d5d6645205e/t11-reapertura-450cc.csv` (leído completo, cabecera + 1 fila): `regimenes=7, archivo_bytes=2886009, calculo_ms=39343.725, reapertura_ms=168.873, paridad=exacta`.
+- Resultado declarado por el verificador: `ok: true`, `exit: 0`. Coincide con las expectativas estrictas de `VerifyLongReopen` (`UxWorkflowReplay.cs:222-249`): exactamente 7 regímenes y paridad exacta de RPM/potencia/presión al reabrir. **T11 queda cerrada con resultado dinámico real**, no por omisión.
+- Artefacto resultante del verificador: `t01-450cc-con-curvas.dino2` en la misma carpeta de evidencia (binario; no se inspectó ni se modificó).
+- `VerifyLongReopen` y `Program.cs` intactos: no se relajó ni sustituyó ninguna aserción (criterio 3).
+
+### 12.3 Estado de los criterios de aceptación tras ronda 3
+
+| Criterio | Estado |
+|---|---|
+| 1. `UxWorkflowReplay` y flujos nuevos pasan | **Cumplido**: T1/T2/T3/T7/T8/T12/T13 (rondas 1–2, corroboradas por el dictamen) + T11 con evidencia oficial dinámica (§12.2) + flujos UX-02/UX-03 (`--ui-polish`, `--display-units`) |
+| 2. Evidencia de flujo completo registrada | **Cumplido para los flujos UX**: este informe + artefactos oficiales de T11. La suite Desktop completa la ejecuta el verificador oficial (política operativa; salida propia autorizada) |
+| 3. No se relajan pruebas para aprobar | **Cumplido**: `git status --short` vacío al inicio de la ronda; sin cambios en `src/` ni `tests/` en ninguna ronda |
+
+### 12.4 Pendientes y limitaciones de esta ronda
+
+- **Suite Desktop completa** (roundtrip `MainWindow`, `FourStrokeSmoke`/`ShellSmoke`/`DesktopAuditSmoke`/etc.): reservada al verificador oficial tras la auditoría; no se ejecuta ni se declara PASS ni fallo desde el agente. Se exige su resultado completo sin relajar criterios.
+- **DPI real multimonitor** (UX-03-F1): sigue pendiente; las aserciones offscreen no equivalen a arrastre real 100/125/150 %.
+- **Huella SHA-256 del fixture**: la genera el verificador autorizado; el agente no la fabricó ni la sustituyó (política `file-hash`).
+- **Mediciones**: cifras de la máquina del verificador; no extrapolan a hardware distinto.
+- Sin cambios de controles, permisos o criterios; sin push; sin red; sin git de escritura.
+
+**Veredicto ronda 3: los flujos UX de UX-04 están verificados en verde (incluida T11 con evidencia oficial dinámica). Cierre final sujeto a la suite Desktop completa del verificador oficial; no se declara aprobación total por omisión.**
