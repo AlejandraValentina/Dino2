@@ -69,6 +69,7 @@ public sealed class WizardWindow : Window
     internal WizardWindow(WizardEngineKind? engine)
     {
         _session = WizardSession.Start(engine ?? WizardEngineKind.FourT);
+        NameScope.SetNameScope(this, new NameScope());
         Title = "Dino2 · Asistente de creación";
         Width = 760;
         Height = 660;
@@ -131,10 +132,10 @@ public sealed class WizardWindow : Window
         Content = root;
     }
 
-    private static Button NavButton(string content, string name, RoutedEventHandler click)
+    private Button NavButton(string content, string name, RoutedEventHandler click)
     {
         var button = new Button { Content = content, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 6, 12, 6) };
-        button.RegisterName(name, button);
+        RegisterName(name, button);
         button.Click += click;
         return button;
     }
@@ -416,8 +417,8 @@ public sealed class WizardWindow : Window
 
     private double Val(string key)
     {
-        WizardStep? owner = WizardFields.StepFor(key);
-        if (owner is null) throw new ArgumentException($"Clave desconocida del asistente: {key}", nameof(key));
+        // Mismo idiom que el núcleo (WizardSession.cs:66): ?? throw sobre WizardStep?.
+        WizardStep owner = WizardFields.StepFor(key) ?? throw new ArgumentException($"Clave desconocida del asistente: {key}", nameof(key));
         return _session.FieldsFor(owner)[key].Value;
     }
 

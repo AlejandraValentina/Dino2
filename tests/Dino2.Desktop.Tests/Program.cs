@@ -39,6 +39,7 @@ internal static class Program
         if (args is ["--ux-replay", var replayOutput]) return RunWpf(replayOutput, UxWorkflowReplay.Run);
         if (args is ["--ux-retry", var retryOutput]) return RunWpf(retryOutput, UxWorkflowReplay.VerifyRetry);
         if (args is ["--ux-wizard", var wizardOutput]) return RunWpf(wizardOutput, UxWorkflowReplay.VerifyWizard);
+        if (args is ["--wizard-smoke", var wizardSmokeOutput]) return RunWpf(wizardSmokeOutput, output => { WizardSmoke.Run(output); return Task.CompletedTask; });
         if (args is ["--ux-report", var reportOutput]) return RunWpf(reportOutput, UxWorkflowReplay.ExportFixtureReport);
         if (args is ["--ux-long-reopen", var longOutput, var legacy4t])
             return RunWpf(longOutput, output => UxWorkflowReplay.VerifyLongReopen(output, legacy4t));
