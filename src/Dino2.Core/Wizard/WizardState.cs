@@ -125,6 +125,22 @@ public static class WizardFields
 
     /// <summary>Todas las claves canónicas conocidas (4T y 2T).</summary>
     public static IReadOnlyCollection<string> KnownKeys => StepByKey.Keys;
+
+    private static readonly Dictionary<WizardEngineKind, HashSet<string>> KeysByEngine = new()
+    {
+        [WizardEngineKind.FourT] = new HashSet<string>(KeysOf(WizardDefaults.For(WizardEngineKind.FourT)), StringComparer.Ordinal),
+        [WizardEngineKind.TwoT] = new HashSet<string>(KeysOf(WizardDefaults.For(WizardEngineKind.TwoT)), StringComparer.Ordinal),
+    };
+
+    private static IEnumerable<string> KeysOf(IReadOnlyDictionary<WizardStep, IReadOnlyDictionary<string, WizardField>> defaults)
+    {
+        foreach (var values in defaults.Values)
+            foreach (var key in values.Keys)
+                yield return key;
+    }
+
+    /// <summary>Claves aplicables al tipo de motor (las de sus defaults); una clave conocida pero ajena al motor se rechaza (WIZ-02).</summary>
+    public static bool IsApplicable(WizardEngineKind engine, string key) => KeysByEngine[engine].Contains(key);
 }
 
 /// <summary>Defaults del asistente tomados de los templates existentes de Core, etiquetados «prior estimado» (WIZ-01 §2.1, §4.2).</summary>

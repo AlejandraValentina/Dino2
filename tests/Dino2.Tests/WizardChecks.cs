@@ -1,3 +1,6 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Dino2.Core.FourStroke;
 using Dino2.Core.TwoStroke;
 using Dino2.Core.Wizard;
@@ -128,7 +131,7 @@ public static class WizardChecks
             Assert(json.Contains("geometry.boreM"), "JSON sin claves canónicas.");
         });
 
-        check("Wizard archivo atómico: escribir, sobrescribir, reanudar y confirmar", () =>
+        check("Wizard archivo atómico: escribir, sobrescribir, reanudar, confirmar y recuperar con error", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "Dino2-wizard-" + Guid.NewGuid().ToString("N"));
             try
@@ -143,7 +146,24 @@ public static class WizardChecks
                 var again = WizardSerialization.Load(path);
                 Assert(again.Status == WizardStatus.Review, "Sobrescritura atómica no preservó el estado.");
                 Assert(again.CanCreate && again.Confirm().Status == WizardStatus.Created, "Reanudar→Confirm falló.");
-                Assert(!File.Exists(path + ".tmp-") && Directory.GetFiles(dir, "*.tmp-*").Length == 0, "Quedó archivo temporal.");
+
+                // Guardar en Editing con error, reanudar (conserva el error), corregir y confirmar.
+                var path2 = Path.Combine(dir, "error.json");
+                var bad = WizardSession.Start(WizardEngineKind.FourT, now: DateTimeOffset.UnixEpoch)
+                    .Advance().SetField(WizardFields.Bore, .25);
+                Assert(bad.Status == WizardStatus.Editing && !bad.ValidationFor(WizardStep.Geometry).IsValid,
+                    "Se esperaba Editing con Geometry inválida.");
+                WizardSerialization.WriteAtomic(bad, path2);
+                var resumedBad = WizardSerialization.Load(path2);
+                Assert(resumedBad.Status == WizardStatus.Editing && !resumedBad.ValidationFor(WizardStep.Geometry).IsValid,
+                    "Reanudar perdió el estado de error.");
+                var fixedBad = resumedBad.SetField(WizardFields.Bore, .08);
+                Assert(fixedBad.ValidationFor(WizardStep.Geometry).IsValid, "Corregir el bore no revalidó Geometry.");
+                WizardSerialization.WriteAtomic(fixedBad.GoToReview(), path2);
+                var final = WizardSerialization.Load(path2);
+                Assert(final.Status == WizardStatus.Review && final.CanCreate && final.Confirm().Status == WizardStatus.Created,
+                    "Recuperar con error→Confirm falló.");
+                Assert(Directory.GetFiles(dir, "*.tmp-*").Length == 0, "Quedó archivo temporal.");
             }
             finally { Directory.Delete(dir, recursive: true); }
         });
@@ -195,6 +215,72 @@ public static class WizardChecks
             Assert(!crank.ValidationFor(WizardStep.Intake).IsValid, "Wizard aceptó cárter .00001 m³.");
             Throws<ArgumentException>(() => (TwoStrokeConfiguration.Example with { CrankcaseMinimumM3 = .00001 }).Validate(),
                 "Core aceptó cárter .00001 m³.");
+        });
+
+        check("Wizard puerta dura: revalidación fresca detecta dependencia entre pasos", () =>
+        {
+            var s = WizardSession.Start(WizardEngineKind.FourT);
+            var review = s.GoToReview();
+            Assert(review.CanCreate, "CanCreate false con defaults 4T válidos en Review.");
+            // Bore .03 deja Geometry válida (.02–.2) pero invalida Valvetrain (diámetro .04 > .7·.03).
+            var bad = review.SetField(WizardFields.Bore, .03);
+            Assert(bad.ValidationFor(WizardStep.Geometry).IsValid, "Geometry debería seguir válida con bore .03.");
+            Assert(!bad.CanCreate, "CanCreate true con Valvetrain desactualizada inválida (puerta dura no fresca).");
+            Throws<InvalidOperationException>(() => bad.Confirm(), "Confirm pasó con puerta dura desactualizada.");
+            var refreshed = bad.GoToReview();
+            Assert(!refreshed.ValidationFor(WizardStep.Valvetrain).IsValid, "GoToReview no refrescó Valvetrain.");
+            Assert(!refreshed.CanCreate, "CanCreate true tras refrescar con Valvetrain inválida.");
+        });
+
+        check("Wizard SetField: rechaza claves ajenas al motor y valores no finitos", () =>
+        {
+            var four = WizardSession.Start(WizardEngineKind.FourT);
+            Throws<ArgumentException>(() => four.SetField(WizardFields.TransferRoof, .01), "4T aceptó clave 2T (transfer.roofM).");
+            Throws<ArgumentException>(() => four.SetField(WizardFields.ReedThroat, .001), "4T aceptó clave 2T (reed.throatM2).");
+            Throws<ArgumentException>(() => four.SetField(WizardFields.Bore, double.NaN), "4T aceptó NaN.");
+            Throws<ArgumentException>(() => four.SetField(WizardFields.Bore, double.PositiveInfinity), "4T aceptó infinito.");
+            var two = WizardSession.Start(WizardEngineKind.TwoT);
+            Throws<ArgumentException>(() => two.SetField(WizardFields.IntakeValveDiameter, .04), "2T aceptó clave 4T (intakeValve.diameterM).");
+            Throws<ArgumentException>(() => two.SetField(WizardFields.SparkAdvance, 20), "2T aceptó clave 4T (combustion.sparkAdvanceDeg).");
+            Throws<ArgumentException>(() => two.SetField(WizardFields.Bore, double.NaN), "2T aceptó NaN.");
+            // Claves compartidas entre ambos motores se aceptan.
+            var shared = two.SetField(WizardFields.AirFuelRatio, 15);
+            Near(shared.FieldsFor(WizardStep.Combustion)[WizardFields.AirFuelRatio].Value, 15, 0, "Clave compartida rechazada en 2T.");
+            // Claves desconocidas siguen rechazadas.
+            Throws<ArgumentException>(() => four.SetField("clave.inexistente", 1), "Clave desconocida fue aceptada.");
+        });
+
+        check("Wizard JSON: round-trip determinista y rechazo de datos corruptos", () =>
+        {
+            var s = WizardSession.Start(WizardEngineKind.FourT, templateId: "tpl", now: DateTimeOffset.UnixEpoch)
+                .SetField(WizardFields.Bore, .09, ProvenanceOrigin.Measured, "dinómetro")
+                .RevalidateAll();
+            var json = WizardSerialization.ToJson(s);
+            var restored = WizardSerialization.FromJson(json);
+            Assert(WizardSerialization.ToJson(restored) == json, "ToJson∘FromJson∘ToJson no es punto fijo.");
+            Assert(restored.Engine == s.Engine && restored.Status == s.Status && restored.CurrentStep == s.CurrentStep &&
+                restored.TemplateId == s.TemplateId && restored.DraftStamp == s.DraftStamp, "Round-trip perdió cabecera.");
+            Near(restored.FieldsFor(WizardStep.Geometry)[WizardFields.Bore].Value, .09, 0, "Round-trip perdió el bore.");
+            Assert(restored.Provenance[WizardFields.Bore].Origin == ProvenanceOrigin.Measured &&
+                restored.Provenance[WizardFields.Bore].Reference == "dinómetro", "Round-trip perdió procedencia.");
+            Throws<InvalidDataException>(() => WizardSerialization.FromJson("{"), "'{' fue aceptado.");
+            Throws<InvalidDataException>(() => WizardSerialization.FromJson("{}"), "'{}' fue aceptado.");
+            // Falta el paso Operating.
+            var doc = JsonNode.Parse(json)!.AsObject();
+            Assert(doc["fields"] is not null, "No se encontró la propiedad fields en el JSON.");
+            var fields = doc["fields"]!.AsObject();
+            string? operatingKey = null;
+            foreach (var (k, v) in fields)
+                if (v!.AsObject().ContainsKey("speeds.start")) { operatingKey = k; break; }
+            Assert(operatingKey is not null, "No se pudo ubicar el paso Operating en el JSON.");
+            fields.Remove(operatingKey!);
+            Throws<InvalidDataException>(() => WizardSerialization.FromJson(doc.ToJsonString()), "Falta el paso Operating fue aceptado.");
+            // Medido sin referencia.
+            var doc2 = JsonNode.Parse(json)!.AsObject();
+            Assert(doc2["provenance"] is not null, "No se encontró la propiedad provenance en el JSON.");
+            var boreProv = doc2["provenance"]!.AsObject()["geometry.boreM"]!.AsObject();
+            boreProv["reference"] = JsonValue.Create("");
+            Throws<InvalidDataException>(() => WizardSerialization.FromJson(doc2.ToJsonString()), "Medido sin referencia fue aceptado.");
         });
     }
 }

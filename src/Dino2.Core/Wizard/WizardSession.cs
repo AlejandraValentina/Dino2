@@ -28,11 +28,14 @@ public sealed record WizardSession
                 provenance[field.Key] = new ProvenanceEntry(field.Key, field.Value, field.Unit,
                     ProvenanceOrigin.Estimated, WizardFields.CoreDefaultReference, null);
         }
+        // Validación contra el mapa completo: los rangos de lumbreras/admisión dependen del bore y la
+        // carrera de Geometry (WIZ-01 §2.2); validar por paso aislado marcaría inválidos los defaults.
+        var all = Flatten(fields);
         var validations = new Dictionary<WizardStep, WizardStepValidation>();
         foreach (WizardStep step in Enum.GetValues<WizardStep>())
             validations[step] = step is WizardStep.Template or WizardStep.Review
                 ? WizardStepValidation.Ok(step)
-                : WizardStepValidator.Validate(engine, step, fields[step]);
+                : WizardStepValidator.Validate(engine, step, all);
         return new WizardSession
         {
             Engine = engine,
@@ -61,6 +64,10 @@ public sealed record WizardSession
         string? reference = null, string? uncertainty = null)
     {
         var step = WizardFields.StepFor(key) ?? throw new ArgumentException($"Clave desconocida del asistente: {key}", nameof(key));
+        if (!WizardFields.IsApplicable(Engine, key))
+            throw new ArgumentException($"La clave {key} no aplica al motor {Engine} (WIZ-02).", nameof(key));
+        if (!double.IsFinite(value))
+            throw new ArgumentException($"El valor de {key} debe ser finito (WIZ-02).", nameof(value));
         if (origin == ProvenanceOrigin.Measured && string.IsNullOrWhiteSpace(reference))
             throw new ArgumentException("Un valor medido exige una referencia no vacía (WIZ-01 §4.3).", nameof(reference));
         var unit = Provenance.TryGetValue(key, out var existing) ? existing.Unit : "-";
@@ -74,7 +81,7 @@ public sealed record WizardSession
             [key] = new ProvenanceEntry(key, value, unit, origin, effectiveReference, uncertainty),
         };
         var validations = CopyValidations(Validations);
-        validations[step] = WizardStepValidator.Validate(Engine, step, stepFields);
+        validations[step] = WizardStepValidator.Validate(Engine, step, Flatten(fields));
         return this with { Fields = fields, Provenance = provenance, Validations = validations };
     }
 
@@ -103,18 +110,30 @@ public sealed record WizardSession
     /// </summary>
     public WizardSession GoToReview()
     {
+        var all = Flatten(Fields);
         var validations = CopyValidations(Validations);
         for (int i = 0; i <= (int)WizardStep.Operating; i++)
         {
             var step = (WizardStep)i;
-            validations[step] = WizardStepValidator.Validate(Engine, step, FieldsFor(step));
+            validations[step] = WizardStepValidator.Validate(Engine, step, all);
         }
         return this with { CurrentStep = WizardStep.Review, Status = WizardStatus.Review, Validations = validations };
     }
 
-    /// <summary>Puerta dura de creación (WIZ-01 §7.2): estado Review y pasos 0..6 válidos.</summary>
-    public bool CanCreate => Status == WizardStatus.Review &&
-        Enumerable.Range(0, (int)WizardStep.Operating).All(i => Validations[(WizardStep)i].IsValid);
+    /// <summary>
+    /// Puerta dura de creación (WIZ-01 §7.2): estado Review y pasos 0..6 válidos. Se revalida fresco contra el
+    /// mapa completo: las validaciones almacenadas pueden estar desactualizadas (p. ej. un bore editado en Review
+    /// invalida lumbreras sin revalidar su paso), así que la puerta nunca confía en el registro viejo (WIZ-02).
+    /// </summary>
+    public bool CanCreate
+    {
+        get
+        {
+            if (Status != WizardStatus.Review) return false;
+            var fresh = FreshValidations();
+            return Enumerable.Range(0, (int)WizardStep.Operating).All(i => fresh[(WizardStep)i].IsValid);
+        }
+    }
 
     /// <summary>Crea la sesión (estado Created). Falla si la puerta dura no se cumple.</summary>
     public WizardSession Confirm()
@@ -136,7 +155,9 @@ public sealed record WizardSession
         var touched = new HashSet<WizardStep>();
         foreach (var (key, field) in values)
         {
-            if (WizardFields.StepFor(key) is not WizardStep owner) continue; // claves ajenas al asistente se ignoran
+            // Claves desconocidas o ajenas al tipo de motor se ignoran (WIZ-02): un template 4T no aplica a un 2T.
+            if (WizardFields.StepFor(key) is not WizardStep owner) continue;
+            if (!WizardFields.IsApplicable(Engine, key)) continue;
             if (Provenance.TryGetValue(key, out var existing) && existing.Reference == WizardFields.ManualEditReference)
                 continue; // edición manual preservada
             var unit = Provenance.TryGetValue(key, out var known) ? known.Unit : field.Unit;
@@ -147,18 +168,47 @@ public sealed record WizardSession
             touched.Add(owner);
         }
         var validations = CopyValidations(Validations);
+        var all = Flatten(fields);
         foreach (var step in touched)
-            validations[step] = WizardStepValidator.Validate(Engine, step, fields[step]);
+            validations[step] = WizardStepValidator.Validate(Engine, step, all);
         return this with { TemplateId = templateId, Fields = fields, Provenance = provenance, Validations = validations };
     }
 
-    /// <summary>Revalida un paso contra sus campos actuales (por ejemplo tras corregir valores).</summary>
+    /// <summary>Revalida un paso contra el mapa completo de campos (por ejemplo tras corregir valores).</summary>
     public WizardSession RevalidateStep(WizardStep step)
     {
         if (step is WizardStep.Template or WizardStep.Review) return this;
         var validations = CopyValidations(Validations);
-        validations[step] = WizardStepValidator.Validate(Engine, step, FieldsFor(step));
+        validations[step] = WizardStepValidator.Validate(Engine, step, Flatten(Fields));
         return this with { Validations = validations };
+    }
+
+    /// <summary>
+    /// Revalida fresco los pasos 0..7 contra el mapa completo y refresca el registro de validaciones
+    /// (WIZ-02). No corrige valores ni mueve el paso actual: sólo actualiza <see cref="Validations"/>.
+    /// </summary>
+    public WizardSession RevalidateAll() => this with { Validations = FreshValidations() };
+
+    /// <summary>Validación fresca de los pasos 0..Operating contra el mapa completo; Template/Review son ok.</summary>
+    private Dictionary<WizardStep, WizardStepValidation> FreshValidations()
+    {
+        var all = Flatten(Fields);
+        var validations = new Dictionary<WizardStep, WizardStepValidation>();
+        foreach (WizardStep step in Enum.GetValues<WizardStep>())
+            validations[step] = step is WizardStep.Template or WizardStep.Review
+                ? WizardStepValidation.Ok(step)
+                : WizardStepValidator.Validate(Engine, step, all);
+        return validations;
+    }
+
+    /// <summary>Mapa plano clave→campo de todos los pasos (los validadores leen campos de otros pasos).</summary>
+    private static Dictionary<string, WizardField> Flatten(IReadOnlyDictionary<WizardStep, IReadOnlyDictionary<string, WizardField>> fields)
+    {
+        var all = new Dictionary<string, WizardField>(StringComparer.Ordinal);
+        foreach (var values in fields.Values)
+            foreach (var field in values.Values)
+                all[field.Key] = field;
+        return all;
     }
 
     private static Dictionary<WizardStep, IReadOnlyDictionary<string, WizardField>> CopyFields(
