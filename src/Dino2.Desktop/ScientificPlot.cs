@@ -31,6 +31,7 @@ public class ScientificPlot : FrameworkElement
     private Point? referencePoint;
     private (PlotLine Line, Point Sample)[] readout = [];
     private Geometry?[] paths = [];
+    private bool[] monotonicX = [];
     private Rect pathArea, pathView;
     private string sourceCaption = "";
     private IReadOnlyList<PlotLine> sourceLines = [];
@@ -98,6 +99,7 @@ public class ScientificPlot : FrameworkElement
         var oldFull = full;
         bool hadZoom = view != oldFull;
         lines = values.Where(line => line.Points.Any(Finite)).ToArray();
+        monotonicX = lines.Select(line => IsMonotonicX(line.Points)).ToArray();
         full = Bounds(lines);
         view = hadZoom && oldFull == full ? view : full;
         paths = [];
@@ -246,7 +248,7 @@ public class ScientificPlot : FrameworkElement
         var location = new Point(view.X + (position.X - area.Left) / area.Width * view.Width,
             view.Y + (area.Bottom - position.Y) / area.Height * view.Height);
         cursor = position;
-        readout = lines.Select(line => (Line: line, Sample: Nearest(line.Points, location, view)))
+        readout = lines.Select((line, index) => (Line: line, Sample: Nearest(line.Points, location, view, monotonicX[index])))
             .Where(item => item.Sample is not null).Select(item => (item.Line, item.Sample!.Value)).ToArray();
         InvalidateVisual();
     }
@@ -255,7 +257,18 @@ public class ScientificPlot : FrameworkElement
     internal string Inspection => string.Join("\n", readout.Select(item =>
         FormattableString.CurrentCulture($"{item.Line.Name} · {XLabel} {item.Sample.X:G7} · {Caption} {item.Sample.Y:G7}")));
 
-    internal static Point? Nearest(IReadOnlyList<Point> points, Point location, Rect viewport)
+    internal static Point? Nearest(IReadOnlyList<Point> points, Point location, Rect viewport) =>
+        Nearest(points, location, viewport, false);
+
+    /// <summary>Con <paramref name="monotonicX"/> (puntos ordenados por X creciente) la búsqueda es
+    /// O(log n + ventana); si no, barrido lineal. Misma distancia y mismo desempate (primer mínimo en orden de índice).</summary>
+    internal static Point? Nearest(IReadOnlyList<Point> points, Point location, Rect viewport, bool monotonicX)
+    {
+        if (!monotonicX || points.Count < 64) return NearestLinear(points, location, viewport);
+        return NearestSorted(points, location, viewport);
+    }
+
+    private static Point? NearestLinear(IReadOnlyList<Point> points, Point location, Rect viewport)
     {
         double minimum = double.PositiveInfinity;
         Point? nearest = null;
@@ -268,6 +281,71 @@ public class ScientificPlot : FrameworkElement
             if (distance < minimum) { minimum = distance; nearest = point; }
         }
         return nearest;
+    }
+
+    /// <summary>Requiere X no decreciente (monotónico creciente) y puntos finitos o huecos NaN.</summary>
+    private static Point? NearestSorted(IReadOnlyList<Point> points, Point location, Rect viewport)
+    {
+        // Posición de inserción de location.X: primer índice con X ≥ location.X; NaN se trata como +∞
+        // para que los huecos intermedios no desplacen la posición.
+        int lo = 0, hi = points.Count;
+        while (lo < hi)
+        {
+            // Punto medio real: lo + hi/2 puede salir de rango o repetir el estado (bucle infinito).
+            int mid = lo + (hi - lo) / 2;
+            if (points[mid].X >= location.X) hi = mid; else lo = mid + 1;
+        }
+        int a = lo, b = lo - 1;
+        double best = double.PositiveInfinity;
+        Point? nearest = null;
+        // Siembra la ventana con unos índices vecinos; si ninguno está en la vista, best=∞ y la
+        // expansión cubre todo (correcto, solo degenera a O(n) en el caso raro).
+        for (int i = Math.Max(0, lo - 2); i <= Math.Min(points.Count - 1, lo + 2); i++)
+            if (Visit(points, i, location, viewport, ref best, ref nearest)) { a = Math.Min(a, i); b = Math.Max(b, i); }
+        // Expande mientras un punto pueda empatar o ganar el mejor (dx² ≤ best; el término dy es ≤ 1e-6).
+        while (a > 0)
+        {
+            double dx = (points[a - 1].X - location.X) / viewport.Width;
+            if (dx * dx > best) break;
+            Visit(points, a - 1, location, viewport, ref best, ref nearest);
+            a--;
+        }
+        while (b + 1 < points.Count)
+        {
+            double dx = (points[b + 1].X - location.X) / viewport.Width;
+            if (dx * dx > best) break;
+            Visit(points, b + 1, location, viewport, ref best, ref nearest);
+            b++;
+        }
+        // Rescaneo en orden de índice para reproducir exactamente el desempate del barrido lineal.
+        best = double.PositiveInfinity;
+        nearest = null;
+        for (int i = a; i <= b; i++) Visit(points, i, location, viewport, ref best, ref nearest);
+        return nearest;
+    }
+
+    private static bool Visit(IReadOnlyList<Point> points, int index, Point location, Rect viewport,
+        ref double best, ref Point? nearest)
+    {
+        var point = points[index];
+        if (!Finite(point) || !viewport.Contains(point)) return false;
+        double dx = (point.X - location.X) / viewport.Width, dy = (point.Y - location.Y) / viewport.Height;
+        double distance = dx * dx + 1e-6 * dy * dy;
+        if (distance < best) { best = distance; nearest = point; return true; }
+        return false;
+    }
+
+    /// <summary>True si los puntos finitos tienen X no decreciente (permite huecos NaN).</summary>
+    internal static bool IsMonotonicX(IReadOnlyList<Point> points)
+    {
+        double? last = null;
+        foreach (var point in points)
+        {
+            if (!Finite(point)) continue;
+            if (last is double previous && point.X < previous) return false;
+            last = point.X;
+        }
+        return true;
     }
 
     private void ClearInspection()
@@ -311,7 +389,7 @@ public class ScientificPlot : FrameworkElement
         Text(dc, XLabel, area.Left, area.Bottom + 17, 11, area.Width, CaptionBrush, alignment: TextAlignment.Center);
         if (paths.Length != lines.Count || pathArea != area || pathView != view)
         {
-            paths = lines.Select(line => BuildPath(line, Map)).ToArray();
+            paths = lines.Select((line, index) => BuildPath(line, Map, area, monotonicX[index])).ToArray();
             pathArea = area; pathView = view;
         }
         dc.PushClip(new RectangleGeometry(area));
@@ -387,22 +465,81 @@ public class ScientificPlot : FrameworkElement
         }
     }
 
-    private static Geometry BuildPath(PlotLine line, Func<Point, Point> map)
+    /// <summary>Geometría de la curva. En líneas monótonas con más de dos puntos por columna de
+    /// píxel se diezma a como máximo cuatro puntos por columna (primer punto, mínimo Y, máximo Y y
+    /// último punto, en orden de índice), de modo que se conservan los extremos de cada tramo y las
+    /// rupturas por NaN; las líneas no monótonas (p–V) se dibujan completas.</summary>
+    internal static Geometry BuildPath(PlotLine line, Func<Point, Point> map, Rect area, bool monotonicX)
     {
         var result = new StreamGeometry();
         using (var context = result.Open())
         {
-            bool continueLine = false;
-            foreach (var point in line.Points)
+            foreach (var figure in BuildPathPoints(line, map, area, monotonicX))
             {
-                if (!Finite(point)) { continueLine = false; continue; }
-                if (continueLine) context.LineTo(map(point), true, false);
-                else context.BeginFigure(map(point), false, false);
-                continueLine = true;
+                context.BeginFigure(figure[0], false, false);
+                for (int i = 1; i < figure.Count; i++)
+                    context.LineTo(figure[i], true, false);
             }
         }
         result.Freeze();
         return result;
+    }
+
+    /// <summary>Figuras de puntos que dibuja <see cref="BuildPath"/> (una lista por tramo). Se expone
+    /// para poder asertar el diezmar y las rupturas NaN sin inspeccionar la geometría congelada.</summary>
+    internal static List<List<Point>> BuildPathPoints(PlotLine line, Func<Point, Point> map, Rect area, bool monotonicX)
+    {
+        var figures = new List<List<Point>>();
+        List<Point>? current = null;
+        void AddPoint(Point point)
+        {
+            if (current is null) { current = new List<Point> { point }; figures.Add(current); }
+            else current.Add(point);
+        }
+
+        if (!monotonicX || line.Points.Count <= 2 * Math.Max(1, area.Width))
+        {
+            foreach (var point in line.Points)
+            {
+                if (!Finite(point)) { current = null; continue; }
+                AddPoint(map(point));
+            }
+        }
+        else
+        {
+            var bucket = new List<Point>();
+            void Flush()
+            {
+                if (bucket.Count == 0) return;
+                int min = 0, max = 0;
+                for (int i = 1; i < bucket.Count; i++)
+                {
+                    if (bucket[i].Y < bucket[min].Y) min = i;
+                    if (bucket[i].Y > bucket[max].Y) max = i;
+                }
+                // Emite en orden de índice los extremos de la columna: primer punto, mínimo Y,
+                // máximo Y y último punto. Así se conservan los extremos de cada tramo (el primero
+                // y el último punto de la línea) y los valles/cumbres por columna.
+                int lo = Math.Min(min, max), hi = Math.Max(min, max), last = bucket.Count - 1;
+                void Emit(int index) => AddPoint(bucket[index]);
+                Emit(0);
+                if (lo != 0) Emit(lo);
+                if (hi != lo) Emit(hi);
+                if (last != 0 && last != lo && last != hi) Emit(last);
+                bucket.Clear();
+            }
+            int column = int.MinValue;
+            foreach (var point in line.Points)
+            {
+                if (!Finite(point)) { Flush(); current = null; continue; }
+                var screen = map(point);
+                int screenColumn = (int)Math.Floor(screen.X - area.Left);
+                if (screenColumn != column) { Flush(); column = screenColumn; }
+                bucket.Add(screen);
+            }
+            Flush();
+        }
+        return figures;
     }
 
     private static Pen MakePen(Brush color, double width, bool dashed = false)
