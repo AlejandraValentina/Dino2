@@ -1,5 +1,6 @@
 param([string]$DestinationDirectory)
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 Set-StrictMode -Version Latest
 $repository = Split-Path -Parent $PSScriptRoot
 Push-Location $repository
@@ -42,7 +43,9 @@ try {
             runtime = '10.0.15'; selfContained = $true; cleanTree = $true } |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $staging 'RELEASE.json') -Encoding utf8
         Get-ChildItem -LiteralPath $staging -Recurse -File | Sort-Object FullName | ForEach-Object {
-            $relative = [IO.Path]::GetRelativePath($staging, $_.FullName).Replace('\', '/')
+            $prefix = $staging.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+            if (!$_.FullName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected staging path.' }
+            $relative = $_.FullName.Substring($prefix.Length).Replace('\', '/')
             "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)  $relative"
         } | Set-Content -LiteralPath (Join-Path $staging 'SHA256SUMS.txt') -Encoding utf8
         [IO.Compression.ZipFile]::CreateFromDirectory($staging, $temporaryArchive, [IO.Compression.CompressionLevel]::Optimal, $false)
