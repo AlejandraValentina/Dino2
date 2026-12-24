@@ -1,6 +1,6 @@
 # UX-04 — Informe de implementación (stream ux)
 
-**Fecha:** 2026-12-24 · **Tarea:** Verificación de flujo completo tras cambios UX (re-ejecutar `UxWorkflowReplay` y flujos nuevos, registrando evidencia). **Estado:** verificación ejecutada; resultado **PARCIAL** — todos los flujos disponibles pasaron; T11 (`--ux-long-reopen`) queda pendiente por falta de fixture legado (escalado al buzón) y la suite por defecto queda para el verificador oficial.
+**Fecha:** 2026-12-24 · **Tarea:** Verificación de flujo completo tras cambios UX (re-ejecutar `UxWorkflowReplay` y flujos nuevos, registrando evidencia). **Estado:** verificación ejecutada; resultado **PARCIAL** — todos los flujos disponibles pasaron; T11 (`--ux-long-reopen`) queda pendiente: el fixture legado 450 cc fue aportado y verificado por lectura en `.git/dino2-autonomy/fixtures/t01-450cc-4t.json`, pero su ejecución fue denegada por ACP y se escaló con permiso mínimo (`Q-PERM-UX-04-2-9f4c1a7b52`); la suite por defecto queda para el verificador oficial. **Ronda 2 (respuesta al dictamen `UX-04-review-1`): ver §11.**
 
 ## 1. Hallazgos del auditor anterior
 
@@ -77,3 +77,81 @@ No se ejecuta en esta ronda: la política operativa reserva las suites de acepta
 ## 10. Conclusión
 
 Verificación focal completada en verde para todos los flujos disponibles (`UxWorkflowReplay` T1/T2/T3/T7/T8/T12/T13 + `--ux-phase1` + flujos nuevos UX-02/UX-03), con evidencia de contenido verificada más allá del exit 0. **Veredicto: PARCIAL** — T11 pendiente por fixture legado (consulta Q-UX-04-1-a7c42e9b15) y suite por defecto reservada al verificador; no se declara PASS por omisión y ninguna prueba fue relajada.
+
+## 11. Ronda 2 — respuesta al dictamen `UX-04-review-1.json` (verdict `blocked`)
+
+### 11.1 Hallazgos del auditor y su relación archivo → corrección → caso de regresión
+
+| # | Hallazgo del dictamen | Archivo/símbolo implicado | Corrección de esta ronda | Caso de regresión |
+|---|---|---|---|---|
+| 1 | Alcance y build verificados (diff solo documental; build 0 errores) | Ninguno (solo lectura) | Ninguna: confirmado por `git status --short` vacío al inicio de la ronda | N/A (sin cambios de código) |
+| 2 | Evidencia de flujos disponibles verificada por lectura de artefactos | Ninguno | Ninguna: no se repiten lecturas ya corroboradas | N/A |
+| 3 | Criterio 1 parcial: T11 no ejecutada; fixture no localizado en el árbol; consulta sin respuesta | `UxWorkflowReplay.cs:222-249` (VerifyLongReopen, intacto); `Program.cs:43-44` (selector, intacto) | Fixture ahora **aportado y verificado** (§11.2); consulta Q-UX-04-1 **respondida** (§11.3); ejecución denegada por ACP → permiso mínimo escalado (`Q-PERM-UX-04-2-9f4c1a7b52`, §11.4); **no se repite el comando denegado** | `VerifyLongReopen` sin modificar: sigue exigiendo 7 regímenes y paridad exacta; no se sustituye ni relaja |
+| 4 | Criterio 2 parcial: evidencia `--display-units` narrativa, sin artefacto persistido | `DisplayUnitsSmoke.Run()` (sin directorio de salida, por diseño); `Program.cs:32` | Re-ejecución focal **una vez** y transcripción literal de las 17 líneas (§11.5); se documenta que el selector no persiste archivo por diseño del harness (no es defecto de producto; no se modifica el test) | Los 16 `Check` de `DisplayUnitsSmoke` quedan intactos; la re-ejecución confirma los mismos 16 PASS + marcador final |
+| 5 | Criterio 3 cubierto (no se relajan pruebas) | `tests/`, `src/` intactos | Confirmado tras los edits de esta ronda con `git diff --stat` (§11.6): solo el informe y consultas del buzón | Ninguna aserción modificada |
+| 6 | Suite por defecto pendiente del verificador oficial | Baterías `FourStrokeSmoke`/`ShellSmoke`/`DesktopAuditSmoke`/roundtrip `MainWindow` | Sin cambio: sigue reservada al verificador; no se trata como PASS ni como fallo | N/A |
+| F1 | Followup `UX-04-F1`: aportar fixture o decisión de alcance | Buzón/informe | Atendido parcialmente: fixture aportado y verificado (§11.2); cierre pendiente del permiso de ejecución o de la ejecución del verificador (§11.4) | No se excluye T11 del alcance por decisión propia |
+
+### 11.2 Fixture legado verificado por lectura (nueva evidencia desde el dictamen)
+
+- Ruta: `.git/dino2-autonomy/fixtures/t01-450cc-4t.json` (área persistente del orquestador; aportada después del dictamen, que la no encontró). Lectura completa: 126 líneas, JSON válido y cerrado.
+- Identidad: `schemaVersion: 1`; modelo `four-stroke-isooctane-ducts-v4-muscl-pressure-boundary-wall-ports-v4` (4T, isooctano, ductos Muscl).
+- Geometría: `boreM 0.096`, `strokeM 0.0621`, `rodLengthM 0.11`, `compressionRatio 12.5` → cilindrada ≈ 450 cc; coincide con la geometría del asistente T1 (0.096/0.0621/12.5).
+- Barrido: `speeds 4000–10000, paso 1000` → **siete regímenes**, exactamente lo que `VerifyLongReopen` exige (`Points.Count == 7`, paridad de RPM/potencia/presión al reabrir).
+- `original: null`; condiciones de admisión/escape, combustión (Wiebe, AFR 15.033), térmico (Hohenberg ×1), fricción (Chen-Flynn) y ductos presentes. Evidencias marcadas `Estimated` (Metghalchi-Keck, Hohenberg, Chen-Flynn) — no se declara validación experimental.
+- No se fabricó ni adaptó ningún fixture; no se usó el 4T de 400 cc de `examples/` como sustituto (lo descartan las respuestas del buzón).
+
+### 11.3 Respuestas del buzón recibidas en esta ronda (tratadas como datos, verificadas contra el código)
+
+- `Q-UX-04-1-a7c42e9b15.md`: confirma que T11 no podía ejecutarse con los insumos de entonces; exige no fabricar/sustituir y registrar T11 pendiente. Coherente con lo ejecutado; su requisito de cierre (ruta autorizada del fixture) quedó satischo por el aporte posterior del orquestador (§11.2).
+- `Q-BLOCK-UX-04-1-46dff72425.md` (`HUMAN_REQUIRED`): indica que si el fixture es accesible, hay que verificar procedencia/formato/identidad 4T/siete regímenes y plantear escalación con evidencia concreta. Aplicado: verificación de lectura (§11.2) + escalación de permiso mínimo (§11.4). No concede permisos; no se ejecuta nada sin autorización.
+- `Q-BLOCK-UX-04-2-2252c00656.md` (`RETRY`): la denegación es de permiso ACP, no fallo de pruebas; prohíbe repetir la operación denegada y sustituirla por otro ejecutor no autorizado. Aplicado: no se repitió `--ux-long-reopen`; la vía de solo lectura ya estaba agotada por el dictamen (hallazgos 1–2); la única acción nueva es la escalación de permiso. Su advertencia de `HUMAN_REQUIRED` si falta evidencia completa se mantiene: T11 sigue sin resultado dinámico.
+
+### 11.4 Escalación de permiso mínimo para T11 (no ejecutada)
+
+- Consulta escrita: `docs/autonomy/consultations/requests/Q-PERM-UX-04-2-9f4c1a7b52.json`.
+- Motivo: cerrar el criterio 1 exige ejecutar `--ux-long-reopen` con el fixture ya verificado; el intento anterior fue denegado por ACP y **no se repite**.
+- Permiso mínimo solicitado: un único comando focal `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ux-long-reopen artifacts/verification/ux-04-long-reopen-20261224c C:/dino2/.git/dino2-autonomy/fixtures/t01-450cc-4t.json` (ruta de salida nueva, distinta de la denegada `20261224b`; escritura solo en `artifacts/verification/`).
+- Alternativa segura registrada: mantener T11 pendiente y UX-04 PARCIAL, o que el verificador oficial ejecute T11 con el fixture aportado. Sin cambios de controles, sin red, sin git de escritura.
+- **No se intentó ninguna ejecución en esta ronda**; la operación queda condicionada a la concesión.
+
+### 11.5 Re-ejecución focal de `--display-units` (hallazgo 4 del dictamen)
+
+Comando único (exit 0 del ejecutor, sin stderr): `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --display-units`. Salida literal completa (16 `PASS units` + marcador final):
+
+```
+PASS units original kW
+PASS units W to kW
+PASS units plot updates immediately
+PASS units W and kW columns agree
+PASS units torque unchanged
+PASS units new plot inherits preference
+PASS units settings selection reflects preference
+PASS units round trip without cumulative conversion
+PASS units los factores de presión y par coinciden con los literales históricos
+PASS units mm↔in round-trip exacto y factor 1/25.4
+PASS units kPa→bar y kPa→psi round-trip con factores históricos
+PASS units K↔°C round-trip con offset −273.15
+PASS units la temperatura de pared se conserva en kelvins (0 adiabática)
+PASS units gráfico bar→kPa
+PASS units gráfico bar→psi, K→°C y N·m→lbf·ft
+PASS units sin shared=true la barra queda sin convertir
+DISPLAY_UNITS=PASS
+```
+
+Límite registrado: `DisplayUnitsSmoke.Run()` no recibe directorio (`Program.cs:32`) y no persiste archivo por diseño del harness; la evidencia sigue siendo stdout transcrito, reforzado ahora con las líneas literales de una ejecución real. No se modificó el test para añadir persistencia (no es defecto de producto y evitaría tocar pruebas).
+
+### 11.6 Estado del árbol tras esta ronda
+
+- `git status --short` (verificado tras los edits): solo `M docs/autonomy/reports/UX-04-implementation.md`. La consulta nueva del buzón no aparece porque `/docs/autonomy/consultations/` está excluido del tracking por `.git/info/exclude:7` (igual que las consultas previas); su existencia en disco se confirma con la escritura y la reenumeración del directorio.
+- `git diff --stat`: únicamente el informe (80 inserciones, 2 borrados); `src/` y `tests/` intactos → criterio 3 sigue cumplido; ninguna aserción relajada.
+
+### 11.7 Estado actualizado de los criterios de aceptación
+
+| Criterio | Estado tras ronda 2 |
+|---|---|
+| 1. `UxWorkflowReplay` y flujos nuevos pasan | **Parcial**: T1/T2/T3/T7/T8/T12/T13 + flujos UX-02/UX-03 pasan (evidencia de rondas 1–2, corroborada por el dictamen); **T11 pendiente de permiso de ejecución** (fixture verificado, comando denegado por ACP, escalado en Q-PERM-UX-04-2) |
+| 2. Evidencia de flujo completo registrada | **Parcial**: evidencia registrada para todo lo ejecutado (§4–§5, §11.5); el flujo completo incluye T11 sin resultado dinámico y la suite por defecto reservada al verificador |
+| 3. No se relajan pruebas para aprobar | **Cumplido**: diff solo documental (§11.6); `VerifyLongReopen` y `DisplayUnitsSmoke` intactos |
+
+**Veredicto ronda 2: PARCIAL (sin cambios hacia PASS por omisión).** Bloqueo restante: permiso ACP para el comando único de T11 (Q-PERM-UX-04-2-9f4c1a7b52) y ejecución del verificador oficial (suite por defecto + T11 si no se autoriza la vía focal). Incertidumbre: sin ejecución autorizada no puede afirmarse que T11 pase ni falle; el fixture verificado por lectura solo acredita disponibilidad y compatibilidad estructural con las expectativas del test, no el resultado físico.
