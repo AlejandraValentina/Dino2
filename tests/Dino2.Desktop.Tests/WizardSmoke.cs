@@ -193,5 +193,40 @@ internal static class WizardSmoke
             "El borrador no conservó el bore corregido.");
         resumedGuard.Close();
         Console.WriteLine("PASS Regresión WIZ-03: el formato inválido impide guardar un estado distinto del visible");
+
+        // 11. WIZ-04: validación progresiva del flujo 2T en la UI (parámetros específicos por campo).
+        // Defaults 2T (TwoStrokeConfiguration.cs:539-546): transfer techo .043, escape techo .031,
+        // láminas rigidez 850 N/m, cárter .00018 m³.
+        var twoFlow = new WizardWindow(WizardEngineKind.TwoT);
+        Click(Named(twoFlow, "WizardForward")); // Plantilla→Geometría.
+        Click(Named(twoFlow, "WizardForward")); // Geometría→Lumbreras (transfer/escape/láminas).
+        Assert(twoFlow.Session.CurrentStep == WizardStep.Valvetrain, "La navegación 2T no llegó a Lumbreras.");
+        // Regla entre lumbreras (TwoStrokeConfiguration.cs:668-669): escape debe abrir antes que transfer.
+        var exhaustRoof = twoFlow.Box(WizardFields.ExhaustPortRoof) ?? throw new Exception("Lumbreras 2T no muestra exhaust.roofM.");
+        var exhaustHeight = twoFlow.Box(WizardFields.ExhaustPortHeight) ?? throw new Exception("Lumbreras 2T no muestra exhaust.heightM.");
+        exhaustRoof.Text = "0.044"; // ≥ techo de transfer .043.
+        exhaustHeight.Text = "0.004"; // Mantiene la altura dentro de rango para aislar la regla.
+        Assert(FieldValidation.GetIsInvalid(exhaustRoof), "Techo de escape .044 no se marcó en su campo (flujo 2T).");
+        Assert(System.Linq.Enumerable.Any(twoFlow.Session.ValidationFor(WizardStep.Valvetrain).Errors,
+            error => error.Key == WizardFields.ExhaustPortRoof), "El validador 2T no asoció el error al campo exhaust.roofM.");
+        exhaustRoof.Text = "0.031"; // Valor default válido.
+        Assert(!FieldValidation.GetIsInvalid(exhaustRoof), "Techo de escape válido quedó marcado como inválido.");
+        // Láminas: rigidez fuera de 50–10000 N/m (TwoStrokeConfiguration.cs:675).
+        var reedStiffness = twoFlow.Box(WizardFields.ReedStiffness) ?? throw new Exception("Lumbreras 2T no muestra reed.stiffnessNPerM.");
+        reedStiffness.Text = "20";
+        Assert(FieldValidation.GetIsInvalid(reedStiffness), "Rigidez de lámina 20 no se marcó en su campo (flujo 2T).");
+        reedStiffness.Text = "850";
+        Assert(!FieldValidation.GetIsInvalid(reedStiffness), "Rigidez de lámina válida quedó marcada como inválido.");
+        // Admisión 2T: cárter fuera de .7–5× cilindrada (TwoStrokeConfiguration.cs:649).
+        Click(Named(twoFlow, "WizardForward")); // Lumbreras→Admisión.
+        var crankcase = twoFlow.Box(WizardFields.CrankcaseMinimum) ?? throw new Exception("Admisión 2T no muestra crankcase.minimumM3.");
+        crankcase.Text = "0.00001";
+        Assert(FieldValidation.GetIsInvalid(crankcase), "Cárter .00001 no se marcó en su campo (flujo 2T).");
+        Assert(System.Linq.Enumerable.Any(twoFlow.Session.ValidationFor(WizardStep.Intake).Errors,
+            error => error.Key == WizardFields.CrankcaseMinimum), "El validador 2T no asoció el error al campo crankcase.minimumM3.");
+        crankcase.Text = "0.00018"; // Valor default válido.
+        Assert(!FieldValidation.GetIsInvalid(crankcase), "Cárter válido quedó marcado como inválido.");
+        twoFlow.Close();
+        Console.WriteLine("PASS WIZ-04: el flujo 2T marca por campo techo de escape, láminas y cárter, y se recuperan");
     }
 }
