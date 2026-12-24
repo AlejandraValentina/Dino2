@@ -31,7 +31,7 @@ internal static class Program
             return RunWpf(originalOutput, output => Phase2Smoke.VerifyOriginalStudy(output, originalStudy));
         if (args is ["--display-units"]) return DisplayUnitsSmoke.Run();
         if (args is ["--options-rejection"]) { ScientificOptionsRejectionSmoke.Run(); return 0; }
-        if (args is ["--ui-polish", var polishOutput]) return RunWpf(polishOutput, _ => { UiPolishSmoke.Run(); return Task.CompletedTask; });
+        if (args is ["--ui-polish", var polishOutput]) return RunWpf(polishOutput, output => { UiPolishSmoke.Run(output); return Task.CompletedTask; });
         if (args is ["--shell-smoke", var smokeOutput]) return RunWpf(smokeOutput, ShellSmoke.Run);
         if (args is ["--calibration-smoke", var calibrationOutput]) return RunWpf(calibrationOutput, CalibrationSmoke.Run);
         if (args is ["--ux-phase0", var uxOutput]) return RunWpf(uxOutput, UxPhase0Smoke.Run);
@@ -147,7 +147,7 @@ internal static class Program
                 await MultiTwoStrokeSmoke.Run(output);
                 await CalibrationSmoke.Run(output);
                 await ShellSmoke.Run(output);
-                UiPolishSmoke.Run();
+                UiPolishSmoke.Run(output);
                 ScientificOptionsRejectionSmoke.Run();
                 Console.WriteLine("Desktop smoke checks passed; images in " + output);
                 exit = 0;

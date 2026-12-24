@@ -1179,11 +1179,14 @@ Check("INT-04 combustion heat release reaches the multi-4T solver per cylinder a
 
 DesignToolsChecks.Register(Check);
 Stage13Checks.Register(Check);
+WizardChecks.Register(Check);
 DesignEngineChecks.Register(Check);
 if (args is ["--dino2-1.7-components"])
     checks.RemoveAll(test => test.Name != "1.7 entrainment components: confined sphere geometry and conservative two-step burn-up");
 if (args is ["--design-core"])
     checks.RemoveAll(test => !test.Name.StartsWith("Design engine"));
+if (args is ["--wizard"])
+    checks.RemoveAll(test => !test.Name.StartsWith("Wizard"));
 if (args is ["--int-04-operators"])
     checks.RemoveAll(test => !test.Name.StartsWith("INT-04"));
 if (args is ["--int-04-campaign"])
