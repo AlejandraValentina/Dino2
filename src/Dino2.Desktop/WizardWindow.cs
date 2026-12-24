@@ -1,0 +1,502 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Dino2.Core.FourStroke;
+using Dino2.Core.TwoStroke;
+using Dino2.Core.Wizard;
+using Dino2.Storage;
+using Microsoft.Win32;
+
+namespace Dino2.Desktop;
+
+/// <summary>
+/// Asistente de creación de motor (WIZ-03): ventana de código puro sobre el modelo inmutable
+/// <see cref="WizardSession"/> del Core. Navegación atrás/adelante, pocos campos por pantalla,
+/// errores por campo con mensaje accionable y creación de un proyecto editable al completar.
+/// No reescribe el Core: sólo presenta, valida el formato y mapea los valores a la configuración.
+/// </summary>
+public sealed class WizardWindow : Window
+{
+    private static readonly Dictionary<WizardStep, string> StepNames = new()
+    {
+        [WizardStep.Template] = "Plantilla",
+        [WizardStep.Geometry] = "Geometría",
+        [WizardStep.Valvetrain] = "Lumbreras",
+        [WizardStep.Intake] = "Admisión",
+        [WizardStep.Exhaust] = "Escape",
+        [WizardStep.Combustion] = "Combustión",
+        [WizardStep.Operating] = "Régimen",
+        [WizardStep.Review] = "Revisión",
+    };
+
+    // Campos que el modelo exige enteros (válvulas por conducto y régimen RPM).
+    private static readonly HashSet<string> IntegerFields = new(StringComparer.Ordinal)
+    {
+        WizardFields.IntakeValveCount, WizardFields.ExhaustValveCount,
+        WizardFields.RpmStart, WizardFields.RpmEnd, WizardFields.RpmStep,
+    };
+
+    private WizardSession _session;
+    private readonly Dictionary<string, TextBox> _boxes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _formatErrors = new(StringComparer.Ordinal);
+
+    private RadioButton _fourTRadio = null!;
+    private RadioButton _twoTRadio = null!;
+    private TextBlock _stepLabel = null!;
+    private TextBlock _statusLabel = null!;
+    private TextBlock _banner = null!;
+    private StackPanel _stepHost = null!;
+    private Button _backButton = null!;
+    private Button _forwardButton = null!;
+    private Button _createButton = null!;
+
+    /// <summary>Ruta del proyecto a crear; nulo = diálogo SaveFileDialog. Las pruebas la sustituyen.</summary>
+    internal Func<string>? ProjectPathProvider { get; set; }
+
+    /// <summary>Ventana editora abierta al crear un proyecto; nulo si aún no se crea. Las pruebas la inspeccionan.</summary>
+    internal Window? OpenedEditor { get; private set; }
+
+    /// <summary>Sesión actual (inmutable); las pruebas inspeccionan pasos, campos y validaciones.</summary>
+    internal WizardSession Session => _session;
+
+    /// <summary>Campo editable de un paso; nulo si el paso actual no lo muestra.</summary>
+    internal TextBox? Box(string key) => _boxes.TryGetValue(key, out var box) ? box : null;
+
+    public WizardWindow() : this(null) { }
+
+    internal WizardWindow(WizardEngineKind? engine)
+    {
+        _session = WizardSession.Start(engine ?? WizardEngineKind.FourT);
+        Title = "Dino2 · Asistente de creación";
+        Width = 760;
+        Height = 660;
+        MinWidth = 560;
+        MinHeight = 480;
+        BuildChrome();
+        RebuildStep();
+    }
+
+    private void BuildChrome()
+    {
+        var root = new DockPanel();
+
+        var header = new StackPanel { Margin = new Thickness(16, 14, 16, 6) };
+        header.Children.Add(new TextBlock
+        {
+            Text = "Asistente de creación de motor",
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+        });
+        _stepLabel = new TextBlock { FontSize = 13, Margin = new Thickness(0, 4, 0, 0), Foreground = MutedBrush() };
+        header.Children.Add(_stepLabel);
+        DockPanel.SetDock(header, Dock.Top);
+        root.Children.Add(header);
+
+        var nav = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 8, 16, 12) };
+        _backButton = NavButton("← Atrás", "WizardBack", Back_Click);
+        _forwardButton = NavButton("Adelante →", "WizardForward", Forward_Click);
+        _createButton = NavButton("Crear proyecto", "WizardCreate", Create_Click);
+        _createButton.Style = PrimaryButtonStyle();
+        nav.Children.Add(_backButton);
+        nav.Children.Add(_forwardButton);
+        nav.Children.Add(_createButton);
+        nav.Children.Add(NavButton("Guardar borrador", "WizardSaveDraft", SaveDraft_Click));
+        nav.Children.Add(NavButton("Reanudar borrador", "WizardLoadDraft", LoadDraft_Click));
+        _statusLabel = new TextBlock
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 240,
+        };
+        nav.Children.Add(_statusLabel);
+        DockPanel.SetDock(nav, Dock.Bottom);
+        root.Children.Add(nav);
+
+        var center = new StackPanel { Margin = new Thickness(16, 0, 16, 8) };
+        _banner = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Margin = new Thickness(0, 0, 0, 8),
+            Visibility = Visibility.Collapsed,
+        };
+        center.Children.Add(_banner);
+        _stepHost = new StackPanel();
+        center.Children.Add(_stepHost);
+        root.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = center });
+
+        Content = root;
+    }
+
+    private static Button NavButton(string content, string name, RoutedEventHandler click)
+    {
+        var button = new Button { Content = content, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 6, 12, 6) };
+        button.RegisterName(name, button);
+        button.Click += click;
+        return button;
+    }
+
+    private static Style? PrimaryButtonStyle() =>
+        Application.Current?.TryFindResource("Dino2.Button.Primary") as Style;
+
+    private static Brush MutedBrush() =>
+        Application.Current?.TryFindResource("Dino2.Brushes.TextMuted") as Brush ?? Brushes.Gray;
+
+    private static Brush ErrorBrush() =>
+        Application.Current?.TryFindResource("Dino2.Brushes.Error") as Brush ?? Brushes.Firebrick;
+
+    /// <summary>Reconstruye la pantalla del paso actual: indica paso, campos o revisión, y refresca errores y navegación.</summary>
+    private void RebuildStep()
+    {
+        _boxes.Clear();
+        _formatErrors.Clear();
+        _stepHost.Children.Clear();
+        var step = _session.CurrentStep;
+        _stepLabel.Text = $"Paso {(int)step + 1} de 8 · {StepNames[step]}";
+        switch (step)
+        {
+            case WizardStep.Template: BuildTemplate(); break;
+            case WizardStep.Review: BuildReview(); break;
+            default: BuildFields(step); break;
+        }
+        UpdateNav();
+        RefreshErrors();
+    }
+
+    private void BuildTemplate()
+    {
+        _stepHost.Children.Add(new TextBlock
+        {
+            Text = "Elegí el tipo de motor. Los valores iniciales son estimados (prior Core); podés editarlos paso a paso y revisar antes de crear.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10),
+        });
+        bool editable = _session.Status == WizardStatus.Draft;
+        _fourTRadio = new RadioButton
+        {
+            Content = "Monocilíndrico 4 tiempos",
+            IsChecked = _session.Engine == WizardEngineKind.FourT,
+            IsEnabled = editable,
+            Margin = new Thickness(0, 4, 0, 4),
+        };
+        _twoTRadio = new RadioButton
+        {
+            Content = "Monocilíndrico 2 tiempos",
+            IsChecked = _session.Engine == WizardEngineKind.TwoT,
+            IsEnabled = editable,
+            Margin = new Thickness(0, 4, 0, 4),
+        };
+        _stepHost.Children.Add(_fourTRadio);
+        _stepHost.Children.Add(_twoTRadio);
+    }
+
+    private void BuildFields(WizardStep step)
+    {
+        foreach (var (key, field) in _session.FieldsFor(step))
+        {
+            var label = new Label { Content = LabelFor(key), Padding = new Thickness(0, 8, 0, 2) };
+            var box = new TextBox { Text = field.Value.ToString("R", CultureInfo.InvariantCulture) };
+            _boxes[key] = box;
+            bool integer = IntegerFields.Contains(key);
+            box.TextChanged += (_, _) => OnFieldChanged(key, box, integer);
+            _stepHost.Children.Add(label);
+            _stepHost.Children.Add(box);
+            _stepHost.Children.Add(FieldValidation.ErrorLabel(box));
+        }
+    }
+
+    private void BuildReview()
+    {
+        _stepHost.Children.Add(new TextBlock
+        {
+            Text = "Revisá el estado de validación de cada paso. Crear proyecto exige todos los pasos válidos; los errores se corrigen volviendo atrás.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10),
+        });
+        foreach (WizardStep step in Enum.GetValues<WizardStep>())
+        {
+            if (step is WizardStep.Template or WizardStep.Review) continue;
+            var validation = _session.ValidationFor(step);
+            var line = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) };
+            if (validation.IsValid)
+            {
+                line.Text = $"{StepNames[step]}: válido";
+            }
+            else
+            {
+                line.Text = $"{StepNames[step]}: " + string.Join(" · ", validation.Errors.Select(error => error.Message));
+                line.Foreground = ErrorBrush();
+            }
+            _stepHost.Children.Add(line);
+        }
+        _stepHost.Children.Add(new TextBlock
+        {
+            Text = $"Geometría: bore {Val(WizardFields.Bore):0.####} m · carrera {Val(WizardFields.Stroke):0.####} m · CR {Val(WizardFields.Compression):0.##} · " +
+                   $"Régimen {Val(WizardFields.RpmStart):0}–{Val(WizardFields.RpmEnd):0} RPM (paso {Val(WizardFields.RpmStep):0}).",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0),
+            Foreground = MutedBrush(),
+        });
+    }
+
+    private void OnFieldChanged(string key, TextBox box, bool integer)
+    {
+        string? formatProblem = FieldValidation.Invariant(box.Text, integer);
+        if (formatProblem is not null)
+        {
+            _formatErrors[key] = formatProblem;
+        }
+        else
+        {
+            _formatErrors.Remove(key);
+            double value = double.Parse(box.Text.Trim().Replace(',', '.'), CultureInfo.InvariantCulture);
+            try
+            {
+                _session = _session.SetField(key, value).RevalidateAll();
+            }
+            catch (ArgumentException)
+            {
+                // El modelo rechaza el valor; el validador de paso lo marcará en RefreshErrors.
+            }
+        }
+        RefreshErrors();
+        UpdateCreateGate();
+    }
+
+    /// <summary>Refleja los errores frescos del paso actual: mensaje por campo y banner para errores agregados.</summary>
+    private void RefreshErrors()
+    {
+        var validation = _session.ValidationFor(_session.CurrentStep);
+        var fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+        var aggregate = new List<string>();
+        foreach (var error in validation.Errors)
+        {
+            if (_boxes.ContainsKey(error.Key)) fieldErrors[error.Key] = error.Message;
+            else aggregate.Add(error.Message);
+        }
+        foreach (var (key, box) in _boxes)
+        {
+            string? message = _formatErrors.TryGetValue(key, out var format) ? format
+                : fieldErrors.TryGetValue(key, out var validationMessage) ? validationMessage
+                : null;
+            FieldValidation.Apply(box, message);
+        }
+        _banner.Text = string.Join(" ", aggregate);
+        _banner.Foreground = ErrorBrush();
+        _banner.Visibility = aggregate.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void UpdateNav()
+    {
+        var step = _session.CurrentStep;
+        _backButton.IsEnabled = step != WizardStep.Template;
+        _forwardButton.IsEnabled = step != WizardStep.Review;
+        _forwardButton.Visibility = step == WizardStep.Review ? Visibility.Collapsed : Visibility.Visible;
+        _createButton.Visibility = step == WizardStep.Review ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCreateGate();
+    }
+
+    private void UpdateCreateGate() => _createButton.IsEnabled = _session.CanCreate;
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        _session = _session.Back();
+        RebuildStep();
+    }
+
+    private void Forward_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session.CurrentStep == WizardStep.Template)
+        {
+            var selected = _twoTRadio.IsChecked == true ? WizardEngineKind.TwoT : WizardEngineKind.FourT;
+            // Si cambió el tipo de motor, reinicia el borrador con los defaults del nuevo motor y avanza.
+            _session = selected != _session.Engine ? WizardSession.Start(selected).Advance() : _session.Advance();
+        }
+        else if (_session.CurrentStep == WizardStep.Operating)
+        {
+            // Al llegar a Revisión revalida fresco los pasos 0..Operating (puerta dura).
+            _session = _session.GoToReview();
+        }
+        else
+        {
+            _session = _session.Advance();
+        }
+        RebuildStep();
+    }
+
+    private void Create_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_session.CanCreate)
+        {
+            _statusLabel.Text = "No se puede crear: hay pasos inválidos. Volvé atrás y corregí los errores.";
+            return;
+        }
+        string? path = ProjectPathProvider?.Invoke();
+        if (path is null)
+        {
+            bool fourT = _session.Engine == WizardEngineKind.FourT;
+            var dialog = new SaveFileDialog
+            {
+                Filter = fourT ? "Proyecto 4T (*.json)|*.json" : "Proyecto 2T (*.json)|*.json",
+                FileName = fourT ? "motor-4t.json" : "motor-2t.json",
+            };
+            if (dialog.ShowDialog(this) != true) return;
+            path = dialog.FileName;
+        }
+        try
+        {
+            if (_session.Engine == WizardEngineKind.FourT) CreateFourStroke(path);
+            else CreateTwoStroke(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            _statusLabel.Text = "No se completó la creación: " + ex.Message;
+        }
+    }
+
+    private void CreateFourStroke(string path)
+    {
+        var config = FourStrokeConfiguration.Example with
+        {
+            Geometry = new CylinderGeometry(Val(WizardFields.Bore), Val(WizardFields.Stroke), Val(WizardFields.Rod), Val(WizardFields.Compression)),
+            Intake = new Reservoir(Val(WizardFields.IntakePressure), Val(WizardFields.IntakeTemperature)),
+            Exhaust = new Reservoir(Val(WizardFields.ExhaustPressure), Val(WizardFields.ExhaustTemperature)),
+            IntakeValve = new PoppetValve(Val(WizardFields.IntakeValveDiameter), Val(WizardFields.IntakeValveLift), (int)Val(WizardFields.IntakeValveCount),
+                Val(WizardFields.IntakeValveCd), Val(WizardFields.IntakeValveOpens), Val(WizardFields.IntakeValveCloses)),
+            ExhaustValve = new PoppetValve(Val(WizardFields.ExhaustValveDiameter), Val(WizardFields.ExhaustValveLift), (int)Val(WizardFields.ExhaustValveCount),
+                Val(WizardFields.ExhaustValveCd), Val(WizardFields.ExhaustValveOpens), Val(WizardFields.ExhaustValveCloses)),
+            Combustion = new Combustion(Val(WizardFields.SparkAdvance), Val(WizardFields.IgnitionDelay), Val(WizardFields.BurnDuration),
+                Val(WizardFields.AirFuelRatio), Val(WizardFields.LowerHeatingValue), Val(WizardFields.HeatReleaseEfficiency), Val(WizardFields.WiebeExponent)),
+            Speeds = new RpmRange((int)Val(WizardFields.RpmStart), (int)Val(WizardFields.RpmEnd), (int)Val(WizardFields.RpmStep)),
+        };
+        FourStrokeFiles.Save(path, new FourStrokeProject(config, null));
+        var editor = new FourStrokeWindow();
+        editor.LoadFrom(path);
+        OpenedEditor = editor;
+        editor.Show();
+        Close();
+    }
+
+    private void CreateTwoStroke(string path)
+    {
+        var example = TwoStrokeConfiguration.Example;
+        var config = example with
+        {
+            Geometry = new CylinderGeometry(Val(WizardFields.Bore), Val(WizardFields.Stroke), Val(WizardFields.Rod), Val(WizardFields.Compression)),
+            CrankcaseMinimumM3 = Val(WizardFields.CrankcaseMinimum),
+            Intake = new Reservoir(Val(WizardFields.IntakePressure), Val(WizardFields.IntakeTemperature)),
+            Tail = new Reservoir(Val(WizardFields.TailPressure), Val(WizardFields.TailTemperature)),
+            Reed = new Reed(Val(WizardFields.ReedThroat), Val(WizardFields.ReedPerimeter), Val(WizardFields.ReedLimit),
+                Val(WizardFields.ReedStiffness), Val(WizardFields.ReedOpeningPressure), Val(WizardFields.ReedCd)),
+            Transfer = new PistonPort(Val(WizardFields.TransferRoof), Val(WizardFields.TransferHeight), Val(WizardFields.TransferWidth),
+                Val(WizardFields.TransferThroat), Val(WizardFields.TransferCd)),
+            Exhaust = new PistonPort(Val(WizardFields.ExhaustPortRoof), Val(WizardFields.ExhaustPortHeight), Val(WizardFields.ExhaustPortWidth),
+                Val(WizardFields.ExhaustPortThroat), Val(WizardFields.ExhaustPortCd)),
+            Combustion = example.Combustion with
+            {
+                AdvanceDeg = Val(WizardFields.CombustionAdvance),
+                DelayS = Val(WizardFields.CombustionDelay),
+                DurationS = Val(WizardFields.CombustionDuration),
+                AirFuelRatio = Val(WizardFields.AirFuelRatio),
+                BurnFraction = Val(WizardFields.CombustionBurnFraction),
+                WiebeExponent = Val(WizardFields.WiebeExponent),
+            },
+            Speeds = new RpmRange((int)Val(WizardFields.RpmStart), (int)Val(WizardFields.RpmEnd), (int)Val(WizardFields.RpmStep)),
+        };
+        TwoStrokeFiles.Save(path, new TwoStrokeProject(config, null));
+        var editor = new TwoStrokeWindow();
+        editor.RestoreProject(TwoStrokeFiles.Load(path));
+        OpenedEditor = editor;
+        editor.Show();
+        Close();
+    }
+
+    private double Val(string key)
+    {
+        WizardStep? owner = WizardFields.StepFor(key);
+        if (owner is null) throw new ArgumentException($"Clave desconocida del asistente: {key}", nameof(key));
+        return _session.FieldsFor(owner)[key].Value;
+    }
+
+    private void SaveDraft_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            WizardSerialization.WriteAtomic(_session, DraftPath());
+            _statusLabel.Text = "Borrador guardado.";
+        }
+        catch (IOException)
+        {
+            _statusLabel.Text = "No se pudo guardar el borrador.";
+        }
+    }
+
+    private void LoadDraft_Click(object sender, RoutedEventArgs e)
+    {
+        string path = DraftPath();
+        if (!File.Exists(path))
+        {
+            _statusLabel.Text = "No hay borrador guardado.";
+            return;
+        }
+        try
+        {
+            LoadDraft(path);
+            _statusLabel.Text = "Borrador reanudado.";
+        }
+        catch (InvalidDataException)
+        {
+            _statusLabel.Text = "El borrador guardado está corrupto o es de otro tipo de motor.";
+        }
+    }
+
+    /// <summary>Guarda la sesión en <paramref name="path"/> de forma atómica (hook de prueba).</summary>
+    internal void SaveDraft(string path) => WizardSerialization.WriteAtomic(_session, path);
+
+    /// <summary>Restaura la sesión desde <paramref name="path"/> y reconstruye la pantalla (hook de prueba).</summary>
+    internal void LoadDraft(string path)
+    {
+        _session = WizardSerialization.Load(path);
+        RebuildStep();
+    }
+
+    private static string DraftPath()
+    {
+        string directory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(directory, "Dino2", "wizard-draft.json");
+    }
+
+    private string LabelFor(string key)
+    {
+        int dot = key.IndexOf('.');
+        string section = dot < 0 ? key : key[..dot];
+        string name = dot < 0 ? key : key[(dot + 1)..];
+        string label = SectionNames.TryGetValue(section, out var sectionName) ? sectionName : section;
+        string unit = UnitFor(key);
+        return unit.Length == 0 ? $"{label} {name}" : $"{label} {name} [{unit}]";
+    }
+
+    private string UnitFor(string key)
+    {
+        if (WizardFields.StepFor(key) is not WizardStep owner) return "";
+        return _session.FieldsFor(owner).TryGetValue(key, out var field) && field.Unit != "-" ? field.Unit : "";
+    }
+
+    private static readonly Dictionary<string, string> SectionNames = new(StringComparer.Ordinal)
+    {
+        ["geometry"] = "Geometría",
+        ["intakeValve"] = "Válvula admisión",
+        ["exhaustValve"] = "Válvula escape",
+        ["intake"] = "Admisión",
+        ["exhaust"] = "Escape",
+        ["combustion"] = "Combustión",
+        ["speeds"] = "Régimen",
+        ["crankcase"] = "Cárter",
+        ["tail"] = "Depósito escape",
+        ["transfer"] = "Transfer",
+        ["reed"] = "Lámina",
+    };
+}
