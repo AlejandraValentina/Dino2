@@ -1,0 +1,197 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Dino2.Core.FourStroke;
+using Dino2.Core.TwoStroke;
+using Dino2.Core.Wizard;
+using Dino2.Desktop;
+using Dino2.Storage;
+
+namespace Dino2.Desktop.Tests;
+
+/// <summary>
+/// Prueba focal de WIZ-03 (UI del asistente en Desktop): acceso desde MainWindow, navegación
+/// atrás/adelante, errores por campo (incluidos casos negativos de formato y rango), creación de
+/// proyecto editable al completar (4T y 2T con los contratos reales de apertura) y borrador
+/// guardado/reanudado. No ejecuta la suite completa ni abre diálogos del sistema.
+/// </summary>
+internal static class WizardSmoke
+{
+    private static void Assert(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+    }
+
+    private static Button Named(Window window, string name) =>
+        (Button)window.FindName(name) ?? throw new Exception($"Falta el control «{name}» en la ventana del asistente.");
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    public static void Run(string output)
+    {
+        // 1. Acceso: MainWindow ofrece el asistente y lo abre como ventana propia.
+        var main = new MainWindow();
+        main.Show(); // Owner exige owner ya mostrado; en la app real MainWindow está visible.
+        var wizardButton = (Button)main.FindName("WizardButton") ?? throw new Exception("MainWindow no expone «WizardButton».");
+        Click(wizardButton);
+        var opened = System.Linq.Enumerable.LastOrDefault(Application.Current.Windows.OfType<WizardWindow>());
+        Assert(opened is not null, "MainWindow no abrió el asistente al pulsar «Asistente…».");
+        opened!.Close();
+        main.Close();
+        Console.WriteLine("PASS MainWindow abre el asistente de creación desde la barra de comandos");
+
+        // 2. Navegación atrás/adelante y errores por campo (4T).
+        var wizard = new WizardWindow(WizardEngineKind.FourT);
+        Assert(wizard.Session.CurrentStep == WizardStep.Template, "El asistente no arranca en Plantilla.");
+        Assert(!Named(wizard, "WizardBack").IsEnabled, "«Atrás» habilitado en el primer paso.");
+        Click(Named(wizard, "WizardForward"));
+        Assert(wizard.Session.CurrentStep == WizardStep.Geometry, "«Adelante» no llegó a Geometría.");
+
+        var bore = wizard.Box(WizardFields.Bore) ?? throw new Exception("Geometría no muestra el campo bore.");
+        // Rango 0.02–0.2 (Configuration.cs:110). El validador 4T de geometría asocia el error al campo bore
+        // (WizardStepValidator.cs, dictamen WIZ-03), así que la UI lo muestra por campo; las reglas agregadas
+        // siguen en el banner.
+        bore.Text = "0.25";
+        Assert(!wizard.Session.ValidationFor(WizardStep.Geometry).IsValid, "Bore 0.25 no marcó Geometría inválida en el modelo.");
+        Assert(FieldValidation.GetIsInvalid(bore), "Bore 0.25 no se marcó en su campo.");
+        bore.Text = "abc"; // Formato ilegible: error de formato por campo.
+        Assert(FieldValidation.GetIsInvalid(bore) && FieldValidation.GetMessage(bore) == FieldValidation.NotANumber,
+            "Texto «abc» no mostró el error de formato por campo.");
+        bore.Text = "0.09";
+        Assert(!FieldValidation.GetIsInvalid(bore), "Bore válido quedó marcado como inválido.");
+
+        Click(Named(wizard, "WizardBack")); // Vuelve a Plantilla.
+        Assert(wizard.Session.CurrentStep == WizardStep.Template, "«Atrás» no volvió a Plantilla.");
+        Click(Named(wizard, "WizardForward"));
+        Assert(wizard.Box(WizardFields.Bore)?.Text == "0.09", "Atrás/Adelante perdió el valor editado del bore.");
+
+        // 3. Régimen: campo entero rechaza decimales (caso negativo) y admite el valor válido.
+        for (int i = 0; i < 5; i++) Click(Named(wizard, "WizardForward")); // Geometría→…→Régimen.
+        Assert(wizard.Session.CurrentStep == WizardStep.Operating, "La navegación no llegó a Régimen.");
+        var rpm = wizard.Box(WizardFields.RpmStart) ?? throw new Exception("Régimen no muestra el campo RPM inicial.");
+        rpm.Text = "1500.5";
+        Assert(FieldValidation.GetIsInvalid(rpm) && FieldValidation.GetMessage(rpm) == FieldValidation.NotAnInteger,
+            "RPM 1500.5 no mostró el error de entero por campo.");
+        rpm.Text = "1000";
+        Assert(!FieldValidation.GetIsInvalid(rpm), "RPM entero válido quedó marcado como inválido.");
+
+        // 4. Revisión y creación editable 4T con el contrato real de apertura.
+        Click(Named(wizard, "WizardForward"));
+        Assert(wizard.Session.CurrentStep == WizardStep.Review, "«Adelante» desde Régimen no llegó a Revisión.");
+        Assert(!Named(wizard, "WizardForward").IsEnabled, "«Adelante» habilitado en Revisión.");
+        Assert(Named(wizard, "WizardCreate").IsEnabled, "«Crear proyecto» deshabilitado con todos los pasos válidos.");
+        string projectPath = Path.Combine(output, "wizard-4t.json");
+        wizard.ProjectPathProvider = () => projectPath;
+        Click(Named(wizard, "WizardCreate"));
+        Assert(File.Exists(projectPath), "No se creó el archivo del proyecto 4T.");
+        Window? editor4t = wizard.OpenedEditor;
+        Assert(editor4t is FourStrokeWindow, "Al crear no se abrió el editor 4T.");
+        var project = FourStrokeFiles.Load(projectPath);
+        Assert(Math.Abs(project.Current.Geometry.BoreM - 0.09) < 1e-12,
+            $"El proyecto 4T no refleja el bore editado ({project.Current.Geometry.BoreM:R}).");
+        Assert(!wizard.IsVisible, "El asistente no se cerró al crear el proyecto.");
+        editor4t?.Close();
+        Console.WriteLine("PASS Asistente 4T navega, marca errores por campo y crea un proyecto editable con editor 4T");
+
+        // 5. Caso negativo: paso inválido bloquea la creación (puerta dura) y no escribe archivo.
+        var blocked = new WizardWindow(WizardEngineKind.FourT);
+        Click(Named(blocked, "WizardForward")); // Plantilla→Geometría.
+        blocked.Box(WizardFields.Bore)!.Text = "0.25";
+        for (int i = 0; i < 6; i++) Click(Named(blocked, "WizardForward")); // Geometría→…→Revisión.
+        Assert(blocked.Session.CurrentStep == WizardStep.Review, "La puerta blanda no permitió llegar a Revisión con error.");
+        Assert(!blocked.Session.CanCreate, "CanCreate true con Geometría inválida.");
+        Assert(!Named(blocked, "WizardCreate").IsEnabled, "«Crear proyecto» habilitado con pasos inválidos.");
+        string blockedPath = Path.Combine(output, "wizard-4t-bloqueado.json");
+        blocked.ProjectPathProvider = () => blockedPath;
+        Click(Named(blocked, "WizardCreate"));
+        Assert(!File.Exists(blockedPath), "Se creó un proyecto con pasos inválidos.");
+        Console.WriteLine("PASS Asistente bloquea la creación con pasos inválidos y no escribe proyecto");
+
+        // 6. Creación editable 2T con el contrato real de apertura.
+        var two = new WizardWindow(WizardEngineKind.TwoT);
+        for (int i = 0; i < 7; i++) Click(Named(two, "WizardForward")); // Plantilla→…→Revisión.
+        Assert(two.Session.CurrentStep == WizardStep.Review && two.Session.CanCreate, "La navegación 2T no llegó a Revisión válida.");
+        string twoPath = Path.Combine(output, "wizard-2t.json");
+        two.ProjectPathProvider = () => twoPath;
+        Click(Named(two, "WizardCreate"));
+        Assert(File.Exists(twoPath), "No se creó el archivo del proyecto 2T.");
+        Window? editor2t = two.OpenedEditor;
+        Assert(editor2t is TwoStrokeWindow, "Al crear no se abrió el editor 2T.");
+        var twoProject = TwoStrokeFiles.Load(twoPath);
+        Assert(Math.Abs(twoProject.Current.Geometry.BoreM - TwoStrokeConfiguration.Example.Geometry.BoreM) < 1e-12,
+            "El proyecto 2T no refleja la geometría del asistente.");
+        editor2t?.Close();
+        Console.WriteLine("PASS Asistente 2T crea un proyecto editable con editor 2T");
+
+        // 7. Borrador guardado y reanudado conserva paso y valores.
+        var draft = new WizardWindow(WizardEngineKind.FourT);
+        Click(Named(draft, "WizardForward")); // Plantilla→Geometría.
+        draft.Box(WizardFields.Bore)!.Text = "0.09";
+        string draftPath = Path.Combine(output, "wizard-draft.json");
+        draft.SaveDraft(draftPath);
+        var resumed = new WizardWindow(WizardEngineKind.FourT);
+        resumed.LoadDraft(draftPath);
+        Assert(resumed.Session.CurrentStep == WizardStep.Geometry, "El borrador no reanudó el paso Geometría.");
+        Assert(resumed.Box(WizardFields.Bore)?.Text == "0.09", "El borrador no reanudó el bore editado.");
+        resumed.Close();
+        Console.WriteLine("PASS Asistente guarda y reanuda el borrador con paso y valores");
+
+        // 8. Regresión WIZ-03 (dictamen §2): texto ilegible no se descarta al navegar.
+        var guard = new WizardWindow(WizardEngineKind.FourT);
+        Click(Named(guard, "WizardForward")); // Plantilla→Geometría.
+        var guardBore = guard.Box(WizardFields.Bore) ?? throw new Exception("Geometría no muestra el campo bore.");
+        guardBore.Text = "abc";
+        Click(Named(guard, "WizardBack"));
+        Assert(guard.Session.CurrentStep == WizardStep.Geometry, "La guarda de formato no bloqueó «Atrás» con texto ilegible.");
+        Assert(guardBore.Text == "abc", "«Atrás» descartó el texto ilegible en lugar de conservarlo.");
+        Assert(guard.StatusText.Contains("Corregí el campo"), "La guarda de formato no explicó el bloqueo.");
+        Click(Named(guard, "WizardForward"));
+        Assert(guard.Session.CurrentStep == WizardStep.Geometry, "La guarda de formato no bloqueó «Adelante» con texto ilegible.");
+        guardBore.Text = "0.09";
+        Click(Named(guard, "WizardForward"));
+        Assert(guard.Session.CurrentStep == WizardStep.Valvetrain, "Corregir el texto no reactivó la navegación.");
+        guard.Close();
+        Console.WriteLine("PASS Regresión WIZ-03: el texto ilegible bloquea la navegación y se conserva");
+
+        // 9. Regresión WIZ-03 (dictamen §3): errores de rango atribuibles a un campo se muestran en el campo.
+        var fieldErr = new WizardWindow(WizardEngineKind.FourT);
+        Click(Named(fieldErr, "WizardForward")); // Plantilla→Geometría.
+        var cr = fieldErr.Box(WizardFields.Compression) ?? throw new Exception("Geometría no muestra el campo CR.");
+        cr.Text = "20"; // CR fuera de 4–16.
+        Assert(FieldValidation.GetIsInvalid(cr), "CR 20 no se marcó en su campo.");
+        Assert(System.Linq.Enumerable.Any(fieldErr.Session.ValidationFor(WizardStep.Geometry).Errors,
+            error => error.Key == WizardFields.Compression), "El validador 4T no asoció el error de CR al campo.");
+        cr.Text = "10";
+        Assert(!FieldValidation.GetIsInvalid(cr), "CR válido quedó marcado como inválido.");
+        for (int i = 0; i < 5; i++) Click(Named(fieldErr, "WizardForward")); // Geometría→…→Régimen.
+        var rpmEnd = fieldErr.Box(WizardFields.RpmEnd) ?? throw new Exception("Régimen no muestra el campo RPM final.");
+        rpmEnd.Text = "12000"; // Fuera de 500–10000.
+        Assert(FieldValidation.GetIsInvalid(rpmEnd), "RPM 12000 no se marcó en su campo.");
+        Assert(System.Linq.Enumerable.Any(fieldErr.Session.ValidationFor(WizardStep.Operating).Errors,
+            error => error.Key == WizardFields.RpmEnd), "El validador no asoció el error de RPM al campo speeds.end.");
+        rpmEnd.Text = "800"; // Fin < inicio: regla relacional agregada.
+        Assert(System.Linq.Enumerable.Any(fieldErr.Session.ValidationFor(WizardStep.Operating).Errors,
+            error => error.Key == "speeds"), "La regla fin≥inicio no quedó agregada en «speeds».");
+        rpmEnd.Text = "6000";
+        Assert(!FieldValidation.GetIsInvalid(rpmEnd), "RPM válido quedó marcado como inválido.");
+        fieldErr.Close();
+        Console.WriteLine("PASS Regresión WIZ-03: CR y RPM fuera de rango se marcan por campo; fin/inicio queda agregado");
+
+        // 10. Regresión WIZ-03: formato inválido impide guardar un borrador distinto del estado visible.
+        var draftGuard = new WizardWindow(WizardEngineKind.FourT);
+        Click(Named(draftGuard, "WizardForward")); // Plantilla→Geometría.
+        var draftGuardBore = draftGuard.Box(WizardFields.Bore) ?? throw new Exception("Geometría no muestra el campo bore.");
+        string guardDraftPath = Path.Combine(output, "wizard-draft-formato.json");
+        draftGuardBore.Text = "abc";
+        Assert(!draftGuard.TrySaveDraft(guardDraftPath), "Se guardó el borrador con texto ilegible.");
+        Assert(!File.Exists(guardDraftPath), "Se escribió un borrador con formato ilegible.");
+        draftGuardBore.Text = "0.09";
+        Assert(draftGuard.TrySaveDraft(guardDraftPath), "Corregir el texto no permitió guardar el borrador.");
+        var resumedGuard = new WizardWindow(WizardEngineKind.FourT);
+        resumedGuard.LoadDraft(guardDraftPath);
+        Assert(resumedGuard.Session.FieldsFor(WizardStep.Geometry)[WizardFields.Bore].Value == 0.09,
+            "El borrador no conservó el bore corregido.");
+        resumedGuard.Close();
+        Console.WriteLine("PASS Regresión WIZ-03: el formato inválido impide guardar un estado distinto del visible");
+    }
+}

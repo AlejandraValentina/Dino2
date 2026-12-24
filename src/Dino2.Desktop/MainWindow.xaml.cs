@@ -188,6 +188,13 @@ public partial class MainWindow : EngineDocument
         Status.Text = "Proyecto nuevo a partir de la plantilla Otto ideal.";
     }
 
+    /// <summary>WIZ-03: abre el asistente de creación de motor (2T/4T) como ventana propia.</summary>
+    private void Wizard_Click(object sender, RoutedEventArgs e)
+    {
+        var wizard = new WizardWindow { Owner = this };
+        wizard.Show();
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e) => SaveProject(false);
     private void SaveAs_Click(object sender, RoutedEventArgs e) => SaveProject(true);
 

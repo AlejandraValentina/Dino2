@@ -27,14 +27,25 @@ public static class WizardStepValidator
     private static WizardStepValidation FourTGeometry(IReadOnlyDictionary<string, WizardField> fields)
     {
         var reader = new Reader(fields);
-        // Reutiliza el validador público de Core (Configuration.cs:108-114): bore/carrera .02–.2, biela .75·carrera–.5, CR 4–16.
-        try
+        // Comprobaciones específicas por campo con los rangos ya citados de Core (Configuration.cs:108-114):
+        // bore/carrera .02–.2 m, biela .75·carrera–.5 m, CR 4–16 (dictamen WIZ-03: el error debe llegar al campo).
+        reader.Range(WizardFields.Bore, .02, .2, "m");
+        reader.Range(WizardFields.Stroke, .02, .2, "m");
+        double stroke = reader.Get(WizardFields.Stroke);
+        reader.Range(WizardFields.Rod, stroke * .75, .5, "m");
+        reader.Range(WizardFields.Compression, 4, 16, "-");
+        // El validador público de Core solo aporta reglas agregadas si las comprobaciones por campo pasaron;
+        // «geometry» se conserva para esa regla agregada.
+        if (reader.ErrorCount == 0)
         {
-            FourStrokeConfiguration.ValidateGeometry(new CylinderGeometry(
-                reader.Get(WizardFields.Bore), reader.Get(WizardFields.Stroke),
-                reader.Get(WizardFields.Rod), reader.Get(WizardFields.Compression)));
+            try
+            {
+                FourStrokeConfiguration.ValidateGeometry(new CylinderGeometry(
+                    reader.Get(WizardFields.Bore), reader.Get(WizardFields.Stroke),
+                    reader.Get(WizardFields.Rod), reader.Get(WizardFields.Compression)));
+            }
+            catch (ArgumentException e) { reader.Add(new WizardValidationError("geometry", e.Message)); }
         }
-        catch (ArgumentException e) { reader.Add(new WizardValidationError("geometry", e.Message)); }
         return reader.Result(WizardStep.Geometry);
     }
 
@@ -186,14 +197,15 @@ public static class WizardStepValidator
     private static WizardStepValidation Operating(IReadOnlyDictionary<string, WizardField> fields)
     {
         var reader = new Reader(fields);
-        double start = reader.Get(WizardFields.RpmStart);
-        double end = reader.Get(WizardFields.RpmEnd);
-        double step = reader.Get(WizardFields.RpmStep);
-        if (!IsWhole(start) || !IsWhole(end) || !IsWhole(step))
-            reader.Add(new WizardValidationError("speeds", "El régimen debe ser un número entero de RPM."));
-        else
+        // Errores específicos por campo (dictamen WIZ-03): entero y rango 500–10000 en fin/inicio;
+        // paso entero positivo (RpmRange exige Step ≥ 1 y ≤ 10000).
+        reader.IntegerRange(WizardFields.RpmStart, 500, 10000);
+        reader.IntegerRange(WizardFields.RpmEnd, 500, 10000);
+        reader.IntegerRange(WizardFields.RpmStep, 1, 10000);
+        // Las reglas relacionales (fin ≥ inicio, ≤100 puntos) son agregadas: se conservan en «speeds».
+        if (reader.ErrorCount == 0)
         {
-            try { new RpmRange((int)start, (int)end, (int)step).Validate(); }
+            try { new RpmRange((int)reader.Get(WizardFields.RpmStart), (int)reader.Get(WizardFields.RpmEnd), (int)reader.Get(WizardFields.RpmStep)).Validate(); }
             catch (ArgumentException e) { reader.Add(new WizardValidationError("speeds", e.Message)); }
         }
         return reader.Result(WizardStep.Operating);
@@ -234,6 +246,10 @@ public static class WizardStepValidator
         }
 
         public void Add(WizardValidationError error) => _errors.Add(error);
+
+        /// <summary>Errores acumulados hasta el momento; los validadores usan este contador para decidir
+        /// si invocar el validador agregado de Core (dictamen WIZ-03).</summary>
+        public int ErrorCount => _errors.Count;
 
         public WizardStepValidation Result(WizardStep step) =>
             _errors.Count == 0 ? WizardStepValidation.Ok(step) : WizardStepValidation.Failed(step, _errors.ToArray());
