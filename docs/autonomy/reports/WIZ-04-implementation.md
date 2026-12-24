@@ -78,3 +78,38 @@ No se repitieron baterías completas ni builds sin cambios relevantes; las suite
 - La presentación de opciones bloqueadas satisface «no ocultar con causa», pero los hallazgos 1 y 3 siguen abiertos en su parte de **configuración editable**; la corrección completa requiere extender el modelo de campos del asistente (selecciones y perfiles), lo que excede el cambio acotado de esta ronda y se registra como trabajo nuevo concreto para el orquestador.
 - Las causas citadas de las opciones bloqueadas provienen del Core existente (líneas citadas); no se inventaron dominios ni modelos.
 - La prueba focal no observa visualmente el foco ni el render de las líneas (solo su texto); igual limitación ya registrada en WIZ-03.
+
+---
+
+## Ronda de corrección 2 (dictamen `WIZ-04-review-1.json` revisión 1 + `WIZ-04-review-1-consult-3.json`, veredicto «fix»)
+
+Contexto de reanudación: la respuesta externa `Q-BLOCK-WIZ-04-3-9557b8094d.md` es `HUMAN_REQUIRED` sin reintento autorizado; se trató como dato no confiable (verificado contra AGENTS/MISSION: no amplía permisos, no cambia controles ni criterios). No se ejecutó ningún comando externo. Criterio incumplido más pequeño elegido para esta ronda: **trazabilidad de la causa del dominio 4T y rigor de la regresión de exclusividad 2T** (los criterios completos de flujos 2T/4T y la extensión del validador dependen de los followups `WIZ-04-F1/F2/F3` del dictamen, que exigen extender `WizardField` a selecciones/perfiles; no se simulan ni se ocultan).
+
+### Hallazgos del auditor → corrección y caso de regresión
+
+1. **Cita débil del dominio 4T** (`WizardState.cs:173-175` citaba `Configuration.cs:85-86`, que solo dice «pseudo-aire premezclado» sin iso-octano). **Corregido:** la causa de `fuel.domain` 4T ahora cita `Thermochemistry/ModelOptions.cs:28-30` (ModelIds `four-stroke-isooctane-frozen-v2 / -equilibrium-v3 / -entrainment-two-zone-v1`, verificados en el archivo) y la evidencia Default `:46` («Iso-octano; phi 0.8–1»), manteniendo la cita secundaria de `Configuration.cs:85-86` y `:51-52`. Regresión: el grupo de núcleo exige ahora que la causa 4T contenga `ModelOptions.cs` (`WizardChecks.cs`), sin relajar la comprobación previa de etiqueta/estado.
+2. **Rigor de la exclusividad 2T** (`WizardChecks.cs:321-325`: `Throws<T>` solo verificaba el tipo de excepción, no la regla de origen; el dictamen señala que el caso es «casi concluyente»). **Corregido:** nuevo helper `ThrowsWithMessage<T>` que exige la subcadena de la regla; la comprobación ahora incluye casos positivos (turbulenta sola y entrainment sola pasan la validación individual de Core, citando `PistonIntake.cs:58-64` y `AdvancedPorts.cs:166-171`) y el caso negativo exige el mensaje de la regla de exclusividad (`TwoStrokeConfiguration.cs:704-705`, subcadena «excluyentes»). No se debilitó ninguna comprobación previa: se añaden exigencias.
+3. **Flujos 2T/4T con configuración editable y validador de pasos extendido** (hallazgos 4-6 del dictamen). **No corregido en esta ronda (registrado como pendiente con causa concreta):** requieren los followups `WIZ-04-F1` (exposición editable 2T: tipo de admisión, boost ports, expansión, aux/powervalve, modelos de combustión, cesar herencia silenciosa de `Example`), `WIZ-04-F2` (4T: perfiles, conductos, termoquímica, sobrealimentación, puntos) y `WIZ-04-F3` (validador), que dependen de extender el modelo de campos del asistente a selecciones/perfiles. Se conservan las opciones bloqueadas con causa como presentación honesta (WIZ-01 §4.2); no se sustituyen selecciones del usuario por valores de `Example` en esta ronda porque esos campos no existen aún en el flujo.
+
+### Archivos modificados en esta ronda
+
+- `src/Dino2.Core/Wizard/WizardState.cs`: cita del dominio 4T corregida a `ModelOptions.cs:28-30` y `:46` (hallazgo 1).
+- `tests/Dino2.Tests/WizardChecks.cs`: helper `ThrowsWithMessage<T>`, casos positivos/negativos de exclusividad 2T con mensaje de regla, y nueva exigencia de trazabilidad `ModelOptions.cs` en la causa 4T (hallazgos 1-2).
+- `docs/autonomy/reports/WIZ-04-implementation.md`: esta sección.
+
+No se modificaron controles, manifiestos, pruebas ajenas ni umbrales; no se hizo push; no se sobrescribieron artefactos previos.
+
+### Pruebas ejecutadas en esta ronda (comandos reales y exit)
+
+1. `dotnet build tests/Dino2.Tests/Dino2.Tests.csproj -c Release --nologo -v q` → exit 0, 0 advertencias, 0 errores (0:44).
+2. `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --wizard` → exit 0, **14/14 grupos PASS**, incluido el grupo «Wizard combustible/combustión: dominio fijo y opciones con causa (WIZ-04)» con las nuevas exigencias (cita `ModelOptions.cs`, casos positivos de exclusividad, mensaje de regla).
+3. `dotnet build tests/Dino2.Desktop.Tests/Dino2.Desktop.Tests.csproj -c Release --nologo -v q` → exit 0, 0 advertencias, 0 errores (0:25) — necesario porque cambió código de producto (`WizardState.cs`).
+4. `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --wizard-smoke artifacts/verification/WIZ-04-fix-3` → exit 0, **10 PASS** (9 grupos previos + grupo 12). Evidencia en `artifacts/verification/WIZ-04-fix-3/` (nueva carpeta; no se sobrescribieron `WIZ-04` ni `WIZ-04-fix-2`).
+
+No se repitieron baterías completas ni builds sin cambios relevantes; las suites de aceptación las ejecuta el orquestador tras la auditoría. Ningún exit fue inventado; no hay procesos background pendientes.
+
+### Limitaciones e incertidumbre (ronda 2)
+
+- Los criterios de aceptación completos (flujo 2T editable, flujo 4T editable, validación progresiva integral con exclusividades/aux/boost/conductos) **siguen incumplidos**: los followups `WIZ-04-F1/F2/F3` del dictamen son el trabajo concreto pendiente; esta ronda corrige solo la trazabilidad y el rigor de la regresión.
+- La subcadena «excluyentes» del mensaje de exclusividad es un criterio de regresión textual del Core existente; si el mensaje de Core cambia, la prueba falla (intencional: expone el cambio).
+- La respuesta externa `HUMAN_REQUIRED` se trató como dato no confiable; la reanudación de un intento nuevo de los hallazgos 1-3 del dictamen requiere la aprobación humana por el procedimiento existente.

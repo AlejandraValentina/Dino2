@@ -20,6 +20,19 @@ public static class WizardChecks
         throw new Exception($"{m}: esperaba {typeof(T).Name}.");
     }
 
+    /// <summary>Como <see cref="Throws{T}"/> pero exige además la subcadena de la regla de origen (dictamen WIZ-04: el tipo solo no basta).</summary>
+    private static void ThrowsWithMessage<T>(Action operation, string expected, string m) where T : Exception
+    {
+        try { operation(); }
+        catch (T ex)
+        {
+            Assert(ex.Message?.Contains(expected) == true,
+                $"{m}: el mensaje esperaba «{expected}», fue «{ex.Message}».");
+            return;
+        }
+        throw new Exception($"{m}: esperaba {typeof(T).Name}.");
+    }
+
     public static void Register(Action<string, Action> check)
     {
         check("Wizard 4T: arranque Draft, defaults Core y procedencia estimada", () =>
@@ -318,17 +331,23 @@ public static class WizardChecks
                 Assert(option.IsBlocked && option.Reason.Length > 0, $"La opción 2T {key} no está bloqueada con causa.");
             }
             // Coteja la exclusividad citada: entrainment y turbulenta no pueden declararse a la vez (2TC:704-705).
-            Throws<ArgumentException>(() => (TwoStrokeConfiguration.Example with
+            // Caso positivo: cada modelo por separado pasa la validación individual (PistonIntake.cs:58-64, AdvancedPorts.cs:166-171).
+            (TwoStrokeConfiguration.Example with { TurbulentCombustion = new(.001, .5) }).Validate();
+            (TwoStrokeConfiguration.Example with { EntrainmentCombustion = new(2) }).Validate();
+            // Caso negativo: juntos los rechaza la regla de exclusividad misma, no la validación individual; se exige el mensaje de la regla.
+            ThrowsWithMessage<ArgumentException>(() => (TwoStrokeConfiguration.Example with
             {
                 TurbulentCombustion = new(.001, .5),
                 EntrainmentCombustion = new(2),
-            }).Validate(), "Core aceptó turbulenta + entrainment a la vez.");
+            }).Validate(), "excluyentes", "Core aceptó turbulenta + entrainment a la vez.");
 
             // 4T: dominio fijo con PCI editable y Wiebe disponible; sobrealimentación bloqueada con causa.
             var four = WizardCombustionOptions.For(WizardEngineKind.FourT);
             var fourDomain = four.Single(o => o.Key == "fuel.domain");
             Assert(fourDomain.State == WizardOption.FixedState && fourDomain.Label.Contains("iso-octano"),
                 "4T no declara el dominio fijo iso-octano con causa.");
+            Assert(fourDomain.Reason.Contains("ModelOptions.cs"),
+                "La causa del dominio 4T no cita ModelOptions.cs (trazabilidad del dominio iso-octano, dictamen WIZ-04).");
             Assert(four.Single(o => o.Key == "combustion.model.wiebe").State == WizardOption.AvailableState,
                 "Wiebe 4T no está disponible.");
             var boost = four.Single(o => o.Key == "combustion.supercharging");

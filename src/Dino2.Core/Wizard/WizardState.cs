@@ -171,7 +171,9 @@ public static class WizardCombustionOptions
     private static IReadOnlyList<WizardOption> FourT() => new WizardOption[]
     {
         new("fuel.domain", "Combustible: iso-octano (dominio fijo del modelo)", WizardOption.FixedState,
-            "El modelo 4T es pseudo-aire premezclado de dominio iso-octano (Configuration.cs:85-86); " +
+            "El dominio iso-octano lo establecen los ModelId del modelo 4T en Thermochemistry/ModelOptions.cs:28-30 " +
+            "(four-stroke-isooctane-frozen-v2 / -equilibrium-v3 / -entrainment-two-zone-v1) y la evidencia Default " +
+            "«Iso-octano; phi 0.8–1» (:46); el modelo es pseudo-aire premezclado (Configuration.cs:85-86); " +
             "el poder calorífico sí es editable vía combustion.lowerHeatingValueJPerKg (Configuration.cs:51-52)."),
         new("combustion.model.wiebe", "Wiebe (modelo único del flujo)", WizardOption.AvailableState,
             "Combustion expone avance, retardo, duración, AFR, PCI, eficiencia y exponente de Wiebe " +
