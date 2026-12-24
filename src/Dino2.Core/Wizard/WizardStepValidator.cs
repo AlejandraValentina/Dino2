@@ -19,7 +19,7 @@ public static class WizardStepValidator
         WizardStep.Intake => engine == WizardEngineKind.FourT ? FourTIntake(fields) : TwoTIntake(fields),
         WizardStep.Exhaust => engine == WizardEngineKind.FourT ? FourTExhaust(fields) : TwoTExhaust(fields),
         WizardStep.Combustion => engine == WizardEngineKind.FourT ? FourTCombustion(fields) : TwoTCombustion(fields),
-        WizardStep.Operating => Operating(fields),
+        WizardStep.Operating => Operating(engine, fields),
         WizardStep.Review => WizardStepValidation.Ok(step),
         _ => throw new ArgumentOutOfRangeException(nameof(step)),
     };
@@ -194,7 +194,7 @@ public static class WizardStepValidator
     }
 
     // Reutiliza RpmRange.Validate (Configuration.cs:61-67): 500–10000 RPM, fin ≥ inicio, paso positivo, ≤100 puntos.
-    private static WizardStepValidation Operating(IReadOnlyDictionary<string, WizardField> fields)
+    private static WizardStepValidation Operating(WizardEngineKind engine, IReadOnlyDictionary<string, WizardField> fields)
     {
         var reader = new Reader(fields);
         // Errores específicos por campo (dictamen WIZ-03): entero y rango 500–10000 en fin/inicio;
@@ -208,7 +208,42 @@ public static class WizardStepValidator
             try { new RpmRange((int)reader.Get(WizardFields.RpmStart), (int)reader.Get(WizardFields.RpmEnd), (int)reader.Get(WizardFields.RpmStep)).Validate(); }
             catch (ArgumentException e) { reader.Add(new WizardValidationError("speeds", e.Message)); }
         }
+        // Validación progresiva por flujo (dictamen WIZ-04, hallazgo 3): la regla cruzada del punto de
+        // operación (Combustion × lumbreras × régimen) se evalúa solo si el rango 4T ya es válido; el 2T
+        // no expone esa regla en Core (TwoStrokeConfiguration no tiene OperatingPointError equivalente).
+        if (engine == WizardEngineKind.FourT && reader.ErrorCount == 0)
+            FourTOperatingPoints(reader);
         return reader.Result(WizardStep.Operating);
+    }
+
+    // Regla cruzada del Core citada de Configuration.cs:202-210 (OperatingPointError): en cada punto de
+    // régimen la combustión debe permanecer dentro del intervalo con válvulas cerradas. Se evalúa con la
+    // API pública OperatingPointError sobre la configuración que el asistente representa: las secciones
+    // expuestas por el flujo se toman de los campos; térmica, fricción, solver y depósitos quedan en los
+    // defaults Example (Configuration.cs:101-106) porque OperatingPointError no los lee y el flujo no los
+    // expone. El error se agrupa en «speeds» (la UI lo pinta en el banner, WizardWindow.RefreshErrors).
+    private static void FourTOperatingPoints(Reader reader)
+    {
+        var config = FourStrokeConfiguration.Example with
+        {
+            Geometry = new CylinderGeometry(reader.Get(WizardFields.Bore), reader.Get(WizardFields.Stroke),
+                reader.Get(WizardFields.Rod), reader.Get(WizardFields.Compression)),
+            IntakeValve = new PoppetValve(reader.Get(WizardFields.IntakeValveDiameter), reader.Get(WizardFields.IntakeValveLift),
+                (int)reader.Get(WizardFields.IntakeValveCount), reader.Get(WizardFields.IntakeValveCd),
+                reader.Get(WizardFields.IntakeValveOpens), reader.Get(WizardFields.IntakeValveCloses)),
+            ExhaustValve = new PoppetValve(reader.Get(WizardFields.ExhaustValveDiameter), reader.Get(WizardFields.ExhaustValveLift),
+                (int)reader.Get(WizardFields.ExhaustValveCount), reader.Get(WizardFields.ExhaustValveCd),
+                reader.Get(WizardFields.ExhaustValveOpens), reader.Get(WizardFields.ExhaustValveCloses)),
+            Combustion = new FourStroke.Combustion(reader.Get(WizardFields.SparkAdvance), reader.Get(WizardFields.IgnitionDelay),
+                reader.Get(WizardFields.BurnDuration), reader.Get(WizardFields.AirFuelRatio),
+                reader.Get(WizardFields.LowerHeatingValue), reader.Get(WizardFields.HeatReleaseEfficiency),
+                reader.Get(WizardFields.WiebeExponent)),
+            Speeds = new RpmRange((int)reader.Get(WizardFields.RpmStart), (int)reader.Get(WizardFields.RpmEnd),
+                (int)reader.Get(WizardFields.RpmStep)),
+        };
+        foreach (int rpm in config.Speeds.Values())
+            if (config.OperatingPointError(rpm) is { } error)
+                reader.Add(new WizardValidationError("speeds", error));
     }
 
     private static bool IsWhole(double value) => double.IsFinite(value) && value == Math.Floor(value) &&

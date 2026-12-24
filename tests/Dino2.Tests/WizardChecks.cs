@@ -224,6 +224,41 @@ public static class WizardChecks
             new RpmRange(1000, 6000, 500).Validate();
         });
 
+        check("Wizard 4T: validación progresiva del punto de operación (regla cruzada del Core)", () =>
+        {
+            // Positivo: los defaults 4T pasan Operating y coinciden con OperatingPointError del Core.
+            var ok = WizardSession.Start(WizardEngineKind.FourT);
+            Assert(ok.ValidationFor(WizardStep.Operating).IsValid, "Wizard rechazó Operating con defaults 4T.");
+            var example = FourStrokeConfiguration.Example;
+            foreach (int rpm in example.Speeds.Values())
+                Assert(example.OperatingPointError(rpm) is null, $"Core marcó punto de operación inválido en {rpm} RPM con defaults.");
+
+            // Negativo: BurnDuration .006 saca la combustión del intervalo con válvulas cerradas (Configuration.cs:202-210).
+            // SetField solo revalida el paso dueño (Combustion); la regla cruzada se evalúa al refrescar Operating.
+            // GoToReview revalida 0..Operating contra el mapa completo y la puerta dura CanCreate revalida fresco.
+            var bad = ok.SetField(WizardFields.BurnDuration, .006);
+            var refreshed = bad.RevalidateStep(WizardStep.Operating);
+            Assert(!refreshed.ValidationFor(WizardStep.Operating).IsValid, "Wizard aceptó BurnDuration .006 que cruza la apertura de escape.");
+            Assert(refreshed.ValidationFor(WizardStep.Operating).Errors.Any(e => e.Key == "speeds"),
+                "El error del punto de operación no se agrupa en «speeds».");
+            // Puerta dura: en Review con el punto de operación inválido, CanCreate debe bloquear la creación.
+            var review = bad.GoToReview();
+            Assert(!review.ValidationFor(WizardStep.Operating).IsValid, "GoToReview no dejó Operating inválida.");
+            Assert(!review.CanCreate, "CanCreate true con punto de operación inválido (la puerta dura no lo detecta).");
+            // Cotejo con Core: la misma configuración debe marcar 4500 RPM y seguir aceptando 4000 RPM.
+            var badConfig = example with { Combustion = example.Combustion with { DurationS = .006 } };
+            Assert(badConfig.OperatingPointError(4500) is not null, "Core no marcó 4500 RPM con BurnDuration .006.");
+            Assert(badConfig.OperatingPointError(4000) is null, "Core marcó 4000 RPM que debería seguir válido.");
+
+            // Límite: un rango 4T inválido (RpmEnd 12000) debe fallar por el rango del campo, no por la regla cruzada.
+            var badRange = ok.SetField(WizardFields.RpmEnd, 12000);
+            Assert(!badRange.ValidationFor(WizardStep.Operating).IsValid, "Wizard aceptó RpmEnd 12000.");
+            Assert(badRange.ValidationFor(WizardStep.Operating).Errors.Any(e => e.Key == WizardFields.RpmEnd),
+                "El error de RpmEnd 12000 no señala speeds.end.");
+            Assert(badRange.ValidationFor(WizardStep.Operating).Errors.All(e => e.Key != "speeds"),
+                "La regla cruzada del punto de operación se evaluó con un rango 4T inválido.");
+        });
+
         check("Wizard 2T: rangos cotejados contra el comportamiento real de Core", () =>
         {
             // Bore .13 fuera de .02–.12: wizard y Core rechazan.
