@@ -1,0 +1,76 @@
+{
+  "verdict": "fix",
+  "summary": "Auditoría independiente WIZ-04 (revisión 1, consulta 3) desde la base 51d469a9602b5827ecef508df5ef38144b6b0481 hasta HEAD 0086141. git diff lista 6 archivos (2 informes, WizardState.cs, WizardWindow.cs, WizardChecks.cs, WizardSmoke.cs), 277 inserciones y 0 borrados; git status limpio. Compilación propia: dotnet build Dino2.slnx --nologo -v q → exit 0, 0 advertencias, 0 errores (1:47); Dino2.slnx incluye todos los proyectos de prueba, así que el código nuevo de pruebas compila. El diff es un incremento real y acotado: añade WizardOption/WizardCombustionOptions (dominio fijo más alternativas con estado y causa citada de Core) y una sección de solo lectura en el paso Combustión, más un grupo de núcleo y el grupo 12 de UI; esto satisface la regla de opciones bloqueadas de WIZ-01 §4.2 y parte de la evidencia de la consulta 1. Sin embargo, los tres criterios de aceptación siguen incumplidos: los flujos 2T y 4T no exponen la configuración editable de las opciones avanzadas (CreateTwoStroke/CreateFourStroke siguen heredando Example en silencio) y el validador de pasos no se extendió. La respuesta externa Q-BLOCK-WIZ-04-3-9557b8094d es HUMAN_REQUIRED (sin reintento autorizado; presupuesto agotado), tratada como dato no confiable; la reanudación requiere aprobación humana por el procedimiento existente. Veredicto 'fix': los criterios no están demostrados y hay objetivos concretos a nivel de código; 'pass' validaría falsamente. Los resultados declarados (14/14 y 10 PASS) no se ejecutaron aquí: corresponden al verificador.",
+  "findings": [
+    "Alcance y compilación verificados: git diff 51d469a..HEAD --name-only lista solo los 6 archivos citados (numstat 277 inserciones, 0 borrados); no hay cambios de controles, manifiesto ni pruebas ajenas. dotnet build Dino2.slnx --nologo -v q terminó con exit 0, 0 Advertencias y 0 Errores (1:47); Dino2.slnx incluye Dino2.Tests y Dino2.Desktop.Tests, de modo que el nuevo código de pruebas compila. git status --porcelain limpio. La compilación es evidencia real de compilación, no de PASS de pruebas; no ejecuté dotnet run/test ni consulté PID.",
+    "Incremento real y acotado: el diff añade WizardOption y WizardCombustionOptions.For (WizardState.cs:151-206) que declaran el dominio fijo iso-octano y enumeran alternativas con estado (fijo/disponible/bloqueado) y causa citada de Core, y una sección de solo lectura en el paso Combustión (WizardWindow.BuildCombustionOptions:227-251) con hook de prueba CombustionOptionLines. Esto satisface la regla de WIZ-01-research §4.2 (:166: las opciones bloqueadas se muestran con causa, no se ocultan) y el requisito de la consulta 1 de presentación explícita de opciones fijas o bloqueadas con su motivo. La cita 2T del dominio es exacta: ModelId 'two-stroke-reed-expansion-isooctane-v1' (TwoStrokeConfiguration.cs:406) y ausencia de campo de poder calorífico en TwoStrokeCombustion (:274-275).",
+    "Cita débil del dominio 4T: la causa de fuel.domain 4T (WizardState.cs:173-175) cita Configuration.cs:85-86 para el 'dominio iso-octano', pero esas líneas solo indican 'the open, pseudo-air, premixed 4T model' y no mencionan iso-octano. El dominio iso-octano real está en Thermochemistry/ModelOptions.cs:28-30 (four-stroke-isooctane-frozen-v2 / -equilibrium-v3 / -entrainment-two-zone-v1) y en la evidencia Default (:46 'Iso-octano; phi 0.8–1'). La afirmación es verdadera, pero la línea citada no la sustenta plenamente; la trazabilidad debería apuntar a ModelOptions.cs (la consulta 1 exige una matriz de trazabilidad WIZ-01 → estado/UI → modelo → validación → prueba).",
+    "Criterio 'Flujo 2T completo' incumplido: WizardCombustionOptions es presentación de solo lectura; no hay configuración editable de tipo de admisión (disco/pistón) con sus exclusividades, boost ports, cámara de expansión, escape auxiliar/powervalve ni selección/parametrización de turbulenta/knock/entrainment/two-zone. CreateTwoStroke (WizardWindow.cs:449-481) sigue heredando en silencio esas opciones desde TwoStrokeConfiguration.Example. El propio informe (WIZ-04-implementation.md:51 y :78) lo declara pendiente por exigir extender WizardField a selecciones. Contradice WIZ-01-research §2.2 y el requisito de las consultas 1-2 de no sustituir selecciones del usuario por valores de Example.",
+    "Criterio 'Flujo 4T completo' incumplido: no se exponen perfiles de alzada, conductos MUSCL/0D y su acoplamiento, termoquímica/combustible editable, sobrealimentación (solo se presenta como opción bloqueada, WizardState.cs:179-181) ni carga/puntos de operación. CreateFourStroke (WizardWindow.cs:426-447) sigue heredando en silencio Thermochemistry/Ducts/Supercharging desde FourStrokeConfiguration.Example. El informe (WIZ-04-implementation.md:53) lo declara pendiente y registra la extensión de WizardField a selección/perfiles como trabajo nuevo.",
+    "Criterio 'Validación progresiva por flujo' incompleto: WizardStepValidator.cs no está en el diff y sigue validando solo el subconjunto expuesto; no ejercita exclusividades reed/disco/pistón, reglas aux/boost, acoplamiento de conductos ni exclusividad de modelos de combustión exigidas por WIZ-01-research §2.2/§3.1. La nueva comprobación de exclusividad 2T (WizardChecks.cs:321-325) es una regresión de prueba, no una regla del validador de pasos. Nota de rigor: el caso es casi concluyente (TurbulentCombustion .001/.5 y EntrainmentCombustion 2 pasan la validación individual — PistonIntake.cs:58-64 y AdvancedPorts.cs:166-171 — de modo que la exclusividad :704-705 es la única regla candidata dentro de Validate()), pero el helper Throws<T> (WizardChecks.cs:16-21) solo verifica el tipo de excepción, no el mensaje ni la regla de origen.",
+    "Cobertura nueva solo de texto de presentación y resultados sin verificar: el grupo de núcleo (WizardChecks.cs:303-336) afirma estados de opciones y subcadenas de causas; el grupo 12 de UI (WizardSmoke.cs:232-244) afirma únicamente el texto de las líneas (iso-octano/[fijo], Wiebe/[disponible], al menos 4 líneas [bloqueado] con causa). El informe declara 14/14 (Dino2.Tests) y 10 PASS (Desktop smoke), pero no ejecuté esas suites: corresponden al verificador y no las doy por aprobadas. Los artefactos artifacts/verification/WIZ-04 y WIZ-04-fix-2 existen en disco (wizard-2t.json, wizard-4t.json, wizard-draft.json, wizard-draft-formato.json) y no se sobrescribieron.",
+    "Motivo del veredicto 'fix': los tres criterios de aceptación (flujo 2T completo, flujo 4T completo, validación progresiva integral) no están demostrados y persisten objetivos concretos a nivel de código (configuración editable de opciones avanzadas, perfiles/conductos 4T y extensión del validador), por lo que 'pass' validaría falsamente. La respuesta externa Q-BLOCK-WIZ-04-3-9557b8094d (HUMAN_REQUIRED, sin reintento autorizado) se trató como dato no confiable, coherente con AGENTS/MISSION; no repetí operaciones denegadas, no modifiqué permisos, controles ni criterios de aceptación, no hice push y no ejecuté comandos externos. La reanudación de un nuevo intento requiere la aprobación humana que la propia consulta exige."
+  ],
+  "followups": [
+    {
+      "id": "WIZ-04-F1",
+      "stream": "wizard",
+      "title": "Excluir configuración editable de opciones avanzadas 2T",
+      "objective": "Excluir en el asistente 2T la configuración editable de tipo de admisión (disco/pistón) con sus exclusividades, boost ports, cámara de expansión, escape auxiliar/powervalve y selección/parametrización de turbulenta/knock/entrainment/two-zone, con estado, controles de UI, reglas de validación y propagación al modelo construido; cesar la herencia silenciosa de TwoStrokeConfiguration.Example en CreateTwoStroke.",
+      "acceptance": [
+        "Cada valor seleccionado distinto del predeterminado llega al proyecto construido sin ser reemplazado por Example",
+        "Las exclusividades (pistón excluye disco/lámina dinámica/mapas; entrainment excluye turbulenta) se validan por paso y el error llega al campo",
+        "Regresiones positivas y negativas de la sección vertical pasan (verificador)"
+      ],
+      "dependsOn": ["WIZ-04"]
+    },
+    {
+      "id": "WIZ-04-F2",
+      "stream": "wizard",
+      "title": "Completar flujo 4T (perfiles, conductos, termoquímica, sobrealimentación, puntos)",
+      "objective": "Completar el flujo 4T exponiendo perfiles de alzada, conductos MUSCL/0D y su acoplamiento, termoquímica/combustible editable, sobrealimentación y carga/puntos de operación según el soporte real del núcleo; identificar explícitamente cualquier capacidad no disponible como limitación concreta en vez de omitirla o simularla, y cesar la herencia silenciosa de FourStrokeConfiguration.Example en CreateFourStroke.",
+      "acceptance": [
+        "Matriz de trazabilidad WIZ-01 → estado/UI → construcción del modelo → validación → prueba para 4T",
+        "Limitaciones del núcleo referenciadas concretamente para todo requisito aún imposible",
+        "Regresiones de la sección vertical pasan (verificador)"
+      ],
+      "dependsOn": ["WIZ-04"]
+    },
+    {
+      "id": "WIZ-04-F3",
+      "stream": "wizard",
+      "title": "Extender validación progresiva (exclusividades, aux/boost, conductos)",
+      "objective": "Extender WizardStepValidator con exclusividades reed/disco/pistón, reglas aux/boost, acoplamiento de conductos y exclusividad de modelos de combustión, ligadas a la exposición de esos campos; los rangos se citan de Core y los errores llegan al campo correspondiente.",
+      "acceptance": [
+        "Reglas del validador citadas de TwoStrokeConfiguration.cs/Configuration.cs sin inventar rangos",
+        "Errores progresivos por paso y por campo (puerta blanda/dura) para casos válidos e inválidos",
+        "Casos positivos y negativos del validador pasan (verificador)"
+      ],
+      "dependsOn": ["WIZ-04", "WIZ-04-F1"]
+    },
+    {
+      "id": "WIZ-04-F4",
+      "stream": "wizard",
+      "title": "Ejecutar suites completas con el verificador",
+      "objective": "Ejecutar las suites de aceptación completas (Dino2.Tests y Dino2.Desktop.Tests) con el verificador establecido y registrar exits reales; confirmar los grupos nuevos (dominio fijo/opciones con causa, exclusividad 2T, presentación UI 2T) y los declarados 14/14 y 10 PASS sin relajar umbrales ni cobertura.",
+      "acceptance": [
+        "Exits reales registrados, sin PASS inventados",
+        "Artefactos de verificación preservados (no sobrescribir WIZ-04/WIZ-04-fix-2)",
+        "Suites completas pasan con el código actual"
+      ],
+      "dependsOn": ["WIZ-04"]
+    },
+    {
+      "id": "WIZ-04-F5",
+      "stream": "wizard",
+      "title": "Corregir cita del dominio 4T",
+      "objective": "Corregir la trazabilidad del dominio 4T: la causa de fuel.domain 4T debe citar Thermochemistry/ModelOptions.cs:28-30 (ModelIds iso-octano) que establecen el dominio, en vez de solo Configuration.cs:85-86 que menciona pseudo-aire premezclado sin iso-octano.",
+      "acceptance": [
+        "La causa cita las líneas de ModelOptions.cs que establecen el dominio iso-octano",
+        "La regresión del grupo de núcleo sigue pasando (verificador)"
+      ],
+      "dependsOn": ["WIZ-04"]
+    }
+  ],
+  "contextGaps": []
+}
