@@ -1,0 +1,72 @@
+{
+  "AlgorithmVersion": "opt-02-design-v2",
+  "CampaignHash": "7DAF3C1F2721EFCFE8DEADA6BE8EA8FBAF62919E51215CEE3CA2472A27067759",
+  "Seed": 20261221,
+  "PrngState": [
+    6406939191839777917,
+    200854533364751763,
+    5903281572373970451,
+    6553026032100491821
+  ],
+  "SampleValues": [
+    [
+      0.09448028842771412
+    ],
+    [
+      0.7431129164733884
+    ],
+    [
+      0.6416368151252513
+    ]
+  ],
+  "Cursor": 2,
+  "Proposals": [
+    [
+      20
+    ],
+    [
+      12
+    ],
+    [
+      25
+    ],
+    [
+      23
+    ]
+  ],
+  "Results": [
+    {
+      "CandidateId": 0,
+      "Status": "Completed",
+      "Scores": [
+        11600.734244979069,
+        12429.534611737081
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    },
+    {
+      "CandidateId": 1,
+      "Status": "Completed",
+      "Scores": [
+        11170.060403886737,
+        11719.87902008597
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    }
+  ],
+  "BudgetUsed": 2,
+  "Phase": "lhs",
+  "AdaptiveBaseId": -1,
+  "AdaptiveDimension": 0,
+  "AdaptiveSteps": [],
+  "AdaptiveActive": false,
+  "AdaptiveSign": 1,
+  "AdaptiveImproved": false,
+  "Cancelled": true,
+  "BudgetExhausted": false,
+  "Revalidation": null
+}

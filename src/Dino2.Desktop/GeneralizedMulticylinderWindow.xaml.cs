@@ -665,8 +665,7 @@ public partial class GeneralizedMulticylinderWindow : MahApps.Metro.Controls.Met
 
     private static double Number(TextBox box)
     {
-        if ((!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) &&
-             !double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) || !double.IsFinite(value))
+        if (!FieldValidation.TryParseCurrentOrInvariant(box.Text, out double value))
             throw new FormatException($"Valor no válido: {box.Text}");
         return value;
     }

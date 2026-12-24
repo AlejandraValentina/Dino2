@@ -1,0 +1,15 @@
+{
+  "name": "opt-05-e2e",
+  "project": "examples/4t-400cc.json",
+  "seed": 20261221,
+  "sampleSize": 3,
+  "maximumEvaluations": 6,
+  "adaptiveProbe": true,
+  "parameters": [
+    { "parameter": "Spark", "minimum": 10, "maximum": 30, "step": 1 }
+  ],
+  "objectives": [
+    { "kind": "MeanPower", "band": { "start": 3000, "end": 5000 } },
+    { "kind": "PeakPower", "band": { "start": 2000, "end": 6000 } }
+  ]
+}

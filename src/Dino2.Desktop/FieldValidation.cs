@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace Dino2.Desktop;
 
@@ -46,10 +49,57 @@ public static class FieldValidation
     /// <summary>Criterio del editor multicilíndrico 4T: cultura actual o invariante.</summary>
     internal static string? CurrentOrInvariant(string text, bool integer = false)
     {
-        if ((!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) &&
-             !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) || !double.IsFinite(value))
-            return NotANumber;
+        if (!TryParseCurrentOrInvariant(text, out double value)) return NotANumber;
         return integer && (value != Math.Truncate(value) || value < int.MinValue || value > int.MaxValue) ? NotAnInteger : null;
+    }
+
+    /// <summary>
+    /// Parseo compartido (cultura actual o invariante, finito) usado por <see cref="CurrentOrInvariant"/> y por
+    /// los lectores de valores de Multicylinder, GeneralizedMulticylinder y Supercharging, que conservan su mensaje.
+    /// </summary>
+    internal static bool TryParseCurrentOrInvariant(string text, out double value) =>
+        (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) ||
+         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) &&
+        double.IsFinite(value);
+
+    private static readonly ConditionalWeakTable<TextBox, TextBlock> InlineErrors = new();
+
+    /// <summary>
+    /// Aplica el resultado de validación al campo: resaltado, mensaje, texto de ayuda accesible
+    /// (lectores de pantalla) y etiqueta inline registrada con <see cref="ErrorLabel"/>.
+    /// </summary>
+    internal static void Apply(TextBox box, string? message)
+    {
+        SetIsInvalid(box, message is not null);
+        SetMessage(box, message);
+        AutomationProperties.SetHelpText(box, message ?? string.Empty);
+        if (InlineErrors.TryGetValue(box, out var label))
+        {
+            label.Text = message ?? string.Empty;
+            label.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    /// <summary>
+    /// Etiqueta inline (texto de error visible sin ayuda emergente) asociada al campo. Se crea una vez;
+    /// el contenedor la agrega junto al campo para que se muestre por campo.
+    /// </summary>
+    internal static TextBlock ErrorLabel(TextBox box)
+    {
+        if (!InlineErrors.TryGetValue(box, out var label))
+        {
+            var brush = Application.Current?.TryFindResource("Dino2.Brushes.Error") as Brush ?? Brushes.Firebrick;
+            label = new TextBlock
+            {
+                Foreground = brush,
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(2, 2, 0, 0),
+                Visibility = Visibility.Collapsed
+            };
+            InlineErrors.Add(box, label);
+        }
+        return label;
     }
 
     /// <summary>
@@ -58,12 +108,7 @@ public static class FieldValidation
     /// </summary>
     internal static void Attach(TextBox box, Func<string, string?> problem)
     {
-        void Check()
-        {
-            string? message = box.IsEnabled ? problem(box.Text) : null;
-            SetIsInvalid(box, message is not null);
-            SetMessage(box, message);
-        }
+        void Check() => Apply(box, box.IsEnabled ? problem(box.Text) : null);
         box.TextChanged += (_, _) => Check();
         box.IsEnabledChanged += (_, _) => Check();
         Check();

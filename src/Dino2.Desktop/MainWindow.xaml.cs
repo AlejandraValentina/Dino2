@@ -43,6 +43,7 @@ public partial class MainWindow : EngineDocument
             FieldValidation.Attach(input, text => FieldValidation.Invariant(text, rpm));
             Fields.Children.Add(label);
             Fields.Children.Add(input);
+            Fields.Children.Add(FieldValidation.ErrorLabel(input));
             input.TextChanged += (_, _) =>
             {
                 if (populating) return;
@@ -83,11 +84,10 @@ public partial class MainWindow : EngineDocument
     {
         double Read(int i)
         {
-            if (!double.TryParse(inputs[i].Text.Trim().Replace(',', '.'), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value))
+            if (!FieldValidation.TryParseInvariant(inputs[i].Text, out var value))
             {
                 inputs[i].Focus();
-                throw new ArgumentException($"Revise el campo {i + 1}: introduzca un número finito sin separadores de miles.");
+                throw new ArgumentException($"Revise «{System.Windows.Automation.AutomationProperties.GetName(inputs[i])}»: introduzca un número finito sin separadores de miles.");
             }
             return value;
         }
@@ -95,7 +95,14 @@ public partial class MainWindow : EngineDocument
         {
             double value = Read(i);
             if (value != Math.Truncate(value) || value < 1 || value > 30_000)
-                throw new ArgumentException("Las RPM y el paso deben ser enteros entre 1 y 30000.");
+            {
+                // UX-02: identificar el campo responsable (etiqueta accesible), enfocarlo y marcarlo.
+                string field = System.Windows.Automation.AutomationProperties.GetName(inputs[i]);
+                string message = $"{field}: las RPM y el paso deben ser enteros entre 1 y 30000.";
+                inputs[i].Focus();
+                FieldValidation.Apply(inputs[i], message);
+                throw new ArgumentException(message);
+            }
             return (int)value;
         }
         var config = new OttoConfiguration(Read(0) / 1000, Read(1) / 1000, Read(2),

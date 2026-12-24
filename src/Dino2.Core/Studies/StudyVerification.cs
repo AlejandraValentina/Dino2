@@ -94,7 +94,13 @@ public static class StudyVerification
         }
     }
 
-    private static FourStrokeConfiguration Refine(FourStrokeConfiguration c, int scale)
+    /// <summary>
+    /// Refinamiento de malla 4T (criterio exacto compartido, OPT-04): paso angular y tolerancias
+    /// divididos por el factor de escala (tolerancias con piso 1e-10/1e-9), celdas de conducto por
+    /// escala con tope de 256. Lo usan <see cref="Compare"/> y la revalidación de diseño (OPT-04,
+    /// vía <c>FourStrokeDesignEvaluator.EvaluateAtScale</c>), que conserva este criterio exacto.
+    /// </summary>
+    internal static FourStrokeConfiguration Refine(FourStrokeConfiguration c, int scale)
     {
         var solver = c.Solver with { MaximumStepDeg = c.Solver.MaximumStepDeg / scale,
             RelativeTolerance = Math.Max(1e-10, c.Solver.RelativeTolerance / (scale * scale)),
@@ -133,5 +139,28 @@ public static class StudyVerification
             return (StudyVerdict.DiscretizationSensitive, band);
         if (Math.Abs(c) <= band) return (StudyVerdict.Indistinguishable, band);
         return (c > 0 ? StudyVerdict.Superior : StudyVerdict.Inferior, band);
+    }
+
+    /// <summary>
+    /// Veredicto de una sola escala (OPT-03): comparte la semántica de <see cref="Classify"/>
+    /// (Superior/Inferior/Indistinguishable/Unavailable) sin banda de resolución empírica, porque
+    /// la banda exige tres niveles (×1/×2/×4) y el refinamiento ×2/×4 es alcance de OPT-04. Un
+    /// nivel con Advantage ausente o no finito es Unavailable; un error del solver en la escala es
+    /// DiscretizationSensitive; márgenes de restricción no finitos son Unavailable. No se fabrican
+    /// niveles ni se marca todo como Unavailable: la ventaja de signo opuesto a cero se reporta
+    /// como Superior/Inferior, dejando sin evaluar la resolución numérica (limitación documentada).
+    /// </summary>
+    public static (StudyVerdict Verdict, double? Band) ClassifySingle(StudyLevel level)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        if (level.Advantage is not double advantage || !double.IsFinite(advantage))
+            return (StudyVerdict.Unavailable, null);
+        if (level.Error is not null) return (StudyVerdict.DiscretizationSensitive, null);
+        // Mismos márgenes que Classify: un margen no finito invalida el veredicto. La variación de
+        // márgenes entre escalas (criterio de DiscretizationSensitive) requiere varias escalas.
+        if (level.CandidateLowMarginNm is double cm && !double.IsFinite(cm)) return (StudyVerdict.Unavailable, null);
+        if (level.ReferenceLowMarginNm is double rm && !double.IsFinite(rm)) return (StudyVerdict.Unavailable, null);
+        if (advantage == 0) return (StudyVerdict.Indistinguishable, null);
+        return (advantage > 0 ? StudyVerdict.Superior : StudyVerdict.Inferior, null);
     }
 }

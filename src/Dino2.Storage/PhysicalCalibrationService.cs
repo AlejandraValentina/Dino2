@@ -25,6 +25,7 @@ public static class PhysicalCalibrationService
     private static readonly JsonSerializerOptions ConfigJson = new(JsonSerializerDefaults.Web)
     { IgnoreReadOnlyProperties = true, Converters = { new JsonStringEnumConverter() } };
     private static readonly ObservationOperatorRegistry ExperimentalOperators = Dino2ExperimentalObservationOperators.CreateRegistry();
+    private static readonly ObservationOperatorRegistry SolverDerivedOperators = Dino2ExperimentalObservationOperators.CreateSolverDerivedRegistry();
 
     /// <summary>Profile a physical parameter by fixing it at every grid point and rerunning the physical optimizer for nuisance terms.</summary>
     public static LikelihoodProfileResult Profile(string campaignPath, string parameterName, IReadOnlyList<double> grid,
@@ -602,8 +603,24 @@ public static class PhysicalCalibrationService
                 PhysicalTraceObservations.Validate(o, c.SolverKind);
             else if (o.Plane == "solver-derived")
             {
-                if (o.OperatorId is not null || o.SensorResponse is not null)
-                    throw new InvalidDataException($"{o.Id}: solver-derived observations cannot carry an unrelated experimental operator or sensor response.");
+                if (o.SensorResponse is not null)
+                    throw new InvalidDataException($"{o.Id}: solver-derived observations cannot carry an unrelated experimental sensor response.");
+                if (o.OperatorId is not null)
+                {
+                    string family = Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor(o.Observable) ??
+                        throw new InvalidDataException($"{o.Id}: observable {o.Observable} has no solver-derived observation operator.");
+                    if (o.OperatorId != family + ":" + o.Observable || o.Route is null || o.Component is null || o.PositionM is null)
+                        throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} requires its registered route, component and chamber position.");
+                    if (o.Route != c.SolverKind)
+                        throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} declares route {o.Route}, but the campaign solver is {c.SolverKind}.");
+                    if (o.AngleDeg is not null)
+                        throw new InvalidDataException($"{o.Id}: cycle-scalar solver-derived operators do not accept a crank phase; use a phase-resolved observable channel.");
+                    var resolved = SolverDerivedOperators.Resolve(new(o.OperatorId, o.Route, o.Component, o.Plane, o.PositionM.Value, 0, o.Unit));
+                    // A component=cylinder solver-derived operator predicts per cylinder; on multi-cylinder networks the
+                    // cylinder selection is part of the contract and must be present before any extraction (no global metric exists).
+                    if (resolved.Component == "cylinder" && c.SolverKind.StartsWith("multi-", StringComparison.Ordinal) && o.Cylinder is null)
+                        throw new InvalidDataException($"{o.Id}: solver-derived operator {o.OperatorId} with component cylinder on a multi-cylinder network requires an explicit cylinder selection.");
+                }
             }
             else
             {
@@ -1546,6 +1563,7 @@ public static class PhysicalCalibrationService
                     var member = p.Cylinders.Single(x => x.CylinderNumber == c);
                     return o.Observable switch { "pumping_work_j" => member.PumpingWorkJ,
                         "wall_heat_j" => member.Trace.Count == 0 ? throw new CalibrationEvaluationException("TraceUnavailable", $"{o.Id}: no cylinder heat trace.") : member.Trace[^1].WallHeatJ,
+                        "heat_released_j" => member.Trace.Count == 0 ? throw new CalibrationEvaluationException("TraceUnavailable", $"{o.Id}: no cylinder heat trace.") : member.Trace[^1].HeatReleasedJ,
                         "cylinder_temperature_k" => member.PeakTemperatureK,
                         _ => throw new CalibrationEvaluationException("ObservableUnavailable", $"{o.Id}: no per-cylinder scalar {o.Observable}.") };
                 }

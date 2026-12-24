@@ -17,7 +17,9 @@ public sealed record ObservationOperatorRequest(string OperatorId, string Route,
 
 public sealed class ObservationOperatorRegistry
 {
-    private readonly Dictionary<string, ObservationOperatorDefinition> definitions = new(StringComparer.Ordinal);
+    // The same operator contract may be registered once per route (e.g. combustion heat release on 4T and multi-4T);
+    // the key is therefore (Id, Route), not Id alone.
+    private readonly Dictionary<(string Id, string Route), ObservationOperatorDefinition> definitions = new();
     public IReadOnlyCollection<ObservationOperatorDefinition> Definitions => definitions.Values;
 
     public void Register(ObservationOperatorDefinition definition)
@@ -27,13 +29,15 @@ public sealed class ObservationOperatorRegistry
             string.IsNullOrWhiteSpace(definition.Version) || string.IsNullOrWhiteSpace(definition.InputUnit) ||
             string.IsNullOrWhiteSpace(definition.OutputUnit) || definition.MaximumKa is <= 0)
             throw new ArgumentException("Observation operator metadata is incomplete or invalid.");
-        if (!definitions.TryAdd(definition.Id, definition)) throw new ArgumentException($"Duplicate observation operator {definition.Id}.");
+        if (!definitions.TryAdd((definition.Id, definition.Route), definition))
+            throw new ArgumentException($"Duplicate observation operator {definition.Id} for route {definition.Route}.");
     }
 
     public ObservationOperatorDefinition Resolve(ObservationOperatorRequest request)
     {
-        if (!definitions.TryGetValue(request.OperatorId, out var d)) throw new InvalidDataException($"Unknown observation operator {request.OperatorId}.");
-        if (d.Route != request.Route || d.Component != request.Component || d.Plane != request.Plane)
+        var candidates = definitions.Values.Where(d => d.Id == request.OperatorId).ToList();
+        if (candidates.Count == 0) throw new InvalidDataException($"Unknown observation operator {request.OperatorId}.");
+        var d = candidates.FirstOrDefault(c => c.Route == request.Route && c.Component == request.Component && c.Plane == request.Plane) ??
             throw new InvalidDataException("Observation route, component, and plane do not match the registered operator.");
         if (!double.IsFinite(request.PositionM) || request.PositionM < 0 || !double.IsFinite(request.PhaseRad) || request.Unit != d.InputUnit)
             throw new InvalidDataException("Observation position, phase, or input unit is invalid for this operator.");
@@ -51,12 +55,37 @@ public sealed class ObservationOperatorRegistry
 public static class Dino2ExperimentalObservationOperators
 {
     public const string CylinderPressureTransducer = "cylinder-pressure-transducer-v1";
+    public const string FrictionWork = "friction-work-v1";
+    public const string CombustionHeatRelease = "combustion-heat-release-v1";
     public static ObservationOperatorRegistry CreateRegistry()
     {
         var registry = new ObservationOperatorRegistry();
         foreach (string route in new[] { "two-stroke", "four-stroke", "multi-two-stroke", "multi-four-stroke" })
             registry.Register(new(CylinderPressureTransducer + ":" + route, route, "cylinder", "combustion-chamber-flush", "m-from-PMS-reference",
                 "calibrated-first-order-transducer", "Pa", "Pa", "1", RequiresPhase: true));
+        return registry;
+    }
+
+    /// <summary>Solver-derived observation operators: channels whose prediction is produced by the existing solver cycle metrics.
+    /// L/T/A/J already ship through the specialized trace/acoustic channels (PhysicalTraceObservations, AcousticMouthObservation);
+    /// only channels without a registered operator contract appear here.</summary>
+    public static string? SolverDerivedOperatorFor(string observable) => observable switch
+    {
+        "friction_work_j" => FrictionWork,
+        "heat_released_j" => CombustionHeatRelease,
+        _ => null
+    };
+
+    public static ObservationOperatorRegistry CreateSolverDerivedRegistry()
+    {
+        var registry = new ObservationOperatorRegistry();
+        // F: friction work scalar, produced only by the 4T solver metrics (friction_work_j).
+        registry.Register(new(FrictionWork + ":friction_work_j", "four-stroke", "engine", "solver-derived", "cycle-scalar",
+            "friction-work", "J", "J", "1"));
+        // C: combustion heat release scalar, produced by the 4T and multi-4T solvers (heat_released_j).
+        foreach (string route in new[] { "four-stroke", "multi-four-stroke" })
+            registry.Register(new(CombustionHeatRelease + ":heat_released_j", route, "cylinder", "solver-derived", "cycle-scalar",
+                "combustion-heat-release", "J", "J", "1"));
         return registry;
     }
 }

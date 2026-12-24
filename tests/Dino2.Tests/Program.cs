@@ -651,6 +651,64 @@ Check("Checkpoint continuation preserves sequence and solver counts, with exact 
             "Resumed run did not reproduce the uninterrupted evaluation count and parameter vector.");
     }
 });
+Check("Continuation checkpoint persists cursor, PRNG initializations, cache and reservations, and rejects tampered or rebudgeted resumes", () =>
+{
+    var source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    campaign = campaign with { ConfigurationFile = config, Starts = 3, MaximumEvaluations = 16, ResumeFrom = null, ResumeMode = "approximate-restart" };
+    string campaignPath = Path.Combine(temporary, "continuation-persistence-campaign.json");
+    string resultPath = Path.Combine(temporary, "continuation-persistence-result.json");
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(campaign, options));
+    using (var cancellation = new CancellationTokenSource())
+    {
+        try { PhysicalCalibrationService.Run(campaignPath, resultPath, cancellation.Token, p => { if (p.Evaluations == 3) cancellation.Cancel(); }); }
+        catch (OperationCanceledException) { }
+    }
+    string checkpointPath = resultPath + ".checkpoint.json";
+    Assert(File.Exists(checkpointPath), "Interrupted continuation run did not persist a checkpoint.");
+    var checkpoint = JsonSerializer.Deserialize<PhysicalCheckpoint>(File.ReadAllText(checkpointPath), options)!;
+    Assert(checkpoint.Version == 4 && checkpoint.ResumeSemantics == "optimizer-continuation-capable" &&
+        checkpoint.ContinuationState is not null && !string.IsNullOrEmpty(checkpoint.ContinuationSha256),
+        "Checkpoint does not carry an intact optimizer continuation payload.");
+    var payload = checkpoint.ContinuationState!.Value;
+    Assert(checkpoint.CompletedEvaluations == 3 && checkpoint.MaximumEvaluationsAtCheckpoint == 16 && checkpoint.Seed == campaign.Seed,
+        "Checkpoint lost the completed evaluation count, objective budget or seed required by continuation.");
+    var search = payload.GetProperty("search");
+    Assert(search.GetProperty("evaluations").GetInt32() == 3 &&
+        search.GetProperty("initializations").GetArrayLength() == 3 &&
+        search.GetProperty("pending").ValueKind != JsonValueKind.Null &&
+        search.GetProperty("reservation").GetInt32() >= 1 &&
+        search.GetProperty("cursor").GetInt32() >= 0,
+        "Checkpoint search state lost the cursor, reservation, pending proposal or PRNG-derived initializations.");
+    Assert(payload.GetProperty("evaluations").GetArrayLength() == 3,
+        "Checkpoint did not persist the evaluated-vector cache.");
+    var resumed = new List<int>();
+    var continued = PhysicalCalibrationService.Run(campaignPath, resultPath + ".continued",
+        progress: p => resumed.Add(p.Evaluations), continuationCheckpoint: checkpointPath);
+    Assert(resumed.Count > 0 && resumed[0] == checkpoint.CompletedEvaluations + 1 &&
+        resumed.SequenceEqual(Enumerable.Range(resumed[0], resumed.Count)),
+        "Continuation did not resume from the next proposal.");
+    Assert(continued.Optimization.Evaluations == checkpoint.CompletedEvaluations + resumed.Count,
+        "Continued run lost the persisted evaluation count.");
+
+    var tampered = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(checkpointPath))!.AsObject();
+    tampered["continuationState"]!["search"]!["cursor"] = 99;
+    string tamperedPath = Path.Combine(temporary, "continuation-persistence-tampered.json");
+    File.WriteAllText(tamperedPath, tampered.ToJsonString());
+    bool rejectedTampered = false;
+    try { PhysicalCalibrationService.Run(campaignPath, resultPath + ".tampered", continuationCheckpoint: tamperedPath); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("intact optimizer snapshot", StringComparison.Ordinal)) { rejectedTampered = true; }
+    Assert(rejectedTampered, "A tampered continuation payload was accepted.");
+
+    var rebudgeted = campaign with { ResumeFrom = Path.GetFileName(checkpointPath), ResumeMode = "continue", MaximumEvaluations = 15 };
+    string rebudgetedPath = Path.Combine(temporary, "continuation-persistence-rebudgeted.json");
+    File.WriteAllText(rebudgetedPath, JsonSerializer.Serialize(rebudgeted, options));
+    try { PhysicalCalibrationService.Run(rebudgetedPath, resultPath + ".rebudgeted"); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("original objective budget", StringComparison.Ordinal)) { return; }
+    throw new Exception("Continuation accepted a changed objective budget.");
+});
 Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver", () =>
 {
     var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
@@ -746,6 +804,30 @@ Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through 
             Near(marginal.Optimization.WeightedObjective, residual * residual / variance + Math.Log(variance), 1e-9, 1e-9);
             Assert(variance > 10000 && Math.Abs(marginal.CalibratedMapNodes.Single().Cd - .795) < .001,
                 "The installed fixed-node covariance must reach the observable while recovering the free node in this campaign.");
+        }
+        if (portsV4)
+        {
+            const string mapPath = "independentTransfers.paths[0].crankcaseFace.portsV4DischargeMap";
+            string mappedCampaignPath = Path.Combine(temporary, "ports-v4-marginalized-cd-campaign.json");
+            var generated = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(generatedCampaignPath), options)!;
+            File.WriteAllText(mappedCampaignPath, JsonSerializer.Serialize(generated with { MarginalizedCdMaps = [mapPath] }, options));
+            var marginal = PhysicalCalibrationService.Run(mappedCampaignPath, Path.Combine(temporary, "ports-v4-cd-marginal-result.json"));
+            var propagation = marginal.InputUncertaintyPropagation ?? throw new Exception("ports-v4 Cd input covariance was not propagated.");
+            Assert(propagation.InputNames.Count == 3 && !propagation.InputNames.Contains(bindingPath),
+                "The adjustable ports-v4 Cd node entered the input covariance or a fixed node was omitted.");
+            Assert(propagation.InputRank >= 1, "The ports-v4 fixed-node covariance did not resolve any PSD propagation mode.");
+            double variance = observations[0].StandardUncertainty * observations[0].StandardUncertainty +
+                propagation.PredictedObservableCovariance[0][0];
+            double residual = marginal.Optimization.Residuals.Single().Residual;
+            Near(marginal.Optimization.WeightedObjective, residual * residual / variance + Math.Log(variance), 1e-9, 1e-9);
+            Assert(variance > 10000 && Math.Abs(marginal.CalibratedMapNodes.Single().Cd - .795) < .001,
+                "The installed ports-v4 fixed-node covariance must reach the observable while recovering the free node in this campaign.");
+            Assert(marginal.FinalRuns.All(run => run.State == "Periodic"),
+                "The marginalized ports-v4 run did not retain a periodic solver state.");
+            Assert(marginal.CalibratedMapNodes.Single().Direction == "forward" &&
+                marginal.CalibratedMapNodes.Single().SourceSha256 == sourceHash &&
+                marginal.CalibratedMapNodes.Single().CompatibleModel == DischargeMap.EquivalentCapacityModel,
+                "The marginalized ports-v4 fit lost map direction or provenance.");
         }
         Assert(fit.Optimization.WeightedObjective < 1e-8,
             $"Physical solver did not recover the known Cd node (J={fit.Optimization.WeightedObjective:R}, Cd={fit.Optimization.Parameters.Single().Value:R}).");
@@ -989,18 +1071,131 @@ Check("Reed modal bank reports structural frequency, damping and contact guard",
     throw new Exception("Linear modal operator continued through seat contact.");
 });
 
+Check("INT-04 solver-derived friction and combustion operators accept the solver contract and reject wrong channels", () =>
+{
+    var registry = Dino2ExperimentalObservationOperators.CreateSolverDerivedRegistry();
+    Assert(Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor("friction_work_j") == Dino2ExperimentalObservationOperators.FrictionWork &&
+        Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor("heat_released_j") == Dino2ExperimentalObservationOperators.CombustionHeatRelease &&
+        Dino2ExperimentalObservationOperators.SolverDerivedOperatorFor("cylinder_pressure_pa") is null,
+        "Solver-derived operator mapping does not match the registered channels.");
+    var friction = registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "engine", "solver-derived", 0, 0, "J"));
+    Assert(friction.OutputUnit == "J" && friction.RequiresPhase == false, "Friction operator lost its cycle-scalar contract.");
+    var release = registry.Resolve(new(Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        "multi-four-stroke", "cylinder", "solver-derived", 0, 0, "J"));
+    Assert(release.Route == "multi-four-stroke", "Combustion operator lost its network route.");
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "two-stroke", "engine", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "engine", "solver-derived", 0, 0, "Pa")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "cylinder", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        "two-stroke", "cylinder", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new("friction-work-v1:heat_released_j", "four-stroke", "engine", "solver-derived", 0, 0, "J")));
+    Reject(() => registry.Resolve(new(Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        "four-stroke", "engine", "solver-derived", -1, 0, "J")));
+});
+
+Check("INT-04 campaign validation binds solver-derived operators to route, component and observable", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    string source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    string campaignPath = Path.Combine(temporary, "int-04-friction-operator.json");
+    string resultPath = Path.Combine(temporary, "int-04-friction-operator-result.json");
+    PhysicalObservation friction = campaign.Observations[0] with
+    {
+        Id = "friction-bound", Observable = "friction_work_j", Unit = "J", Measured = 500, StandardUncertainty = 50,
+        OperatorId = Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        Route = "four-stroke", Component = "engine", PositionM = 0
+    };
+    void RejectCampaign(PhysicalObservation observation, string fragment)
+    {
+        string path = Path.Combine(temporary, "int-04-reject-" + observation.Id + ".json");
+        File.WriteAllText(path, JsonSerializer.Serialize(campaign with { ConfigurationFile = config, Observations = [observation] }, options));
+        try { PhysicalCalibrationService.Run(path, resultPath + observation.Id); }
+        catch (InvalidDataException ex) when (ex.Message.Contains(fragment, StringComparison.Ordinal)) { return; }
+        throw new Exception($"Campaign accepted an invalid solver-derived binding for {observation.Id}.");
+    }
+    RejectCampaign(friction with { Id = "wrong-family", OperatorId = Dino2ExperimentalObservationOperators.FrictionWork + ":friction_work_j",
+        Observable = "brake_power_w", Unit = "W" }, "has no solver-derived observation operator");
+    RejectCampaign(friction with { Id = "wrong-route", Route = "two-stroke" }, "declares route two-stroke");
+    RejectCampaign(friction with { Id = "wrong-route-permutation", Route = "multi-four-stroke" }, "declares route multi-four-stroke");
+    RejectCampaign(friction with { Id = "phased-scalar", AngleDeg = 100 }, "do not accept a crank phase");
+    RejectCampaign(friction with { Id = "wrong-unit", Unit = "Pa" }, "requires units J, not Pa");
+    RejectCampaign(friction with { Id = "missing-position", PositionM = null }, "requires its registered route");
+    var accepted = campaign with { ConfigurationFile = config, Observations = [friction], Starts = 1, MaximumEvaluations = 2 };
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(accepted, options));
+    var result = PhysicalCalibrationService.Run(campaignPath, resultPath);
+    Assert(result.Classification == "synthetic-solver-verification-only" && result.SolverEvaluations >= 1,
+        "The bound friction operator did not reach the 4T solver prediction path.");
+    PhysicalObservation release = friction with
+    {
+        Id = "release-bound", Observable = "heat_released_j", Measured = 900,
+        OperatorId = Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        Component = "cylinder"
+    };
+    var acceptedRelease = campaign with { ConfigurationFile = config, Observations = [release], Starts = 1, MaximumEvaluations = 2 };
+    string releasePath = Path.Combine(temporary, "int-04-release-operator.json");
+    File.WriteAllText(releasePath, JsonSerializer.Serialize(acceptedRelease, options));
+    var releaseResult = PhysicalCalibrationService.Run(releasePath, resultPath + "release");
+    Assert(releaseResult.Classification == "synthetic-solver-verification-only" && releaseResult.SolverEvaluations >= 1,
+        "The bound combustion heat release operator did not reach the 4T solver prediction path.");
+});
+
+Check("INT-04 combustion heat release reaches the multi-4T solver per cylinder and rejects foreign routes and phase", () =>
+{
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    string source = Path.GetFullPath("examples/physical-multi-4t-adapter-campaign.json");
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    PhysicalObservation release = campaign.Observations[0] with
+    {
+        Id = "multi-release", Observable = "heat_released_j", Unit = "J", Measured = 900, StandardUncertainty = 50,
+        AngleDeg = null, Cylinder = 1,
+        OperatorId = Dino2ExperimentalObservationOperators.CombustionHeatRelease + ":heat_released_j",
+        Route = "multi-four-stroke", Component = "cylinder", PositionM = 0
+    };
+    void RejectCampaign(PhysicalObservation observation, string fragment)
+    {
+        string path = Path.Combine(temporary, "int-04-multi-reject-" + observation.Id + ".json");
+        File.WriteAllText(path, JsonSerializer.Serialize(campaign with { ConfigurationFile = config, Observations = [observation] }, options));
+        try { PhysicalCalibrationService.Run(path, path + ".result"); }
+        catch (InvalidDataException ex) when (ex.Message.Contains(fragment, StringComparison.Ordinal)) { return; }
+        throw new Exception($"Campaign accepted an invalid solver-derived binding for {observation.Id}.");
+    }
+    RejectCampaign(release with { Id = "foreign-route", Route = "four-stroke" }, "declares route four-stroke");
+    RejectCampaign(release with { Id = "phased-scalar", AngleDeg = 100 }, "do not accept a crank phase");
+    RejectCampaign(release with { Id = "missing-cylinder", Cylinder = null }, "requires an explicit cylinder selection");
+    var accepted = campaign with { ConfigurationFile = config, Observations = [release], Starts = 1, MaximumEvaluations = 2 };
+    string campaignPath = Path.Combine(temporary, "int-04-multi-release.json");
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(accepted, options));
+    var result = PhysicalCalibrationService.Run(campaignPath, campaignPath + ".result");
+    Assert(result.Classification == "synthetic-solver-verification-only" && result.SolverEvaluations >= 1,
+        "The bound combustion heat release operator did not reach the multi-4T per-cylinder prediction path.");
+});
+
 DesignToolsChecks.Register(Check);
 Stage13Checks.Register(Check);
 WizardChecks.Register(Check);
+DesignEngineChecks.Register(Check);
 if (args is ["--dino2-1.7-components"])
     checks.RemoveAll(test => test.Name != "1.7 entrainment components: confined sphere geometry and conservative two-step burn-up");
+if (args is ["--design-core"])
+    checks.RemoveAll(test => !test.Name.StartsWith("Design engine"));
+if (args is ["--int-04-operators"])
+    checks.RemoveAll(test => !test.Name.StartsWith("INT-04"));
+if (args is ["--int-04-campaign"])
+    checks.RemoveAll(test => test.Name != "Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver");
 
 int failures = 0;
 try
 {
     foreach (var (name, test) in checks)
     {
-        try { test(); Console.WriteLine("PASS " + name); }
+        var timer = System.Diagnostics.Stopwatch.StartNew(); Console.WriteLine("START " + name); Console.Out.Flush(); try { test(); Console.WriteLine("PASS " + name + " elapsed=" + timer.Elapsed); Console.Out.Flush(); }
         catch (Exception e) { failures++; Console.Error.WriteLine("FAIL " + name + ": " + e); }
     }
     Console.WriteLine($"{checks.Count - failures}/{checks.Count} test groups passed.");
