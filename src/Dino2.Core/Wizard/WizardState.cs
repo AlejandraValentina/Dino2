@@ -143,6 +143,68 @@ public static class WizardFields
     public static bool IsApplicable(WizardEngineKind engine, string key) => KeysByEngine[engine].Contains(key);
 }
 
+/// <summary>
+/// Opción del paso de combustible/combustión presentada como fija, disponible o bloqueada con su causa
+/// (WIZ-01 §4.2: las opciones bloqueadas se muestran como bloqueadas con causa, no se ocultan). Las causas
+/// citan el Core existente; el asistente no inventa dominios ni modelos.
+/// </summary>
+public sealed record WizardOption(string Key, string Label, string State, string Reason)
+{
+    /// <summary>Estados posibles de una opción presentada en el paso.</summary>
+    public const string FixedState = "fija";
+    public const string AvailableState = "disponible";
+    public const string BlockedState = "bloqueada";
+
+    public bool IsBlocked => State == BlockedState;
+}
+
+/// <summary>
+/// Opciones de combustible y modelos de combustión por tipo de motor (dictamen WIZ-04, hallazgo 2):
+/// el flujo declara el dominio fijo y enumera las alternativas con su estado y causa citada de Core.
+/// </summary>
+public static class WizardCombustionOptions
+{
+    /// <summary>Opciones del paso de combustible/combustión para el tipo de motor.</summary>
+    public static IReadOnlyList<WizardOption> For(WizardEngineKind engine) =>
+        engine == WizardEngineKind.TwoT ? TwoT() : FourT();
+
+    private static IReadOnlyList<WizardOption> FourT() => new WizardOption[]
+    {
+        new("fuel.domain", "Combustible: iso-octano (dominio fijo del modelo)", WizardOption.FixedState,
+            "El modelo 4T es pseudo-aire premezclado de dominio iso-octano (Configuration.cs:85-86); " +
+            "el poder calorífico sí es editable vía combustion.lowerHeatingValueJPerKg (Configuration.cs:51-52)."),
+        new("combustion.model.wiebe", "Wiebe (modelo único del flujo)", WizardOption.AvailableState,
+            "Combustion expone avance, retardo, duración, AFR, PCI, eficiencia y exponente de Wiebe " +
+            "(Configuration.cs:51-57); DurationDeg es la alternativa angular de la duración (Configuration.cs:54-55)."),
+        new("combustion.supercharging", "Sobrealimentación acoplada en media", WizardOption.BlockedState,
+            "Supercharging existe en el modelo (Configuration.cs:93-95) pero requiere más parámetros que el flujo no expone; " +
+            "se configura en el editor avanzado, no se oculta ni se ofrece como válida aquí."),
+    };
+
+    private static IReadOnlyList<WizardOption> TwoT() => new WizardOption[]
+    {
+        new("fuel.domain", "Combustible: iso-octano (dominio fijo del modelo)", WizardOption.FixedState,
+            "El modelo 2T se declara «two-stroke-reed-expansion-isooctane-v1» (TwoStrokeConfiguration.cs:406); " +
+            "TwoStrokeCombustion no tiene campo de poder calorífico (TwoStrokeConfiguration.cs:274) y el simulador usa " +
+            "SpeciesThermodynamics.LowerHeatingValue; el AFR sí es editable (combustion.airFuelRatio)."),
+        new("combustion.model.wiebe", "Wiebe (modelo por defecto del flujo)", WizardOption.AvailableState,
+            "TwoStrokeCombustion expone AdvanceDeg, DelayS, DurationS, BurnFraction y WiebeExponent " +
+            "(TwoStrokeConfiguration.cs:274); rangos citados en TwoStrokeConfiguration.cs:873-885."),
+        new("combustion.model.turbulent", "Duración turbulenta MK", WizardOption.BlockedState,
+            "TurbulentCombustion es experimental (TwoStrokeConfiguration.cs:429, revisión «-turbulent-burn-v1-experimental» " +
+            ":500) y es excluyente con el entrainment (TwoStrokeConfiguration.cs:704-705); el flujo no expone sus parámetros."),
+        new("combustion.model.knock", "Indicador de detonación Livengood–Wu/Douaud–Eyzat", WizardOption.BlockedState,
+            "Knock es un indicador experimental (TwoStrokeConfiguration.cs:441, revisión «-knock-livengoodwu-v1-experimental» " +
+            ":504); no forma parte del flujo básico."),
+        new("combustion.model.entrainment", "Combustión cuasidemensional por entrainment", WizardOption.BlockedState,
+            "EntrainmentCombustion es experimental y solo de banco (TwoStrokeConfiguration.cs:444, revisión " +
+            "«-entrainment-bench-only-v2» :505); excluyente con la duración turbulenta (:704-705)."),
+        new("combustion.model.twoZone", "Two-zone entrainment acoplado", WizardOption.BlockedState,
+            "TwoZoneEntrainment exige carga húmeda NASA congelada, transferencia Hohenberg y conductos/auxiliares de cilindro " +
+            "desactivados (TwoStrokeConfiguration.cs:698-703), incompatible con los conductos del flujo."),
+    };
+}
+
 /// <summary>Defaults del asistente tomados de los templates existentes de Core, etiquetados «prior estimado» (WIZ-01 §2.1, §4.2).</summary>
 public static class WizardDefaults
 {

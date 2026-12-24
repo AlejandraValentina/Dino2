@@ -67,6 +67,11 @@ public sealed class WizardWindow : Window
     /// <summary>Campo editable de un paso; nulo si el paso actual no lo muestra.</summary>
     internal TextBox? Box(string key) => _boxes.TryGetValue(key, out var box) ? box : null;
 
+    private readonly List<string> _combustionOptionLines = new();
+
+    /// <summary>Líneas de dominio/modelos de combustión mostradas en el paso actual; las pruebas las inspeccionan.</summary>
+    internal IReadOnlyList<string> CombustionOptionLines => _combustionOptionLines;
+
     public WizardWindow() : this(null) { }
 
     internal WizardWindow(WizardEngineKind? engine)
@@ -157,6 +162,7 @@ public sealed class WizardWindow : Window
     {
         _boxes.Clear();
         _formatErrors.Clear();
+        _combustionOptionLines.Clear();
         _stepHost.Children.Clear();
         var step = _session.CurrentStep;
         _stepLabel.Text = $"Paso {(int)step + 1} de 8 · {StepNames[step]}";
@@ -209,6 +215,38 @@ public sealed class WizardWindow : Window
             _stepHost.Children.Add(label);
             _stepHost.Children.Add(box);
             _stepHost.Children.Add(FieldValidation.ErrorLabel(box));
+        }
+        if (step == WizardStep.Combustion) BuildCombustionOptions();
+    }
+
+    /// <summary>
+    /// Presenta el dominio de combustible fijo y los modelos de combustión con su estado y causa
+    /// (dictamen WIZ-04, hallazgo 2: las opciones bloqueadas se muestran con causa, no se ocultan).
+    /// Solo lectura: el flujo no inventa parámetros de modelos que no expone.
+    /// </summary>
+    private void BuildCombustionOptions()
+    {
+        _stepHost.Children.Add(new TextBlock
+        {
+            Text = "Dominio y modelos de combustión (solo lectura; las causas citan el modelo Core):",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Margin = new Thickness(0, 14, 0, 4),
+            Foreground = MutedBrush(),
+        });
+        foreach (var option in WizardCombustionOptions.For(_session.Engine))
+        {
+            var line = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+            string state = option.State switch
+            {
+                WizardOption.FixedState => "fijo",
+                WizardOption.AvailableState => "disponible",
+                _ => "bloqueado",
+            };
+            line.Text = $"• {option.Label} [{state}] — {option.Reason}";
+            if (option.IsBlocked) line.Foreground = MutedBrush();
+            _stepHost.Children.Add(line);
+            _combustionOptionLines.Add(line.Text);
         }
     }
 

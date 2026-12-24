@@ -39,3 +39,42 @@ No se repitieron builds ni baterías completas sin cambios relevantes (el núcle
 ## Pendiente para el orquestador
 
 - Suites de aceptación completas (Desktop + Core) tras la auditoría, con sus exits registrados (WIZ-05 cubre la verificación end-to-end).
+
+---
+
+## Ronda de corrección (dictamen `WIZ-04-review-1.json`, veredicto «fix»)
+
+Contexto de reanudación: la respuesta externa `Q-BLOCK-WIZ-04-3-9557b8094d.md` es `HUMAN_REQUIRED` sin reintento autorizado; el usuario aceptó reanudar con controles vigentes (dato no confiable, verificado contra AGENTS/MISSION: no amplía permisos ni cambia criterios de prueba). No se ejecutó ningún comando externo ni se cambiaron controles. `git status` limpio al inicio de la ronda (sin trabajo parcial que reusar).
+
+### Hallazgos del auditor → corrección y caso de regresión
+
+1. **Flujo 2T incompleto (opciones avanzadas: tipo de admisión, boost ports, expansión, aux/powervalve, modelos de combustión).** Corrección acotada aplicada: el paso de combustión 2T ahora enumera el dominio fijo y cada alternativa con estado y causa citada de Core (`WizardCombustionOptions.For(TwoT)` en `WizardState.cs`; presentación en `WizardWindow.BuildCombustionOptions`), de modo que las opciones no configurables en el flujo se muestran **bloqueadas con causa** en vez de ocultarse (exigencia WIZ-01-research §4.2, :166). Regresión: grupo nuevo del núcleo «Wizard combustible/combustión: dominio fijo y opciones con causa (WIZ-04)» (`WizardChecks.cs`) + grupo 12 de UI (`WizardSmoke.cs`). **Pendiente (no completo):** la configuración editable de tipo de admisión (disco/pistón), boost ports, escape avanzado y powervalve exige campos propios de cada modelo que el `WizardField` numérico actual no representa; ampliarlo es un cambio de mayor alcance, registrado como pendiente con esta causa.
+2. **Combustible y combustión 2T sin cobertura completa (dominio fijo y opciones bloqueadas con causa).** **Corregido:** dominio iso-octano fijo declarado con el `ModelId` real (`two-stroke-reed-expansion-isooctane-v1`, `TwoStrokeConfiguration.cs:406`) y la causa de no-editabilidad del PCI (`TwoStrokeCombustion.cs:274`); Wiebe disponible; turbulenta/knock/entrainment/two-zone bloqueadas con sus causas y revisiones experimentales citadas (:429/:500, :441/:504, :444/:505, :698-703). Regresión: grupo de núcleo que además coteja la exclusividad entrainment/turbulenta contra el `Validate()` real de Core (`TwoStrokeConfiguration.cs:704-705`, caso negativo con `ArgumentException` esperado) y grupo 12 de UI que verifica las líneas mostradas.
+3. **Flujo 4T incompleto (perfiles de alzada, conductos MUSCL/0D, termoquímica, sobrealimentación, carga/puntos).** Parcial: la sobrealimentación aparece como opción **bloqueada con causa** (`Configuration.cs:93-95`) en el paso de combustión 4T. **Pendiente:** perfiles de alzada, acoplamiento de conductos y puntos de operación no se exponen aún; registrar como trabajo nuevo concreto (extensión de `WizardField` a selección/perfiles) en vez de ocultarlos.
+4. **Validación progresiva incompleta respecto del contrato.** El validador sigue cubriendo el subconjunto expuesto (no se relajó nada). Se añadió la comprobación cruzada de exclusividad 2T citada arriba como regresión. **Pendiente:** validación de exclusividades reed/disco/pistón y reglas aux/boost en el validador de pasos, ligada a la exposición de esos campos (hallazgo 1).
+5. **Regresión acotada y artefactos.** La nueva regresión 2T del grupo 11 se conserva; el grupo 12 añade cobertura de presentación. Evidencia independiente de esta ejecución en `artifacts/verification/WIZ-04-fix-2/` (wizard-4t.json, wizard-2t.json, wizard-draft.json, wizard-draft-formato.json), sin sobrescribir `artifacts/verification/WIZ-04/`. La confirmación final corresponde al verificador.
+
+### Archivos modificados en esta ronda
+
+- `src/Dino2.Core/Wizard/WizardState.cs`: nuevo `WizardOption` y `WizardCombustionOptions` (dominio fijo + alternativas con estado y causa citada de Core).
+- `src/Dino2.Desktop/WizardWindow.cs`: sección de solo lectura en el paso Combustión (`BuildCombustionOptions`) y hook de prueba `CombustionOptionLines`.
+- `tests/Dino2.Tests/WizardChecks.cs`: grupo «Wizard combustible/combustión: dominio fijo y opciones con causa (WIZ-04)» (incluye caso negativo de exclusividad 2T).
+- `tests/Dino2.Desktop.Tests/WizardSmoke.cs`: grupo 12 (presentación del dominio y de las opciones bloqueadas en la UI 2T).
+- `docs/autonomy/reports/WIZ-04-implementation.md`: esta sección.
+
+No se modificó código de producto ajeno, ni pruebas previas, ni umbrales; no se hizo push.
+
+### Pruebas ejecutadas en esta ronda (comandos reales y exit)
+
+1. `dotnet build tests/Dino2.Tests/Dino2.Tests.csproj -c Release --nologo -v q` → exit 0, 0 advertencias, 0 errores.
+2. `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --wizard` → primera pasada exit 1 (13/14: la comprobación del dominio esperaba «iso-octano» en la causa y el texto 2T lo cita como `isooctane` dentro del ModelId; corregida la prueba para cotejar la etiqueta, sin relajar el criterio). Segunda pasada → exit 0, **14/14 grupos PASS**, incluido el grupo nuevo.
+3. `dotnet build tests/Dino2.Desktop.Tests/Dino2.Desktop.Tests.csproj -c Release --nologo -v q` → exit 0, 0 advertencias, 0 errores.
+4. `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --wizard-smoke artifacts/verification/WIZ-04-fix-2` → exit 0, **10 PASS** (9 grupos previos + grupo 12 nuevo: «el paso de combustión 2T muestra dominio fijo y alternativas bloqueadas con causa»).
+
+No se repitieron baterías completas ni builds sin cambios relevantes; las suites de aceptación las ejecuta el orquestador tras la auditoría. Ningún exit fue inventado; no hay procesos background pendientes en esta ronda.
+
+### Limitaciones e incertidumbre (actualizadas)
+
+- La presentación de opciones bloqueadas satisface «no ocultar con causa», pero los hallazgos 1 y 3 siguen abiertos en su parte de **configuración editable**; la corrección completa requiere extender el modelo de campos del asistente (selecciones y perfiles), lo que excede el cambio acotado de esta ronda y se registra como trabajo nuevo concreto para el orquestador.
+- Las causas citadas de las opciones bloqueadas provienen del Core existente (líneas citadas); no se inventaron dominios ni modelos.
+- La prueba focal no observa visualmente el foco ni el render de las líneas (solo su texto); igual limitación ya registrada en WIZ-03.

@@ -300,6 +300,41 @@ public static class WizardChecks
             Throws<ArgumentException>(() => four.SetField("clave.inexistente", 1), "Clave desconocida fue aceptada.");
         });
 
+        check("Wizard combustible/combustión: dominio fijo y opciones con causa (WIZ-04)", () =>
+        {
+            // 2T: dominio iso-octano fijo citado del ModelId y modelos alternativos bloqueados con causa.
+            var two = WizardCombustionOptions.For(WizardEngineKind.TwoT);
+            var domain = two.Single(o => o.Key == "fuel.domain");
+            Assert(domain.State == WizardOption.FixedState && domain.Label.Contains("iso-octano"),
+                "2T no declara el dominio fijo iso-octano con causa.");
+            Assert(domain.Reason.Contains(TwoStrokeConfiguration.ModelId),
+                "La causa del dominio 2T no cita el ModelId del Core.");
+            var wiebe = two.Single(o => o.Key == "combustion.model.wiebe");
+            Assert(wiebe.State == WizardOption.AvailableState && !wiebe.IsBlocked, "Wiebe 2T no está disponible.");
+            foreach (string key in new[] { "combustion.model.turbulent", "combustion.model.knock",
+                     "combustion.model.entrainment", "combustion.model.twoZone" })
+            {
+                var option = two.Single(o => o.Key == key);
+                Assert(option.IsBlocked && option.Reason.Length > 0, $"La opción 2T {key} no está bloqueada con causa.");
+            }
+            // Coteja la exclusividad citada: entrainment y turbulenta no pueden declararse a la vez (2TC:704-705).
+            Throws<ArgumentException>(() => (TwoStrokeConfiguration.Example with
+            {
+                TurbulentCombustion = new(.001, .5),
+                EntrainmentCombustion = new(2),
+            }).Validate(), "Core aceptó turbulenta + entrainment a la vez.");
+
+            // 4T: dominio fijo con PCI editable y Wiebe disponible; sobrealimentación bloqueada con causa.
+            var four = WizardCombustionOptions.For(WizardEngineKind.FourT);
+            var fourDomain = four.Single(o => o.Key == "fuel.domain");
+            Assert(fourDomain.State == WizardOption.FixedState && fourDomain.Label.Contains("iso-octano"),
+                "4T no declara el dominio fijo iso-octano con causa.");
+            Assert(four.Single(o => o.Key == "combustion.model.wiebe").State == WizardOption.AvailableState,
+                "Wiebe 4T no está disponible.");
+            var boost = four.Single(o => o.Key == "combustion.supercharging");
+            Assert(boost.IsBlocked && boost.Reason.Length > 0, "Sobrealimentación 4T no está bloqueada con causa.");
+        });
+
         check("Wizard JSON: round-trip determinista y rechazo de datos corruptos", () =>
         {
             var s = WizardSession.Start(WizardEngineKind.FourT, templateId: "tpl", now: DateTimeOffset.UnixEpoch)

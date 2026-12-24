@@ -228,5 +228,19 @@ internal static class WizardSmoke
         Assert(!FieldValidation.GetIsInvalid(crankcase), "Cárter válido quedó marcado como inválido.");
         twoFlow.Close();
         Console.WriteLine("PASS WIZ-04: el flujo 2T marca por campo techo de escape, láminas y cárter, y se recuperan");
+
+        // 12. WIZ-04 (dictamen, hallazgo 2): el paso de combustión 2T muestra el dominio fijo y las
+        // alternativas bloqueadas con su causa (no se ocultan).
+        var combustion = new WizardWindow(WizardEngineKind.TwoT);
+        for (int i = 0; i < 5; i++) Click(Named(combustion, "WizardForward")); // Plantilla→…→Combustión.
+        Assert(combustion.Session.CurrentStep == WizardStep.Combustion, "La navegación 2T no llegó a Combustión.");
+        Assert(System.Linq.Enumerable.Any(combustion.CombustionOptionLines, line => line.Contains("iso-octano") && line.Contains("[fijo]")),
+            "El paso de combustión 2T no muestra el dominio iso-octano como fijo.");
+        Assert(System.Linq.Enumerable.Any(combustion.CombustionOptionLines, line => line.Contains("Wiebe") && line.Contains("[disponible]")),
+            "El paso de combustión 2T no muestra Wiebe como disponible.");
+        Assert(System.Linq.Enumerable.Count(combustion.CombustionOptionLines, line => line.Contains("[bloqueado]") && line.Contains("—")) >= 4,
+            "El paso de combustión 2T no muestra las alternativas bloqueadas con causa.");
+        combustion.Close();
+        Console.WriteLine("PASS WIZ-04: el paso de combustión 2T muestra dominio fijo y alternativas bloqueadas con causa");
     }
 }
