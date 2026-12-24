@@ -60,7 +60,8 @@ public static class WizardChecks
             var bad = s.SetField(WizardFields.Bore, .25);
             Assert(!bad.ValidationFor(WizardStep.Geometry).IsValid && bad.ValidationFor(WizardStep.Geometry).Errors.Count > 0,
                 "Bore .25 no marcó Geometry inválida.");
-            var advanced = bad.Advance();
+            // Start vive en Template (paso 0); dos avances salen de Geometry (el paso con error) hacia Valvetrain.
+            var advanced = bad.Advance().Advance();
             Assert(advanced.CurrentStep == WizardStep.Valvetrain && advanced.Status == WizardStatus.Editing,
                 "La puerta blanda bloqueó el avance.");
             var review = advanced.GoToReview();
@@ -76,7 +77,8 @@ public static class WizardChecks
         {
             var s = WizardSession.Start(WizardEngineKind.FourT);
             var bad = s.SetField(WizardFields.Bore, .25);
-            var forward = bad.Advance();
+            // Template→Geometry→Valvetrain; Back desde Valvetrain vuelve a Geometry (el paso con el error).
+            var forward = bad.Advance().Advance();
             var back = forward.Back();
             Assert(back.CurrentStep == WizardStep.Geometry, "Back no volvió a Geometry.");
             Near(back.FieldsFor(WizardStep.Geometry)[WizardFields.Bore].Value, .25, 0, "Back perdió el valor editado.");
