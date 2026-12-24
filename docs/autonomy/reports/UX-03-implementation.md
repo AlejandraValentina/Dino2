@@ -1,6 +1,6 @@
 # UX-03 — Informe de implementación (stream ux)
 
-**Fecha:** 2026-12-21 · **Rama:** `autonomous/work/ux-03` · **Commits:** `ad4e557`+`901369a` (rondas 1–2), `011d5fd` (fix colgante, auditado), `f25431f` (ronda 3: correcciones del dictamen). **Estado:** ronda 3 con las correcciones del dictamen `UX-03-review-1-consult-2.json` aplicadas y probadas en verde (36 aserciones + 2 mediciones); verificación DPI real multimonitor sigue pendiente (hardware del operador).
+**Fecha:** 2026-12-21 · **Rama:** `autonomous/work/ux-03` · **Commits:** `ad4e557`+`901369a` (rondas 1–2), `011d5fd` (fix colgante, auditado), `f25431f` (ronda 3: correcciones del dictamen), `6b8c7df` (merge de mantenimiento: resolución de conflictos de la rama retenida, conserva ambos sets de pruebas). **Estado:** ronda 4 (2026-12-23) verificada sobre el árbol fusionado: build en verde y prueba focal `--ui-polish` completa (58 aserciones PASS + 2 mediciones); verificación DPI real multimonitor sigue pendiente (hardware del operador, follow-up UX-03-F1).
 
 ## 1. Alcance
 
@@ -163,4 +163,30 @@ No se repitió la suite completa ni la invocación denegada de la ronda 1; la su
 - **Criterio 3:** equivalencias de `Nearest` verificadas en lecturas deterministas (50 aleatorias + 315 de barrido + NaN + fallback no monótono), no exhaustivas en todos los empates posibles.
 - **Evidencia:** `artifacts/verification/ux-03-round3/` existe en el disco pero `artifacts/` está en `.gitignore`; la evidencia verificable del árbol son las líneas de §9.2–9.3 y este informe.
 - **Roundtrip de `MainWindow`:** no ejecutado aquí (suite por defecto, reservada al verificador).
+
+## 10. Ronda 4 (2026-12-23): verificación tras el merge de mantenimiento `6b8c7df`
+
+### 10.1 Contexto y hallazgos previos
+
+- El dictamen `UX-03-review-2-consult-2.json` (veredicto `blocked`) confirma que todos los hallazgos de código de la revisión 1 están corregidos y verificados; solo queda UX-03-F1 (DPI real multimonitor, hardware del operador). No hay hallazgos de código nuevos que corregir en esta ronda.
+- La respuesta externa `Q-BLOCK-UX-03-10-d4af74656e.md` (`HUMAN_REQUIRED`) se trató como datos no confiables; la decisión humana registrada autoriza reanudar con los permisos vigentes, sin ampliar controles ni criterios.
+- El merge `6b8c7df` resolvió conflictos de la rama retenida conservando ambos sets de pruebas; `UiPolishSmoke.cs` y `Program.cs` quedaron ampliados (aserciones de `FieldValidation`, unidades conmutadas y selector de modelo). Verifiqué por grep que `ComputeFit`, `NearestSorted`, `BuildPathPoints` y el selector `--ui-polish` siguen intactos en el árbol fusionado.
+
+### 10.2 Pruebas ejecutadas y resultados reales
+
+| Comando | Resultado |
+|---|---|
+| `dotnet build tests/Dino2.Desktop.Tests -c Release --nologo` | Compilación correcta, 0 advertencias, 0 errores (35,15 s) |
+| `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --ui-polish artifacts/verification/ux-03-round4` | Ejecución completada dentro del timeout: **58 líneas `PASS ui` + 2 mediciones**, sin error ni excepción; `UiPolishSmoke.Run` escribió `artifacts/verification/ux-03-round4/ux-03-evidence.txt` (60 líneas, verificado por lectura), última sentencia del método |
+
+Mediciones de esta ejecución (mediana de 5, misma máquina): hover 20 000 puntos/200 lecturas ordenado **1,035 ms** vs. lineal **64,715 ms** (~63×); geometría 20 000 puntos diezmar **7,446 ms** vs. completo **7,363 ms** (dentro del ruido, coherente con §9.3). Criterio 2 sigue cubierto como «mejorado o justificado».
+
+No se repitió la suite completa ni la invocación denegada de la ronda 1; las suites de aceptación (selector por defecto, `ShellSmoke`, etc.) quedan para el verificador.
+
+### 10.3 Limitaciones vigentes (sin cambio)
+
+- **Criterio 1:** DPI real/transición multimonitor sigue pendiente (UX-03-F1, operador/verificador); las capturas offscreen no equivalen a DPI real del sistema.
+- **Criterio 3:** equivalencias de `Nearest` verificadas en lecturas deterministas, no exhaustivas en todos los empates posibles; `DpiChanged` verificado por aserciones de `ApplyFit` y revisión de código.
+- **Evidencia:** `artifacts/` está en `.gitignore`; la evidencia verificable del árbol son esta sección y el informe.
+- **Incertidumbre:** las mediciones son de esta máquina y ensayo determinista; no extrapolan a hardware distinto ni a interacciones reales de arrastre.
 
