@@ -1,0 +1,14 @@
+{
+  "verdict": "pass",
+  "summary": "Los cambios desde 2be055f62953d4f712e2816eaaab90a207f1d0fd cubren los tres criterios de OPT-05 mediante el flujo CLI 4T, artefactos coherentes de ejecución continua, pausa y reanudación, clasificación y revalidación ×1/×2/×4. No se encontraron defectos demostrados ni regresiones en el diff. La compilación y las suites finales quedan pendientes del verificador local.",
+  "findings": [
+    "Flujo end-to-end: DesignOptimizationCommand y Program.cs conectan carga de objetivos, ejecución con FourStrokeDesignEvaluator, pausa mediante --pause-after, reanudación, clasificación y RevalidateBest. La línea base se carga sin escritura y la revalidación queda persistida en DesignSearchState.",
+    "Pausa y reanudación: run-20261222-resultado-pausado.json y su checkpoint registran Cancelled=true, BudgetUsed=2, Phase=lhs y revalidación omitida con motivo explícito. resultado-reanudado.json registra seis evaluaciones, BudgetUsed=6 y ParetoFront=[2,3,4], coincidiendo en trayectoria y decisiones relevantes con la ejecución continua.",
+    "Clasificación y revalidación: los resultados contienen Status, Outcome, Scores, Feasible, Violations y Error por candidato. La revalidación compara CandidateId=3 con ReferenceId=0 en escalas 1, 2 y 4, conserva los veredictos Superior y DiscretizationSensitive y aporta curvas A/B ×1. El informe distingue correctamente estas predicciones de una validación experimental.",
+    "Integración y reproducibilidad: examples/design-4t-e2e.json fija semilla, parámetros, objetivos y presupuesto; la huella y la versión del algoritmo coinciden entre artefactos. El informe documenta despacho CLI, argumentos, códigos de salida y comandos de regeneración, y evidence/OPT-05/README.md indexa los artefactos.",
+    "Las nuevas comprobaciones cubren persistencia de revalidación, equivalencia tras pausa/reanudación, motivos de omisión y rechazo de versión o huella incompatible. El resultado 38/38 y el build son resultados declarados en el informe, no reejecutados durante esta auditoría; el verificador debe confirmar el build de solución y las suites completas.",
+    "Quedan explícitamente registrados como límites no bloqueantes la pausa durante refinamiento adaptativo real, la ruta 2T y una superficie Desktop. OPT-05 admite integración CLI o Desktop y la evidencia aportada cubre la ruta CLI 4T."
+  ],
+  "followups": [],
+  "contextGaps": []
+}

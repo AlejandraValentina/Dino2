@@ -1,0 +1,206 @@
+{
+  "AlgorithmVersion": "opt-02-design-v2",
+  "CampaignHash": "7DAF3C1F2721EFCFE8DEADA6BE8EA8FBAF62919E51215CEE3CA2472A27067759",
+  "Seed": 20261221,
+  "PrngState": [
+    6406939191839777917,
+    200854533364751763,
+    5903281572373970451,
+    6553026032100491821
+  ],
+  "SampleValues": [
+    [
+      0.09448028842771412
+    ],
+    [
+      0.7431129164733884
+    ],
+    [
+      0.6416368151252513
+    ]
+  ],
+  "Cursor": 6,
+  "Proposals": [
+    [
+      20
+    ],
+    [
+      12
+    ],
+    [
+      25
+    ],
+    [
+      23
+    ],
+    [
+      26
+    ],
+    [
+      21
+    ]
+  ],
+  "Results": [
+    {
+      "CandidateId": 0,
+      "Status": "Completed",
+      "Scores": [
+        11600.734244979069,
+        12429.534611737081
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    },
+    {
+      "CandidateId": 1,
+      "Status": "Completed",
+      "Scores": [
+        11170.060403886737,
+        11719.87902008597
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    },
+    {
+      "CandidateId": 2,
+      "Status": "Completed",
+      "Scores": [
+        11614.395172825933,
+        12768.517561772589
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    },
+    {
+      "CandidateId": 3,
+      "Status": "Completed",
+      "Scores": [
+        11634.208688564779,
+        12658.545813225484
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    },
+    {
+      "CandidateId": 4,
+      "Status": "Completed",
+      "Scores": [
+        11591.611340148822,
+        12809.971502032718
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    },
+    {
+      "CandidateId": 5,
+      "Status": "Completed",
+      "Scores": [
+        11620.162680661362,
+        12514.049007878257
+      ],
+      "Feasible": true,
+      "Violations": [],
+      "Error": null
+    }
+  ],
+  "BudgetUsed": 6,
+  "Phase": "done",
+  "AdaptiveBaseId": 3,
+  "AdaptiveDimension": 0,
+  "AdaptiveSteps": [
+    1.25
+  ],
+  "AdaptiveActive": true,
+  "AdaptiveSign": -1,
+  "AdaptiveImproved": false,
+  "Cancelled": false,
+  "BudgetExhausted": true,
+  "Revalidation": {
+    "CandidateId": 3,
+    "ReferenceId": 0,
+    "Objectives": [
+      {
+        "Objective": {
+          "Kind": "MeanPower",
+          "Band": {
+            "Start": 3000,
+            "End": 5000
+          },
+          "LowBand": null,
+          "AllowedLowLossNm": 0,
+          "Minimizes": false,
+          "Unit": "W"
+        },
+        "Verdict": "Superior",
+        "Band": 0.015314988362661097,
+        "Levels": [
+          {
+            "Scale": 1,
+            "CandidateScore": 11634.208688564779,
+            "ReferenceScore": 11600.734244979069,
+            "Advantage": 33.474443585710105,
+            "Error": null
+          },
+          {
+            "Scale": 2,
+            "CandidateScore": 11634.18162635158,
+            "ReferenceScore": 11600.71484026005,
+            "Advantage": 33.466786091528775,
+            "Error": null
+          },
+          {
+            "Scale": 4,
+            "CandidateScore": 11634.181518247095,
+            "ReferenceScore": 11600.707430373803,
+            "Advantage": 33.474087873291865,
+            "Error": null
+          }
+        ]
+      },
+      {
+        "Objective": {
+          "Kind": "PeakPower",
+          "Band": {
+            "Start": 2000,
+            "End": 6000
+          },
+          "LowBand": null,
+          "AllowedLowLossNm": 0,
+          "Minimizes": false,
+          "Unit": "W"
+        },
+        "Verdict": "DiscretizationSensitive",
+        "Band": 0.006963526291656308,
+        "Levels": [
+          {
+            "Scale": 1,
+            "CandidateScore": 12658.545813225484,
+            "ReferenceScore": 12429.534611737081,
+            "Advantage": 229.01120148840346,
+            "Error": null
+          },
+          {
+            "Scale": 2,
+            "CandidateScore": 12658.54190093431,
+            "ReferenceScore": 12429.533003462657,
+            "Advantage": 229.00889747165274,
+            "Error": null
+          },
+          {
+            "Scale": 4,
+            "CandidateScore": 12658.531520275481,
+            "ReferenceScore": 12429.526104566974,
+            "Advantage": 229.00541570850692,
+            "Error": null
+          }
+        ]
+      }
+    ],
+    "Milliseconds": 13558.966
+  }
+}

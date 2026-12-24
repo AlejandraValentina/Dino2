@@ -71,6 +71,17 @@ public sealed record DesignRun(DesignSearchState State, IReadOnlyList<DesignEval
     IReadOnlyList<int> ParetoFront, bool Cancelled, bool BudgetExhausted, double Milliseconds);
 
 /// <summary>
+/// Resultado de la revalidación del mejor candidato (OPT-05): la revalidación completa (con curvas
+/// ×1 de esta revalidación) cuando se ejecutó, o el motivo explícito del salto. El registro
+/// persistible queda en <see cref="DesignSearchState.Revalidation"/>. Revalidar no valida
+/// experimentalmente: son potencias del modelo simulado (misión, objetivo 4).
+/// </summary>
+public sealed record DesignRevalidationOutcome(DesignRevalidation? Revalidation, string? Skipped)
+{
+    public bool Revalidated => Revalidation is not null;
+}
+
+/// <summary>
 /// Estado de búsqueda persistible (checkpoint): versión del algoritmo, huella de la campaña,
 /// semilla, estado completo del PRNG, matriz LHS normalizada, cursor, propuestas emitidas,
 /// resultados con puntuaciones y veredictos de restricciones, estado adaptativo y presupuesto
@@ -108,6 +119,14 @@ public sealed class DesignSearchState
     public bool AdaptiveImproved { get; set; }
     public bool Cancelled { get; set; }
     public bool BudgetExhausted { get; set; }
+    /// <summary>
+    /// Revalidación del mejor candidato contra la línea base (OPT-05): registro persistible de
+    /// decisiones (veredictos, bandas y niveles ×1/×2/×4). Null mientras no se revalida (pausa,
+    /// sin elegibles o mejor = línea base); las curvas no se persisten (reproducibles desde
+    /// candidato + campaña + ×1), mismo criterio que este checkpoint. Propiedad opcional: los
+    /// checkpoints anteriores a OPT-05 siguen siendo válidos (la semántica de búsqueda no cambia).
+    /// </summary>
+    public DesignRevalidationRecord? Revalidation { get; set; }
 }
 
 /// <summary>
@@ -206,6 +225,36 @@ public static class DesignEngine
         return new DesignRun(state, Array.AsReadOnly(evaluations.ToArray()),
             ParetoFront(campaign.Objectives, evaluations), state.Cancelled, state.BudgetExhausted,
             clock.Elapsed.TotalMilliseconds);
+    }
+
+    /// <summary>
+    /// Revalida el mejor candidato elegible contra la línea base (id 0) con la precisión del solver
+    /// (OPT-05): reejecuta el simulador en ×1/×2/×4 vía <see cref="DesignRevalidator"/> (no consume
+    /// presupuesto de campaña) y persiste el registro de decisiones en
+    /// <see cref="DesignSearchState.Revalidation"/>. No revalida en pausa (la reanudación lo
+    /// reintenta); salta con motivo explícito cuando no hay candidato elegible o el mejor es la
+    /// propia línea base (<see cref="DesignRevalidator.Run"/> lanza con ids idénticos). Revalidar no
+    /// valida experimentalmente: son potencias del modelo simulado (misión, objetivo 4).
+    /// </summary>
+    public static DesignRevalidationOutcome RevalidateBest(DesignCampaign campaign, IScaledDesignEvaluator evaluator,
+        DesignSearchState state, IReadOnlyList<DesignEvaluation> evaluations, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(campaign);
+        ArgumentNullException.ThrowIfNull(evaluator);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(evaluations);
+        if (state.Cancelled)
+            return new DesignRevalidationOutcome(null, "pausado: la revalidación se reintenta al reanudar");
+        int best = BestEligible(campaign, evaluations);
+        if (best < 0)
+            return new DesignRevalidationOutcome(null, "sin candidato elegible: nada que revalidar");
+        if (best == 0)
+            return new DesignRevalidationOutcome(null, "el mejor candidato es la línea base: sin comparación A/B");
+        var candidate = new DesignCandidate(best, state.Proposals[best]);
+        var reference = new DesignCandidate(0, state.Proposals[0]);
+        var revalidation = DesignRevalidator.Run(campaign, evaluator, candidate, reference, cancellation);
+        state.Revalidation = revalidation.ToRecord();
+        return new DesignRevalidationOutcome(revalidation, null);
     }
 
     /// <summary>Clasifica una evaluación separando los motivos de invalidez (nunca potencia ficticia ni NaN/inf como óptimo).</summary>
@@ -504,7 +553,7 @@ public static class DesignEngine
     }
 
     /// <summary>Mejor candidato elegible por el objetivo 0 (preferencia); empate: id menor. −1 si no hay elegibles.</summary>
-    private static int BestEligible(DesignCampaign campaign, List<DesignEvaluation> evaluations)
+    private static int BestEligible(DesignCampaign campaign, IReadOnlyList<DesignEvaluation> evaluations)
     {
         int best = -1;
         double bestPreference = double.NegativeInfinity;

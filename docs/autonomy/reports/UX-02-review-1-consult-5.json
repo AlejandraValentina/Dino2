@@ -1,0 +1,10 @@
+{
+  "verdict": "fix",
+  "summary": "Las conversiones centralizadas conservan los factores históricos y las pruebas añadidas cubren parseo, etiquetas inline y round-trips de unidades. No obstante, el criterio de errores accionables tiene dos defectos demostrables en la identificación del campo, por lo que no procede PASS. Las suites completas quedan pendientes del verificador; no se atribuyen como ejecutadas en esta auditoría.",
+  "findings": [
+    "En proyectos con unidades alternativas, la verificación 4T puede indicar una unidad distinta de la que ve el usuario. Populate actualiza la etiqueta y AutomationProperties con ParameterUnits.For (src/Dino2.Desktop/FourStrokeWindow.xaml.cs:411-421), pero FieldLabel vuelve a usar parameter.Label nativo (líneas 530-532) y DescribeVerification lo inserta en el error (líneas 1140-1145). Así, un diámetro mostrado en [in] se diagnostica como 'Diámetro [mm]'; lo mismo aplica a presión o temperatura. Debe usarse la etiqueta actualmente mostrada y añadirse una comprobación con unidades conmutadas y un campo inválido.",
+    "El flujo Otto aún no asocia los errores de rango de RPM al campo responsable. Rpm(i) rechaza valores fuera de 1–30000 con un mensaje común para RPM inicial, final y paso, sin Focus ni FieldValidation.Apply (src/Dino2.Desktop/MainWindow.xaml.cs:94-99); Guard solo traslada ese mensaje general a Status (líneas 221-227). UiPolishSmoke comprueba un decimal en una RPM, pero no el caso de rango (tests/Dino2.Desktop.Tests/UiPolishSmoke.cs:113-121). Debe marcarse e identificarse el TextBox concreto y cubrirse al menos un valor fuera de rango, verificando también la limpieza tras corregir."
+  ],
+  "followups": [],
+  "contextGaps": []
+}
