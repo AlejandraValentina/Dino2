@@ -1,0 +1,10 @@
+{
+  "verdict": "fix",
+  "summary": "El cambio incorpora en Core la máquina de estados, procedencia medido/estimado, serialización JSON, escritura atómica y comprobaciones sin UI. Sin embargo, la puerta dura de creación omite el paso Operating, por lo que permite confirmar estados con un rango de régimen inválido. Esto contradice la validación de todos los pasos e invalida la afirmación de cumplimiento del primer criterio. Revisión estática; no se ejecutaron pruebas.",
+  "findings": [
+    "Defecto funcional en src/Dino2.Core/Wizard/WizardSession.cs, propiedad CanCreate: Enumerable.Range(0, (int)WizardStep.Operating) genera seis elementos, 0..5, y excluye Operating (=6), aunque el comentario y WIZ-01 §3.2 exigen validar los pasos 0..6. Secuencia de regresión determinista: WizardSession.Start(WizardEngineKind.FourT).SetField(WizardFields.RpmEnd, 12000).GoToReview() deja ValidationFor(Operating).IsValid == false, pero CanCreate devuelve true y Confirm() produce Created. Debe incluirse Operating en el recorrido, por ejemplo usando (int)WizardStep.Operating + 1 como cantidad.",
+    "Las pruebas no cubren el defecto anterior: «Wizard 4T: rangos cotejados contra el comportamiento real de Core» comprueba que 12000 RPM invalida Operating, pero no lleva ese estado a Review ni comprueba CanCreate/Confirm; las demás pruebas de puerta dura usan errores de Geometry o Valvetrain. Añadir una regresión con Operating inválido que exija !CanCreate y rechazo de Confirm, seguida de corrección del régimen y creación válida. Los 12/12 focales declarados en el informe, por tanto, no demuestran una puerta dura completa."
+  ],
+  "followups": [],
+  "contextGaps": []
+}
