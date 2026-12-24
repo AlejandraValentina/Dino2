@@ -61,6 +61,9 @@ public sealed class WizardWindow : Window
     /// <summary>Sesión actual (inmutable); las pruebas inspeccionan pasos, campos y validaciones.</summary>
     internal WizardSession Session => _session;
 
+    /// <summary>Texto de estado mostrado; las pruebas inspeccionan los mensajes de la guarda de formato.</summary>
+    internal string StatusText => _statusLabel.Text;
+
     /// <summary>Campo editable de un paso; nulo si el paso actual no lo muestra.</summary>
     internal TextBox? Box(string key) => _boxes.TryGetValue(key, out var box) ? box : null;
 
@@ -300,16 +303,39 @@ public sealed class WizardWindow : Window
         UpdateCreateGate();
     }
 
-    private void UpdateCreateGate() => _createButton.IsEnabled = _session.CanCreate;
+    private void UpdateCreateGate() => _createButton.IsEnabled = _formatErrors.Count == 0 && _session.CanCreate;
+
+    /// <summary>
+    /// Bloquea navegar, guardar o crear mientras exista texto con formato ilegible: ese texto nunca llegó
+    /// al modelo y RebuildStep lo descartaría silenciosamente (dictamen WIZ-03). Muestra el motivo y enfoca
+    /// el primer campo marcado. La puerta blanda de valores fuera de rango no se toca.
+    /// </summary>
+    private bool EnsureNoFormatErrors()
+    {
+        if (_formatErrors.Count == 0) return true;
+        _statusLabel.Text = "Corregí el campo marcado antes de navegar, guardar o crear; el texto no se ha aplicado.";
+        foreach (string key in _formatErrors.Keys)
+        {
+            if (_boxes.TryGetValue(key, out var box))
+            {
+                box.Focus();
+                box.SelectAll();
+                break;
+            }
+        }
+        return false;
+    }
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
+        if (!EnsureNoFormatErrors()) return;
         _session = _session.Back();
         RebuildStep();
     }
 
     private void Forward_Click(object sender, RoutedEventArgs e)
     {
+        if (!EnsureNoFormatErrors()) return;
         if (_session.CurrentStep == WizardStep.Template)
         {
             var selected = _twoTRadio.IsChecked == true ? WizardEngineKind.TwoT : WizardEngineKind.FourT;
@@ -330,6 +356,7 @@ public sealed class WizardWindow : Window
 
     private void Create_Click(object sender, RoutedEventArgs e)
     {
+        if (!EnsureNoFormatErrors()) return;
         if (!_session.CanCreate)
         {
             _statusLabel.Text = "No se puede crear: hay pasos inválidos. Volvé atrás y corregí los errores.";
@@ -424,6 +451,7 @@ public sealed class WizardWindow : Window
 
     private void SaveDraft_Click(object sender, RoutedEventArgs e)
     {
+        if (!EnsureNoFormatErrors()) return;
         try
         {
             WizardSerialization.WriteAtomic(_session, DraftPath());
@@ -433,6 +461,16 @@ public sealed class WizardWindow : Window
         {
             _statusLabel.Text = "No se pudo guardar el borrador.";
         }
+    }
+
+    /// <summary>Guarda el borrador en <paramref name="path"/> aplicando la guarda de formato; falso si el
+    /// texto ilegible bloquea el guardado (hook de prueba de la regresión WIZ-03).</summary>
+    internal bool TrySaveDraft(string path)
+    {
+        if (!EnsureNoFormatErrors()) return false;
+        WizardSerialization.WriteAtomic(_session, path);
+        _statusLabel.Text = "Borrador guardado.";
+        return true;
     }
 
     private void LoadDraft_Click(object sender, RoutedEventArgs e)
