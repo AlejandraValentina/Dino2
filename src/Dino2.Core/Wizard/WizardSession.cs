@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Dino2.Core.Wizard;
 
 /// <summary>
@@ -14,6 +16,7 @@ public sealed record WizardSession
     public required IReadOnlyDictionary<string, ProvenanceEntry> Provenance { get; init; }
     public required IReadOnlyDictionary<WizardStep, WizardStepValidation> Validations { get; init; }
     public required DateTimeOffset DraftStamp { get; init; }
+    public IReadOnlyDictionary<string, JsonElement> AdvancedOverrides { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
     /// <summary>Inicia un borrador Draft en el paso Template con los defaults del tipo de motor (procedencia Estimated).</summary>
     public static WizardSession Start(WizardEngineKind engine, string? templateId = null, DateTimeOffset? now = null)
@@ -110,14 +113,7 @@ public sealed record WizardSession
     /// </summary>
     public WizardSession GoToReview()
     {
-        var all = Flatten(Fields);
-        var validations = CopyValidations(Validations);
-        for (int i = 0; i <= (int)WizardStep.Operating; i++)
-        {
-            var step = (WizardStep)i;
-            validations[step] = WizardStepValidator.Validate(Engine, step, all);
-        }
-        return this with { CurrentStep = WizardStep.Review, Status = WizardStatus.Review, Validations = validations };
+        return this with { CurrentStep = WizardStep.Review, Status = WizardStatus.Review, Validations = FreshValidations() };
     }
 
     /// <summary>
@@ -200,6 +196,8 @@ public sealed record WizardSession
             validations[step] = step is WizardStep.Template or WizardStep.Review
                 ? WizardStepValidation.Ok(step)
                 : WizardStepValidator.Validate(Engine, step, all);
+        if (validations.Values.All(v => v.IsValid) && WizardAdvanced.Error(this, out var failedStep) is { } error)
+            validations[failedStep] = WizardStepValidation.Failed(failedStep, error);
         return validations;
     }
 

@@ -1,0 +1,5 @@
+# WIZ-05 — verificación end-to-end del asistente
+
+2026-12-25. Ejecución directa de `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --wizard-smoke artifacts/verification/manual-wizard-<timestamp>`: exit 0, 11 PASS. Registro íntegro local `.git/dino2-autonomy/manual-wizard-ui-3.log`. Se comprobó acceso, navegación, campos inválidos, guardar/reanudar borrador, creación real y apertura de editores 4T/2T. Las pruebas verifican además que una temperatura 4T no predeterminada llega al proyecto creado y que un ajuste 2T reanudado se conserva en el archivo final. El caso inválido no crea archivo.
+
+Prueba de núcleo: `dotnet run --project tests/Dino2.Tests -c Release -- --wizard`, 21/21 grupos, exit 0; registro manual-wizard-core-4.log. Cubre ida/vuelta, incompatibilidad de admisión, acoplamiento de conductos y termodinámica, y rechazo de tipos inválidos. No se modifican ni reducen las pruebas previas. No constituye validación experimental ni reemplaza la regresión integral. El smoke inspecciona el árbol WPF y los proyectos guardados, no certifica toda la presentación visual.

@@ -74,6 +74,11 @@ internal static class WizardSmoke
             "RPM 1500.5 no mostró el error de entero por campo.");
         rpm.Text = "1000";
         Assert(!FieldValidation.GetIsInvalid(rpm), "RPM entero válido quedó marcado como inválido.");
+        var thermal = wizard.Box("thermal") ?? throw new Exception("Falta editor avanzado 4T.");
+        thermal.Text = "{\"wallTemperatureK\":100,\"hohenbergMultiplier\":1}";
+        Assert(FieldValidation.GetIsInvalid(thermal), "Temperatura avanzada inválida no marcada.");
+        thermal.Text = "{\"wallTemperatureK\":475,\"hohenbergMultiplier\":1}";
+        Assert(!FieldValidation.GetIsInvalid(thermal), "Temperatura avanzada corregida sigue inválida.");
 
         // 4. Revisión y creación editable 4T con el contrato real de apertura.
         Click(Named(wizard, "WizardForward"));
@@ -89,6 +94,7 @@ internal static class WizardSmoke
         var project = FourStrokeFiles.Load(projectPath);
         Assert(Math.Abs(project.Current.Geometry.BoreM - 0.09) < 1e-12,
             $"El proyecto 4T no refleja el bore editado ({project.Current.Geometry.BoreM:R}).");
+        Assert(project.Current.Thermal.WallTemperatureK == 475, "El proyecto 4T perdió el parámetro avanzado.");
         Assert(!wizard.IsVisible, "El asistente no se cerró al crear el proyecto.");
         editor4t?.Close();
         Console.WriteLine("PASS Asistente 4T navega, marca errores por campo y crea un proyecto editable con editor 4T");
@@ -109,7 +115,13 @@ internal static class WizardSmoke
 
         // 6. Creación editable 2T con el contrato real de apertura.
         var two = new WizardWindow(WizardEngineKind.TwoT);
-        for (int i = 0; i < 7; i++) Click(Named(two, "WizardForward")); // Plantilla→…→Revisión.
+        for (int i = 0; i < 4; i++) Click(Named(two, "WizardForward")); // Plantilla→Escape.
+        two.Box("freshExtractionRatio")!.Text = "0.9";
+        string advancedDraft = Path.Combine(output, "wizard-advanced-2t-draft.json");
+        Assert(two.TrySaveDraft(advancedDraft), "No se guardó el ajuste avanzado.");
+        two.LoadDraft(advancedDraft);
+        Assert(two.Box("freshExtractionRatio")?.Text == "0.9", "Borrador perdió el ajuste avanzado.");
+        for (int i = 0; i < 3; i++) Click(Named(two, "WizardForward")); // Escape→Revisión.
         Assert(two.Session.CurrentStep == WizardStep.Review && two.Session.CanCreate, "La navegación 2T no llegó a Revisión válida.");
         string twoPath = Path.Combine(output, "wizard-2t.json");
         two.ProjectPathProvider = () => twoPath;
@@ -120,8 +132,9 @@ internal static class WizardSmoke
         var twoProject = TwoStrokeFiles.Load(twoPath);
         Assert(Math.Abs(twoProject.Current.Geometry.BoreM - TwoStrokeConfiguration.Example.Geometry.BoreM) < 1e-12,
             "El proyecto 2T no refleja la geometría del asistente.");
+        Assert(twoProject.Current.FreshExtractionRatio == .9, "El proyecto 2T perdió el parámetro avanzado.");
         editor2t?.Close();
-        Console.WriteLine("PASS Asistente 2T crea un proyecto editable con editor 2T");
+        Console.WriteLine("PASS Asistente 2T crea un proyecto editable con editor 2T y conserva ajuste avanzado reanudado");
 
         // 7. Borrador guardado y reanudado conserva paso y valores.
         var draft = new WizardWindow(WizardEngineKind.FourT);

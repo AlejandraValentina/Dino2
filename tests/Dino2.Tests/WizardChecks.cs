@@ -36,6 +36,76 @@ public static class WizardChecks
 
     public static void Register(Action<string, Action> check)
     {
+        check("Wizard advanced: every declared field can be read for both engine types", () =>
+        {
+            foreach (var engine in Enum.GetValues<WizardEngineKind>())
+            {
+                var s = WizardSession.Start(engine);
+                foreach (var f in WizardAdvanced.Fields(engine))
+                {
+                    Assert(WizardAdvanced.Display(s, f.Key).Length > 0, "Missing " + f.Key);
+                    Assert(WizardAdvanced.TypeHint(f).Length > 0, "Missing schema " + f.Key);
+                }
+            }
+        });
+        check("Wizard advanced 2T: edits propagate and draft round-trips", () =>
+        {
+            var s = WizardSession.Start(WizardEngineKind.TwoT);
+            s = WizardAdvanced.Set(s, "freshExtractionRatio", "0.9");
+            s = WizardAdvanced.Set(s, "combustion.productEquilibrium", "false");
+            var restored = WizardSerialization.FromJson(WizardSerialization.ToJson(s));
+            var config = WizardAdvanced.BuildTwo(restored);
+            Near(config.FreshExtractionRatio, .9, 0, "Advanced 2T disappeared");
+            Assert(!config.Combustion.ProductEquilibrium, "Combustion selection disappeared");
+            Assert(TwoStrokeConfiguration.Example.Combustion.ProductEquilibrium, "Template mutated");
+            Throws<ArgumentException>(() => WizardAdvanced.Set(s, "supercharging.notAField", "null"), "Unknown override accepted");
+            Throws<JsonException>(() => WizardAdvanced.Set(s, "freshExtractionRatio", "\"abc\""), "Invalid type accepted");
+        });
+        check("Wizard advanced 2T: intake selection rejects incompatible combinations", () =>
+        {
+            var s = WizardSession.Start(WizardEngineKind.TwoT);
+            s = WizardAdvanced.Set(s, "pistonIntake", "{\"port\":{\"roofM\":0.048,\"heightM\":0.01,\"widthM\":0.028,\"throatM2\":0.00028,\"cd\":0.72},\"skirtLengthM\":0.03,\"reverseCd\":0.65}");
+            Assert(WizardAdvanced.BuildTwo(s).PistonIntake is not null, "Piston intake not applied");
+            s = WizardAdvanced.Set(s, "rotaryIntake", "{\"opensDeg\":0,\"closesDeg\":180,\"innerRadiusM\":0.01,\"outerRadiusM\":0.03,\"windowWidthDeg\":40,\"forwardCd\":0.7,\"reverseCd\":0.7}");
+            Assert(!s.ValidationFor(WizardStep.Intake).IsValid, "Incompatible intake not flagged at step");
+            Assert(!s.GoToReview().CanCreate, "Incompatible intake allowed creation");
+        });
+        check("Wizard advanced 4T: import/edit, invalid configurations block creation", () =>
+        {
+            var s = WizardSession.Start(WizardEngineKind.FourT);
+            var example = FourStrokeConfiguration.Example;
+            var config = example with { Thermal = example.Thermal with { WallTemperatureK = 475 } };
+            s = WizardAdvanced.ImportStep(s, WizardStep.Operating, config);
+            s = WizardAdvanced.Set(s, "combustion.durationDeg", "50");
+            var restored = WizardSerialization.FromJson(WizardSerialization.ToJson(s));
+            Near(WizardAdvanced.BuildFour(restored).Thermal.WallTemperatureK, 475, 0, "Advanced 4T disappeared");
+            Assert(WizardAdvanced.BuildFour(restored).Combustion.DurationDeg == 50, "Duration selection lost");
+            var invalid = WizardAdvanced.Set(restored, "thermal", "{\"wallTemperatureK\":100,\"hohenbergMultiplier\":1}").GoToReview();
+            Assert(!invalid.CanCreate, "Invalid advanced setting allowed creation");
+            Assert(!invalid.ValidationFor(WizardStep.Operating).IsValid, "Invalid setting not assigned to step");
+        });
+
+        check("Wizard advanced 4T: MUSCL requires compatible thermochemistry and round-trips", () =>
+        {
+            var source = Dino2.Storage.FourStrokeFiles.Load(Path.Combine("examples", "4t-ducts-muscl-ab.json")).Current;
+            var s = WizardSession.Start(WizardEngineKind.FourT)
+                .SetField(WizardFields.AirFuelRatio, source.Combustion.AirFuelRatio)
+                .SetField(WizardFields.LowerHeatingValue, source.Combustion.LowerHeatingValueJPerKg)
+                .SetField(WizardFields.HeatReleaseEfficiency, source.Combustion.HeatReleaseEfficiency)
+                .SetField(WizardFields.RpmStart, source.Speeds.Start)
+                .SetField(WizardFields.RpmEnd, source.Speeds.End)
+                .SetField(WizardFields.RpmStep, source.Speeds.Step);
+            s = WizardAdvanced.ImportStep(s, WizardStep.Intake, source);
+            Assert(!s.GoToReview().CanCreate, "Ducts without equilibrium allowed");
+            s = WizardAdvanced.ImportStep(s, WizardStep.Combustion, source);
+            s = WizardAdvanced.ImportStep(s, WizardStep.Operating, source);
+            var restored = WizardSerialization.FromJson(WizardSerialization.ToJson(s));
+            var built = WizardAdvanced.BuildFour(restored);
+            Assert(built.Ducts?.Scheme == DuctScheme.Muscl && built.Thermochemistry?.UsesEquilibrium == true, "Coupled options lost");
+            Assert(restored.GoToReview().CanCreate, "Valid coupled example blocked");
+            built.Validate();
+        });
+
         check("Wizard 4T: arranque Draft, defaults Core y procedencia estimada", () =>
         {
             var example = FourStrokeConfiguration.Example;

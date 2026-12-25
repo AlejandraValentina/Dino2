@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -226,6 +227,7 @@ public sealed class WizardWindow : Window
             _stepHost.Children.Add(FieldValidation.ErrorLabel(box));
         }
         if (step == WizardStep.Combustion) BuildCombustionOptions();
+        BuildAdvancedFields(step);
     }
 
     /// <summary>
@@ -233,11 +235,55 @@ public sealed class WizardWindow : Window
     /// (dictamen WIZ-04, hallazgo 2: las opciones bloqueadas se muestran con causa, no se ocultan).
     /// Solo lectura: el flujo no inventa parámetros de modelos que no expone.
     /// </summary>
+    private void BuildAdvancedFields(WizardStep step)
+    {
+        var fields = WizardAdvanced.Fields(_session.Engine).Where(f => f.Step == step).ToArray();
+        if (fields.Length == 0) return;
+        var panel = new StackPanel { Margin = new Thickness(8) };
+        var expander = new Expander { Header = "Parámetros avanzados (SI)", Content = panel, Margin = new Thickness(0, 12, 0, 0) };
+        _stepHost.Children.Add(expander);
+        panel.Children.Add(new TextBlock { Text = "Opcional: edita parámetros avanzados o importa los de un proyecto del mismo tipo. Las estructuras y listas usan JSON tipado; null desactiva opciones compatibles. Los valores iniciales son estimados.", TextWrapping = TextWrapping.Wrap });
+        var import = new Button { Content = "Importar parámetros de este paso", Margin = new Thickness(0, 6, 0, 4) };
+        import.Click += (_, _) => ImportAdvanced(step);
+        panel.Children.Add(import);
+        foreach (var field in fields)
+        {
+            panel.Children.Add(new Label { Content = field.Label, Padding = new Thickness(0, 8, 0, 2) });
+            panel.Children.Add(new TextBlock { Text = WizardAdvanced.TypeHint(field), TextWrapping = TextWrapping.Wrap, Foreground = MutedBrush(), FontSize = 11 });
+            var box = new TextBox { Text = WizardAdvanced.Display(_session, field.Key), TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, MaxHeight = 150, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            _boxes[field.Key] = box;
+            box.TextChanged += (_, _) =>
+            {
+                try { _session = WizardAdvanced.Set(_session, field.Key, box.Text); _formatErrors.Remove(field.Key); }
+                catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException) { _formatErrors[field.Key] = ex.Message; }
+                RefreshErrors(); UpdateCreateGate();
+            };
+            panel.Children.Add(box);
+            panel.Children.Add(FieldValidation.ErrorLabel(box));
+        }
+    }
+
+    private void ImportAdvanced(WizardStep step)
+    {
+        if (!EnsureNoFormatErrors()) return;
+        var dialog = new OpenFileDialog { Filter = "Proyecto Dino2 (*.json;*.d4m;*.d2t)|*.json;*.d4m;*.d2t|Todos los archivos|*.*" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            object config = _session.Engine == WizardEngineKind.TwoT ? TwoStrokeFiles.Load(dialog.FileName).Current : FourStrokeFiles.Load(dialog.FileName).Current;
+            _session = WizardAdvanced.ImportStep(_session, step, config);
+            RebuildStep();
+            _statusLabel.Text = "Parámetros avanzados importados; comprobá su compatibilidad con la geometría actual.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        { _statusLabel.Text = "No se pudo importar: " + ex.Message; }
+    }
+
     private void BuildCombustionOptions()
     {
         _stepHost.Children.Add(new TextBlock
         {
-            Text = "Dominio y modelos de combustión (solo lectura; las causas citan el modelo Core):",
+            Text = "Dominio y modelos de la plantilla inicial (edición en Parámetros avanzados):",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             Margin = new Thickness(0, 14, 0, 4),
@@ -284,6 +330,8 @@ public sealed class WizardWindow : Window
             _stepHost.Children.Add(line);
         }
         BuildInheritedSections();
+        foreach (var (key, value) in _session.AdvancedOverrides)
+            _stepHost.Children.Add(new TextBlock { Text = $"• {key}: {value.GetRawText()} (editado/importado)", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) });
         _stepHost.Children.Add(new TextBlock
         {
             Text = $"Geometría: bore {Val(WizardFields.Bore):0.####} m · carrera {Val(WizardFields.Stroke):0.####} m · CR {Val(WizardFields.Compression):0.##} · " +
@@ -303,7 +351,7 @@ public sealed class WizardWindow : Window
     {
         _stepHost.Children.Add(new TextBlock
         {
-            Text = "Secciones heredadas del template Example (el asistente no las expone; se declaran con su causa):",
+            Text = "Valores iniciales del template Example (antes de las ediciones avanzadas):",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             Margin = new Thickness(0, 14, 0, 4),
@@ -460,19 +508,8 @@ public sealed class WizardWindow : Window
 
     private void CreateFourStroke(string path)
     {
-        var config = FourStrokeConfiguration.Example with
-        {
-            Geometry = new CylinderGeometry(Val(WizardFields.Bore), Val(WizardFields.Stroke), Val(WizardFields.Rod), Val(WizardFields.Compression)),
-            Intake = new Reservoir(Val(WizardFields.IntakePressure), Val(WizardFields.IntakeTemperature)),
-            Exhaust = new Reservoir(Val(WizardFields.ExhaustPressure), Val(WizardFields.ExhaustTemperature)),
-            IntakeValve = new PoppetValve(Val(WizardFields.IntakeValveDiameter), Val(WizardFields.IntakeValveLift), (int)Val(WizardFields.IntakeValveCount),
-                Val(WizardFields.IntakeValveCd), Val(WizardFields.IntakeValveOpens), Val(WizardFields.IntakeValveCloses)),
-            ExhaustValve = new PoppetValve(Val(WizardFields.ExhaustValveDiameter), Val(WizardFields.ExhaustValveLift), (int)Val(WizardFields.ExhaustValveCount),
-                Val(WizardFields.ExhaustValveCd), Val(WizardFields.ExhaustValveOpens), Val(WizardFields.ExhaustValveCloses)),
-            Combustion = new Combustion(Val(WizardFields.SparkAdvance), Val(WizardFields.IgnitionDelay), Val(WizardFields.BurnDuration),
-                Val(WizardFields.AirFuelRatio), Val(WizardFields.LowerHeatingValue), Val(WizardFields.HeatReleaseEfficiency), Val(WizardFields.WiebeExponent)),
-            Speeds = new RpmRange((int)Val(WizardFields.RpmStart), (int)Val(WizardFields.RpmEnd), (int)Val(WizardFields.RpmStep)),
-        };
+        var config = WizardAdvanced.BuildFour(_session);
+        config.Validate();
         FourStrokeFiles.Save(path, new FourStrokeProject(config, null));
         var editor = new FourStrokeWindow();
         editor.LoadFrom(path);
@@ -483,30 +520,8 @@ public sealed class WizardWindow : Window
 
     private void CreateTwoStroke(string path)
     {
-        var example = TwoStrokeConfiguration.Example;
-        var config = example with
-        {
-            Geometry = new CylinderGeometry(Val(WizardFields.Bore), Val(WizardFields.Stroke), Val(WizardFields.Rod), Val(WizardFields.Compression)),
-            CrankcaseMinimumM3 = Val(WizardFields.CrankcaseMinimum),
-            Intake = new Reservoir(Val(WizardFields.IntakePressure), Val(WizardFields.IntakeTemperature)),
-            Tail = new Reservoir(Val(WizardFields.TailPressure), Val(WizardFields.TailTemperature)),
-            Reed = new Reed(Val(WizardFields.ReedThroat), Val(WizardFields.ReedPerimeter), Val(WizardFields.ReedLimit),
-                Val(WizardFields.ReedStiffness), Val(WizardFields.ReedOpeningPressure), Val(WizardFields.ReedCd)),
-            Transfer = new PistonPort(Val(WizardFields.TransferRoof), Val(WizardFields.TransferHeight), Val(WizardFields.TransferWidth),
-                Val(WizardFields.TransferThroat), Val(WizardFields.TransferCd)),
-            Exhaust = new PistonPort(Val(WizardFields.ExhaustPortRoof), Val(WizardFields.ExhaustPortHeight), Val(WizardFields.ExhaustPortWidth),
-                Val(WizardFields.ExhaustPortThroat), Val(WizardFields.ExhaustPortCd)),
-            Combustion = example.Combustion with
-            {
-                AdvanceDeg = Val(WizardFields.CombustionAdvance),
-                DelayS = Val(WizardFields.CombustionDelay),
-                DurationS = Val(WizardFields.CombustionDuration),
-                AirFuelRatio = Val(WizardFields.AirFuelRatio),
-                BurnFraction = Val(WizardFields.CombustionBurnFraction),
-                WiebeExponent = Val(WizardFields.WiebeExponent),
-            },
-            Speeds = new RpmRange((int)Val(WizardFields.RpmStart), (int)Val(WizardFields.RpmEnd), (int)Val(WizardFields.RpmStep)),
-        };
+        var config = WizardAdvanced.BuildTwo(_session);
+        config.Validate();
         TwoStrokeFiles.Save(path, new TwoStrokeProject(config, null));
         var editor = new TwoStrokeWindow();
         editor.RestoreProject(TwoStrokeFiles.Load(path));

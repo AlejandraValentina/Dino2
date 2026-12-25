@@ -40,6 +40,9 @@ public static class WizardSerialization
             throw new InvalidDataException("El JSON del asistente está corrupto o incompleto.", e);
         }
         ValidateRestored(session);
+        try { WizardAdvanced.ValidateOverrides(session); }
+        catch (Exception e) when (e is ArgumentException or JsonException or InvalidOperationException)
+        { throw new InvalidDataException("Parámetros avanzados del asistente inválidos.", e); }
         return session.RevalidateAll();
     }
 

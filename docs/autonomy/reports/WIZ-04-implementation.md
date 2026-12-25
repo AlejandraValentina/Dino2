@@ -195,3 +195,14 @@ Evidencia de artefactos verificada con read (no con shell): `artifacts/verificat
 - Algunas causas del manifiesto citan `Configuration.cs` sin el prefijo `FourStroke/` dentro de la misma causa (la primera cita de cada causa incluye la ruta completa); la prueba exige la subcadena `Configuration.cs` — ambigüedad menor registrada, coherente con el dictamen.
 - La prueba de UI inspecciona el texto de las líneas, no el render visual (limitación ya registrada en WIZ-03).
 - Los resultados acreditados provienen del log de la sesión previa; el verificador debe reproducirlos para la confirmación oficial.
+
+## Intervención técnica directa — 2026-12-25
+
+Se implementó edición real (no solo declaración) de grupos avanzados de 2T y 4T mediante `WizardAdvanced`: claves explícitas por motor/paso, deserialización tipada, importación de secciones desde proyectos existentes, persistencia en el borrador y composición con los campos básicos al crear el proyecto. Incluye perfiles/mapas, admisión alternativa, boost, expansión, escape auxiliar, powervalve, combustión avanzada, conductos y termoquímica, sobrealimentación y condiciones. El validador del Core se aplica al conjunto de opciones, conserva los rangos existentes, asigna incompatibilidades a pasos y bloquea la creación con errores. No se modificaron solvers ni tolerancias.
+
+- Build solución Release: 0 advertencias / 0 errores (manual-wizard-build-3.log).
+- Núcleo: 21/21 grupos, exit 0 (manual-wizard-core-4.log), incluye datos no predeterminados, ida/vuelta, admisión incompatible y acoplamiento MUSCL/equilibrio.
+- Desktop: 11 comprobaciones PASS, exit 0 (manual-wizard-ui-3.log), incluye valores avanzados aplicados a proyectos 2T/4T, reanudación y puerta de error.
+- Limitación: los grupos complejos se editan como JSON tipado con ayuda de esquema e importación por paso, no mediante un editor gráfico especializado por modelo. La validación avanzada informa el primer error del Core y su paso candidato; no enumera simultáneamente todos los errores cruzados. No se declara validación experimental.
+
+Pendiente: regresión integral en la rama de entrega y revisión independiente del incremento.
