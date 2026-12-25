@@ -5,7 +5,7 @@ namespace Dino2.Core.Wizard;
 /// <summary>
 /// Validadores de paso puros y deterministas del asistente (WIZ-01 §3). No definen rangos nuevos:
 /// reutilizan la API pública de Core (<see cref="FourStrokeConfiguration.ValidateGeometry"/>, <see cref="RpmRange.Validate"/>)
-/// o citan los rangos existentes de <c>Configuration.cs</c> (4T) y <c>TwoStrokeConfiguration.cs</c> (2T).
+/// o citan los rangos existentes de <c>FourStroke/Configuration.cs</c> (4T) y <c>TwoStrokeConfiguration.cs</c> (2T).
 /// Las pruebas de Dino2.Tests cotejan estos rangos contra el comportamiento real de Core.
 /// </summary>
 public static class WizardStepValidator
@@ -27,7 +27,7 @@ public static class WizardStepValidator
     private static WizardStepValidation FourTGeometry(IReadOnlyDictionary<string, WizardField> fields)
     {
         var reader = new Reader(fields);
-        // Comprobaciones específicas por campo con los rangos ya citados de Core (Configuration.cs:108-114):
+        // Comprobaciones específicas por campo con los rangos ya citados de Core (FourStroke/Configuration.cs:108-114):
         // bore/carrera .02–.2 m, biela .75·carrera–.5 m, CR 4–16 (dictamen WIZ-03: el error debe llegar al campo).
         reader.Range(WizardFields.Bore, .02, .2, "m");
         reader.Range(WizardFields.Stroke, .02, .2, "m");
@@ -72,7 +72,7 @@ public static class WizardStepValidator
         return reader.Result(WizardStep.Valvetrain);
     }
 
-    // Rangos citados de Configuration.cs:127-138.
+    // Rangos citados de FourStroke/Configuration.cs:127-138.
     private static void Valve(Reader reader, string name, double bore, string diameter, string lift, string count,
         string cd, string opens, string closes, double opensMin, double opensMax, double closesMin, double closesMax)
     {
@@ -130,7 +130,7 @@ public static class WizardStepValidator
         return reader.Result(WizardStep.Intake);
     }
 
-    // Rangos citados de Configuration.cs:122-126.
+    // Rangos citados de FourStroke/Configuration.cs:122-126.
     private static void Reservoir(Reader reader, string pressure, string temperature)
     {
         reader.Range(pressure, 20000, 300000, "Pa");
@@ -169,7 +169,7 @@ public static class WizardStepValidator
     private static WizardStepValidation FourTCombustion(IReadOnlyDictionary<string, WizardField> fields)
     {
         var reader = new Reader(fields);
-        // Rangos citados de Configuration.cs:139-153 (AFR mínimo 12 sin oxidación parcial, :148-149).
+        // Rangos citados de FourStroke/Configuration.cs:139-153 (AFR mínimo 12 sin oxidación parcial, :148-149).
         reader.Range(WizardFields.SparkAdvance, -10, 60, "°");
         reader.Range(WizardFields.IgnitionDelay, 0, .003, "s");
         reader.Range(WizardFields.BurnDuration, .0003, .006, "s");
@@ -193,7 +193,7 @@ public static class WizardStepValidator
         return reader.Result(WizardStep.Combustion);
     }
 
-    // Reutiliza RpmRange.Validate (Configuration.cs:61-67): 500–10000 RPM, fin ≥ inicio, paso positivo, ≤100 puntos.
+    // Reutiliza RpmRange.Validate (FourStroke/Configuration.cs:61-67): 500–10000 RPM, fin ≥ inicio, paso positivo, ≤100 puntos.
     private static WizardStepValidation Operating(WizardEngineKind engine, IReadOnlyDictionary<string, WizardField> fields)
     {
         var reader = new Reader(fields);
@@ -216,11 +216,11 @@ public static class WizardStepValidator
         return reader.Result(WizardStep.Operating);
     }
 
-    // Regla cruzada del Core citada de Configuration.cs:202-210 (OperatingPointError): en cada punto de
+    // Regla cruzada del Core citada de FourStroke/Configuration.cs:202-210 (OperatingPointError): en cada punto de
     // régimen la combustión debe permanecer dentro del intervalo con válvulas cerradas. Se evalúa con la
     // API pública OperatingPointError sobre la configuración que el asistente representa: las secciones
     // expuestas por el flujo se toman de los campos; térmica, fricción, solver y depósitos quedan en los
-    // defaults Example (Configuration.cs:101-106) porque OperatingPointError no los lee y el flujo no los
+    // defaults Example (FourStroke/Configuration.cs:101-106) porque OperatingPointError no los lee y el flujo no los
     // expone. El error se agrupa en «speeds» (la UI lo pinta en el banner, WizardWindow.RefreshErrors).
     private static void FourTOperatingPoints(Reader reader)
     {

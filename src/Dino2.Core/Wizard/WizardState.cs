@@ -207,6 +207,84 @@ public static class WizardCombustionOptions
     };
 }
 
+/// <summary>
+/// Sección del modelo Core que el asistente no expone y cuyo valor hereda el proyecto creado del template
+/// Example (dictamen WIZ-04, hallazgos 5-6: la herencia silenciosa se declara con causa, WIZ-01 §4.2).
+/// La causa cita la sección y su línea en Core; el asistente no inventa valores ni dominios. La
+/// configuración editable de estas secciones queda pendiente (WIZ-04-F1/F2); se declaran, no se ocultan.
+/// </summary>
+public sealed record WizardInheritedSection(string Key, string Label, string Value, string Reason);
+
+/// <summary>
+/// Manifiesto declarado de las secciones que CreateTwoStroke/CreateFourStroke heredan de Example sin
+/// exponer (WizardWindow.cs). Se presenta en la Revisión con su causa citada de Core.
+/// </summary>
+public static class WizardInheritedDefaults
+{
+    /// <summary>Secciones heredadas del template Example para el tipo de motor, con causa citada de Core.</summary>
+    public static IReadOnlyList<WizardInheritedSection> For(WizardEngineKind engine) =>
+        engine == WizardEngineKind.TwoT ? TwoT() : FourT();
+
+    private static IReadOnlyList<WizardInheritedSection> FourT() => new WizardInheritedSection[]
+    {
+        new("thermal", "Térmica (temperatura de pared y Hohenberg)", "pared 450 K · Hohenberg ×1",
+            "FourStrokeConfiguration.Example aporta ThermalBoundary(450, 1) (FourStroke/Configuration.cs:101-106); " +
+            "el asistente no expone la térmica; Core valida pared 250–700 K y Hohenberg 0–3 (Configuration.cs:154-155). " +
+            "Editable en el editor avanzado; el asistente no la declara validada."),
+        new("friction", "Fricción (pérdidas mecánicas)", "constante 50000 Pa · pico ×0.006 · lineal 9000 · cuadrática 45",
+            "Example aporta MechanicalLosses(50000, .006, 9000, 45) (FourStroke/Configuration.cs:101-106); " +
+            "el asistente no expone la fricción; Core valida cada coeficiente (Configuration.cs:156-159)."),
+        new("solver", "Solver (integración)", "SolverSettings.Default: paso 0.5°, tolerancias 2e-7/1e-6, 60 ciclos",
+            "Example usa SolverSettings.Default (FourStroke/Configuration.cs:106; default :82); " +
+            "el asistente no expone el solver; Core valida paso 0.025–4°, tolerancias y 3–200 ciclos (Configuration.cs:160-163)."),
+        new("thermochemistry", "Termoquímica (ley de combustión)", "nula → Wiebe prescrita",
+            "Example deja Thermochemistry nula (FourStroke/Configuration.cs:90, 101-106); " +
+            "OperatingPointError trata la ley nula como prescrita (Configuration.cs:205). " +
+            "El asistente no expone leyes alternativas ni su acoplamiento con la duración angular."),
+        new("ducts", "Conductos (dinámica de gases 1D)", "nulos → sin conductos",
+            "Example deja Ducts nulos (FourStroke/Configuration.cs:91, 101-106); el acoplamiento de conductos 1D " +
+            "exige equilibrio UV (Configuration.cs:167-172) y más parámetros de los que el flujo expone."),
+        new("supercharging", "Sobrealimentación", "nula → atmosférico",
+            "Example deja Supercharging nula (FourStroke/Configuration.cs:93-95, 101-106); " +
+            "ya se presenta bloqueada con causa en el paso de combustión (WizardCombustionOptions); " +
+            "editable en el editor avanzado."),
+    };
+
+    private static IReadOnlyList<WizardInheritedSection> TwoT() => new WizardInheritedSection[]
+    {
+        new("intakeDuct", "Conducto de admisión", "largo 0.14 m · depósito/válvula 0.031 m · 12 celdas",
+            "Example aporta DuctGeometry(.14, .031, .031, 12) (TwoStroke/TwoStrokeConfiguration.cs:542; " +
+            "record en GasDynamics/DuctMesh.cs:11); el asistente no expone el conducto; editable en el editor avanzado."),
+        new("expansion", "Cámara de expansión", "entrada 0.035 m · cabecera 0.17 m · difusor 0.27 m · panza 0.085 m · cono 0.20 m · stinger 0.018 m · 32 celdas",
+            "Example aporta ExpansionChamber(.035, .17, .27, .085, .13, .20, .018, .13, 32) " +
+            "(TwoStroke/TwoStrokeConfiguration.cs:543; record :171-172); el asistente no expone la expansión; " +
+            "sus segmentos y restricción local quedan en el editor avanzado."),
+        new("freshExtraction", "Relación de extracción fresca", "1",
+            "Example deja FreshExtractionRatio 1 (TwoStroke/TwoStrokeConfiguration.cs:543); " +
+            "el asistente no la expone; editable en el editor avanzado."),
+        new("thermal", "Térmica (temperatura de pared y Hohenberg)", "pared 440 K · Hohenberg ×1",
+            "Example aporta ThermalBoundary(440, 1) (TwoStroke/TwoStrokeConfiguration.cs:545; record compartido " +
+            "FourStroke/Configuration.cs:58); el asistente no expone la térmica."),
+        new("friction", "Fricción (pérdidas mecánicas)", "constante 42000 Pa · pico ×0.004 · lineal 4500 · cuadrática 45",
+            "Example aporta MechanicalLosses(42000, .004, 4500, 45) (TwoStroke/TwoStrokeConfiguration.cs:545; " +
+            "record compartido FourStroke/Configuration.cs:59); el asistente no expone la fricción."),
+        new("numerics", "Numérica (integración)", "Muscl · paso 0.65° · Courant 0.44 · tolerancia 5e-5 · 160 ciclos · exterior Riemann histórico",
+            "Example aporta TwoStrokeNumerics(.65, .44, 5e-5, 160, DuctScheme.Muscl) con Exterior HistoricalRiemann " +
+            "(TwoStroke/TwoStrokeConfiguration.cs:546; record :296); el asistente no expone la numérica."),
+        new("chamberWalls", "Paredes de cámara medidas", "nulas → desactivadas",
+            "Example deja ChamberWalls nula (TwoStroke/TwoStrokeConfiguration.cs:449, 539-546); " +
+            "la revisión «-measured-chamber-walls-v1» (:496) solo se activa al declararla."),
+        new("cylinderHeatTransfer", "Transferencia de calor de cilindro", "nula → desactivada",
+            "Example deja CylinderHeatTransfer nula (TwoStroke/TwoStrokeConfiguration.cs:451, 539-546); " +
+            "la revisión «-cylinder-heat-transfer-v1» (:497) solo se activa al declararla."),
+        new("advancedOptions", "Opciones avanzadas (admisión, escape, combustión, sobrealimentación)", "nulas/por defecto → modelo histórico",
+            "Example deja nulas: admisión rotaria/pistón (:425-427), powervalve (:432), escape auxiliar (:435), " +
+            "boost ports (:438), combustión turbulenta (:429), knock (:441), entrainment (:444), two-zone (:447), " +
+            "sobrealimentación/turbo (:457-459) (TwoStroke/TwoStrokeConfiguration.cs:539-546). " +
+            "Sus exclusividades las valida Core; la configuración editable queda pendiente (WIZ-04-F1)."),
+    };
+}
+
 /// <summary>Defaults del asistente tomados de los templates existentes de Core, etiquetados «prior estimado» (WIZ-01 §2.1, §4.2).</summary>
 public static class WizardDefaults
 {

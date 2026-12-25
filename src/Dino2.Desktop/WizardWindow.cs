@@ -72,6 +72,14 @@ public sealed class WizardWindow : Window
     /// <summary>Líneas de dominio/modelos de combustión mostradas en el paso actual; las pruebas las inspeccionan.</summary>
     internal IReadOnlyList<string> CombustionOptionLines => _combustionOptionLines;
 
+    private readonly List<string> _reviewInheritedLines = new();
+
+    /// <summary>
+    /// Líneas de secciones heredadas del template Example mostradas en la Revisión (dictamen WIZ-04,
+    /// hallazgos 5-6: la herencia se declara con causa, no se calla). Las pruebas las inspeccionan.
+    /// </summary>
+    internal IReadOnlyList<string> ReviewInheritedLines => _reviewInheritedLines;
+
     public WizardWindow() : this(null) { }
 
     internal WizardWindow(WizardEngineKind? engine)
@@ -163,6 +171,7 @@ public sealed class WizardWindow : Window
         _boxes.Clear();
         _formatErrors.Clear();
         _combustionOptionLines.Clear();
+        _reviewInheritedLines.Clear();
         _stepHost.Children.Clear();
         var step = _session.CurrentStep;
         _stepLabel.Text = $"Paso {(int)step + 1} de 8 · {StepNames[step]}";
@@ -274,6 +283,7 @@ public sealed class WizardWindow : Window
             }
             _stepHost.Children.Add(line);
         }
+        BuildInheritedSections();
         _stepHost.Children.Add(new TextBlock
         {
             Text = $"Geometría: bore {Val(WizardFields.Bore):0.####} m · carrera {Val(WizardFields.Stroke):0.####} m · CR {Val(WizardFields.Compression):0.##} · " +
@@ -282,6 +292,31 @@ public sealed class WizardWindow : Window
             Margin = new Thickness(0, 12, 0, 0),
             Foreground = MutedBrush(),
         });
+    }
+
+    /// <summary>
+    /// Declara las secciones del modelo que el proyecto hereda del template Example sin exponerlas
+    /// (dictamen WIZ-04, hallazgos 5-6), con su causa citada de Core (WIZ-01 §4.2: no se ocultan).
+    /// Solo lectura: la configuración editable de esas secciones queda en el editor avanzado.
+    /// </summary>
+    private void BuildInheritedSections()
+    {
+        _stepHost.Children.Add(new TextBlock
+        {
+            Text = "Secciones heredadas del template Example (el asistente no las expone; se declaran con su causa):",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Margin = new Thickness(0, 14, 0, 4),
+            Foreground = MutedBrush(),
+        });
+        foreach (var section in WizardInheritedDefaults.For(_session.Engine))
+        {
+            var line = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+            line.Text = $"• {section.Label} [{section.Value}] (heredado) — {section.Reason}";
+            line.Foreground = MutedBrush();
+            _stepHost.Children.Add(line);
+            _reviewInheritedLines.Add(line.Text);
+        }
     }
 
     private void OnFieldChanged(string key, TextBox box, bool integer)

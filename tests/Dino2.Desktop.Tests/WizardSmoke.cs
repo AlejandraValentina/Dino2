@@ -242,5 +242,32 @@ internal static class WizardSmoke
             "El paso de combustión 2T no muestra las alternativas bloqueadas con causa.");
         combustion.Close();
         Console.WriteLine("PASS WIZ-04: el paso de combustión 2T muestra dominio fijo y alternativas bloqueadas con causa");
+
+        // 13. WIZ-04 (dictamen, hallazgos 5-6): la Revisión declara las secciones que el proyecto
+        // hereda del template Example con su causa (la herencia silenciosa pasa a declarada).
+        var inherited = new WizardWindow(WizardEngineKind.FourT);
+        for (int i = 0; i < 7; i++) Click(Named(inherited, "WizardForward")); // Plantilla→…→Revisión.
+        Assert(inherited.Session.CurrentStep == WizardStep.Review, "La navegación 4T no llegó a Revisión.");
+        Assert(System.Linq.Enumerable.Any(inherited.ReviewInheritedLines,
+            line => line.Contains("Térmica") && line.Contains("(heredado)") && line.Contains("Configuration.cs")),
+            "La Revisión 4T no declara la térmica heredada con causa citada.");
+        Assert(System.Linq.Enumerable.Count(inherited.ReviewInheritedLines, line => line.Contains("(heredado)")) == 6,
+            "La Revisión 4T no declara las 6 secciones heredadas del manifiesto.");
+        // Caso negativo: al salir de Revisión las líneas declaradas se limpian (no quedan en otros pasos).
+        Click(Named(inherited, "WizardBack"));
+        Assert(inherited.Session.CurrentStep == WizardStep.Operating, "«Atrás» no volvió a Régimen desde Revisión.");
+        Assert(inherited.ReviewInheritedLines.Count == 0, "Las líneas heredadas persistieron tras salir de Revisión.");
+        inherited.Close();
+
+        var inheritedTwo = new WizardWindow(WizardEngineKind.TwoT);
+        for (int i = 0; i < 7; i++) Click(Named(inheritedTwo, "WizardForward")); // Plantilla→…→Revisión.
+        Assert(inheritedTwo.Session.CurrentStep == WizardStep.Review, "La navegación 2T no llegó a Revisión.");
+        Assert(System.Linq.Enumerable.Any(inheritedTwo.ReviewInheritedLines,
+            line => line.Contains("Conducto de admisión") && line.Contains("(heredado)") && line.Contains("TwoStrokeConfiguration.cs")),
+            "La Revisión 2T no declara el conducto de admisión heredado con causa citada.");
+        Assert(System.Linq.Enumerable.Count(inheritedTwo.ReviewInheritedLines, line => line.Contains("(heredado)")) == 9,
+            "La Revisión 2T no declara las 9 secciones heredadas del manifiesto.");
+        inheritedTwo.Close();
+        Console.WriteLine("PASS WIZ-04: la Revisión declara las secciones heredadas del Example con causa (4T y 2T)");
     }
 }

@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dino2.Core.FourStroke;
+using Dino2.Core.GasDynamics;
 using Dino2.Core.TwoStroke;
 using Dino2.Core.Wizard;
 
@@ -387,6 +388,62 @@ public static class WizardChecks
                 "Wiebe 4T no está disponible.");
             var boost = four.Single(o => o.Key == "combustion.supercharging");
             Assert(boost.IsBlocked && boost.Reason.Length > 0, "Sobrealimentación 4T no está bloqueada con causa.");
+        });
+
+        check("Wizard secciones heredadas: manifiesto declarado con causa citada (WIZ-04)", () =>
+        {
+            // 4T: las secciones que CreateFourStroke hereda de Example están declaradas con causa.
+            var four = WizardInheritedDefaults.For(WizardEngineKind.FourT);
+            foreach (string key in new[] { "thermal", "friction", "solver", "thermochemistry", "ducts", "supercharging" })
+            {
+                var section = four.SingleOrDefault(s => s.Key == key);
+                Assert(section is not null, $"4T no declara la sección heredada {key}.");
+                Assert(section!.Reason.Contains("Configuration.cs") && section.Value.Length > 0,
+                    $"La sección {key} 4T no declara valor heredado con causa que cita Configuration.cs.");
+            }
+            // Coteja con Core: los valores declarados coinciden con Example (el manifiesto no inventa).
+            var example = FourStrokeConfiguration.Example;
+            Near(example.Thermal.WallTemperatureK, 450, 0, "Térmica 4T de Example ≠ 450 K declarada.");
+            Near(example.Thermal.HohenbergMultiplier, 1, 0, "Hohenberg 4T de Example ≠ 1 declarado.");
+            Near(example.Friction.ConstantPa, 50000, 0, "Fricción constante 4T de Example ≠ 50000 declarada.");
+            Assert(example.Thermochemistry is null && example.Ducts is null && example.Supercharging is null,
+                "Example 4T no deja termoquímica/conductos/sobrealimentación nulos como declara el manifiesto.");
+            Assert(example.Solver.MaximumStepDeg == SolverSettings.Default.MaximumStepDeg,
+                "Solver 4T de Example ≠ SolverSettings.Default declarado.");
+
+            // 2T: las secciones que CreateTwoStroke hereda de Example están declaradas con causa.
+            var two = WizardInheritedDefaults.For(WizardEngineKind.TwoT);
+            foreach (string key in new[] { "intakeDuct", "expansion", "freshExtraction", "thermal", "friction",
+                     "numerics", "chamberWalls", "cylinderHeatTransfer", "advancedOptions" })
+            {
+                var section = two.SingleOrDefault(s => s.Key == key);
+                Assert(section is not null, $"2T no declara la sección heredada {key}.");
+                Assert(section!.Reason.Contains("TwoStrokeConfiguration.cs") && section.Value.Length > 0,
+                    $"La sección {key} 2T no declara valor heredado con causa que cita TwoStrokeConfiguration.cs.");
+            }
+            // Coteja con Core: los valores declarados coinciden con Example.
+            var twoExample = TwoStrokeConfiguration.Example;
+            Near(twoExample.Thermal.WallTemperatureK, 440, 0, "Térmica 2T de Example ≠ 440 K declarada.");
+            Near(twoExample.FreshExtractionRatio, 1, 0, "Extracción fresca 2T de Example ≠ 1 declarada.");
+            Assert(twoExample.ChamberWalls is null && twoExample.CylinderHeatTransfer is null,
+                "Example 2T no deja paredes/calor nulos como declara el manifiesto.");
+            Assert(twoExample.Numerics.Scheme == DuctScheme.Muscl && twoExample.Numerics.MaximumCycles == 160,
+                "Numérica 2T de Example ≠ Muscl/160 ciclos declarados.");
+            Assert(twoExample.AdvancedExhaust is null && twoExample.Powervalve is null && twoExample.BoostPorts is null
+                && twoExample.TurbulentCombustion is null && twoExample.Knock is null,
+                "Example 2T no deja opciones avanzadas nulas como declara el manifiesto.");
+
+            // Determinismo: dos llamadas dan la misma cantidad y el mismo orden de claves.
+            Assert(four.Select(s => s.Key).SequenceEqual(WizardInheritedDefaults.For(WizardEngineKind.FourT).Select(s => s.Key)),
+                "El manifiesto 4T no es determinista.");
+            Assert(two.Select(s => s.Key).SequenceEqual(WizardInheritedDefaults.For(WizardEngineKind.TwoT).Select(s => s.Key)),
+                "El manifiesto 2T no es determinista.");
+
+            // Caso negativo: cada manifiesto solo declara secciones de su motor (sin claves cruzadas).
+            Assert(four.All(s => s.Key != "intakeDuct" && s.Key != "freshExtraction"),
+                "El manifiesto 4T incluye claves propias de 2T.");
+            Assert(two.All(s => s.Key != "thermochemistry" && s.Key != "ducts"),
+                "El manifiesto 2T incluye claves propias de 4T.");
         });
 
         check("Wizard JSON: round-trip determinista y rechazo de datos corruptos", () =>
