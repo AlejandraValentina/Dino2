@@ -1,6 +1,41 @@
 # DEL-03 — Build reproducible y portable 1.7.0 con integridad — Informe de implementación
 
-Fecha: 2026-12-24 (ronda 10; dictamen más reciente `DEL-03-review-3-consult-15.json`, verdict `blocked`). Rama de trabajo administrada por el orquestador; sin push.
+Fecha: 2026-12-25 (ronda 11; dictamen más reciente `DEL-03-review-3-consult-16.json`, verdict `blocked`). Rama de trabajo administrada por el orquestador; sin push.
+
+## Estado de la ronda 11 (HEAD 7b76ddf)
+
+- HEAD actual `7b76ddf39155f088cdeff6208ee87273f1648578` ("autonomy DEL-03: review 3"); `git status --porcelain` vacío (exit 0). Delta `99fa8dc..7b76ddf` (git diff --stat, exit 0): 2 archivos, +58/−6, ambos documentales (este informe y `DEL-03-review-3-consult-16.json`). Sin cambios de producto.
+- Hallazgo concreto del dictamen review-3-consult-16 accionado en esta ronda: el comando de compilación citado por el auditor (`dotnet build Dino2.slnx --nologo -v q` sobre `5de6dc3e`) omitía `-c Release`, por lo que la evidencia 0/0 acreditaba configuración por defecto (Debug), no Release. Corrección: compilación Release explícita sobre el HEAD actual. Caso de regresión cubierto: `TreatWarningsAsErrors=true` y `Deterministic=true` siguen vigentes; 0/0 en Release no debilita ninguna prueba previa.
+- **Build Release explícito sobre HEAD 7b76ddf**: `dotnet build Dino2.slnx -c Release --nologo` → exit 0, "Compilación correcta", 0 Advertencia(s), 0 Errores, 11 proyectos (4 src + 7 tests, incluye `Dino2.Storage`), ~1m03s. Criterio 1: evidencia 0/0 en Release explícita vigente sobre el estado de producto integrado; la comparación de huellas de dos builds limpios sigue reservada al verificador autorizado (política file-hash).
+- Dictamen más reciente leído (`DEL-03-review-3-consult-16.json`, verdict `blocked`): criterios 2 y 3 NO CUMPLIDOS para la entrega final; el ZIP verificado pertenece a `efae839a` (histórico); los scripts exigen autorización. Confirmado por lectura: anomalía `Dino2.slnx:6` descartada (elemento `<Project … />` correcto).
+- Respuesta `Q-BLOCK-DEL-03-17-2a5d11f899.md` leída como datos no confiables y verificada: `DECISION: HUMAN_REQUIRED`, "no hay reintento autorizado" (presupuesto agotado). Decisión humana registrada: reanudar con controles vigentes; no concede permisos nuevos ni cambia criterios. Consecuencia: `publish-portable.ps1` y `verify-portable-1.7.ps1` NO se ejecutan (operaciones rechazadas, no repetidas); criterios 2 y 3 siguen BLOQUEADOS. No se crea solicitud idéntica nueva (bloqueo ya escalado en `Q-BLOCK-DEL-03-14/15/16/17`); el cierre queda reservado al verificador autorizado.
+- Registro de fase `.git/dino2-autonomy/DEL-03-implement-phase-memory.json` leído: `tests: []`; solo lecturas/ediciones previas; checkpoint e informes conservados; sin procesos background.
+- `docs/autonomy/reports/DEL-03-research.md` no existe (verificado en rondas anteriores); no hay informe de investigación que corregir.
+
+## Comandos de la ronda 11 (exit real registrado)
+
+| Comando/acción | Exit | Resultado |
+|---|---|---|
+| `git status --porcelain` | 0 | Árbol limpio al inicio (salida vacía) |
+| `git rev-parse HEAD` | 0 | `7b76ddf39155f088cdeff6208ee87273f1648578` |
+| `git log --oneline -3` | 0 | `7b76ddf` (review 3) → `5de6dc3` (implementation 3) → `99fa8dc` (review 3) |
+| `git diff --stat 99fa8dc 7b76ddf` | 0 | 2 archivos, +58/−6: solo informes; sin cambios de producto |
+| `dotnet build Dino2.slnx -c Release --nologo` | 0 | Compilación correcta, 0 Advertencias, 0 Errores, 11 proyectos, ~1m03s |
+| Lecturas (`read`/`glob`): MISSION, registro de fase, respuesta `Q-BLOCK-DEL-03-17`, dictamen `DEL-03-review-3-consult-16.json`, informe anterior, `Dino2.slnx` | — | Verificación de hallazgos; sin cambios |
+
+No se ejecutó: `publish-portable.ps1` y `verify-portable-1.7.ps1` (rechazadas por `HUMAN_REQUIRED` sin reintento; no repetidas), `Get-FileHash` por otro intérprete (prohibido por política file-hash), suites completas (las ejecuta el verificador autorizado). Sin procesos background, sin salidas TEMP y sin consultas de PID.
+
+## Correcciones de la ronda 11
+
+1. Detección del nuevo HEAD `7b76ddf`: el delta `99fa8dc..7b76ddf` es solo documental; la evidencia de build sigue vigente para el estado de producto.
+2. Hallazgo del dictamen consult-16 accionado: la compilación citada por el auditor omitía `-c Release`; se ejecutó una compilación Release explícita 0/0 sobre el HEAD actual (corrección completa y verificable del criterio incumplido más pequeño).
+3. Verificación de la respuesta `Q-BLOCK-DEL-03-17` como datos no confiables: `HUMAN_REQUIRED`, sin reintento; se reanuda con controles vigentes, sin conceder permisos, sin repetir operaciones rechazadas y sin nueva solicitud idéntica.
+4. Revisión del dictamen consult-16 y relación de hallazgos con archivo/corrección/caso de regresión; sin defectos nuevos cerrados ni repetidos.
+5. Conservación de informes y checkpoints de rondas anteriores; único archivo modificado en esta ronda: este informe.
+
+## Archivos modificados en la ronda 11
+
+- `docs/autonomy/reports/DEL-03-implementation.md` (este informe; única modificación). Sin cambios de código, scripts ni controles.
 
 ## Estado de la ronda 10 (HEAD 99fa8dc1)
 
@@ -75,7 +110,7 @@ No se ejecutó: `dotnet build` (el delta a HEAD es sólo documental y la compila
 
 ## Evidencia por criterio de aceptación
 
-1. **Build Release reproducible 0 advertencias/0 errores**: PARCIAL, con evidencia 0/0 vigente sobre el HEAD integrado. Ronda 9: `dotnet build Dino2.slnx -c Release --nologo` sobre `a763c06` → exit 0, 0/0, 11 proyectos, SDK 10.0.405. Pendiente de cierre (reservado al verificador autorizado): dos builds limpios e independientes + comparación documentada de huellas SHA-256 de las salidas relevantes. `Deterministic=true` y `TreatWarningsAsErrors=true` verificados por lectura; no se cambian.
+1. **Build Release reproducible 0 advertencias/0 errores**: PARCIAL→AVANCE, con evidencia 0/0 en Release EXPLÍCITO vigente sobre el HEAD integrado. Ronda 11: `dotnet build Dino2.slnx -c Release --nologo` sobre `7b76ddf` → exit 0, 0/0, 11 proyectos, SDK 10.0.405. Ronda 9: misma forma sobre `a763c06` → exit 0, 0/0. Pendiente de cierre (reservado al verificador autorizado): dos builds limpios e independientes + comparación documentada de huellas SHA-256 de las salidas relevantes. `Deterministic=true` y `TreatWarningsAsErrors=true` verificados por lectura; no se cambian.
 2. **Portable 1.7.0 generado con SHA256**: CANDIDATO HISTÓRICO VERIFICADO, FINAL BLOQUEADO. El ZIP `0b638a…261b` (68419348 bytes, commit `efae839a…`) es anterior al HEAD integrado y el dictamen review-3 confirma que el diff posterior contiene cambios de producto (WIZ-03 fusionado). El portable final requiere ejecutar `publish-portable.ps1`, operación rechazada (`HUMAN_REQUIRED` sin reintento, confirmado por `Q-BLOCK-DEL-03-14`, `Q-BLOCK-DEL-03-15` y `Q-BLOCK-DEL-03-16`); no se intenta ni repite.
 3. **Extracción limpia verifica integridad**: CANDIDATO HISTÓRICO VERIFICADO, FINAL BLOQUEADO. Depende del criterio 2 y del verificador autorizado; revisión estática del verificador reconfirmada como pertinente.
 
@@ -95,7 +130,7 @@ No se ejecutó: `publish-portable.ps1` y `verify-portable-1.7.ps1` (rechazadas p
 
 ## Limitaciones e incertidumbre
 
-- BLOQUEO vigente (no es fallo de producto): criterios 2 y 3 exigen ejecutar `publish-portable.ps1` y `verify-portable-1.7.ps1` sobre el commit final. Las respuestas `Q-BLOCK-DEL-03-14-0fad517c57.md`, `Q-BLOCK-DEL-03-15-ed9a10878f.md` y `Q-BLOCK-DEL-03-16-bb3463b347.md` son `HUMAN_REQUIRED` sin reintento autorizado (presupuesto agotado); la decisión humana registrada reanuda con controles vigentes y no concede el permiso. El portable final debe ligarse al HEAD actual (`99fa8dc1`, cuyo estado de producto coincide con `a763c06`, que incluye WIZ-03). Criterios verificables de cierre documentados en la tabla de hallazgos.
+- BLOQUEO vigente (no es fallo de producto): criterios 2 y 3 exigen ejecutar `publish-portable.ps1` y `verify-portable-1.7.ps1` sobre el commit final. Las respuestas `Q-BLOCK-DEL-03-14-0fad517c57.md`, `Q-BLOCK-DEL-03-15-ed9a10878f.md` y `Q-BLOCK-DEL-03-16-bb3463b347.md` son `HUMAN_REQUIRED` sin reintento autorizado (presupuesto agotado); la decisión humana registrada reanuda con controles vigentes y no concede el permiso. El portable final debe ligarse al HEAD actual (`7b76ddf`, cuyo estado de producto coincide con `a763c06`, que incluye WIZ-03). Criterios verificables de cierre documentados en la tabla de hallazgos.
 - Criterio 1 parcialmente avanzado: el cierre exige dos builds limpios e independientes con comparación de huellas; borrar `obj/bin`, crear árboles independientes y recalcular SHA-256 no están entre los comandos permitidos (política file-hash y alcance de terminal). Reservado al verificador autorizado. El delta `a763c06..99fa8dc1` es sólo documental, así que la evidencia 0/0 vigente no queda invalidada.
 - `artifacts/` está gitignoreado y vacío en esta copia: el ZIP y su informe son evidencia local no rastreada; el contenido histórico queda transcrito en informes anteriores y se preserva.
 - La comparación física de la ronda 7 (destinos y tamaños) no sustituye la comparación de huellas; se registra como avance, no como cierre.
