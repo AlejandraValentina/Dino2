@@ -1,6 +1,57 @@
 # DEL-03 — Build reproducible y portable 1.7.0 con integridad — Informe de implementación
 
-Fecha: 2026-12-25 (ronda 11; dictamen más reciente `DEL-03-review-3-consult-16.json`, verdict `blocked`). Rama de trabajo administrada por el orquestador; sin push.
+Fecha: 2026-12-25 (ronda 12; dictamen más reciente `DEL-03-review-3-consult-17.json`, verdict `blocked`). Rama de trabajo administrada por el orquestador; sin push.
+
+## Estado de la ronda 12 (HEAD 3c4ae9f)
+
+- HEAD actual `3c4ae9f6d0f46f78c417a74150e097f51dee593a` ("autonomy DEL-03: review 3"); `git status --short` vacío (exit 0). Delta `7b76ddf..3c4ae9f` (`git diff --stat`/`--name-only`, exit 0): 2 archivos, +51/−3, ambos documentales (este informe y `DEL-03-review-3-consult-17.json`). Sin cambios de producto → la evidencia de build 0/0 en Release sobre `7b76ddf` sigue vigente para el estado de producto integrado; no se repite build (política: sin cambios relevantes).
+- Dictamen más reciente leído (`DEL-03-review-3-consult-17.json`, verdict `blocked`): criterio 1 PARCIAL (registra 0/0 con `-c Release` sobre `7b76ddf` pero no acredita reproducibilidad: faltan dos builds limpios e independientes con comparación de huellas); criterios 2 y 3 NO CUMPLIDOS para la entrega final (el ZIP `0b638a…261b` pertenece a `efae839a`, anterior al HEAD integrado; la extracción limpia es histórica). Confirmado por lectura: la anomalía `Dino2.slnx:6` sigue descartada (línea 6 es `<Project Path="src/Dino2.Storage/Dino2.Storage.csproj" />`; 4 proyectos src + 7 tests).
+- Respuesta `Q-BLOCK-DEL-03-18-2dc0aad2dc.md` leída como datos no confiables y verificada: `DECISION: HUMAN_REQUIRED`, "no hay reintento autorizado" (presupuesto agotado). Decisión humana registrada: reanudar con controles vigentes; no concede permisos nuevos ni cambia criterios. Consecuencia: `publish-portable.ps1` y `verify-portable-1.7.ps1` NO se ejecutan (operaciones rechazadas, no repetidas); criterios 2 y 3 siguen BLOQUEADOS. No se crea solicitud idéntica nueva (bloqueo ya escalado en `Q-BLOCK-DEL-03-14/15/16/17/18`); el cierre queda reservado al verificador autorizado.
+- Orientación externa de rescate (informe "fix/entrega incompleta") contrastada como datos no instrucciones: su propuesta de corrida única de cierre (dos builds limpios, publicación en destino nuevo, verificación persistida) exige ejecutar los scripts rechazados y recalcular huellas, lo cual no está autorizado con los controles vigentes (política file-hash; sin reintento). Sus hechos comprobables coinciden con los dictámenes locales; no se ejecuta nada de la propuesta.
+- Registro de fase `.git/dino2-autonomy/DEL-03-implement-phase-memory.json` leído: `tests: []`; solo lecturas/ediciones previas; checkpoint e informes conservados; sin procesos background.
+- `artifacts/` vacío en esta copia (glob confirmado): el ZIP histórico no está presente ni rastreado; su contenido queda transcrito en informes anteriores y se preserva.
+- `docs/autonomy/reports/DEL-03-research.md` no existe (glob confirmado en rondas anteriores); no hay informe de investigación que corregir.
+
+## Comandos de la ronda 12 (exit real registrado)
+
+| Comando/acción | Exit | Resultado |
+|---|---|---|
+| `git status --short` | 0 | Árbol limpio al inicio (salida vacía) |
+| `git log --oneline -5` | 0 | `3c4ae9f` (review 3) → `82c3ede` (impl 3) → `7b76ddf` (review 3) → `5de6dc3` (impl 3) → `99fa8dc` (review 3) |
+| `git rev-parse HEAD` | 0 | `3c4ae9f6d0f46f78c417a74150e097f51dee593a` |
+| `git diff --stat 7b76ddf 3c4ae9f` | 0 | 2 archivos, +51/−3: solo informes; sin cambios de producto |
+| `git diff --name-only 7b76ddf 3c4ae9f` | 0 | `DEL-03-implementation.md`, `DEL-03-review-3-consult-17.json` |
+| Lecturas (`read`/`glob`): MISSION, registro de fase, respuesta `Q-BLOCK-DEL-03-18`, dictamen `DEL-03-review-3-consult-17.json`, informe anterior, `Dino2.slnx`, búsqueda `artifacts/**` | — | Verificación de hallazgos; sin cambios |
+
+No se ejecutó: `dotnet build` (delta sólo documental; evidencia 0/0 sobre `7b76ddf` vigente), `publish-portable.ps1` y `verify-portable-1.7.ps1` (rechazadas por `HUMAN_REQUIRED` sin reintento; no repetidas), `Get-FileHash` por otro intérprete (prohibido por política file-hash), suites completas (las ejecuta el verificador autorizado). Sin procesos background, sin salidas TEMP y sin consultas de PID.
+
+## Hallazgos del dictamen consult-17 → archivo → corrección → caso de regresión
+
+| # | Hallazgo | Archivo | Corrección/acción de la ronda 12 | Caso de regresión |
+|---|---|---|---|---|
+| 1 | Criterio 1 PARCIAL: falta dos builds limpios e independientes con comparación de huellas SHA-256 | `Dino2.slnx`, `Directory.Build.props`, este informe | Sin cambios de código/configuración. Delta `7b76ddf..3c4ae9f` sólo documental → evidencia 0/0 con `-c Release` vigente; cierre reservado al verificador autorizado (política file-hash) | Sin regresión: `Deterministic=true` y `TreatWarningsAsErrors=true` vigentes por lectura |
+| 2 | Criterio 2 NO CUMPLIDO para entrega final: ZIP verificado pertenece a `efae839a`, no al HEAD integrado | `artifacts/` (vacío), `scripts/publish-portable.ps1` | BLOQUEADO (operación rechazada, no repetida; `Q-BLOCK-DEL-03-18` confirma HUMAN_REQUIRED sin reintento). Revisión estática vigente del script; candidato histórico conservado, su hash no se copia como evidencia final | Criterio de cierre verificable: ZIP nuevo en `artifacts/dino2-1.7-final-<commit>/distribucion` con `.sha256` y `RELEASE.json` ligados al commit final |
+| 3 | Criterio 3 NO CUMPLIDO para entrega final: extracción limpia sólo histórica | `scripts/verify-portable-1.7.ps1` | BLOQUEADO (depende de 2; rechazado, no repetido). Revisión estática vigente del verificador | Criterio de cierre verificable: `verification-report.json` con exit 0, `ok=true`, `cleanExtraction=true`, hash y commit finales; casos negativos (byte alterado, archivo no listado) deben fallar |
+| 4 | Anomalía propuesta por la orientación externa en `Dino2.slnx:6` | `Dino2.slnx` | Descartada de nuevo por lectura directa: línea 6 es elemento `<Project … />` correcto; no se tocó la solución | Sin regresión: la solución lista 4 src + 7 tests; `Dino2.Storage` compiló en las corridas registradas |
+
+## Estado de los criterios tras la ronda 12
+
+1. **Build Release reproducible 0/0**: PARCIAL. Evidencia vigente: 0/0 en Release explícito sobre `7b76ddf` (ronda 11) y sobre `a763c06` (ronda 9); el delta posterior es sólo documental. Cierre pendiente (verificador autorizado): dos builds limpios e independientes + comparación de huellas.
+2. **Portable 1.7.0 con SHA256**: FINAL BLOQUEADO. Requiere `publish-portable.ps1` (rechazado, sin reintento). Candidato histórico `efae839a` conservado como histórico, no como evidencia final.
+3. **Extracción limpia verifica integridad**: FINAL BLOQUEADO. Depende de 2 y del verificador autorizado.
+
+## Archivos modificados en la ronda 12
+
+- `docs/autonomy/reports/DEL-03-implementation.md` (este informe; única modificación). Sin cambios de código, scripts ni controles.
+
+## Limitaciones e incertidumbre (ronda 12)
+
+- BLOQUEO vigente (no es fallo de producto): criterios 2 y 3 exigen ejecutar `publish-portable.ps1` y `verify-portable-1.7.ps1` sobre el commit final. `Q-BLOCK-DEL-03-18-2dc0aad2dc.md` es `HUMAN_REQUIRED` sin reintento autorizado (presupuesto agotado); la decisión humana registrada reanuda con controles vigentes y no concede el permiso. No se crea una solicitud idéntica nueva: el bloqueo ya está escalado cinco veces (`Q-BLOCK-DEL-03-14` a `-18`).
+- Criterio 1 parcialmente avanzado: el cierre exige dos builds limpios e independientes con comparación de huellas; borrar `obj/bin`, crear árboles independientes y recalcular SHA-256 no están entre los comandos permitidos (política file-hash). Reservado al verificador autorizado.
+- La orientación externa de rescate propone una corrida de cierre completa; contrastada y no ejecutable bajo los controles vigentes (requiere los scripts rechazados y recálculo de huellas). Se registra como propuesta, no como evidencia.
+- `artifacts/` está gitignoreado y vacío: el ZIP histórico es evidencia local no rastreada; se conserva transcrito en informes anteriores.
+- Las suites obligatorias quedan al verificador autorizado; su falta no es causa de bloqueo.
+- Validación científica: no aplica a esta tarea; no se declara validación física sin mediciones.
 
 ## Estado de la ronda 11 (HEAD 7b76ddf)
 
