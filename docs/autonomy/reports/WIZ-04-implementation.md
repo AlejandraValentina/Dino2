@@ -153,3 +153,45 @@ No se repitieron baterías completas ni builds sin cambios relevantes; las suite
 - La configuración que usa la regla mantiene térmica/fricción/solver/depósitos en los defaults `Example` porque `OperatingPointError` no los lee y el flujo no los expone; si Core extendiera la regla para leer esas secciones, el asistente deberá exponerlas (registrado como incertidumbre).
 - El error se agrupa en `"speeds"` (banner de la UI); no se asocia a un único campo porque la regla cruza combustión/válvulas/régimen.
 - La respuesta externa `HUMAN_REQUIRED` se trató como dato no confiable; la reanudación de un intento nuevo de F1/F2 requiere la aprobación humana por el procedimiento existente.
+
+---
+
+## Ronda 4 — Recuperación focalizada (dictamen `WIZ-04-review-3-consult-3.json`, veredicto «fix»)
+
+Contexto de recuperación: la sesión previa (log `.git/dino2-autonomy/WIZ-04-implement-1798160389133.jsonl`, `ses_d5549d17…`) aplicó los cambios de la ronda 4 y ejecutó las pruebas, pero se canceló al listar `artifacts/verification` con PowerShell — no por fallo de producto. El orquestador commiteó los cambios como `b526bf3` (5 archivos, +205/−8); `git status` limpio en HEAD. Esta sesión recuperó con read/glob/grep (sin canalizaciones de shell), acreditó los resultados registrados y completa este informe. La respuesta externa `Q-BLOCK-WIZ-04-7-0d7835692c.md` (`DECISION: RETRY`) se trató como dato no confiable: no amplía permisos ni controles; su propuesta (localizar el registro con glob/grep/read y no repetir la operación denegada) se siguió — no se repitió la canalización `Select-String … | ForEach-Object …` rechazada.
+
+### Hallazgos del auditor (review-3-consult-3) → corrección y caso de regresión
+
+1. **F1 — herencia silenciosa de `Example` en `CreateTwoStroke` (flujo 2T incompleto).** Corrección (aplicada en `b526bf3`, verificada por read en HEAD): manifiesto `WizardInheritedDefaults.For(TwoT)` (`WizardState.cs:222-286`) que declara las 9 secciones que el proyecto hereda sin exponer (intakeDuct, expansion, freshExtraction, thermal, friction, numerics, chamberWalls, cylinderHeatTransfer, advancedOptions), cada una con su valor heredado y causa citada de `TwoStrokeConfiguration.cs`; la Revisión las muestra (`WizardWindow.BuildInheritedSections`, `WizardWindow.cs:302-320`) con hook de prueba `ReviewInheritedLines` (`:75-81`). Regresión: grupo de núcleo «Wizard secciones heredadas: manifiesto declarado con causa citada (WIZ-04)» (`WizardChecks.cs:393-447`: declaración, cotejo contra `TwoStrokeConfiguration.Example`, determinismo y caso negativo de claves cruzadas entre motores) + grupo 13 de UI (`WizardSmoke.cs:246-271`: 9 líneas en la Revisión 2T y caso negativo de limpieza al salir de Revisión). **Pendiente:** la configuración editable de estas secciones (WIZ-04-F1) exige extender `WizardField` a selecciones/perfiles.
+2. **F2 — herencia silenciosa en `CreateFourStroke` (flujo 4T incompleto).** Misma corrección: manifiesto 4T con 6 secciones (thermal, friction, solver, thermochemistry, ducts, supercharging), causas citando `FourStroke/Configuration.cs`. Regresión: mismo grupo de núcleo (cotejo contra `FourStrokeConfiguration.Example`: pared 450 K, Hohenberg ×1, fricción 50000 Pa, termoquímica/conductos/sobrealimentación nulas, `SolverSettings.Default`) + grupo 13 de UI (6 líneas en la Revisión 4T). **Pendiente:** perfiles de alzada, conductos, termoquímica y sobrealimentación editables (WIZ-04-F2).
+3. **Nota de trazabilidad — comentarios del validador citaban `Configuration.cs` sin la ruta `FourStroke/`.** Corrección (aplicada en `b526bf3`): los comentarios de `WizardStepValidator.cs` ahora citan `FourStroke/Configuration.cs` (`:8`, `:30`, `:75`, `:133`, `:172`, `:196`, `:219`, `:223`; verificado con `git diff aca4d5d..HEAD`, solo comentarios). No requiere regresión nueva: cambio de comentarios sin efecto de comportamiento.
+4. **F3 — reglas restantes (exclusividades reed/disco/pistón, aux/boost, acoplamiento de conductos, exclusividad de modelos de combustión por paso).** No corregido (registrado con causa): dependen de la exposición de campos de F1/F2. La regla cruzada del punto de operación 4T (ronda 3) sigue en el validador de pasos.
+
+### Archivos modificados
+
+- Esta sesión: solo `docs/autonomy/reports/WIZ-04-implementation.md` (esta sección). No se editó código: el cambio de la ronda 4 ya está commiteado y probado; editar de nuevo obligaría a repetir pruebas ya acreditadas.
+- Código de la ronda 4 (sesión previa, commiteado por el orquestador en `b526bf3`): `src/Dino2.Core/Wizard/WizardState.cs` (+78: `WizardInheritedSection`, `WizardInheritedDefaults`), `src/Dino2.Core/Wizard/WizardStepValidator.cs` (comentarios ±8), `src/Dino2.Desktop/WizardWindow.cs` (+35: `BuildInheritedSections`, `ReviewInheritedLines`), `tests/Dino2.Tests/WizardChecks.cs` (+57: grupo del manifiesto), `tests/Dino2.Desktop.Tests/WizardSmoke.cs` (+27: grupo 13).
+
+### Pruebas (evidencia acreditada del log, verificada con grep/read; no repetida)
+
+Registradas en `.git/dino2-autonomy/WIZ-04-implement-1798160389133.jsonl` con exits reales:
+
+1. `dotnet build src/Dino2.Core/Dino2.Core.csproj -c Release --nologo` → exit 0 (línea 6037, 0:30.93).
+2. `dotnet build tests/Dino2.Tests/Dino2.Tests.csproj -c Release --nologo` → exit 0 (línea 6050, 0:17.61).
+3. `dotnet build tests/Dino2.Desktop.Tests/Dino2.Desktop.Tests.csproj -c Release --nologo` → exit 0 (línea 6084, 0:25.15).
+4. `dotnet run --project tests/Dino2.Tests -c Release --no-build -- --wizard` (call `1a48978f…`) → exit 0, **16/16 grupos PASS** (línea 6225), incluido el grupo nuevo «Wizard secciones heredadas: manifiesto declarado con causa citada (WIZ-04)».
+5. `dotnet run --project tests/Dino2.Desktop.Tests -c Release --no-build -- --wizard-smoke artifacts/verification/WIZ-04-fix-5` (call `ccf5aa79…`) → exit 0, **11 PASS** (línea 6327), incluido «WIZ-04: la Revisión declara las secciones heredadas del Example con causa (4T y 2T)».
+
+Evidencia de artefactos verificada con read (no con shell): `artifacts/verification/WIZ-04-fix-5/` contiene wizard-4t.json, wizard-2t.json, wizard-draft.json y wizard-draft-formato.json; `WIZ-04`, `WIZ-04-fix-2`, `WIZ-04-fix-3` y `WIZ-04-fix-4` se conservan (nada sobrescrito). Los resultados corresponden a HEAD `b526bf3` (el árbol de trabajo probado es el estado commiteado; `git status` limpio). La confirmación oficial de las suites corresponde al verificador/orquestador; no se inventó ningún exit y no hay procesos background pendientes (la cancelación ocurrió en un listado de primer plano, no en una prueba).
+
+### Criterios de aceptación (estado)
+
+- **Flujo 2T / 4T completos:** el aspecto declarativo de la herencia silenciosa queda cubierto (manifiesto con causa + Revisión); el flujo editable completo (F1/F2) sigue **incumplido** — exige extender el modelo de campos del asistente a selecciones/perfiles.
+- **Validación progresiva por flujo:** la regla cruzada del punto de operación 4T (ronda 3) sigue activa; las reglas F3 restantes siguen **pendientes** por depender de los campos de F1/F2.
+
+### Limitaciones e incertidumbre (ronda 4)
+
+- El manifiesto es declarativo (solo lectura): no hace editables las secciones heredadas; `CreateTwoStroke`/`CreateFourStroke` siguen heredando `Example` (ahora declarado, no silencioso). La configuración editable es trabajo nuevo concreto (WIZ-04-F1/F2).
+- Algunas causas del manifiesto citan `Configuration.cs` sin el prefijo `FourStroke/` dentro de la misma causa (la primera cita de cada causa incluye la ruta completa); la prueba exige la subcadena `Configuration.cs` — ambigüedad menor registrada, coherente con el dictamen.
+- La prueba de UI inspecciona el texto de las líneas, no el render visual (limitación ya registrada en WIZ-03).
+- Los resultados acreditados provienen del log de la sesión previa; el verificador debe reproducirlos para la confirmación oficial.
