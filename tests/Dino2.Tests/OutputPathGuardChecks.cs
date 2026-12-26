@@ -94,7 +94,8 @@
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        start.ArgumentList.Add(assembly);
+        if (string.Equals(Path.GetFileNameWithoutExtension(host), "dotnet", StringComparison.OrdinalIgnoreCase))
+            start.ArgumentList.Add(assembly);
         start.ArgumentList.Add("--hold-output-lease");
         start.ArgumentList.Add(output);
         start.ArgumentList.Add(signal);
@@ -106,7 +107,7 @@
             while (!File.Exists(signal) && !child.HasExited && DateTime.UtcNow < deadline)
                 Thread.Sleep(20);
             if (!File.Exists(signal))
-                throw new InvalidOperationException($"Child did not acquire output lease (exit={child.ExitCode}).");
+                throw new InvalidOperationException($"Child did not acquire output lease ({(child.HasExited ? $"exit={child.ExitCode}" : "still running")}).");
             try
             {
                 using IDisposable conflictingLease = OutputPathGuard.AcquireOutputLease([output]);
