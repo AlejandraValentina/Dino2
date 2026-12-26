@@ -7,7 +7,7 @@ Push-Location $repository
 try {
     [xml]$props = Get-Content -Raw -LiteralPath 'Directory.Build.props'
     $version = [version]($props.Project.PropertyGroup.VersionPrefix + '.0')
-    $label = "$($version.Major).$($version.Minor)"
+    $label = $version.ToString(3)
     if (!$DestinationDirectory) { $DestinationDirectory = "artifacts/dino2-$label-final/distribucion" }
     $dotnet = if (Test-Path -LiteralPath '.tools/dotnet/dotnet.exe') { Join-Path $repository '.tools/dotnet/dotnet.exe' } else { 'dotnet' }
     $commit = (git rev-parse HEAD).Trim()

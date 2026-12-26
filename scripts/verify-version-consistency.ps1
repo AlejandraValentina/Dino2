@@ -28,7 +28,7 @@ try {
     }
     if ($PortablePath) {
         $archive = (Resolve-Path -LiteralPath $PortablePath).Path
-        $expectedName = "Dino2-$($configured.Major).$($configured.Minor)-win-x64.zip"
+        $expectedName = "Dino2-$($configured.ToString(3))-win-x64.zip"
         if ([IO.Path]::GetFileName($archive) -ne $expectedName) { throw "Nombre portable inesperado; se esperaba $expectedName." }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead($archive)
