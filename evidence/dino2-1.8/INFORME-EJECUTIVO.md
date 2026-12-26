@@ -11,7 +11,7 @@ Auditoría independiente sobre `feature/dino2-1.8-scientific-validation`, base `
 - La evidencia TCC no ata inequívocamente curva y sesión; X30 es curva digitalizada ya vista durante desarrollo. Ninguna constituye validación predictiva independiente.
 - Compresión térmica, valvetrain/Cd, contornos, short-circuit/trapping, escape resonante y fricción muestran sensibilidad, pero la evidencia disponible no identifica una causa única ni justifica cambios de ecuación.
 - El código implementa modelos 0D/1D amplios, balances instrumentados y estados explícitos de dominio/convergencia. Esto prueba capacidades del modelo, no una exactitud externa universal.
-- Suite focalizada 4T: 25/25 PASS. Estudios: 7/7 PASS. Núcleo de diseño: 38/38 PASS. Turbo centrífugo mapeado L4: tres puntos convergentes, dentro de dominio y con balances cerrados; mapas sintéticos, no experimento. Campaña física 0D/ports-v4 sigue ejecutando durante varios minutos a CPU alto; el primer binario no emitía etapas. El test fue instrumentado para que la repetición muestre qué operación consume tiempo, sin cambiar tolerancias ni física.
+- Suite focalizada 4T: 25/25 PASS. Estudios: 7/7 PASS. Núcleo de diseño: 38/38 PASS. Turbo centrífugo mapeado L4: tres puntos convergentes, dentro de dominio y con balances cerrados; mapas sintéticos, no experimento. La campaña sintética 0D/ports-v4 terminó 1/1 con exit 0 en 26:17; el marginal ports-v4 tomó 22:46. La latencia se explica por evaluaciones físicas de propagación y trabajo posterior sin callbacks, no por deadlock observado. El objetivo HighTorqueLimitedLowLoss pasó la prueba del CLI con tres filas factibles; la base fue el mejor resultado y se omitió la comparación A/B.
 - La base 1.7.1 ya verificó Wizard 21/21, portable de 518 archivos, regresión integral con exit 0 y hard links/junctions/checkpoints. Falta repetir esos cierres en la rama 1.8 y verificar portable 1.8 real. El antecedente de symlink fue pendiente por permisos Windows, no aprobado.
 
 ## Preparación comercial
@@ -31,7 +31,7 @@ Ninguno identificado en el alcance científico de este checkout.
 ### P2
 
 1. **Costo de W12 turbo.** Evidencia heredada de 1.7.1: ~1,115 GB asignados acumulados (66,8 MB working set). Falta benchmark fresco/A-B 1.8 antes de optimizar.
-2. **Campaña de calibración larga y sin etapas visibles en versión inicial.** El proceso activo con CPU alto descarta deadlock inmediato; el tiempo final/exit code sigue pendiente. Nueva telemetría fue añadida al harness.
+2. **Campaña de calibración sintética costosa.** Reproducida con código 0 en 26:17; el marginal ports-v4 tarda 22:46 y varios minutos finales no emiten callbacks. La latencia reproducible limita la velocidad de iteración; no prueba fallo de convergencia ni validación experimental. Evidencia: `CALIBRACION-ETAPAS.csv`.
 3. **T09 2T no periódico en malla intermedia.** Hallazgo previo conservado; no se interpola una banda ni se anuncia convergencia espacial.
 
 ### P3
@@ -47,7 +47,7 @@ Ninguno identificado en el alcance científico de este checkout.
 | 2T, zonas/barrido, ductos, species/energy | Evidencia de implementación/verificación amplia | X30 diagnóstico heredado; Greeves requiere reconstrucción; 4 Junior fuera de dominio |
 | Solvers, conservación, periodicidad, refinamiento | Parcial por casos | Balances y benchmarks internos; T09 intermedio no periódico |
 | Multicilindro y turbo | Mecánica generalizada y L4 turbo mapeado verificados | Falta benchmark fresco W12 turbo 1.8 |
-| Diseño/optimización | 38/38 core y 7/7 studies PASS | Repetir caso explícito HighTorqueLimitedLowLoss y dejar JSON/CLI como evidencia 1.8 |
+| Diseño/optimización | 38/38 core, 7/7 studies y CLI HighTorqueLimitedLowLoss PASS | `OPTIMIZACION.md`; base quedó Pareto; revalidación A/B omitida de forma explícita |
 | Wizard/persistencia | Base 1.7.1 documenta 21/21 PASS | Repetición 1.8 pendiente |
 | UI Desktop | Suite heredada y smokes documentados | Cobertura visual manual pendiente |
 | Rendimiento | 4T benchmark interno medido | W12/turbo inherited only; sin afirmación de aceleración |
@@ -56,4 +56,4 @@ Ninguno identificado en el alcance científico de este checkout.
 
 ## Dictamen provisional
 
-**Rechazado para uso comercial predictivo** hasta cerrar validación experimental independiente. La ausencia de validación es una limitación científica, no un defecto corregible moviendo RMSE/tolerancias. El resultado final de la campaña de calibración, regresión integral y portable 1.8 debe anexarse antes del cierre técnico de la rama.
+**Rechazado para uso comercial predictivo** hasta cerrar validación experimental independiente. La ausencia de validación es una limitación científica, no un defecto corregible moviendo RMSE/tolerancias. La regresión integral y el portable 1.8 siguen pendientes del cierre técnico.

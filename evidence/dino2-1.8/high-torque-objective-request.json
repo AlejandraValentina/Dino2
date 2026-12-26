@@ -1,0 +1,19 @@
+{
+  "name": "scientific-high-torque-objective",
+  "project": "examples/4t-400cc.json",
+  "seed": 1801,
+  "sampleSize": 2,
+  "maximumEvaluations": 3,
+  "adaptiveProbe": false,
+  "parameters": [
+    { "parameter": "Spark", "minimum": 10, "maximum": 30, "step": 10 }
+  ],
+  "objectives": [
+    {
+      "kind": "HighTorqueLimitedLowLoss",
+      "band": { "start": 3000, "end": 5000 },
+      "lowBand": { "start": 1000, "end": 2000 },
+      "allowedLowLossNm": 1
+    }
+  ]
+}

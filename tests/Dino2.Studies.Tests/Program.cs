@@ -74,7 +74,14 @@ void Objectives()
     var compromise = new StudyObjective(ObjectiveKind.HighTorqueLimitedLowLoss, new(2000, 4000), new(1000, 1000), 1);
     var baseCurve = curve.Select(p => p.Rpm == 1000 ? p with { BrakeTorqueNm = 12 } : p).ToArray();
     var excluded = compromise.Evaluate(curve, baseCurve);
-    Check(!excluded.Eligible && excluded.LowMarginNm == -1, "Compromise applies low torque constraint");
+    Check(!excluded.Eligible && excluded.LowMarginNm == -1 && excluded.Score == 17.5,
+        "High-torque objective scores the high band and excludes an excessive low-band loss");
+    StudyPoint[] allowedLossCandidate = baseCurve.Select(p => p.Rpm == 1000
+        ? p with { BrakeTorqueNm = 11 }
+        : p).ToArray();
+    var allowed = compromise.Evaluate(curve, allowedLossCandidate);
+    Check(allowed.Eligible && allowed.LowMarginNm == 0 && allowed.Score == 17.5,
+        "High-torque objective allows exactly the configured low-band loss");
     Check(compromise.Evaluate(curve, curve).Eligible, "Reference meets its own constraint");
     var consumption = new StudyObjective(ObjectiveKind.MinimumBsfc);
     Near(consumption.Evaluate([Point(3000, 6000, 10) with { FuelMassKgPerCycle = .00002 }]).Score, 300);
