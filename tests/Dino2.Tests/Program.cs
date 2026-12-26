@@ -22,6 +22,13 @@ if (args is ["--output-paths"])
     OutputPathGuardChecks.Run();
     return 0;
 }
+if (args is ["--hold-output-lease", var leasePath, var signalPath])
+{
+    using IDisposable lease = OutputPathGuard.AcquireOutputLease([leasePath]);
+    File.WriteAllText(signalPath, "acquired");
+    Thread.Sleep(TimeSpan.FromSeconds(30));
+    return 0;
+}
 
 var checks = new List<(string Name, Action Check)>();
 var example = OttoConfiguration.Example;

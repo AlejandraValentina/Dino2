@@ -71,14 +71,53 @@
                 catch (IOException) { }
             }
             using (OutputPathGuard.AcquireOutputLease([output])) { }
+            VerifyCrossProcessLease(output, root);
             string platform = OperatingSystem.IsWindows() ? "" : "windows-alias-tests=not-applicable; ";
-            Console.WriteLine($"{platform}hard-link={(hardLinkCreated ? "verified" : "unavailable")}; junction={(junctionCreated ? "verified" : "unavailable")}; file-symlink={(fileSymlinkCreated ? "verified" : "unavailable")}; directory-symlink={(directorySymlinkCreated ? "verified" : "unavailable")}; concurrent-lease=verified");
+            Console.WriteLine($"{platform}hard-link={(hardLinkCreated ? "verified" : "unavailable")}; junction={(junctionCreated ? "verified" : "unavailable")}; file-symlink={(fileSymlinkCreated ? "verified" : "unavailable")}; directory-symlink={(directorySymlinkCreated ? "verified" : "unavailable")}; concurrent-lease=same-process+cross-process-verified");
         }
         finally
         {
             if (directoryLinkCreated) Directory.Delete(linkedDirectory);
             if (junctionCreated) Directory.Delete(junctionAlias);
             Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void VerifyCrossProcessLease(string output, string root)
+    {
+        string signal = Path.Combine(root, "lease-acquired.signal");
+        string host = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate test host process.");
+        string assembly = System.Reflection.Assembly.GetEntryAssembly()?.Location
+            ?? throw new InvalidOperationException("Cannot locate test assembly.");
+        var start = new System.Diagnostics.ProcessStartInfo(host)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add(assembly);
+        start.ArgumentList.Add("--hold-output-lease");
+        start.ArgumentList.Add(output);
+        start.ArgumentList.Add(signal);
+        using var child = System.Diagnostics.Process.Start(start)
+            ?? throw new InvalidOperationException("Could not start lease holder process.");
+        try
+        {
+            DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!File.Exists(signal) && !child.HasExited && DateTime.UtcNow < deadline)
+                Thread.Sleep(20);
+            if (!File.Exists(signal))
+                throw new InvalidOperationException($"Child did not acquire output lease (exit={child.ExitCode}).");
+            try
+            {
+                using IDisposable conflictingLease = OutputPathGuard.AcquireOutputLease([output]);
+                throw new InvalidOperationException("A second process acquired an active output lease.");
+            }
+            catch (IOException) { }
+        }
+        finally
+        {
+            if (!child.HasExited) child.Kill(entireProcessTree: true);
+            child.WaitForExit(5000);
         }
     }
 
