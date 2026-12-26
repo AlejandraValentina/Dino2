@@ -30,7 +30,7 @@ try {
         [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'CalculateButton')
     $calculate = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $calculateCondition)
     if ($null -eq $calculate) {
-        $starterPrefix = if ($KeepDefaultModel) { 'Abrir plantilla: 4T monocilíndrico' } else { 'Abrir plantilla: 4T con conductos MUSCL' }
+        $starterPrefix = if ($KeepDefaultModel) { 'Abrir plantilla: 4T mono' } else { 'Abrir plantilla: 4T con conductos MUSCL' }
         $template = $null
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
         while ($null -eq $template -and [DateTime]::UtcNow -lt $deadline) {
@@ -179,7 +179,8 @@ try {
         (Find-Control 'AdvancedModelTab').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $selection = (Find-Control 'ModelFamily').GetCurrentPattern(
             [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
-        if (!$selection[0].Current.Name.Contains('MUSCL')) { throw 'Saved model was not restored.' }
+        $expectedModel = if ($KeepDefaultModel) { 'Pseudoaire' } else { 'MUSCL' }
+        if (!$selection[0].Current.Name.Contains($expectedModel)) { throw "Saved model was not restored: expected $expectedModel, got $($selection[0].Current.Name)." }
         Write-Output "PASS portable 4T advanced project save, reopen and CSV curve/trace: $output"
     }
 }
