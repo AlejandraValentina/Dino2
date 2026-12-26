@@ -2,7 +2,7 @@ using Dino2.Core.FourStroke;
 
 namespace Dino2.Core.Studies;
 
-public enum StudyVerdict { Superior, Inferior, Indistinguishable, DiscretizationSensitive, Unavailable }
+public enum StudyVerdict { Superior, Inferior, Indistinguishable, DiscretizationSensitive, Unavailable, Infeasible }
 
 public sealed record StudyLevel(int Scale, double? CandidateScore, double? ReferenceScore,
     double? Advantage, double? CandidateLowMarginNm, double? ReferenceLowMarginNm, string? Error);
@@ -123,7 +123,18 @@ public static class StudyVerification
             return (StudyVerdict.Unavailable, null);
         var (a, b, c) = (levels[0].Advantage!.Value, levels[1].Advantage!.Value, levels[2].Advantage!.Value);
         double first = Math.Abs(b - a), last = Math.Abs(c - b), band = 2 * Math.Max(first, last);
-        if (levels.Any(l => l.Error is not null)) return (StudyVerdict.DiscretizationSensitive, band);
+        if (levels.Any(l => l.Error is not null))
+        {
+            var margins = levels.Select(l => l.CandidateLowMarginNm).ToArray();
+            if (margins.All(value => value is double finite && double.IsFinite(finite)))
+            {
+                double x = margins[0]!.Value, y = margins[1]!.Value, z = margins[2]!.Value;
+                double resolution = 2 * Math.Max(Math.Abs(y - x), Math.Abs(z - y));
+                if (Math.Max(x, Math.Max(y, z)) < -resolution) return (StudyVerdict.Infeasible, band);
+                if (Math.Min(x, Math.Min(y, z)) <= resolution) return (StudyVerdict.DiscretizationSensitive, band);
+            }
+            return (StudyVerdict.DiscretizationSensitive, band);
+        }
         // Nonzero constraint margins are subject to the same empirical resolution check.
         foreach (var margins in new[] { levels.Select(l => l.CandidateLowMarginNm).ToArray(),
                                        levels.Select(l => l.ReferenceLowMarginNm).ToArray() })

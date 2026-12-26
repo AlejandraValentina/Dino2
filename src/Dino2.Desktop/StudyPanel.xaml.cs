@@ -391,7 +391,8 @@ public partial class StudyPanel : UserControl
             StudyVerdict.Superior => "Superior a la referencia en este contraste",
             StudyVerdict.Inferior => "Inferior a la referencia en este contraste",
             StudyVerdict.Indistinguishable => "Numéricamente indistinguibles",
-            StudyVerdict.DiscretizationSensitive => "Sensible a discretización o al límite de torque",
+            StudyVerdict.DiscretizationSensitive => "Sensible a la discretización del solver",
+            StudyVerdict.Infeasible => "No cumple el límite de pérdida de torque",
             _ => "Contraste no disponible"
         };
         string values = string.Join(" / ", check.Levels.Select(l => Format(l.Advantage)));

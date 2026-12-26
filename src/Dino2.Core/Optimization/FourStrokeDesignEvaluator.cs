@@ -110,13 +110,17 @@ public sealed class FourStrokeDesignEvaluator : IDesignEvaluator, IScaledDesignE
 
     private DesignEvaluation Build(int id, StudyStatus status, IReadOnlyList<StudyPoint> points, string? error, double milliseconds)
     {
-        var scores = campaign.Objectives
-            .Select(o => status == StudyStatus.Completed ? o.Evaluate(points, baseline).Score : null)
-            .ToArray();
-        var feasibility = status == StudyStatus.Completed
+        var objectiveValues = status == StudyStatus.Completed
+            ? campaign.Objectives.Select(o => o.Evaluate(points, baseline)).ToArray()
+            : Array.Empty<ObjectiveValue>();
+        var scores = objectiveValues.Select(value => value.Score).ToArray();
+        var exclusions = objectiveValues.Where(value => !value.Eligible).Select(value => value.Exclusion ?? "Objetivo sin puntuación finita").ToArray();
+        var objectiveFeasible = objectiveValues.All(value => value.LowMarginNm is not double margin || margin >= 0);
+        var feasibility = status == StudyStatus.Completed && objectiveFeasible
             ? DesignConstraintSet.Evaluate(campaign.Constraints, points)
             : new DesignFeasibility(false, Array.Empty<DesignViolation>());
-        return new DesignEvaluation(id, status, points, Array.AsReadOnly(scores), feasibility, error, milliseconds);
+        string? combinedError = error ?? (exclusions.Length == 0 ? null : string.Join("; ", exclusions));
+        return new DesignEvaluation(id, status, points, Array.AsReadOnly(scores), feasibility, combinedError, milliseconds);
     }
 
     private static DesignEvaluation Failed(int id, StudyStatus status, string message, Stopwatch clock) =>

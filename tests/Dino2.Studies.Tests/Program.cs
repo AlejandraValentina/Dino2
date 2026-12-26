@@ -111,6 +111,16 @@ void KnownSurface()
         Verdict(1, 1.2, 3) == StudyVerdict.DiscretizationSensitive &&
         Verdict(1, -1, .1) == StudyVerdict.DiscretizationSensitive &&
         Verdict(0, 0, 0) == StudyVerdict.Indistinguishable, "Resolution labels");
+    StudyLevel[] objectiveLevel(double first, double second, double third) =>
+    [
+        new(1, 30, 20, 10, first, 2, first < 0 ? "low torque limit" : null),
+        new(2, 30, 20, 10, second, 2, second < 0 ? "low torque limit" : null),
+        new(4, 30, 20, 10, third, 2, third < 0 ? "low torque limit" : null)
+    ];
+    Check(StudyVerification.Classify(objectiveLevel(-1, -1.1, -1.05)).Verdict == StudyVerdict.Infeasible,
+        "A stable low-torque limit violation is infeasible, not discretization-sensitive");
+    Check(StudyVerification.Classify(objectiveLevel(.001, -.001, .001)).Verdict == StudyVerdict.DiscretizationSensitive,
+        "A low-torque margin crossing zero within the mesh band remains discretization-sensitive");
 }
 
 void Physical()

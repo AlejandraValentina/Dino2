@@ -1329,6 +1329,7 @@ public partial class TwoStrokeWindow : EngineDocument
         StudyVerdict.Inferior => "Inferior dentro de la resolución observada",
         StudyVerdict.Indistinguishable => "Numéricamente indistinguible",
         StudyVerdict.DiscretizationSensitive => "Sensible a discretización",
+        StudyVerdict.Infeasible => "No cumple la restricción del objetivo",
         _ => "Contraste incompleto"
     };
 }

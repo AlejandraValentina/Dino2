@@ -166,7 +166,7 @@ public sealed class DesignViolationRecord
 public static class DesignEngine
 {
     /// <summary>Versión estable del algoritmo: cambiar la semántica de búsqueda exige incrementarla e invalidar checkpoints viejos.</summary>
-    public const string Version = "opt-02-design-v2";
+    public const string Version = "opt-02-design-v3";
 
     internal const string LhsPhase = "lhs";
     internal const string AdaptivePhase = "adaptive";
