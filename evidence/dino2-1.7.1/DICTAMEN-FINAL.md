@@ -27,7 +27,7 @@ Ninguno identificado en el alcance auditado.
 1. **Symlinks sin cobertura ejecutable en el host actual.** Hard links, junctions y leases simultáneos intra/interproceso pasaron; creación de enlaces simbólicos de archivo y directorio no disponible por permisos/configuración de Windows. No se concede PASS a esos dos casos. Código de resolución física: `src/Dino2.Core/OutputPathGuard.cs:41-160`; fixture `tests/Dino2.Tests/OutputPathGuardChecks.cs`.
 2. **El controlador no debe convertir stderr en error fatal.** La invocación con `*>` reprodujo `NativeCommandError` en el primer aviso histórico, con `LASTEXITCODE=-1` y sin CSV. El lanzamiento equivalente con stdout/stderr separados dio código 0 y conservó el aviso. `scripts/verify.ps1` no se modificó; los controladores de CI deben capturar ambos streams por separado o conservar el comportamiento nativo sin convertir stderr en excepción.
 3. **Sensibilidad observada del smoke Desktop.** Una ejecución integral anterior falló una vez en `SuperchargingDesktopSmoke.cs:430`; el smoke fresco aislado pasó y la integral final pasó la misma aserción. El test conserva diagnóstico condicionado. No se cambió física ni se relajaron tolerancias.
-4. **Harness portable 11 RPM con literal mal decodificado.** `scripts/smoke-publish.ps1` bajo Windows PowerShell 5.1 busca `monocilÃ­ndrico`, mientras la automatización accesible de la app publicada informa `monocilíndrico`. El smoke MUSCL 5 RPM pasa. El caso por defecto 11 RPM fue comprobado por UI Automation con la etiqueta correcta y pasó, cargando además el runtime incluido. No se cambió el script.
+4. **Harness portable 11 RPM con literal mal decodificado — corregido.** `scripts/smoke-publish.ps1` ahora busca un prefijo ASCII estable y verifica el modelo que realmente se solicitó (Pseudoaire o MUSCL). Commit `d4f7404`. Ambos smokes pasaron desde el portable, incluyendo cálculo, runtime empaquetado, guardado, reapertura y exportación.
 5. **Costo de multicilindro/turbo.** La matriz integral ejercitó arquitecturas hasta V16/W16 y redes turbo; un caso W12 asignó aproximadamente 1.115 GB gestionados durante el cálculo aunque el working set máximo observado fue aproximadamente 66.8 MB. Es una oportunidad concreta de reducir asignaciones y pausas de GC, no una pérdida de conservación ni un error de convergencia demostrado.
 
 ### P3
@@ -47,7 +47,7 @@ Ninguno identificado en el alcance auditado.
 | Optimización `HighTorqueLimitedLowLoss` | Corrección y caso CLI verificados | Candidatos que violan la pérdida baja quedan `Infeasible`; revalidación científica distingue `DiscretizationSensitive` |
 | Wizard 2T/4T, validación, procedencia, guardado/reanudación | Verificado en 21/21 grupos focalizados | No declara validez experimental de datos estimados |
 | Rutas: colisiones, hard links, junctions, lease simultáneo, checkpoint | Verificado | Symlinks no disponibles en este Windows; checkpoint pausa/error/reanudación conserva SHA-256 antes de reanudar |
-| Portable y reproducibilidad | PASS: 518 archivos, clean extraction, dos ZIP idénticos y dos modelos smoke | En commit `46eecbe6d80872320b0454ee7fac815a98b0d5f3`; SHA-256 `E184687DCB21695397A5E7DD5C5E179271ADB1E488AE741351B737CC249B857C`. 5 RPM MUSCL guardó/reabrió/exportó; 11 RPM Pseudoaire se simuló por UI Automation. El segundo smoke script trae una etiqueta UTF-8 mal decodificada. |
+| Portable y reproducibilidad | PASS: 518 archivos, clean extraction, dos ZIP idénticos y dos modelos smoke | En commit `46eecbe6d80872320b0454ee7fac815a98b0d5f3`; SHA-256 `E184687DCB21695397A5E7DD5C5E179271ADB1E488AE741351B737CC249B857C`. Luego ambos smokes se repitieron por el script corregido contra el portable de `dcf3db1`; el paquete final de HEAD se regenera tras los commits de evidencia/harness. |
 | Validación experimental independiente | Pendiente | No hay conjunto trazable y compatible que determine error predictivo total de Dino2 |
 | Regresión integral | PASS, exit 0 | `artifacts/dino2-1.7.1/integral-delivery-controller-safe/`; stdout/stderr separados; aviso 2T conservado |
 
@@ -73,7 +73,7 @@ En Windows PowerShell 5.1, la CLI aislada `dotnet run ... --2t ...` emite el avi
 
 ## Portable verificado
 
-Publicaciones independientes del mismo commit `46eecbe6d80872320b0454ee7fac815a98b0d5f3` produjeron dos ZIP con SHA-256 idéntico: `E184687DCB21695397A5E7DD5C5E179271ADB1E488AE741351B737CC249B857C`. `verify-portable-1.7.ps1` confirmó versión `1.7.1.0`, commit, manifest, extracción sin rutas duplicadas o fuera de destino y 518 archivos verificados. El smoke del ZIP real abrió el runtime empaquetado, calculó 5/5 RPM con conductos MUSCL, guardó/reabrió proyecto y exportó curvas/trazas. Una automatización UI enfocada adicional calculó 11/11 RPM Pseudoaire v1 desde el mismo ZIP. El literal UTF-8 defectuoso de `smoke-publish.ps1` impidió usar ese script en el segundo modelo, no la simulación.
+Publicaciones independientes del mismo commit `46eecbe6d80872320b0454ee7fac815a98b0d5f3` produjeron dos ZIP con SHA-256 idéntico: `E184687DCB21695397A5E7DD5C5E179271ADB1E488AE741351B737CC249B857C`. `verify-portable-1.7.ps1` confirmó versión `1.7.1.0`, commit, manifest, extracción sin rutas duplicadas o fuera de destino y 518 archivos verificados. El smoke del ZIP real abrió el runtime empaquetado, calculó 5/5 RPM con conductos MUSCL, guardó/reabrió proyecto y exportó curvas/trazas. El portable también calculó y guardó/reabrió los 11 RPM Pseudoaire v1. Tras corregir el prefijo y el modelo esperado en `smoke-publish.ps1` (commit `d4f7404`), ambas opciones pasaron por el mismo script.
 
 ## Preparación comercial
 
@@ -83,7 +83,7 @@ La rama puede calificarse como candidata de ingeniería con un alcance de funcio
 
 1. Mantener en CI captura separada de stdout y stderr para que warnings del CLI no se conviertan en excepciones antes del código de salida.
 2. Repetir los casos de rutas en host que permita symlinks y registrar versión/permisos, manteniendo hard links/junctions como cobertura separada.
-3. Corregir el literal/codificación del harness del segundo smoke portable y repetirlo desde un ZIP; la aplicación 11 RPM ya pasó la automatización UI independiente.
+3. Mantener los smokes portable MUSCL 5 RPM y Pseudoaire 11 RPM en el cierre; el harness ya valida ambos flujos.
 4. Reducir asignaciones del solver multicilindro/turbo con benchmark A/B reproducible y conservación/convergencia equivalentes.
 5. Adquirir o preparar un protocolo con datos experimentales trazables compatibles (geometría, combustible, presión/caudal, condiciones y dispersión) antes de declarar validación predictiva; si no hay datos compatibles, conservar el estado pendiente.
 
