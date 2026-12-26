@@ -1,0 +1,5 @@
+case,series,observable,unit,n_included,n_excluded,rmse,mae,bias_sim_minus_observed,peak_observed,peak_simulated,peak_error,peak_phase_error_deg,domain_note,evidence_class
+TCC-III,cylinder-pressure,absolute-pressure,bar,1440,0,0.24854715692988819,0.10199528216221586,0.09310976242436488,18.2665,19.361204641250527,1.094704641250527,0.5,,retrospective experimental trace; session mapping and uncertainty incomplete
+IAME X30,Senior,brake-power,kW,19,0,7.061821580558404,6.504637253678654,-6.504637253678654,,,,,,digitized figure previously used in development; not independent
+IAME X30,Junior,brake-power,kW,15,4,7.021757458341652,6.704170051967864,-6.704170051967864,,,,,"14000-15500 rpm: residual at ignition 0.30057-0.32401 outside configured UV 0-0.30",digitized figure previously used in development; not independent
+IAME X30,Senior-minus-Junior,paired-power-difference,kW,15,4,1.2156619724373945,1.0463640899028583,0.23505397323961438,,,,,,paired diagnostic; same source figure; Junior high-rpm points outside model domain

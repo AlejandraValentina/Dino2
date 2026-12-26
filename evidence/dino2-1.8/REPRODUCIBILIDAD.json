@@ -1,0 +1,28 @@
+{
+  "checkout": {
+    "branch": "feature/dino2-1.8-scientific-validation",
+    "physicsBaseCommit": "1fe6d61803b06653c4a937cf3b106ddf24504f6a",
+    "runtime": ".NET SDK 10.0.405",
+    "build": "dotnet build src/Dino2.Cli -c Release --no-restore",
+    "buildResult": { "exitCode": 0, "warnings": 0, "errors": 0 }
+  },
+  "runs": [
+    {
+      "command": "dotnet src/Dino2.Cli/bin/Release/net10.0/Dino2.Cli.dll --experimental tcc-iii . artifacts/dino2-1.8-baseline-1fe/tcc-rebuilt.json",
+      "output": "artifacts/dino2-1.8-baseline-1fe/tcc-rebuilt.json",
+      "sha256": "92B338B362ECE20FDFCCA770B880C3CB3AB37B2EF6FBCF7A614340C5C7C49329",
+      "exitCode": 0
+    },
+    {
+      "command": "dotnet src/Dino2.Cli/bin/Release/net10.0/Dino2.Cli.dll --experimental x30 . artifacts/dino2-1.8-baseline-1fe/x30-rebuilt.json",
+      "output": "artifacts/dino2-1.8-baseline-1fe/x30-rebuilt.json",
+      "sha256": "24F08E9A5FD1BD3B88411DECB3ED42C2C8F376DC902F771EB56164BBD2CEB55A",
+      "exitCode": 0
+    }
+  ],
+  "interpretation": "Reproduces diagnostic comparisons; not independent predictive validation. Output files are ignored local artifacts, not committed.",
+  "plots": {
+    "tccIII": "../experimental-validation-13/tcc-iii.png",
+    "x30": "../experimental-validation-13/x30.png"
+  }
+}
