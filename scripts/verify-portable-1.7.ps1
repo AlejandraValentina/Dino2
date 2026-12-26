@@ -36,10 +36,10 @@ try {
  if($actual.Count -ne $expected.Count){throw 'Manifest file count mismatch.'}
  foreach($name in $actual){if(!$expected.Contains($name)){throw "Unlisted file: $name"}}
  $release=Get-Content -Raw -LiteralPath (Join-Path $target 'RELEASE.json')|ConvertFrom-Json
- if($release.product -ne 'Dino2' -or $release.version -notin @('1.7.0','1.7.0.0') -or $release.commit -ne $ExpectedCommit -or $release.configuration -ne 'Release' -or $release.rid -ne 'win-x64' -or $release.runtime -ne '10.0.15' -or $release.selfContained -ne $true -or $release.cleanTree -ne $true){throw 'Release metadata mismatch.'}
+ if($release.product -ne 'Dino2' -or $release.version -notin @('1.7.1','1.7.1.0') -or $release.commit -ne $ExpectedCommit -or $release.configuration -ne 'Release' -or $release.rid -ne 'win-x64' -or $release.runtime -ne '10.0.16' -or $release.selfContained -ne $true -or $release.cleanTree -ne $true){throw 'Release metadata mismatch.'}
  foreach($name in @('Dino2.Desktop.exe','coreclr.dll','PresentationFramework.dll')){if(!$expected.Contains($name)){throw "Missing runtime entry: $name"}}
  $v=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $target 'Dino2.Desktop.exe'))
- if($v.FileVersion -ne '1.7.0.0' -or !$v.ProductVersion.StartsWith('1.7.0')){throw 'Executable version mismatch.'}
+ if($v.FileVersion -ne '1.7.1.0' -or !$v.ProductVersion.StartsWith('1.7.1')){throw 'Executable version mismatch.'}
  [pscustomobject]@{ok=$true;archive=$archive;sha256=$hash;commit=$release.commit;version=$release.version;files=$actual.Count;cleanExtraction=$true}|ConvertTo-Json
 } finally {
  if((Test-Path -LiteralPath $target) -and [IO.Path]::GetFileName($target) -like 'verify-*'){Remove-Item -LiteralPath $target -Recurse -Force}

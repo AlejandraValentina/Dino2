@@ -23,7 +23,7 @@ try {
     $temporaryArchive = "$archive.$([guid]::NewGuid().ToString('N')).tmp"
     try {
         & $dotnet publish src/Dino2.Desktop -c Release -r win-x64 --self-contained true --ignore-failed-sources `
-            -o $staging "-p:RuntimeFrameworkVersion=10.0.15" "-p:SourceRevisionId=$commit" '-p:DebugType=None' '-p:DebugSymbols=false'
+            -o $staging "-p:RuntimeFrameworkVersion=10.0.16" "-p:SourceRevisionId=$commit" '-p:DebugType=None' '-p:DebugSymbols=false'
         if ($LASTEXITCODE) { throw 'Falló la publicación de Desktop.' }
         foreach ($name in 'Dino2.Desktop.exe', 'coreclr.dll', 'PresentationFramework.dll') {
             if (!(Test-Path -LiteralPath (Join-Path $staging $name) -PathType Leaf)) { throw "Falta $name en el portable." }
@@ -40,7 +40,7 @@ try {
             Set-Content -LiteralPath (Join-Path $staging 'LEEME.md') -Encoding utf8
         if ((git rev-parse HEAD).Trim() -ne $commit -or (git status --porcelain)) { throw 'El repositorio cambió durante la publicación.' }
         @{ product = 'Dino2'; version = $version.ToString(); commit = $commit; configuration = 'Release'; rid = 'win-x64';
-            runtime = '10.0.15'; selfContained = $true; cleanTree = $true } |
+            runtime = '10.0.16'; selfContained = $true; cleanTree = $true } |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $staging 'RELEASE.json') -Encoding utf8
         Get-ChildItem -LiteralPath $staging -Recurse -File | Sort-Object FullName | ForEach-Object {
             $prefix = $staging.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
