@@ -1,4 +1,4 @@
-﻿internal static class OutputPathGuardChecks
+internal static class OutputPathGuardChecks
 {
     public static void Run()
     {
@@ -176,7 +176,3 @@
     private static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint code,
         byte[] input, uint inputLength, IntPtr output, uint outputLength, out uint returned, IntPtr overlapped);
 }
-
-
-
-
