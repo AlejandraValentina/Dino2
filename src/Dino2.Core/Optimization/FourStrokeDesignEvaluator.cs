@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Studies;
 using Dino2.Core.Thermochemistry;
@@ -16,10 +16,42 @@ namespace Dino2.Core.Optimization;
 /// precisión de malla ×scale (OPT-04), reutilizando el criterio exacto de refinamiento de
 /// <see cref="StudyVerification"/>.
 /// </summary>
-public sealed class FourStrokeDesignEvaluator : IDesignEvaluator, IScaledDesignEvaluator
+public sealed class FourStrokeDesignEvaluator : IDesignEvaluator, IScaledDesignEvaluator, IDesignBaselineProvider
 {
     private readonly DesignCampaign campaign;
-    private readonly IReadOnlyList<StudyPoint>? baseline;
+    private IReadOnlyList<StudyPoint>? baseline;
+    private readonly Dictionary<int, IReadOnlyList<StudyPoint>?> refinedBaselines = new();
+
+    public bool HasRequiredBaseline => campaign.Objectives.All(objective =>
+        !objective.RequiresReference || baseline is { Count: > 0 });
+
+    public IReadOnlyList<StudyPoint>? Baseline => baseline;
+
+    public void SetBaseline(IReadOnlyList<StudyPoint> convergedBaseline)
+    {
+        ArgumentNullException.ThrowIfNull(convergedBaseline);
+        if (convergedBaseline.Count == 0)
+            throw new ArgumentException("La curva base convergida no puede estar vacía.", nameof(convergedBaseline));
+        baseline = Array.AsReadOnly(convergedBaseline.ToArray());
+        refinedBaselines.Clear();
+    }
+
+    public IReadOnlyList<StudyPoint>? BaselineAtScale(int scale, CancellationToken cancellation)
+    {
+        if (scale == 1) return baseline;
+        if (refinedBaselines.TryGetValue(scale, out var cached)) return cached;
+        cancellation.ThrowIfCancellationRequested();
+        try
+        {
+            var configuration = StudyVerification.Refine(campaign.Base, scale);
+            var result = EngineSimulation.Run(configuration, cancellation);
+            IReadOnlyList<StudyPoint>? points = result.Complete
+                ? Array.AsReadOnly(result.Points.Select(StudyPoint.From).ToArray()) : null;
+            refinedBaselines.Add(scale, points);
+            return points;
+        }
+        catch (ArgumentException) { refinedBaselines.Add(scale, null); return null; }
+    }
 
     /// <summary>
     /// <paramref name="baseline"/> es la curva convergida de referencia para objetivos que la

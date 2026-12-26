@@ -14,6 +14,12 @@ public interface IScaledDesignEvaluator
     DesignEvaluation EvaluateAtScale(DesignCandidate candidate, int scale, CancellationToken cancellation);
 }
 
+public interface IDesignBaselineProvider
+{
+    IReadOnlyList<StudyPoint>? Baseline { get; }
+    IReadOnlyList<StudyPoint>? BaselineAtScale(int scale, CancellationToken cancellation);
+}
+
 /// <summary>
 /// Nivel de revalidación (OPT-04): puntuaciones de objetivo del candidato y la referencia en la
 /// escala ×Scale con la precisión del solver, ventaja de preferencia (candidato − referencia) y
@@ -94,9 +100,8 @@ public sealed record DesignRevalidation(int CandidateId, int ReferenceId,
 /// sin puntuación finita produce un nivel no revalidable (veredicto Unavailable; nunca potencia
 /// fabricada); un refinamiento por encima de los límites del solver se reporta con motivo en el
 /// nivel (mismo criterio que <see cref="StudyVerification.Compare"/>). CandidateCurve/ReferenceCurve
-/// son las curvas ×1 de esta revalidación. HighTorqueLimitedLowLoss sin curva base no es
-/// revalidable aquí: el coordinador no tiene la curva base del evaluador, la puntuación queda
-/// ausente y el veredicto es Unavailable (limitación documentada).
+/// son las curvas ×1 de esta revalidación. Objetivos que requieren una curva base usan esa misma
+/// referencia convergida en las tres escalas.
 /// </summary>
 public static class DesignRevalidator
 {
@@ -135,8 +140,11 @@ public static class DesignRevalidator
                     designLevels[i].Add(new DesignRevalidationLevel(scale, null, null, null, reason));
                     continue;
                 }
-                var a = objective.Evaluate(referenceEval.Points);
-                var b = objective.Evaluate(candidateEval.Points);
+                var baseline = objective.RequiresReference && evaluator is IDesignBaselineProvider provider
+                    ? provider.BaselineAtScale(scale, cancellation)
+                    : null;
+                var a = objective.Evaluate(referenceEval.Points, baseline);
+                var b = objective.Evaluate(candidateEval.Points, baseline);
                 double? advantage = a.Score is double av && b.Score is double bv
                     ? objective.Preference(bv) - objective.Preference(av) : null;
                 string? error = b.Exclusion ?? a.Exclusion;

@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Security.Cryptography;
 using Dino2.Core;
 using Dino2.Storage;
@@ -8,6 +8,7 @@ using Dino2.Core.GasDynamics;
 using Dino2.Core.Thermochemistry;
 using Dino2.Core.Multicylinder;
 using Dino2.Core.Calibration;
+using Dino2.Core.Studies;
 
 static void WriteTwoStrokeNotices(TwoStrokeConfiguration configuration)
 {
@@ -28,6 +29,7 @@ if (args.Length == 3 && args[0] == "--import-cfd-scavenging-profile")
 {
     try
     {
+        OutputPathGuard.EnsureDistinct([args[1]], [args[2]]);
         var profile = CfdScavengingProfileImporter.Load(args[1]);
         File.WriteAllText(args[2], JsonSerializer.Serialize(profile, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
         Console.WriteLine($"CFD scavenging profile imported: {profile.Id}; points={profile.Curve!.Count}; SR=[0,{profile.MaximumSr:G6}]; evidence={profile.Source.Evidence}; source SHA-256={profile.Source.Sha256}");
@@ -43,6 +45,7 @@ if (args is ["--experimental", var caseId, var repository, var comparisonOutput]
     Console.CancelKeyPress += handler;
     try
     {
+        OutputPathGuard.EnsureDistinct([], [args[3]]);
         var comparison = ExperimentalValidation.Run(repository, caseId, cancellation.Token);
         File.WriteAllText(comparisonOutput, JsonSerializer.Serialize(comparison, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"{comparison.Case.Name}; {comparison.Case.Role}; {ResultProvenance.Describe(comparison.Solver)}");
@@ -60,6 +63,7 @@ if ((args.Length == 3 && args[0] == "--calibrate-physical") ||
     Console.CancelKeyPress += handler;
     try
     {
+        OutputPathGuard.EnsureDistinct(args.Length == 4 ? [args[1], args[3]] : [args[1]], [args[2]]);
         var result = PhysicalCalibrationService.Run(args[1], args[2], cancellation.Token,
             p => Console.WriteLine($"evaluations={p.Evaluations} objective={p.Objective:G6} best={p.BestObjective:G6}"),
             continuationCheckpoint: args.Length == 4 ? args[3] : null);
@@ -74,6 +78,7 @@ if (args.Length == 4 && args[0] == "--generate-physical-synthetic")
 {
     try
     {
+        OutputPathGuard.EnsureDistinct([args[1], args[2]], [args[4]]);
         var truth = PhysicalCalibrationService.GenerateSynthetic(args[1], args[2], args[3]);
         Console.WriteLine($"Synthetic solver campaign generated: {truth.Name}; solver={truth.SolverKind}; observations={truth.SolverPredictions.Count}; classification={truth.Classification}");
         return 0;
@@ -105,6 +110,7 @@ if (args.Length is 3 or 4 && args[0] == "--refine-physical")
 {
     try
     {
+        OutputPathGuard.EnsureDistinct([args[1]], [args[2]]);
         var result = PhysicalCalibrationService.Refine(args[1], args[2], args.Length == 4 ? args[3] : null);
         Console.WriteLine(JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"Physical refinement complete: {result.CampaignName}; {string.Join(", ", result.Categories.Select(c => c.Category + "=" + c.Status))}");

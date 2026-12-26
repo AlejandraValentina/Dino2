@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Dino2.Core.FourStroke;
 using Dino2.Core.Optimization;
 using Dino2.Core.Studies;
+using Dino2.Core.Thermochemistry;
 using Dino2.Storage;
 
 /// <summary>
@@ -84,9 +85,19 @@ public static class DesignOptimizationCommand
         var projectPath = Path.GetFullPath(request.Project);
         if (!File.Exists(projectPath))
             throw new IOException($"Proyecto base no encontrado: {projectPath}");
+        OutputPathGuard.EnsureDistinct([requestPath, projectPath], [checkpointPath, resultPath]);
+        using IDisposable outputLease = OutputPathGuard.AcquireOutputLease([checkpointPath, resultPath]);
         var project = FourStrokeFiles.Load(projectPath); // solo lectura: el proyecto original no se modifica
         var campaign = BuildCampaign(request, project.Current);
         var evaluator = new FourStrokeDesignEvaluator(campaign);
+
+        if (campaign.Objectives.Any(objective => objective.RequiresReference))
+        {
+            var baseline = EngineSimulation.Run(campaign.Base);
+            if (!baseline.Complete)
+                throw new InvalidDataException("No se pudo establecer una curva base completa y convergida para el objetivo de par limitado.");
+            evaluator.SetBaseline(baseline.Points.Select(StudyPoint.From).ToArray());
+        }
 
         DesignSearchState? checkpoint = null;
         if (File.Exists(checkpointPath))
@@ -101,10 +112,13 @@ public static class DesignOptimizationCommand
         using var cancellation = new CancellationTokenSource();
         IProgress<DesignProgress>? progress = pause is null ? null : new PauseAfter(pause.Value, cancellation);
         var run = DesignEngine.Run(campaign, evaluator, cancellation.Token, checkpoint, progress);
+        if (!run.State.Cancelled && run.Evaluations.All(evaluation => !evaluation.Eligible))
+            throw new InvalidDataException("La campaña terminó sin candidatos elegibles. Revise los objetivos, sus bandas y el dominio del modelo.");
         // La revalidación se intenta siempre: en pausa el coordinador salta con motivo explícito.
         var outcome = DesignEngine.RevalidateBest(campaign, evaluator, run.State, run.Evaluations);
-        WriteJson(checkpointPath, run.State);
         WriteJson(resultPath, BuildResult(campaign, run, outcome));
+        if (!resume || run.State.BudgetExhausted)
+            WriteJson(checkpointPath, run.State);
 
         Console.WriteLine($"Optimización 4T '{campaign.Name}': huella={campaign.CampaignHash}; algoritmo={DesignEngine.Version}; " +
             $"evaluaciones={run.Evaluations.Count}; presupuesto={run.State.BudgetUsed}/{campaign.MaximumEvaluations}; " +

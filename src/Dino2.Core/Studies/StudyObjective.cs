@@ -1,4 +1,4 @@
-namespace Dino2.Core.Studies;
+﻿namespace Dino2.Core.Studies;
 
 public enum ObjectiveKind { PeakPower, PeakTorque, MeanPower, MeanTorque, HighTorqueLimitedLowLoss, MinimumBsfc }
 public sealed record RpmBand(int Start, int End);
@@ -6,6 +6,7 @@ public sealed record RpmBand(int Start, int End);
 public sealed record StudyObjective(ObjectiveKind Kind, RpmBand? Band = null, RpmBand? LowBand = null, double AllowedLowLossNm = 0)
 {
     public bool Minimizes => Kind == ObjectiveKind.MinimumBsfc;
+    public bool RequiresReference => Kind == ObjectiveKind.HighTorqueLimitedLowLoss;
     public string Unit => Kind switch
     {
         ObjectiveKind.PeakPower or ObjectiveKind.MeanPower => "W",

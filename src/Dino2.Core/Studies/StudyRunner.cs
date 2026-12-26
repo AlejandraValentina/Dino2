@@ -11,7 +11,7 @@ public sealed record StudyPoint(int Rpm, double IndicatedPowerW, double BrakePow
     double? SpeciesResidualKg = null, double? DuctEnergyResidualJ = null, double? DuctMomentumResidualNs = null,
     bool FlameCorrelationExtrapolated = false)
 {
-    internal static StudyPoint From(FourStrokePoint p) => new(p.Rpm, p.IndicatedPowerW, p.BrakePowerW, p.BrakeTorqueNm,
+    public static StudyPoint From(FourStrokePoint p) => new(p.Rpm, p.IndicatedPowerW, p.BrakePowerW, p.BrakeTorqueNm,
         p.VolumetricEfficiency, p.FuelMassKg, p.NetWorkJ, p.PeakPressurePa, p.PeakTemperatureK, p.Cycles, p.PeriodicError,
         p.MassResidualKg, p.EnergyResidualJ, p.Chemistry?.MaximumSpeciesResidualKg, p.GasDynamics?.EnergyResidualJ,
         p.GasDynamics?.MomentumResidualNs, p.Chemistry?.FlameCorrelationExtrapolated ?? false);

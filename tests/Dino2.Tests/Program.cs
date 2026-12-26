@@ -17,6 +17,11 @@ if (args is ["--stage13-geometry", var geometryOutDir])
     return 0;
 }
 if (args is ["--stage13-evidence", var stage13OutDir]) { Stage13Evidence.Run(stage13OutDir); return 0; }
+if (args is ["--output-paths"])
+{
+    OutputPathGuardChecks.Run();
+    return 0;
+}
 
 var checks = new List<(string Name, Action Check)>();
 var example = OttoConfiguration.Example;
@@ -1181,6 +1186,7 @@ DesignToolsChecks.Register(Check);
 Stage13Checks.Register(Check);
 WizardChecks.Register(Check);
 DesignEngineChecks.Register(Check);
+Check("CLI output path guard rejects aliases and preserves inputs", OutputPathGuardChecks.Run);
 if (args is ["--dino2-1.7-components"])
     checks.RemoveAll(test => test.Name != "1.7 entrainment components: confined sphere geometry and conservative two-step burn-up");
 if (args is ["--design-core"])
