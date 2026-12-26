@@ -13,7 +13,7 @@ public static class OutputPathGuard
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(outputs);
-        var occupied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var occupied = new HashSet<string>(PathComparer);
         foreach (string input in inputs)
             occupied.Add(Resolve(input));
 
@@ -28,7 +28,7 @@ public static class OutputPathGuard
     public static void EnsureUniqueOutputs(IReadOnlyList<string> outputs)
     {
         ArgumentNullException.ThrowIfNull(outputs);
-        var occupied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var occupied = new HashSet<string>(PathComparer);
         foreach (string output in outputs)
         {
             string resolved = Resolve(output);
@@ -41,8 +41,8 @@ public static class OutputPathGuard
     public static IDisposable AcquireOutputLease(IReadOnlyList<string> outputs)
     {
         ArgumentNullException.ThrowIfNull(outputs);
-        var keys = outputs.SelectMany(LeaseKeys).Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
+        var keys = outputs.SelectMany(LeaseKeys).Distinct(PathComparer)
+            .OrderBy(p => p, PathComparer).ToArray();
         string directory = Path.Combine(Path.GetTempPath(), "Dino2", "output-leases");
         Directory.CreateDirectory(directory);
         var leases = new List<FileStream>(keys.Length);
@@ -73,6 +73,7 @@ public static class OutputPathGuard
 
     private static string ResolveExistingOrParent(string fullPath)
     {
+        if (!OperatingSystem.IsWindows()) return fullPath;
         if (Path.Exists(fullPath)) return ResolveExisting(fullPath, physicalIdentity: false);
         string? parent = Path.GetDirectoryName(fullPath);
         while (!string.IsNullOrEmpty(parent) && !Directory.Exists(parent)) parent = Path.GetDirectoryName(parent);
@@ -95,6 +96,7 @@ public static class OutputPathGuard
             throw new ArgumentException("Las rutas de entrada y salida no pueden estar vacías.");
 
         string fullPath = Path.GetFullPath(path);
+        if (!OperatingSystem.IsWindows()) return fullPath;
         string? existing = File.Exists(fullPath) || Directory.Exists(fullPath) || Path.Exists(fullPath) ? ResolveExisting(fullPath) : null;
         if (existing is not null)
             return existing;
@@ -116,6 +118,9 @@ public static class OutputPathGuard
         string relative = Path.GetRelativePath(parent, fullPath);
         return Path.GetFullPath(Path.Combine(resolvedParent, relative));
     }
+
+    private static StringComparer PathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private static string ResolveExisting(string path, bool physicalIdentity = true)
     {

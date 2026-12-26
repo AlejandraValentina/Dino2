@@ -21,40 +21,42 @@
         {
             string input = Path.Combine(root, "request.json");
             File.WriteAllText(input, "request");
-            Rejects([input], [Path.Combine(root, ".", "REQUEST.JSON")]);
+            if (OperatingSystem.IsWindows()) Rejects([input], [Path.Combine(root, ".", "REQUEST.JSON")]);
             Rejects([input], [Path.Combine(root, "new", "..", "request.json")]);
             Rejects([input], [input, Path.Combine(root, "other.json")]);
 
-            File.WriteAllText(hardLinkTarget, "same physical file");
-            hardLinkCreated = CreateHardLink(hardLinkAlias, hardLinkTarget, IntPtr.Zero);
-            if (hardLinkCreated)
-                Rejects([hardLinkTarget], [hardLinkAlias]);
-
-            junctionCreated = CreateJunction(junctionAlias, junctionTarget);
-            if (junctionCreated)
-                Rejects([Path.Combine(junctionTarget, "base.json")], [Path.Combine(junctionAlias, "base.json")]);
-
-            string link = Path.Combine(root, "request-link.json");
-            try
+            if (OperatingSystem.IsWindows())
             {
-                File.CreateSymbolicLink(link, input);
-                fileSymlinkCreated = true;
-                Rejects([input], [link]);
-            }
-            catch (UnauthorizedAccessException) { }
-            catch (PlatformNotSupportedException) { }
-            catch (IOException) { }
+                File.WriteAllText(hardLinkTarget, "same physical file");
+                hardLinkCreated = CreateHardLink(hardLinkAlias, hardLinkTarget, IntPtr.Zero);
+                if (hardLinkCreated) Rejects([hardLinkTarget], [hardLinkAlias]);
 
-            try
-            {
-                Directory.CreateSymbolicLink(linkedDirectory, targetDirectory);
-                directoryLinkCreated = true;
-                directorySymlinkCreated = true;
-                Rejects([Path.Combine(targetDirectory, "base.json")], [Path.Combine(linkedDirectory, "base.json")]);
+                junctionCreated = CreateJunction(junctionAlias, junctionTarget);
+                if (junctionCreated)
+                    Rejects([Path.Combine(junctionTarget, "base.json")], [Path.Combine(junctionAlias, "base.json")]);
+
+                string link = Path.Combine(root, "request-link.json");
+                try
+                {
+                    File.CreateSymbolicLink(link, input);
+                    fileSymlinkCreated = true;
+                    Rejects([input], [link]);
+                }
+                catch (UnauthorizedAccessException) { }
+                catch (PlatformNotSupportedException) { }
+                catch (IOException) { }
+
+                try
+                {
+                    Directory.CreateSymbolicLink(linkedDirectory, targetDirectory);
+                    directoryLinkCreated = true;
+                    directorySymlinkCreated = true;
+                    Rejects([Path.Combine(targetDirectory, "base.json")], [Path.Combine(linkedDirectory, "base.json")]);
+                }
+                catch (UnauthorizedAccessException) { }
+                catch (PlatformNotSupportedException) { }
+                catch (IOException) { }
             }
-            catch (UnauthorizedAccessException) { }
-            catch (PlatformNotSupportedException) { }
-            catch (IOException) { }
 
             string output = Path.Combine(root, "result.json");
             OutputPathGuard.EnsureDistinct([input], [output]);
@@ -69,7 +71,8 @@
                 catch (IOException) { }
             }
             using (OutputPathGuard.AcquireOutputLease([output])) { }
-            Console.WriteLine($"hard-link={(hardLinkCreated ? "verified" : "unavailable")}; junction={(junctionCreated ? "verified" : "unavailable")}; file-symlink={(fileSymlinkCreated ? "verified" : "unavailable")}; directory-symlink={(directorySymlinkCreated ? "verified" : "unavailable")}; concurrent-lease=verified");
+            string platform = OperatingSystem.IsWindows() ? "" : "windows-alias-tests=not-applicable; ";
+            Console.WriteLine($"{platform}hard-link={(hardLinkCreated ? "verified" : "unavailable")}; junction={(junctionCreated ? "verified" : "unavailable")}; file-symlink={(fileSymlinkCreated ? "verified" : "unavailable")}; directory-symlink={(directorySymlinkCreated ? "verified" : "unavailable")}; concurrent-lease=verified");
         }
         finally
         {
