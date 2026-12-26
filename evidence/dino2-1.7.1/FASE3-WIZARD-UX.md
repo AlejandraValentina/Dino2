@@ -22,7 +22,7 @@ Resultado: el proceso imprimió `51/51 4T desktop checks passed.` y no terminó 
 
 La etapa focalizada de sobrealimentación de escritorio también se ejecutó desde un build Release fresco con `--supercharging-desktop artifacts/dino2-1.7.1/repro-supercharging-desktop-built`. Pasó Roots/intercooler, centrífugo, turbo, reapertura y exportación; el caso 2T informó régimen periódico, acoplamiento convergido, 20.27 W de potencia de eje y 198.53 W de calor extraído. El test ahora imprime el estado de UI, solver y sobrealimentación solo si vuelve a fallar.
 
-La última regresión integral disponible no registró PASS global: terminó con fallo en la misma aserción 2T Roots+intercooler después de que esa etapa Desktop ya hubiese pasado sus checks. La repetición focalizada posterior desde build fresco pasó. Por eso se conserva como intermitencia pendiente de cierre; el resultado focalizado no reemplaza una ejecución integral exitosa.
+La primera regresión integral falló una vez en la aserción 2T Roots+intercooler; una repetición focalizada desde build fresco pasó. La regresión integral final ejecutada desde un PowerShell hijo con stdout y stderr capturados por separado terminó con código 0 y pasó esa misma aserción. Con redirección global `*>`, PowerShell 5.1 convierte el aviso histórico de CLI.2T en `NativeCommandError` antes de observar el código del CLI; esa forma de captura no debe usarse para juzgar la regresión. El aviso se mantuvo y CLI.2T terminó con código 0 en el cierre final.
 
 El proceso histórico general de Desktop imprimió `51/51 4T desktop checks passed.` pero no terminó por sí solo; esa ejecución no se presenta como código de salida natural. Las capturas históricas en `artifacts/verification/` no se atribuyen como evidencia nueva de esta fase.
 
