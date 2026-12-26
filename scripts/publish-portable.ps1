@@ -48,7 +48,21 @@ try {
             $relative = $_.FullName.Substring($prefix.Length).Replace('\', '/')
             "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)  $relative"
         } | Set-Content -LiteralPath (Join-Path $staging 'SHA256SUMS.txt') -Encoding utf8
-        [IO.Compression.ZipFile]::CreateFromDirectory($staging, $temporaryArchive, [IO.Compression.CompressionLevel]::Optimal, $false)
+        $zipStream = [IO.File]::Open($temporaryArchive, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+        $zip = [IO.Compression.ZipArchive]::new($zipStream, [IO.Compression.ZipArchiveMode]::Create, $false)
+        try {
+            $fixedDate = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+            $prefix = $staging.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+            foreach ($file in (Get-ChildItem -LiteralPath $staging -Recurse -File | Sort-Object FullName)) {
+                if (!$file.FullName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected ZIP source path.' }
+                $relative = $file.FullName.Substring($prefix.Length).Replace('\', '/')
+                $entry = $zip.CreateEntry($relative, [IO.Compression.CompressionLevel]::Optimal)
+                $entry.LastWriteTime = $fixedDate
+                $input = [IO.File]::OpenRead($file.FullName)
+                $output = $entry.Open()
+                try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }
+            }
+        } finally { $zip.Dispose(); $zipStream.Dispose() }
         Move-Item -LiteralPath $temporaryArchive -Destination $archive
         $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
         "$hash  $archiveName" | Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
