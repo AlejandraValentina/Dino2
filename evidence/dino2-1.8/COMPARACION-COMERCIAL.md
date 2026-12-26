@@ -1,0 +1,16 @@
+# Comparación funcional con simuladores comerciales
+
+Comparación de alcance público, no una prueba de precisión ni equivalencia de modelos. Dino2 no se ha ejecutado contra los mismos casos/datos de GT-POWER o AVL CRUISE M; no se asignan ventajas numéricas ni equivalencia comercial.
+
+| Área | Dino2 en el checkout auditado | Producto público de referencia | Límite de la comparación |
+|---|---|---|---|
+| Ciclo y rendimiento | 0D 4T, 0D/1D 2T, curvas de rendimiento y perfiles. | GT-POWER publica modelos 1D para rendimiento, gas exchange, combustión, turbo y emisiones. [GT-POWER](https://global.gtisoft.com/products/gt-power/) | Los alcances, calibraciones y validaciones son diferentes; no existe benchmark común aquí. |
+| Dinámica de gases | Conductos 1D, redes y opciones de refinamiento/flujo compresible; hay contratos explícitos para componentes no implementados. | GT-POWER promociona solución 1D Navier–Stokes y múltiples componentes de gas path; AVL CRUISE M publica un gas path de motor resuelto en ángulo de cigüeñal. [GT-POWER](https://global.gtisoft.com/products/gt-power/), [AVL CRUISE M Engine](https://www.avl.com/documents/10138/1108091/AVL%20CRUISE%20M%20Engine) | Comparación de descripción de producto, no de discretización interna ni resultados. |
+| Combustión/termoquímica | Wiebe/combustión acoplada en modelos pertinentes, pseudoaire; opciones de entrainment y química restringida en 2T. | GT-POWER anuncia modelos predictivos de combustión, cinética, emisiones y análisis de knock. [GT-POWER Combustion](https://freshds.gtisoft.com/combustion-and-emissions/) | Dino2 no debe presentarse como equivalente a una suite química/industrial validada. |
+| Turbo y redes | Mapas/cierres configurables y balances; la turbina genérica documenta sus supuestos y límites. | GT-POWER publicita predicción de surge, reverse flow, twin-scroll y calor de turbina; AVL CRUISE M ofrece modelos engine/system de tiempo real. [GT-POWER](https://global.gtisoft.com/products/gt-power/), [AVL CRUISE M](https://www.avl.com/en-us/simulation-solutions/simulation-software/avl-cruise-m) | El modelo genérico de Dino2 no reproduce estas capacidades salvo componentes/mapas explícitos. |
+| Flujo de producto | Portable Windows y UI WPF, wizard, estudios/optimización y evidencia local verificable. | CRUISE M describe modelos generadores y simulación de sistema; GT-SUITE engloba múltiples dominios. | No se compararon instalación/licencia, soporte, automatización, HiL, integración ni modelos licenciados. |
+| Confianza predictiva | Verificación numérica extensa; validación experimental independiente incompleta para casos actuales. | Los fabricantes publican afirmaciones de “predictive”/“accuracy” y casos de validación. | No inferir que el claim público sea intercambiable ni que Dino2 alcance precisión comparable. |
+
+## Evaluación
+
+Dino2 tiene una amplitud de funciones de ingeniería apreciable para un producto original, pero los RMSE reproducidos en TCC/X30 y la falta de datos independientes compatibles impiden presentarlo como sustituto predictivo comercial de GT-POWER/CRUISE M. El benchmark necesario debe fijar geometría, combustible, punto, condiciones, algoritmo, malla, observables, incertidumbre y reglas de ajuste; obtener licencia/datos de ambos productos y usar un holdout común. No hay esa evidencia en este expediente.

@@ -1,0 +1,43 @@
+# Diagnóstico de base reproducido
+
+## Procedimiento
+
+Checkout verificado: rama `feature/dino2-1.8-scientific-validation`, commit `1fe6d61803b06653c4a937cf3b106ddf24504f6a`. Se compiló el CLI del mismo árbol y se comprobaron los campos de identidad de compilación en ambas salidas.
+
+```powershell
+dotnet build src/Dino2.Cli -c Release --no-restore
+dotnet src/Dino2.Cli/bin/Release/net10.0/Dino2.Cli.dll --experimental tcc-iii . artifacts/dino2-1.8-baseline-1fe/tcc-rebuilt.json
+dotnet src/Dino2.Cli/bin/Release/net10.0/Dino2.Cli.dll --experimental x30 . artifacts/dino2-1.8-baseline-1fe/x30-rebuilt.json
+```
+
+El build terminó con 0 advertencias y 0 errores. Los JSON son artefactos ignorados localmente; el resumen y salida están en `../../artifacts/dino2-1.8-baseline-1fe/` en esta ejecución.
+
+## Resultados exactos
+
+### TCC-III
+
+- N = 1440; presión RMSE = 0,24854715692988819 bar; MAE = 0,10199528216221586 bar; sesgo simulado menos observado = +0,09310976242436488 bar.
+- Pico observado = 18,2665 bar; calculado = 19,361204641250527 bar; error +1,094704641250527 bar y fase +0,5 CAD.
+- Máximo cambio puntual reportado por refinamiento = 0,0006122614873 bar.
+- Sensibilidades ya archivadas: refinado 0,24855821063868513 bar RMSE; adiabático 0,6800445820759259; pared externa 0,23516369482303534; Cd 0,60: 0,2788206971523129; Cd 0,80: 0,22189258978095677.
+- Los errores se concentran en compresión/expansión: 0,3665/0,4756 bar RMSE en el particionado de `continuacion-focalizada.md`, frente a 0,0186/0,0241 bar para admisión/escape.
+
+### X30
+
+| Serie | N usado | RMSE kW | MAE kW | Sesgo sim−banco kW |
+|---|---:|---:|---:|---:|
+| Senior | 19 | 7,061821580558404 | 6,504637253678654 | −6,504637253678654 |
+| Junior | 15 | 7,021757458341652 | 6,704170051967864 | −6,704170051967864 |
+| Senior − Junior emparejados | 15 | 1,2156619724373945 | 1,0463640899028583 | +0,23505397323961438 |
+
+Pico Senior calculado previamente: 11.000 rpm, 12,748 kW; referencia digitalizada: 11.500 rpm, 21,345 kW. En Junior, cuatro puntos (14.000–15.500 rpm, paso 500) se excluyen del ajuste porque el residual al encendido (0,30057–0,32401) excede el dominio configurado `0–0,30`. La salida registra la exclusión, no una falla física corregida.
+
+## Interpretación
+
+La presión TCC es numéricamente estable respecto a la malla probada, pero mantiene desacuerdo de presión cerrada. Esto hace menos probable que ese error sea dominado por la resolución de aquella prueba; no identifica el modelo térmico ni los contornos. X30 mantiene un sesgo negativo y una curva/pico desplazados. El RMSE de Senior publicado en la literatura no se compara como umbral porque procede de otro código, datos y calibración. Ambos diagnósticos se etiquetan `NOT VALIDATED` para predicción independiente.
+
+## Campaña de calibración de mapa Cd: estado inicial
+
+La prueba independiente es `dotnet run --project tests/Dino2.Tests/Dino2.Tests.csproj -c Release --no-build -- --int-04-campaign`. Se reconstruyó previamente el proyecto con `dotnet build ... -c Release --no-restore` (0 warnings/errors). La primera observación fue `START Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver`; el proceso permaneció activo usando CPU. El presupuesto de 3 evaluaciones del optimizador no limita a tres ejecuciones: el test genera truth para dos modelos físicos y luego corre los ajustes y propagaciones marginales; cada evaluación integra un ciclo 2T periódico. No hay evidencia de deadlock en la ejecución aislada mientras el proceso conserva consumo de CPU. Resultado final pendiente hasta que concluya.
+
+La suite completa anterior se interrumpió al llegar a este grupo por la misma duración sin progreso granular. La causa observada es falta de telemetría intermedia durante una prueba cara, no un error stderr ni un exit code todavía observado. No se cambia tolerancia, presupuesto ni ecuaciones para hacerla pasar.
