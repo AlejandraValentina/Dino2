@@ -427,8 +427,11 @@ internal static class SuperchargingDesktopSmoke
                     await Task.Delay(100);
                 var twoProject = two.WorkspaceSnapshot();
                 var twoRun = twoProject.CurrentResult?.Runs.Single();
-                Check(twoRun?.Status == TwoStrokeRunStatus.Periodic && twoRun.Point?.Supercharging is { CouplingConverged: true } s2t &&
-                    s2t.ShaftPowerW > 0 && s2t.HeatExtractedW > 0,
+                bool validBoost = twoRun?.Status == TwoStrokeRunStatus.Periodic && twoRun.Point?.Supercharging is { CouplingConverged: true } s2t &&
+                    s2t.ShaftPowerW > 0 && s2t.HeatExtractedW > 0;
+                if (!validBoost)
+                    Console.Error.WriteLine($"Desktop 2T Roots+intercooler diagnostic: ui={status2T.Text}; run={twoRun?.Status}; failure={twoRun?.Failure}; boost={twoRun?.Point?.Supercharging}");
+                Check(validBoost,
                     "Desktop 2T Roots+intercooler calcula, descuenta eje y conserva diagnóstico");
                 Capture(two, Path.Combine(output, "supercharging-2t-1366x768.png"));
                 var twoPath = Path.Combine(output, "desktop-2t-roots-intercooler.d2t");
