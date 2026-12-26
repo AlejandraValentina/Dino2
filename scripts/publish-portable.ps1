@@ -1,6 +1,7 @@
 param([string]$DestinationDirectory)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+Add-Type -AssemblyName System.IO.Compression
 Set-StrictMode -Version Latest
 $repository = Split-Path -Parent $PSScriptRoot
 Push-Location $repository
@@ -58,9 +59,9 @@ try {
                 $relative = $file.FullName.Substring($prefix.Length).Replace('\', '/')
                 $entry = $zip.CreateEntry($relative, [IO.Compression.CompressionLevel]::Optimal)
                 $entry.LastWriteTime = $fixedDate
-                $input = [IO.File]::OpenRead($file.FullName)
-                $output = $entry.Open()
-                try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }
+                $inputStream = [IO.File]::OpenRead($file.FullName)
+                $outputStream = $entry.Open()
+                try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose(); $inputStream.Dispose() }
             }
         } finally { $zip.Dispose(); $zipStream.Dispose() }
         Move-Item -LiteralPath $temporaryArchive -Destination $archive
