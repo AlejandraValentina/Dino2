@@ -729,6 +729,19 @@ Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through 
 
     PhysicalCalibrationResult Recover(bool portsV4)
     {
+        var stageClock = System.Diagnostics.Stopwatch.StartNew();
+        void Stage(string stage)
+        {
+            Console.WriteLine($"CALIBRATION { (portsV4 ? "ports-v4" : "0d") }: {stage} elapsed={stageClock.Elapsed}");
+            Console.Out.Flush();
+            stageClock.Restart();
+        }
+        void SearchProgress(string operation, CalibrationProgress progress)
+        {
+            Console.WriteLine($"CALIBRATION { (portsV4 ? "ports-v4" : "0d") }: {operation} evaluation={progress.Evaluations} objective={progress.Objective:G9} best={progress.BestObjective:G9} elapsed={stageClock.Elapsed}");
+            Console.Out.Flush();
+        }
+        Stage("prepare configuration");
         string baseConfigPath = Path.GetFullPath(portsV4 ? "examples/2t-transfer-faces.json" : "examples/2t-125cc.json");
         string fitPath = Path.Combine(temporary, portsV4 ? "ports-v4-cd-fit.json" : "aggregate-0d-cd-fit.json");
         string face = portsV4 ? "crankcase" : "transfer";
@@ -793,20 +806,29 @@ Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through 
         File.WriteAllText(designPath, JsonSerializer.Serialize(design, options));
         string generatedCampaignPath = Path.Combine(temporary, portsV4 ? "ports-v4-map-campaign.json" : "0d-map-campaign.json");
         PhysicalSyntheticTruth truth;
+        Stage("GenerateSynthetic start");
         try { truth = PhysicalCalibrationService.GenerateSynthetic(designPath, generatedCampaignPath); }
         catch (CalibrationEvaluationBatchException ex)
         {
             throw new Exception(string.Join(" | ", ex.Failures.Select(f => $"{f.State}: {f.Message}; run={f.Run?.Detail}")), ex);
         }
+        Stage($"GenerateSynthetic complete runs={truth.SolverRuns.Count}");
         Assert(truth.SolverRuns.All(run => run.State == "Periodic"), "Map source campaign did not pass through a periodic solver state.");
-        var fit = PhysicalCalibrationService.Run(generatedCampaignPath, Path.Combine(temporary, portsV4 ? "ports-v4-map-fit.json" : "0d-map-fit.json"));
+        Stage("fit start");
+        var fit = PhysicalCalibrationService.Run(generatedCampaignPath,
+            Path.Combine(temporary, portsV4 ? "ports-v4-map-fit.json" : "0d-map-fit.json"),
+            progress: progress => SearchProgress("fit", progress));
+        Stage($"fit complete evaluations={fit.Optimization.Evaluations}");
         if (!portsV4)
         {
             const string mapPath = "transfer.dischargeMap";
             string mappedCampaignPath = Path.Combine(temporary, "0d-marginalized-cd-campaign.json");
             var generated = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(generatedCampaignPath), options)!;
             File.WriteAllText(mappedCampaignPath, JsonSerializer.Serialize(generated with { MarginalizedCdMaps = [mapPath] }, options));
-            var marginal = PhysicalCalibrationService.Run(mappedCampaignPath, Path.Combine(temporary, "0d-cd-marginal-result.json"));
+            Stage("0d marginal run start");
+            var marginal = PhysicalCalibrationService.Run(mappedCampaignPath,
+                Path.Combine(temporary, "0d-cd-marginal-result.json"), progress: progress => SearchProgress("0d marginal", progress));
+            Stage($"0d marginal run complete evaluations={marginal.Optimization.Evaluations}");
             var propagation = marginal.InputUncertaintyPropagation ?? throw new Exception("Cd input covariance was not propagated.");
             Assert(propagation.InputNames.Count == 3 && !propagation.InputNames.Contains(bindingPath),
                 "The adjustable Cd node entered the input covariance or a fixed node was omitted.");
@@ -823,7 +845,10 @@ Check("Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through 
             string mappedCampaignPath = Path.Combine(temporary, "ports-v4-marginalized-cd-campaign.json");
             var generated = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(generatedCampaignPath), options)!;
             File.WriteAllText(mappedCampaignPath, JsonSerializer.Serialize(generated with { MarginalizedCdMaps = [mapPath] }, options));
-            var marginal = PhysicalCalibrationService.Run(mappedCampaignPath, Path.Combine(temporary, "ports-v4-cd-marginal-result.json"));
+            Stage("ports-v4 marginal run start");
+            var marginal = PhysicalCalibrationService.Run(mappedCampaignPath,
+                Path.Combine(temporary, "ports-v4-cd-marginal-result.json"), progress: progress => SearchProgress("ports-v4 marginal", progress));
+            Stage($"ports-v4 marginal run complete evaluations={marginal.Optimization.Evaluations}");
             var propagation = marginal.InputUncertaintyPropagation ?? throw new Exception("ports-v4 Cd input covariance was not propagated.");
             Assert(propagation.InputNames.Count == 3 && !propagation.InputNames.Contains(bindingPath),
                 "The adjustable ports-v4 Cd node entered the input covariance or a fixed node was omitted.");
