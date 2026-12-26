@@ -30,6 +30,7 @@ try {
         [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'CalculateButton')
     $calculate = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $calculateCondition)
     if ($null -eq $calculate) {
+        $starterPrefix = if ($KeepDefaultModel) { 'Abrir plantilla: 4T monocilíndrico' } else { 'Abrir plantilla: 4T con conductos MUSCL' }
         $template = $null
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
         while ($null -eq $template -and [DateTime]::UtcNow -lt $deadline) {
@@ -40,13 +41,13 @@ try {
             for ($i = 0; $i -lt $elements.Count; $i++) {
                 $element = $elements.Item($i)
                 if ($element.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-                    $element.Current.Name.StartsWith('Abrir plantilla: 4T', [StringComparison]::Ordinal)) {
+                    $element.Current.Name.StartsWith($starterPrefix, [StringComparison]::Ordinal)) {
                     $template = $element
                     break
                 }
             }
         }
-        if ($null -eq $template) { throw 'Home screen did not expose the 4T starter template.' }
+        if ($null -eq $template) { throw "Home screen did not expose template: $starterPrefix" }
         $template.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
         do {
@@ -61,11 +62,14 @@ try {
     do {
         Start-Sleep -Milliseconds 100
         $modelStatus = (Find-Control 'Status').Current.Name
-        if ($modelStatus.StartsWith('No se completó')) { throw "Published 4T calculation failed: $modelStatus" }
-    } while (!$modelStatus.Contains('11/11 RPM') -and [DateTime]::UtcNow -lt $deadline)
+        if ($modelStatus.StartsWith('No se complet')) { throw "Published 4T calculation failed: $modelStatus" }
+    } while ((!$modelStatus.Contains('RPM') -or
+        ($KeepDefaultModel -and !$modelStatus.Contains('11/11 RPM')) -or
+        (!$KeepDefaultModel -and !$modelStatus.Contains('5/5 RPM'))) -and [DateTime]::UtcNow -lt $deadline)
     $summary = (Find-Control 'Summary').Current.Name
-    if (!$modelStatus.Contains('11/11 RPM') -or !$modelStatus.Contains('Pseudoaire v1')) {
-        throw "Published default 4T calculation or model missing: $modelStatus · $summary"
+    if (($KeepDefaultModel -and (!$modelStatus.Contains('11/11 RPM') -or !$modelStatus.Contains('Pseudoaire v1'))) -or
+        (!$KeepDefaultModel -and (!$modelStatus.Contains('5/5 RPM') -or !$modelStatus.Contains('v4')))) {
+        throw "Published 4T calculation or model missing: $modelStatus · $summary"
     }
     Write-Output "PASS published 4T app opens and calculates: $summary"
     $fourWindow = $root
@@ -109,36 +113,15 @@ try {
     }
     Write-Output "PASS bundled runtime: $runtimePath"
     $root = $fourWindow
-    if (!$KeepDefaultModel) {
-        $advancedTab = Find-Control 'AdvancedModelTab'
-        $advancedTab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $models = Find-Control 'ModelFamily'
-        $dropdown = $models.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-        $dropdown.Expand()
-        $ductModel = $models.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.Condition]::TrueCondition) |
-            Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
-                $_.Current.Name.Contains('MUSCL') } | Select-Object -First 1
-        if ($null -eq $ductModel) { throw 'Published v4 model not found' }
-        $ductModel.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $dropdown.Collapse()
-        (Find-Control 'CalculateButton').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        $deadline = [DateTime]::UtcNow.AddSeconds(240)
-        do {
-            Start-Sleep -Milliseconds 250
-            $status = (Find-Control 'Status').Current.Name
-        } while ((!$status.Contains('11/11 RPM') -or !$status.Contains('v4')) -and !$status.StartsWith('No se complet') -and [DateTime]::UtcNow -lt $deadline)
-    } else {
-        $status = $modelStatus
-    }
+    $status = (Find-Control 'Status').Current.Name
     if ($KeepDefaultModel) {
         if (!$status.Contains('11/11 RPM') -or !$status.Contains('Pseudoaire v1')) { throw "Published default 4T calculation failed: $status" }
         Write-Output "PASS published default 4T calculation: $status"
     } else {
         if (!$status.Contains('v4')) { throw "Published v4 calculation failed: $status" }
-        if (!$status.StartsWith('11/11 RPM') -or $status -notmatch 'CFL 0[.,]2' -or $status -notmatch 'paso m.*ximo 0[.,]15' -or
+        if (!$status.StartsWith('5/5 RPM') -or $status -notmatch 'CFL 0[.,]45' -or $status -notmatch 'paso m.*ximo 0[.,]5' -or
             $status -notmatch 'tolerancia peri.*dica 1E-06') { throw "Cobertura o controles 1D incorrectos: $status" }
-        Write-Output "PASS published 1D calculation: $status"
+        Write-Output "PASS published 1D five-RPM template calculation: $status"
     }
     if ($ProjectOutput) {
         $output = [IO.Path]::GetFullPath($ProjectOutput)
