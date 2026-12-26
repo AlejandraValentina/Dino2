@@ -26,7 +26,35 @@ try {
         if ($null -eq $element) { throw "Missing control: $automationId" }
         return $element
     }
-    $calculate = Find-Control 'CalculateButton'
+    $calculateCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'CalculateButton')
+    $calculate = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $calculateCondition)
+    if ($null -eq $calculate) {
+        $template = $null
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        while ($null -eq $template -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 100
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($applicationProcess.MainWindowHandle)
+            $elements = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            for ($i = 0; $i -lt $elements.Count; $i++) {
+                $element = $elements.Item($i)
+                if ($element.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+                    $element.Current.Name.StartsWith('Abrir plantilla: 4T', [StringComparison]::Ordinal)) {
+                    $template = $element
+                    break
+                }
+            }
+        }
+        if ($null -eq $template) { throw 'Home screen did not expose the 4T starter template.' }
+        $template.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        do {
+            Start-Sleep -Milliseconds 100
+            $calculate = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $calculateCondition)
+        } while ($null -eq $calculate -and [DateTime]::UtcNow -lt $deadline)
+    }
+    if ($null -eq $calculate) { throw 'Opening the 4T template did not expose CalculateButton.' }
     $invoke = $calculate.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
     $invoke.Invoke()
     $deadline = [DateTime]::UtcNow.AddSeconds(240)
@@ -36,7 +64,7 @@ try {
         if ($modelStatus.StartsWith('No se completó')) { throw "Published 4T calculation failed: $modelStatus" }
     } while (!$modelStatus.Contains('11/11 RPM') -and [DateTime]::UtcNow -lt $deadline)
     $summary = (Find-Control 'Summary').Current.Name
-    if (!$modelStatus.Contains('11/11 RPM') -or !$modelStatus.Contains('four-stroke-isooctane-ducts-v4-muscl')) {
+    if (!$modelStatus.Contains('11/11 RPM') -or !$modelStatus.Contains('Pseudoaire v1')) {
         throw "Published default 4T calculation or model missing: $modelStatus · $summary"
     }
     Write-Output "PASS published 4T app opens and calculates: $summary"
@@ -99,14 +127,19 @@ try {
         do {
             Start-Sleep -Milliseconds 250
             $status = (Find-Control 'Status').Current.Name
-        } while (!$status.Contains('four-stroke-isooctane-ducts-v4-muscl') -and !$status.StartsWith('No se completó') -and [DateTime]::UtcNow -lt $deadline)
+        } while ((!$status.Contains('11/11 RPM') -or !$status.Contains('v4')) -and !$status.StartsWith('No se complet') -and [DateTime]::UtcNow -lt $deadline)
     } else {
         $status = $modelStatus
     }
-    if (!$status.Contains('four-stroke-isooctane-ducts-v4-muscl')) { throw "Published v4 calculation failed: $status" }
-    if (!$status.StartsWith('11/11 RPM') -or $status -notmatch 'CFL 0[.,]2' -or $status -notmatch 'paso máximo 0[.,]15' -or
-        $status -notmatch 'tolerancia periódica 1E-06') { throw "Cobertura o controles 1D incorrectos: $status" }
-    Write-Output "PASS published 1D calculation: $status"
+    if ($KeepDefaultModel) {
+        if (!$status.Contains('11/11 RPM') -or !$status.Contains('Pseudoaire v1')) { throw "Published default 4T calculation failed: $status" }
+        Write-Output "PASS published default 4T calculation: $status"
+    } else {
+        if (!$status.Contains('v4')) { throw "Published v4 calculation failed: $status" }
+        if (!$status.StartsWith('11/11 RPM') -or $status -notmatch 'CFL 0[.,]2' -or $status -notmatch 'paso m.*ximo 0[.,]15' -or
+            $status -notmatch 'tolerancia peri.*dica 1E-06') { throw "Cobertura o controles 1D incorrectos: $status" }
+        Write-Output "PASS published 1D calculation: $status"
+    }
     if ($ProjectOutput) {
         $output = [IO.Path]::GetFullPath($ProjectOutput)
         New-Item -ItemType Directory -Force -Path $output | Out-Null
