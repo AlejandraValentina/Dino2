@@ -19,9 +19,9 @@ dotnet tests/Dino2.Tests/bin/Release/net10.0/Dino2.Tests.dll --wizard
 
 Resultados: build con 0 advertencias/errores; estudios 7/7; optimizador 38/38; 4T 25/25; suite 2T terminó exitosamente con cobertura de geometría, malla, reed, conservación, barrido, periodicidad, variantes, límites y archivos; Wizard 21/21.
 
-El caso de optimización 4T (`examples/4t-400cc.json`, seed 20261221, seis evaluaciones, banda baja 1000–3000 RPM, banda alta 4000–6000 RPM y pérdida permitida de 2 N·m) terminó con Pareto `[2]`. Candidatos 4 y 5 quedaron `Infeasible` por exceder la pérdida baja permitida; candidato 2 fue revalidado como `Superior`, con banda observada `3.29097e-05 N·m` entre escalas. Repetición de contraste en `Studies` conserva un caso con margen alternante como `DiscretizationSensitive`; es un resultado de sensibilidad numérica, no un fallo del test ni una excepción del solver.
+La repetición CLI del caso de optimización 4T (`examples/4t-400cc.json`, seed 20261221, seis evaluaciones, banda baja 1000–3000 RPM, banda alta 4000–6000 RPM y pérdida permitida de 2 N·m) terminó con Pareto `[2]`. Candidatos 4 y 5 quedaron `Infeasible` por exceder la pérdida baja permitida; candidato 2 fue revalidado como `Superior`, con banda observada `3.29097e-05 N·m` entre escalas. Repetición de contraste en `Studies` conserva un caso con margen alternante como `DiscretizationSensitive`; significa que el contraste no queda resuelto a la precisión de malla ensayada. Es un resultado científico, no un fallo de test ni una excepción del solver.
 
-Logs: `artifacts/dino2-1.7.1/{studies-objective-fix,design-objective-fix,four-stroke-phase2,two-stroke-phase2,wizard-phase3}.log` y `objective-fix/`.
+Logs focalizados más recientes: `artifacts/dino2-1.7.1/recheck-studies.log`, `recheck-design-core.log`, `recheck-four-stroke.log`, `recheck-two-stroke.log`, `recheck-wizard.log` y `high-torque-verified/`.
 
 ## Lectura científica
 
