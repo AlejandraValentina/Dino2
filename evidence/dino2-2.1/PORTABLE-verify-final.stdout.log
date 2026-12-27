@@ -1,0 +1,2 @@
+Portable SHA-256=397A940D932C0DBC944E803892DA6C6C6B61058F63291B1609174832B952BA81; manifest_entries=713; version=2.1.0.0; runtime=10.0.16; commit=99245c465f0ece9681bc9b272eaa1a9d112f1280
+Portable save/reopen/2T/pressure export=PASS; Pareto candidates=3, front=0,1=PASS; results=C:\dino2\artifacts\dino2-2.1.0-final\portable-verify-final\portable-smoke

@@ -1,0 +1,6 @@
+Command: Start-Process artifacts/dino2-2.1.0-final/portable-verify-final/Dino2.Desktop.exe
+Observed main window title: Dino2 · 2.1.0.0 · Inicio
+Responding: True
+CloseMainWindow: True
+Exit after close request: True
+Result: PORTABLE_DESKTOP_START=PASS

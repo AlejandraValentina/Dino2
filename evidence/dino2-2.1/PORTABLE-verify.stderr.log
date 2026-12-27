@@ -1,0 +1,7 @@
+Portable 2T reopen/simulation/export failed.
+En C:\dino2\evidence\dino2-2.1\verify-portable.ps1: 64 Car cter: 9
++         throw 'Portable 2T reopen/simulation/export failed.'
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Portable 2T reo.../export failed.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Portable 2T reopen/simulation/export failed.
+ 
