@@ -6,6 +6,18 @@ using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
 using Dino2.Storage;
 
+if (args is ["--fuel-mass-balance"])
+{
+    var fuelMassConfiguration = FourStrokeConfiguration.Example with { Speeds = new(3000, 3000, 1) };
+    var point = FourStrokeSimulator.Simulate(fuelMassConfiguration, 3000);
+    var intakeClose = point.Trace.Single(sample => Math.Abs(sample.AngleDeg - fuelMassConfiguration.IntakeValve.ClosesDeg) < 1e-9);
+    double expectedFuelMassKg = intakeClose.FreshMassKg / fuelMassConfiguration.Combustion.AirFuelRatio;
+    if (Math.Abs(point.FuelMassKg - expectedFuelMassKg) > 1e-12 * Math.Max(expectedFuelMassKg, 1e-12))
+        throw new Exception($"Fuel mass must equal trapped fresh air divided by AFR: expected {expectedFuelMassKg:R} kg, got {point.FuelMassKg:R} kg.");
+    Console.WriteLine(FormattableString.Invariant($"PASS 4T air/fuel mass balance: air={intakeClose.FreshMassKg:R} kg fuel={point.FuelMassKg:R} kg AFR={fuelMassConfiguration.Combustion.AirFuelRatio:R} netWork={point.NetWorkJ:R} brakePower={point.BrakePowerW:R} volumetricEfficiency={point.VolumetricEfficiency:R}"));
+    return 0;
+}
+
 if (args is ["--supercharging-4t"])
 {
     static void Require4(bool valid, string label) { if (!valid) throw new Exception(label); }
@@ -299,9 +311,11 @@ Test("Periodic firing cycle, mass/energy closure and work decomposition", () =>
 {
     baseline = FourStrokeSimulator.Simulate(single, 3000);
     var p = baseline;
-    Near(p.NetWorkJ, 458.65001144748067, .001);
-    Near(p.BrakePowerW, 9752.096036828396, .1);
-    Near(p.VolumetricEfficiency, .8723947406799374, 1e-5);
+    var intakeClose = p.Trace.Single(sample => Math.Abs(sample.AngleDeg - single.IntakeValve.ClosesDeg) < 1e-9);
+    Near(p.FuelMassKg, intakeClose.FreshMassKg / single.Combustion.AirFuelRatio, 1e-12);
+    Near(p.NetWorkJ, 488.6931277436648, .001);
+    Near(p.BrakePowerW, 10481.7780361615, .1);
+    Near(p.VolumetricEfficiency, .9323430520365105, 1e-5);
     Near(p.MassResidualKg, 0, 1e-12);
     Near(p.EnergyResidualJ, 0, 1e-7);
     Near(p.GrossWorkJ + p.PumpingWorkJ, p.NetWorkJ, 1e-10);

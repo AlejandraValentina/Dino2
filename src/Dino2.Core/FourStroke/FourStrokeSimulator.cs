@@ -91,7 +91,9 @@ public static class FourStrokeSimulator
                 }
                 angle = boundary;
                 if (Math.Abs(boundary - c.IntakeValve.ClosesDeg) < 1e-8)
-                    equations.FuelMassKg = y[2] / (c.Combustion.AirFuelRatio + 1);
+                    // y[2] is trapped fresh air mass, not total mixture mass. AFR is
+                    // defined as air mass / fuel mass, so fuel = air / AFR.
+                    equations.FuelMassKg = y[2] / c.Combustion.AirFuelRatio;
                 if (Math.Abs(boundary - ivo) < 1e-8 || (boundary == 720 && ivo == 0)) y[2] = 0;
             }
             double stateError = 0;
