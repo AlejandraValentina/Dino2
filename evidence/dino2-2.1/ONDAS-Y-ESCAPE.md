@@ -1,0 +1,7 @@
+# Ondas y escape
+
+Dino2 ya resuelve ductos compresibles transitorios y la cámara por tramos, con paredes térmicas/fricción cuando se modelan, geometrías y condición de boca seleccionables. El export `exhaust-pressure.csv` de 125 cc y las trazas Cartwright/X30 conservan presión angular para inspeccionar evento de blowdown, depresión durante el barrido y retorno de presión alrededor del cierre de escape. Uniones/ramas y escapes auxiliares se representan por la topología de la red, no por una fórmula escalar de “longitud afinada”.
+
+Los controles analíticos/numéricos de tubos, reflexiones, área y convergencia ya están en el conjunto 2T y Stage 15/16; esta tarea no reescribió el método de ductos. La literatura de ondas del escape y las comparaciones de presión citadas en `INVESTIGACION-CIENTIFICA.md` sostienen los mecanismos. No se obtuvo una traza experimental nueva con termopares/transductores ubicados para identificar la fase absoluta de retorno de X30.
+
+La simulación histórica Cartwright (C/D, 11.740 rpm) entrega ~13,04 kW para ambos mapas de escape. El estudio previo de `evidence/blair-engine-gas-dynamics-validation/03-informe.md` encuentra efectos de boca en potencia del orden de 1–2 % para su factorial, frente a la brecha observada mucho mayor; ese resultado es evidencia acotada a ese banco y no prueba que todos los escapes tengan respuesta débil. No se cambió el modelo de ondas en 2.1 porque el diagnóstico disponible no demuestra que sea la causa dominante.

@@ -1,0 +1,7 @@
+# Transferencias y lumbreras
+
+El estado actual admite transfer agregado con flujo compresible y `IndependentTransfers` con una geometría/longitud, celdas y caras por rama; las aperturas se calculan con cinemática del pistón y ventanas angulares. El área/cd de puerto y flujos firmados permiten reversión y flujo ahogado, con donante elegido por sentido. Los informes de `evidence/2t-predictive-solver-development/INFORME.md` y campañas `evidence/stage15-final/` documentan balances de rama, cambios de malla y perturbaciones de fase/longitud.
+
+**Verificación:** el motor usa las geometrías de `IndependentTransfers` en ductos 1D cuando se declaran; la prueba de diseño `--2t-pareto-design` cambia longitud de stinger en el solver y evalúa variantes. Los tests del proyecto `Dino2.TwoStroke.Tests` cubren presión/cara, reverso, cierre de especies y refinamiento de cada ducto. No se atribuye eficiencia de barrido a orientación angular: `TransferJet` solo usa alcance/ángulo dentro del modelo geométrico declarado y advierte que no representa giro por pared ni interacción de chorros.
+
+**Pendiente experimental:** X30/Cartwright no aportan dimensión, dirección y coeficientes de descarga medidos por cada transferencia a todos los regímenes. Para un motor nuevo se debe ingresar longitud/área/Cd con origen medido o estimado claramente indicado; no repartir área agregada por número de puertos como si fuese una medición.

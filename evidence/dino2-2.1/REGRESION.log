@@ -1,0 +1,8 @@
+FASE 1 - X30 historical: exit 0; stdout/stderr: phase1-x30.*.log; Senior 20 periodic, Junior 15 periodic + 5 OutsideDomain.
+FASE 1 - Cartwright C/D historical 11740 rpm: exit 0; phase1-cartwright.*.log; power 13039.573 / 13038.610 W.
+FASE 1 - example 125cc CLI curve/trace/exhaust pressure: exit 0; phase1-125cc.*.log.
+BUILD - dotnet build tests/Dino2.TwoStroke.Tests/Dino2.TwoStroke.Tests.csproj -c Release --no-restore: exit 0, 0 warnings, 0 errors.
+FASE 3/6 - --2t-predictive-contracts: exit 0; phase3-predictive.*.log.
+FASE 6/8 - --2t-pareto-design: exit 0; 3 candidates, front [0], phase2-pareto.*.log.
+FASE 8 - --2t-physical-domain: exit 0; phase8-physical-domain.*.log.
+Esta evidencia enumera ejecuciones focalizadas. Todavía no representa regresión integral, Desktop/UI, portable, ni validación experimental.

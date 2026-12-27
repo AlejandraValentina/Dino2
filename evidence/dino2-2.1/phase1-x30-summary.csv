@@ -1,0 +1,3 @@
+engine,matched_periodic_points,out_of_domain_points,power_rmse_kw,power_mae_kw,torque_rmse_nm,predicted_peak_kw,predicted_peak_rpm,measured_peak_readoff_kw,measured_peak_rpm
+Senior,20,0,7.20858729680381,6.6583559616062855,5.82519371037115,13.145621080530344,11500,21.345,11500
+Junior,15,5,7.021757458341651,6.704170051967865,6.421115829045088,7.55604530702903,11500,15.503,11000
