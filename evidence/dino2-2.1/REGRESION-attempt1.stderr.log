@@ -1,0 +1,7 @@
+dotnet.exe : Error: [C:\dino2\.tools\dotnet\host\fxr] does not exist
+En C:\dino2\scripts\verify.ps1: 17 Car cter: 9
++         & $dotnetExe build Dino2.slnx -c Release
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error: [C:\dino... does not exist:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

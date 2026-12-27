@@ -11,7 +11,7 @@ try {
         $start.UseShellExecute = $false
         $start.RedirectStandardOutput = $true
         $start.RedirectStandardError = $true
-        foreach ($argument in $args) { $start.ArgumentList.Add([string]$argument) }
+        $start.Arguments = (@($args | ForEach-Object { [string]$_ }) -join ' ')
         $process = [Diagnostics.Process]::new()
         $process.StartInfo = $start
         if (!$process.Start()) { throw 'No se pudo iniciar dotnet.' }

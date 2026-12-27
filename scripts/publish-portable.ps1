@@ -29,6 +29,13 @@ try {
         foreach ($name in 'Dino2.Desktop.exe', 'coreclr.dll', 'PresentationFramework.dll') {
             if (!(Test-Path -LiteralPath (Join-Path $staging $name) -PathType Leaf)) { throw "Falta $name en el portable." }
         }
+        $cliStaging = (New-Item -ItemType Directory -Path (Join-Path $staging 'Cli')).FullName
+        & $dotnet publish src/Dino2.Cli -c Release -r win-x64 --self-contained true --ignore-failed-sources `
+            -o $cliStaging "-p:RuntimeFrameworkVersion=10.0.16" "-p:SourceRevisionId=$commit" '-p:DebugType=None' '-p:DebugSymbols=false'
+        if ($LASTEXITCODE) { throw 'Falló la publicación de CLI.' }
+        foreach ($name in 'Dino2.Cli.exe', 'coreclr.dll') {
+            if (!(Test-Path -LiteralPath (Join-Path $cliStaging $name) -PathType Leaf)) { throw "Falta Cli/$name en el portable." }
+        }
         $examples = (New-Item -ItemType Directory (Join-Path $staging 'examples')).FullName
         $docs = (New-Item -ItemType Directory (Join-Path $staging 'docs')).FullName
         Copy-Item -Path 'docs/*.md' -Destination $docs

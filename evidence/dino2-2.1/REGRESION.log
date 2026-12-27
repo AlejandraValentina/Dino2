@@ -1,11 +1,39 @@
-FASE 1 - X30 historical: exit 0; stdout/stderr: phase1-x30.*.log; Senior 20 periodic, Junior 15 periodic + 5 OutsideDomain.
-FASE 1 - Cartwright C/D historical 11740 rpm: exit 0; phase1-cartwright.*.log; power 13039.573 / 13038.610 W.
-FASE 1 - example 125cc CLI curve/trace/exhaust pressure: exit 0; phase1-125cc.*.log.
-BUILD - dotnet build tests/Dino2.TwoStroke.Tests/Dino2.TwoStroke.Tests.csproj -c Release --no-restore: exit 0, 0 warnings, 0 errors.
-FASE 3/6 - --2t-predictive-contracts: exit 0; phase3-predictive.*.log.
-FASE 6/8 - --2t-pareto-design FINAL: exit 0; 3/3 candidatos elegibles, frente [0,1,2], phase2-pareto-approved.*.log.
-FASE 6 - CLI --design-2t-pareto FINAL: exit 0; 3/3 candidatos completos, frente [0,1], phase6-cli-atomic.*.log.
-FASE 6 - CLI colisión de salida: exit 1 esperado; resultado existente conserva SHA-256, phase6-cli-collision.*.log.
-Ejecuciones anteriores phase2-pareto.* y phase6-cli.* usaron una aserción insuficiente/unidades incorrectas. Se conservan, pero están reemplazadas y no aprobadas.
-FASE 8 - --2t-physical-domain: exit 0; phase8-physical-domain.*.log.
-Esta evidencia enumera ejecuciones focalizadas. Todavía no representa regresión integral, Desktop/UI, portable, ni validación experimental.
+Procedimiento: scripts/verify.ps1 capturado por run-regression-captured.ps1.
+stdout: REGRESION.stdout.log (207290 bytes). stderr PowerShell: REGRESION.stderr.log (vacío). stderr nativo: REGRESION.native-stderr.log (397 bytes, 5 avisos históricos CLI.2T). Exit code del verificador: REGRESION.exitcode.txt = 0.
+
+ETAPAS COMPLETADAS
+build-release: 13.09 s, solución Release, 0 warnings / 0 errors.
+version-consistency: 0.09 s, configured/executable 2.1.0.0, desktop Dino2 2.1.
+Dino2.Desktop.Tests.turbo: 83.83 s, pass.
+Dino2.Tests: 1624.56 s, 126/126 groups passed.
+Dino2.FourStroke.Tests.supercharging: 3.75 s, pass.
+Dino2.FourStroke.Tests: 12.16 s, 25/25 groups passed.
+Dino2.Reactive.Tests: 120.11 s, 24/24 groups passed.
+Dino2.Studies.Tests: 10.40 s, 7/7 groups passed.
+Dino2.TwoStroke.Tests: 47.15 s, pass.
+Dino2.TwoStroke.Tests.supercharging-2t: 47.72 s, pass.
+Dino2.TwoStroke.Tests.turbo-2t: 49.66 s, pass.
+Dino2.TwoStroke.Tests.stage10: 44.93 s, pass.
+Dino2.Multicylinder.Tests: 26.67 s, pass.
+Dino2.Multicylinder.Tests.turbo-network: 77.39 s, pass.
+Dino2.Multicylinder.Tests.mapped-turbo: 66.95 s, pass.
+Dino2.Multicylinder.Tests.grouped-turbo: 98.93 s, pass.
+Dino2.Multicylinder.Tests.turbo-sensitivity.L4: 65.51 s, pass.
+Dino2.Multicylinder.Tests.turbo-sensitivity.V8: 133.25 s, pass.
+Dino2.Multicylinder.Tests.physical-network: 19.76 s, pass.
+Dino2.Multicylinder.Tests.physical-matrix: 81.70 s, pass.
+Dino2.Multicylinder.Tests.shared-case: 26.61 s, pass.
+Dino2.Multicylinder.Tests.supercharging: 0.88 s, pass.
+Dino2.Multicylinder.Tests.supercharging-engines: 48.85 s, pass.
+Dino2.Desktop.Tests: 168.47 s, pass (51/51 4T and 11/11 studies reported).
+Dino2.Desktop.Tests.generalized: 50.45 s, pass.
+Dino2.Desktop.Tests.supercharging: 39.02 s, pass.
+CLI.otto: 2.46 s, pass.
+CLI.4T: 1.55 s, pass.
+CLI.2T: 9.31 s, pass.
+
+Warnings in native stderr are the expected configuration notices from historical examples, including `LEGACY / NO PREDICTIVO` because a historical contour was unspecified, plus profile, combustion, friction and estimated Cd notices. They were preserved; the regression process exit code is 0. No test threshold or physical parameter was relaxed.
+
+Two earlier capture attempts exited 1 before tests ran: attempt 1 selected an incomplete `.tools/dotnet/dotnet.exe` copy without host/fxr; attempt 2 used `ProcessStartInfo.ArgumentList`, unavailable in Windows PowerShell 5. Their logs are `REGRESION-attempt1.*` and `REGRESION-attempt2.*`. The incomplete copy was moved aside inside `.tools/dotnet`; the successful run used the installed SDK on PATH. These harness failures are not product-test failures.
+
+This regression verifies existing and build-integrated suites. It does not validate experimental accuracy; the full scientific limitations are in `LIMITACIONES.md`.

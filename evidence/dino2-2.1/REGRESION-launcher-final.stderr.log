@@ -1,0 +1,7 @@
+No se encuentra la propiedad 'ArgumentList' en este objeto. Compruebe que existe.
+En C:\dino2\evidence\dino2-2.1\run-regression-captured.ps1: 14 Car cter: 40
++ ... h ($argument in $args) { $start.ArgumentList.Add([string]$argument) }
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : PropertyNotFoundStrict
+ 
