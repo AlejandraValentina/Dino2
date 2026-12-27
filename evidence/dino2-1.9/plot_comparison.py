@@ -58,13 +58,18 @@ def plot_x30():
 
 def plot_4t():
     data = rows("four-stroke-3000rpm-comparison.csv")
-    labels = [r["metric"] for r in data]
+    labels = {
+        "indicated_work_j": "Indicated work [J]",
+        "brake_power_w": "Brake power [W]",
+        "volumetric_efficiency": "Volumetric efficiency [-]",
+        "fuel_mass_kg": "Fuel mass [kg]",
+    }
     old = [float(r["version_1_8"]) for r in data]
     new = [float(r["version_1_9"]) for r in data]
     fig, axes = plt.subplots(1, len(data), figsize=(12, 4.8), constrained_layout=True)
-    for ax, label, before, after in zip(axes, labels, old, new):
+    for ax, row, before, after in zip(axes, data, old, new):
         ax.bar(["1.8", "1.9"], [before, after], color=["#2878b5", "#d9534f"])
-        ax.set_title(label)
+        ax.set_title(labels[row["metric"]])
         ax.grid(axis="y", alpha=.25)
         for i, value in enumerate((before, after)):
             ax.text(i, value, f"{value:.5g}", ha="center", va="bottom", fontsize=8)
