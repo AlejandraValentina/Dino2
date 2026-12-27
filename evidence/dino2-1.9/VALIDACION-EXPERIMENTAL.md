@@ -19,3 +19,7 @@ La reconstrucción 1.8 da TCC presión RMSE 0,248547 bar (N=1440), MAE 0,101995 
 ## Requisito para cerrar validación independiente
 
 Congelar antes de abrir el holdout: configuración, fuentes de parámetro, combustibles, mapas, dominio y salidas previstas. Para 2T se necesitan presión sincronizada de cilindro/puertos, masa fresca suministrada y retenida o composición, y geometría del ducto completo. Para 4T fired se necesitan trazas de presión por ángulo, geometría/distribución y alzada, condiciones de admisión/escape, caudal aire/combustible, pared y banco, además de incertidumbre y repetición. No se fabrican estos registros ni se convierten figuras en mediciones con precisión no publicada.
+
+## Regresión observada y corregida
+
+La primera regresión integrada posterior al cambio físico terminó con código 1 en `ShellSmoke`: F-69 esperaba la salida sintética congelada por Dino2 1.8. El fixture conservaba el dato sintético anterior, no una medición real. Se verificó el fallo de manera aislada, se regeneró el fixture con el diseño y parámetro de verdad ya declarados, y el test aislado volvió a pasar con 69/43 evaluaciones. El registro final de la suite completa se documenta en [`REGRESION.log`](REGRESION.log).

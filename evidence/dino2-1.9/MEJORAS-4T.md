@@ -27,3 +27,7 @@ La prueba no demuestra exactitud frente a banco. Los casos públicos disponibles
 ## Trabajo restante
 
 Transferencia térmica, fricción, flujo de válvula y combustión mantienen cierres estimados. No se retocan correlaciones sin una serie experimental que permita separarlas. La incorporación de mapas Cd y alzadas medidas ya existente se conserva; su procedencia y dominio siguen siendo responsabilidad de cada proyecto.
+
+## Fixture sintético F-69 después del cambio 4T
+
+La campaña de integración `examples/physical-4t-friction-campaign.json` y su truth se regeneraron desde `physical-4t-friction-design.json` con el modelo 1.9 y `friction_constant = 62000 Pa`. La observación nueva es `10361.140878263652 W`. Resultado focalizado del smoke de escritorio: 69 evaluaciones de calibrador, 43 ejecuciones del solver, ajuste `61999.99809265137 Pa`, residuo `1.91747603821568e-5 W`. Es una comprobación sintética del flujo de calibración; no es calibración experimental.

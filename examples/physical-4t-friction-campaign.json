@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "synthetic-4t-friction",
   "solverKind": "four-stroke",
   "configurationFile": "4t-400cc.json",
@@ -27,7 +27,7 @@
       "rpm": 3000,
       "observable": "brake_power_w",
       "unit": "W",
-      "measured": 9631.458878930547,
+      "measured": 10361.140878263652,
       "standardUncertainty": 50,
       "angleDeg": null,
       "cylinder": null,
