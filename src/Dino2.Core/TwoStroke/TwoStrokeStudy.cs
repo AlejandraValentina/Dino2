@@ -191,22 +191,43 @@ public sealed class TwoStrokeStudy
             c.Numerics.MaximumCycles / 100.0 * c.SpeedValues().Sum(r => 5000.0 / r);
     }
 
-    public TwoStrokeStudyRun Run(int workers = 1, CancellationToken token = default, IProgress<TwoStrokeStudyProgress>? progress = null)
+    public TwoStrokeStudyRun Run(int workers = 1, CancellationToken token = default, IProgress<TwoStrokeStudyProgress>? progress = null,
+        TwoStrokeStudyRun? resume = null, Action<TwoStrokeStudyRun>? checkpoint = null)
     {
         if (workers is < 1 or > StudyPlan.MaximumWorkers) throw new ArgumentOutOfRangeException(nameof(workers));
+        if (resume is not null && (resume.Definition.Base != Definition.Base ||
+            !resume.Definition.Axes.SequenceEqual(Definition.Axes) || resume.Definition.Objective != Definition.Objective))
+            throw new ArgumentException("El checkpoint pertenece a otro estudio 2T.", nameof(resume));
         var clock = Stopwatch.StartNew();
         var rows = new TwoStrokeEvaluation?[Variants.Count];
+        if (resume is not null)
+            foreach (var row in resume.Evaluations)
+            {
+                bool rejected = row.Status is StudyStatus.Inadmissible or StudyStatus.NonConverged or StudyStatus.NumericalFailure;
+                if ((uint)row.Id < Variants.Count && ((rejected && row.Sweep is null) ||
+                    (row.Status == StudyStatus.Completed && row.Sweep?.Complete == true &&
+                     row.Sweep.Configuration == Variants[row.Id].Configuration)))
+                    rows[row.Id] = row;
+            }
         var groups = Variants.GroupBy(v => v.Configuration).ToArray();
-        int evaluated = 0;
+        int evaluated = rows.Count(row => row is not null);
+        var checkpointGate = new object();
         void Execute(IGrouping<TwoStrokeConfiguration, TwoStrokeVariant> group)
         {
+            if (group.All(v => rows[v.Id] is not null)) return;
             token.ThrowIfCancellationRequested();
-            var row = Solve(group.First(), token);
+            var first = group.First(v => rows[v.Id] is null);
+            var row = Solve(first, token);
             foreach (var variant in group)
             {
+                if (rows[variant.Id] is not null) continue;
                 var result = variant.Id == row.Id ? row : row with { Id = variant.Id, Milliseconds = 0 };
                 rows[variant.Id] = result;
                 progress?.Report(new(result, Interlocked.Increment(ref evaluated), rows.Length));
+                if (checkpoint is not null)
+                    lock (checkpointGate)
+                        checkpoint(new(Definition, Array.AsReadOnly(rows.OfType<TwoStrokeEvaluation>().OrderBy(r => r.Id).ToArray()),
+                            true, clock.Elapsed.TotalMilliseconds, workers));
             }
         }
 

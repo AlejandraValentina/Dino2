@@ -6,20 +6,29 @@ namespace Dino2.Core.TwoStroke;
 public enum TwoStrokeDesignObjectiveKind
 {
     PeakPower, PeakTorque, MeanPower, MeanTorque, TrappingEfficiency, ScavengingEfficiency,
-    FreshShortCircuitMass
+    FreshShortCircuitMass, UsefulBandwidth, MinimumBsfc, MaximumPressure
 }
 
-public sealed record TwoStrokeDesignObjective(TwoStrokeDesignObjectiveKind Kind, RpmBand? Band = null)
+public sealed record TwoStrokeDesignObjective(TwoStrokeDesignObjectiveKind Kind, RpmBand? Band = null,
+    double UsefulPowerFraction = .8)
 {
-    public bool Minimizes => Kind == TwoStrokeDesignObjectiveKind.FreshShortCircuitMass;
+    public bool Minimizes => Kind is TwoStrokeDesignObjectiveKind.FreshShortCircuitMass or
+        TwoStrokeDesignObjectiveKind.MinimumBsfc or TwoStrokeDesignObjectiveKind.MaximumPressure;
     public string Unit => Kind switch
     {
         TwoStrokeDesignObjectiveKind.PeakPower or TwoStrokeDesignObjectiveKind.MeanPower => "W",
         TwoStrokeDesignObjectiveKind.PeakTorque or TwoStrokeDesignObjectiveKind.MeanTorque => "N·m",
         TwoStrokeDesignObjectiveKind.FreshShortCircuitMass => "kg/cycle",
+        TwoStrokeDesignObjectiveKind.MinimumBsfc => "g/kWh",
+        TwoStrokeDesignObjectiveKind.MaximumPressure => "Pa",
+        TwoStrokeDesignObjectiveKind.UsefulBandwidth => "RPM",
         _ => "1"
     };
 }
+
+public enum TwoStrokeDesignConstraintKind { MaximumPeakPressurePa, MinimumTrappingEfficiency, MaximumFreshShortCircuitKg }
+public sealed record TwoStrokeDesignConstraint(TwoStrokeDesignConstraintKind Kind, double Limit);
+public sealed record TwoStrokeDesignCheckpoint(TwoStrokeStudyRun Study, string Fingerprint);
 
 public sealed record TwoStrokeParetoCandidate(int Id, IReadOnlyList<double> ParameterValues,
     IReadOnlyList<double?> Scores, bool Eligible, string? Exclusion);
@@ -35,9 +44,17 @@ public sealed record TwoStrokeParetoDesignRun(TwoStrokeStudyRun Study,
 /// </summary>
 public static class TwoStrokeParetoDesign
 {
+    public static string Fingerprint(TwoStrokeConfiguration basis, IReadOnlyList<TwoStrokeAxis> axes,
+        IReadOnlyList<TwoStrokeDesignObjective> objectives, IReadOnlyList<TwoStrokeDesignConstraint>? constraints = null)
+    {
+        var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { basis, axes, objectives, constraints = constraints ?? [] });
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload));
+    }
+
     public static TwoStrokeParetoDesignRun Run(TwoStrokeConfiguration basis, IReadOnlyList<TwoStrokeAxis> axes,
         IReadOnlyList<TwoStrokeDesignObjective> objectives, int workers = 1, CancellationToken cancellation = default,
-        IProgress<TwoStrokeStudyProgress>? progress = null)
+        IProgress<TwoStrokeStudyProgress>? progress = null, IReadOnlyList<TwoStrokeDesignConstraint>? constraints = null,
+        TwoStrokeStudyRun? resume = null, Action<TwoStrokeStudyRun>? checkpoint = null)
     {
         ArgumentNullException.ThrowIfNull(basis);
         if (objectives is null || objectives.Count is < 2 or > 6 || objectives.Any(o => o is null) ||
@@ -47,15 +64,22 @@ public static class TwoStrokeParetoDesign
         foreach (var objective in objectives)
         {
             if (!Enum.IsDefined(objective.Kind)) throw new ArgumentException("Objetivo 2T desconocido.", nameof(objectives));
+            if (!double.IsFinite(objective.UsefulPowerFraction) || objective.UsefulPowerFraction is <= 0 or > 1 ||
+                (objective.Kind == TwoStrokeDesignObjectiveKind.UsefulBandwidth && objective.Band is null))
+                throw new ArgumentException("La banda útil requiere banda RPM y una fracción de potencia entre 0 y 1.", nameof(objectives));
             if (objective.Band is { } band && (band.Start > band.End || !rpm.Contains(band.Start) || !rpm.Contains(band.End)))
                 throw new ArgumentException("Los extremos de cada banda deben coincidir con RPM del proyecto.", nameof(objectives));
         }
+        constraints ??= [];
+        if (constraints.Any(c => c is null || !Enum.IsDefined(c.Kind) || !double.IsFinite(c.Limit) || c.Limit < 0) ||
+            constraints.Select(c => c.Kind).Distinct().Count() != constraints.Count)
+            throw new ArgumentException("Restricciones 2T inválidas: límites finitos, no negativos y tipos únicos.", nameof(constraints));
 
         // Study owns physical validation, parameter application, geometry-aware mesh spacing,
         // cancellation, parallelism and one solver run per unique candidate configuration.
         var study = TwoStrokeStudy.Create(new(basis, axes, new StudyObjective(ObjectiveKind.PeakPower)));
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var run = study.Run(workers, cancellation, progress);
+        var run = study.Run(workers, cancellation, progress, resume, checkpoint);
         var curves = run.Evaluations.ToDictionary(row => row.Id, row => row.Sweep?.Runs
             .Where(r => r.Point is not null).Select(r => r.Point!).OrderBy(p => p.Rpm).ToArray() ?? []);
         var candidates = new List<TwoStrokeParetoCandidate>(run.Evaluations.Count);
@@ -74,6 +98,17 @@ public static class TwoStrokeParetoDesign
                     {
                         eligible = false;
                         exclusion ??= $"Objetivo {objectives[j].Kind} sin valor finito";
+                    }
+                }
+                foreach (var constraint in constraints)
+                {
+                    var observed = ConstraintValue(constraint.Kind, curves[row.Id]);
+                    bool satisfied = observed is double actual && constraint.Kind == TwoStrokeDesignConstraintKind.MinimumTrappingEfficiency
+                        ? actual >= constraint.Limit : observed is double value && value <= constraint.Limit;
+                    if (!satisfied)
+                    {
+                        eligible = false;
+                        exclusion ??= $"Restricción {constraint.Kind}: observado {observed?.ToString("G6", System.Globalization.CultureInfo.InvariantCulture) ?? "no disponible"}, límite {constraint.Limit:G6}";
                     }
                 }
             }
@@ -102,9 +137,27 @@ public static class TwoStrokeParetoDesign
             TwoStrokeDesignObjectiveKind.TrappingEfficiency => AverageNullable(points, p => p.TrappingEfficiency),
             TwoStrokeDesignObjectiveKind.ScavengingEfficiency => Average(points, p => p.ScavengingEfficiency),
             TwoStrokeDesignObjectiveKind.FreshShortCircuitMass => Average(points, p => p.NetFreshExhaustKg),
+            TwoStrokeDesignObjectiveKind.MinimumBsfc => points.Where(p => p.BsfcGPerKwh is > 0).Select(p => p.BsfcGPerKwh!.Value).DefaultIfEmpty(double.NaN).Min(),
+            TwoStrokeDesignObjectiveKind.MaximumPressure => points.Max(p => p.PeakPressurePa),
+            TwoStrokeDesignObjectiveKind.UsefulBandwidth => Bandwidth(objective, points),
             _ => null
         };
     }
+
+    private static double Bandwidth(TwoStrokeDesignObjective objective, TwoStrokePoint[] points)
+    {
+        double threshold = points.Max(p => p.ShaftPowerW) * objective.UsefulPowerFraction;
+        var useful = points.Where(p => p.ShaftPowerW >= threshold).ToArray();
+        return useful.Length < 2 ? 0 : useful[^1].Rpm - useful[0].Rpm;
+    }
+
+    private static double? ConstraintValue(TwoStrokeDesignConstraintKind kind, TwoStrokePoint[] points) => kind switch
+    {
+        TwoStrokeDesignConstraintKind.MaximumPeakPressurePa => points.Max(p => p.PeakPressurePa),
+        TwoStrokeDesignConstraintKind.MinimumTrappingEfficiency => AverageNullable(points, p => p.TrappingEfficiency),
+        TwoStrokeDesignConstraintKind.MaximumFreshShortCircuitKg => Average(points, p => p.NetFreshExhaustKg),
+        _ => null
+    };
 
     private static double Average(TwoStrokePoint[] points, Func<TwoStrokePoint, double> read)
     {

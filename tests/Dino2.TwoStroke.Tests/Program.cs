@@ -33,6 +33,46 @@ if (args is ["--2t-pareto-design"])
     Console.WriteLine($"2T_PARETO_DESIGN=PASS candidates={result.Candidates.Count} front={string.Join(',', result.ParetoFront)} elapsed_ms={result.Milliseconds:F1}");
     return;
 }
+if (args is ["--2t-pareto-hardening"])
+{
+    var basis = TwoStrokeConfiguration.Example with { Speeds = new(4000, 4000, 1) };
+    TwoStrokeStudyRun? checkpoint = null;
+    var axes = new[] { new TwoStrokeAxis(TwoStrokeParameter.StingerLength, 120, 140, 20) };
+    var objectives = new[] { new TwoStrokeDesignObjective(TwoStrokeDesignObjectiveKind.PeakPower), new TwoStrokeDesignObjective(TwoStrokeDesignObjectiveKind.MaximumPressure) };
+    var firstRun = TwoStrokeParetoDesign.Run(basis, axes, objectives, workers: 2, checkpoint: snapshot => checkpoint = snapshot);
+    Check(firstRun.Candidates.Count == 3 && firstRun.Candidates.All(c => c.Eligible), "Pareto checkpoint: ejecución y candidatos factibles");
+    Check(checkpoint?.Evaluations.Count == 3, "Pareto checkpoint: persiste cada evaluación terminada");
+    var fingerprint = TwoStrokeParetoDesign.Fingerprint(basis, axes, objectives);
+    string folder = Path.Combine(Path.GetTempPath(), "dino2-pareto-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+    try
+    {
+        string file = Path.Combine(folder, "run.json");
+        TwoStrokeFiles.SaveParetoCheckpoint(file, new(checkpoint!, fingerprint));
+        var restored = TwoStrokeFiles.LoadParetoCheckpoint(file, fingerprint);
+        var resumedPareto = TwoStrokeParetoDesign.Run(basis, axes, objectives, workers: 2, resume: restored.Study);
+        Check(resumedPareto.Candidates.Zip(firstRun.Candidates).All(pair => pair.First.Scores.SequenceEqual(pair.Second.Scores)) &&
+            resumedPareto.ParetoFront.SequenceEqual(firstRun.ParetoFront), "Pareto checkpoint: reanudación reproducible y paralela");
+        bool rejectsMismatch = false;
+        try { TwoStrokeFiles.LoadParetoCheckpoint(file, new string('0', 64)); } catch (InvalidDataException) { rejectsMismatch = true; }
+        Check(rejectsMismatch, "Pareto checkpoint: huella incompatible rechazada");
+    }
+    finally { Directory.Delete(folder, true); }
+    var rejected = TwoStrokeParetoDesign.Run(basis, axes, objectives, constraints:
+        [new(TwoStrokeDesignConstraintKind.MaximumPeakPressurePa, 1)], resume: checkpoint);
+    Check(rejected.Candidates.All(c => !c.Eligible && c.Exclusion?.Contains("MaximumPeakPressurePa", StringComparison.Ordinal) == true),
+        "Pareto constraints: límite duro de presión excluye candidato");
+    var useful = TwoStrokeParetoDesign.Run(basis, axes,
+        [new(TwoStrokeDesignObjectiveKind.UsefulBandwidth, new RpmBand(4000, 4000)), new(TwoStrokeDesignObjectiveKind.PeakTorque)], resume: checkpoint);
+    Check(useful.Candidates.All(c => c.Scores[0] == 0), "Pareto objective: banda útil mide anchura de RPM");
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        var stopped = TwoStrokeParetoDesign.Run(basis, axes, objectives, cancellation: cancelled.Token);
+        Check(stopped.Cancelled && stopped.Study.Evaluations.Count == 0, "Pareto cancellation: no inicia ni pierde estado incompleto");
+    }
+    Console.WriteLine("2T_PARETO_HARDENING=PASS objectives=bandwidth,pressure constraints=hard checkpoint=resume-parallel");
+    return;
+}
 if (args is ["--turbo-2t"])
 {
     var basis = TwoStrokeConfiguration.Example with { Speeds = new(6000, 6000, 1) };
