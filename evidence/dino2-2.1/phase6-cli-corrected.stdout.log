@@ -1,0 +1,5 @@
+evaluated=1/4 candidate=0 status=Completed
+evaluated=2/4 candidate=2 status=Completed
+evaluated=3/4 candidate=3 status=Completed
+evaluated=4/4 candidate=1 status=Completed
+2T Pareto: candidates=4; front=[0,1,2]; elapsed_ms=15938,3; result=C:\dino2\artifacts\dino2-2.1-baseline\pareto-example-corrected.json

@@ -2,17 +2,20 @@
 
 ## Implementado
 
-API de núcleo: `Dino2.Core.TwoStroke.TwoStrokeParetoDesign.Run`. Reutiliza `TwoStrokeStudy` para definir de uno a dos parámetros (incluye escape, transfer agregado, volumen de cárter y longitud de ramas 1D aplicables) con grilla discreta. El solver evalúa una curva completa una vez por configuración. Se permiten dos a seis objetivos: potencia/par pico o medio en banda, eficiencia de atrapamiento, eficiencia de barrido y masa fresca neta perdida por escape. Potencia, torque y eficiencias se maximizan; pérdida de mezcla se minimiza. El resultado contiene cada vector, scores, exclusión, estado, frente Pareto y curva/sweep original.
+API de núcleo `Dino2.Core.TwoStroke.TwoStrokeParetoDesign.Run` y CLI `--design-2t-pareto`. Reutiliza `TwoStrokeStudy` para definir uno o dos parámetros con una grilla discreta, como puertos, longitud de escape, volumen de cárter y ramas 1D aplicables. El solver calcula una curva por configuración. Admite 2–6 objetivos: potencia/par pico o medio, eficiencia de atrapamiento, eficiencia de barrido y masa fresca neta perdida por escape. Potencia, torque y eficiencias se maximizan; la pérdida fresca se minimiza. Los resultados registran vector, score, exclusión, estado y frente. El proyecto se lee sin modificarlo.
 
 ## Verificación
 
 ```powershell
 dotnet build tests/Dino2.TwoStroke.Tests/Dino2.TwoStroke.Tests.csproj -c Release --no-restore
 dotnet run --project tests/Dino2.TwoStroke.Tests/Dino2.TwoStroke.Tests.csproj -c Release --no-build -- --2t-pareto-design
+dotnet run --project src/Dino2.Cli -c Release -- --design-2t-pareto evidence/dino2-2.1/pareto-example-request.json artifacts/pareto.json
 ```
 
-Resultado observado: `2T_PARETO_DESIGN=PASS candidates=3 front=0 elapsed_ms=3878.9`, código 0. Incluye línea base y 2 geometrías de stinger a 4.000 rpm; solo la base resultó no dominada en esos objetivos. El registro completo de salida está en `phase2-pareto.stdout.log`, stderr en su archivo separado y código en `phase2-pareto.exitcode.txt`.
+Prueba focalizada final: tres casos (base y stinger 120/140 mm), todos elegibles, frente `[0,1,2]`, código 0. Registro `phase2-pareto-approved.*`. Prueba CLI: tres curvas completas de 4.000–6.000 rpm, frente `[0,1]`, código 0; `phase6-cli-atomic.*`. Al repetir contra el mismo destino, la CLI devuelve 1 y conserva el SHA-256 previo (`phase6-cli-collision.*`). El JSON de salida permanece bajo `artifacts/`.
+
+Los registros `phase2-pareto.*`, `phase2-pareto-final.*` y `phase6-cli.*` son intentos anteriores conservados. Algunos usaron una aserción insuficiente y otros pasaron 0,12–0,14 como si `StingerLength` estuviese en metros. No cuentan como aprobación; la solicitud vigente especifica milímetros.
 
 ## Límites
 
-Esto es una búsqueda de grilla multiobjetivo determinista, no NSGA-II ni una búsqueda global continua. Hereda el límite de 96 variantes y dos parámetros de `TwoStrokeStudy`; no incluye persistencia/checkpoint, reanudación, evaluación escalonada, tolerancias de fabricación ni UI de edición dedicada. El resultado es una selección de candidatos previstos, no una recomendación experimental. El siguiente incremento debe integrar el request JSON en CLI/Desktop y persistir campaña, restricciones y sensibilidad; no se presenta como completado.
+Es búsqueda exhaustiva discreta, no global continua/adaptativa. Hereda máximo 96 variantes y dos ejes; no incluye checkpoint, reanudación, perturbaciones robustas automáticas, límites de fabricación ni editor Desktop. Los resultados son predicciones del modelo, no recomendaciones experimentales.

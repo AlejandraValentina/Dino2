@@ -1,0 +1,8 @@
+candidate=0; status=Completed; error=none
+candidate=1; status=Completed; error=none
+candidate=2; status=Completed; error=none
+candidate=3; status=Completed; error=none
+rank=0; eligible=True; scores=1225.646473911822,2.0446411482132358E-05; exclusion=none
+rank=1; eligible=True; scores=1218.2504226199555,2.0338133662653246E-05; exclusion=none
+rank=2; eligible=True; scores=1225.646473911822,2.0446411482132358E-05; exclusion=none
+rank=3; eligible=True; scores=1220.6455847461307,2.0364125367394675E-05; exclusion=none

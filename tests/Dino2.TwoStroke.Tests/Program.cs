@@ -16,11 +16,16 @@ if (args is ["--2t-pareto-design"])
 {
     var basis = TwoStrokeConfiguration.Example with { Speeds = new(4000, 4000, 1) };
     var result = TwoStrokeParetoDesign.Run(basis,
-        [new(TwoStrokeParameter.StingerLength, .12, .14, .02)],
+        [new(TwoStrokeParameter.StingerLength, 120, 140, 20)],
         [new(TwoStrokeDesignObjectiveKind.PeakPower), new(TwoStrokeDesignObjectiveKind.FreshShortCircuitMass)]);
-    Check(!result.Cancelled && result.Candidates.Count == 3 && result.Candidates[0].Eligible,
+    foreach (var row in result.Study.Evaluations)
+        Console.WriteLine($"candidate={row.Id}; status={row.Status}; error={row.Error ?? "none"}");
+    foreach (var candidate in result.Candidates)
+        Console.WriteLine($"rank={candidate.Id}; eligible={candidate.Eligible}; scores={string.Join(',', candidate.Scores)}; exclusion={candidate.Exclusion ?? "none"}");
+    Check(!result.Cancelled && result.Candidates.Count == 3 && result.Candidates.All(c => c.Eligible),
         "2T Pareto: una evaluación convergida por candidato");
-    Check(result.ParetoFront.Count is > 0 and <= 3 && result.ParetoFront.All(id => result.Candidates[id].Eligible),
+    Check(result.ParetoFront.Count is > 0 && result.ParetoFront.Count <= result.Candidates.Count &&
+        result.ParetoFront.All(id => result.Candidates[id].Eligible),
         "2T Pareto: frente contiene solo soluciones elegibles");
     Check(result.Candidates[0].Scores.Count == 2 && result.Candidates[0].ParameterValues.Count == 0 &&
         result.Candidates.Skip(1).All(c => c.ParameterValues.Count == 1),

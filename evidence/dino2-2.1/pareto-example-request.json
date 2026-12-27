@@ -1,0 +1,11 @@
+{
+  "project": "../../examples/2t-125cc.json",
+  "workers": 2,
+  "axes": [
+    { "parameter": "StingerLength", "minimum": 120, "maximum": 140, "step": 20 }
+  ],
+  "objectives": [
+    { "kind": "PeakPower" },
+    { "kind": "FreshShortCircuitMass" }
+  ]
+}

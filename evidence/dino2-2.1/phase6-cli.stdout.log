@@ -1,0 +1,5 @@
+evaluated=1/4 candidate=0 status=Completed
+evaluated=3/4 candidate=2 status=Inadmissible
+evaluated=2/4 candidate=1 status=Inadmissible
+evaluated=4/4 candidate=3 status=Inadmissible
+2T Pareto: candidates=4; front=[0]; elapsed_ms=8249,0; result=C:\dino2\artifacts\dino2-2.1-baseline\pareto-example.json
