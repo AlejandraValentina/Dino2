@@ -1,0 +1,15 @@
+{
+  "project": "../../examples/2t-125cc.json",
+  "workers": 4,
+  "checkpoint": "cli.checkpoint.json",
+  "axes": [
+    { "parameter": "StingerLength", "minimum": 130, "maximum": 150, "step": 20 }
+  ],
+  "objectives": [
+    { "kind": "PeakPower" },
+    { "kind": "MinimumBsfc" }
+  ],
+  "constraints": [
+    { "kind": "MaximumPeakPressurePa", "limit": 9000000 }
+  ]
+}

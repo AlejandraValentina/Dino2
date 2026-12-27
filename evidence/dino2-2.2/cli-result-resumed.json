@@ -1,0 +1,46 @@
+{
+  "project": "C:\\dino2\\examples\\2t-125cc.json",
+  "algorithm": "2t-grid-pareto-v1",
+  "paretoFront": [
+    0,
+    1
+  ],
+  "candidates": [
+    {
+      "id": 0,
+      "parameterValues": [],
+      "scores": [
+        2067.52102018109,
+        560.5084657208232
+      ],
+      "eligible": true,
+      "exclusion": null
+    },
+    {
+      "id": 1,
+      "parameterValues": [
+        130
+      ],
+      "scores": [
+        2067.52102018109,
+        560.5084657208232
+      ],
+      "eligible": true,
+      "exclusion": null
+    },
+    {
+      "id": 2,
+      "parameterValues": [
+        150
+      ],
+      "scores": [
+        2061.013791526178,
+        564.8128793631757
+      ],
+      "eligible": true,
+      "exclusion": null
+    }
+  ],
+  "cancelled": false,
+  "milliseconds": 17.2306
+}
