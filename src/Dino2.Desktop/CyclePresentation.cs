@@ -55,7 +55,8 @@ internal sealed class CyclePresentation
     {
         int rpm = point?.Rpm ?? c.Speeds.Start;
         double? duration = c.Thermochemistry?.BurnLaw == BurnLaw.ConditionScaledWiebe
-            ? point?.Chemistry?.BurnDurationDeg : c.Combustion.CrankDuration(rpm);
+            ? point?.Chemistry?.BurnDurationDeg
+            : c.Combustion.CrankDuration(rpm);
         var events = new List<CycleEvent>
         {
             new("Admisión", c.IntakeValve.OpensDeg, c.IntakeValve.ClosesDeg - c.IntakeValve.OpensDeg),
@@ -96,7 +97,8 @@ internal sealed class CyclePresentation
         {
             events.Add(new("Chispa", 360 - c.Combustion.AdvanceDeg, 0));
             double start = 360 - c.Combustion.AdvanceDeg + 6 * rpm * c.Combustion.DelayS;
-            double duration = c.Combustion.DurationDeg ?? 6 * rpm * c.Combustion.DurationS;
+            double duration = point?.CombustionCorrelation?.DurationDeg ??
+                c.Combustion.DurationDeg ?? 6 * rpm * c.Combustion.DurationS;
             if ((point is null || point.FuelBurnedKg > 0) && start > 360 - open && start + duration < 360 + open)
                 events.Add(new("Combustión", start, duration));
         }

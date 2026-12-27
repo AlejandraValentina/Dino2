@@ -165,7 +165,7 @@ public static partial class TwoStrokeFiles
         bool exportEnergy = sweep.Runs.Any(run => run.Point?.CycleEnergy is not null);
         if (exportEnergy) header += "," + energyColumns;
         header += ",te_gross_transfer,te_net_supply,te_including_exhaust_return,te_metered,fresh_metered_net_kg,fresh_reed_net_kg,dr_metered_swept,dr_metered_blair,sr_fresh_transfer_at_inlet,sr_transfer_at_cylinder,ce_blair,swept_reference_kg,blair_reference_kg,exhaust_donor_temperature_mass_weighted_k,ca10_deg_atdc,ca50_deg_atdc,ca90_deg_atdc";
-        header += ",te_gross_transfer_denominator_kg,te_net_supply_denominator_kg,te_including_exhaust_return_denominator_kg,te_metered_denominator_kg,cd_domain_json";
+        header += ",te_gross_transfer_denominator_kg,te_net_supply_denominator_kg,te_including_exhaust_return_denominator_kg,te_metered_denominator_kg,cd_domain_json,combustion_correlation_json";
         bool exportTurbo = sweep.Configuration.Turbocharging is not null;
         if (exportTurbo) header += ",turbo_cycle_mean_json";
         csv.WriteLine(header);
@@ -212,6 +212,7 @@ public static partial class TwoStrokeFiles
             csv.Write(FormattableString.Invariant($",{phases?.Ca10DegAtdc:R},{phases?.Ca50DegAtdc:R},{phases?.Ca90DegAtdc:R}"));
             csv.Write(FormattableString.Invariant($",{charge?.TeGrossTransferDenominatorKg:R},{charge?.TeNetSupplyDenominatorKg:R},{charge?.TeIncludingExhaustReturnDenominatorKg:R},{charge?.TeMeteredDenominatorKg:R}"));
             csv.Write("," + Quote(JsonSerializer.Serialize(p.CdDomain, CompactJson)));
+            csv.Write("," + Quote(JsonSerializer.Serialize(p.CombustionCorrelation, CompactJson)));
             if (exportTurbo) csv.Write("," + (p.Turbocharging is null ? "" : Quote(JsonSerializer.Serialize(p.Turbocharging, CompactJson))));
             csv.WriteLine();
         }

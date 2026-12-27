@@ -40,6 +40,7 @@ public sealed partial class TwoStrokeSimulator
     private readonly int knockIndex = -1;
     private readonly int boostAccumulatorIndex = -1;
     private double activeWiebeExponent;
+    private TwoStrokeWiebe activeWiebe = new(6.908, true);
     private double knockSocP, knockSocT = 1, knockGammaU = 1.35;
     private int ReedLiftIndex => headerOffset + headerSize;
     private int ReedVelocityIndex => ReedLiftIndex + 1;
@@ -155,6 +156,7 @@ public sealed partial class TwoStrokeSimulator
         boostAccumulatorIndex = c.BoostPorts is { Count: > 0 } ? appendedStates++ : -1;
         dimension = appendedStates;
         activeWiebeExponent = c.Combustion.WiebeExponent;
+        activeWiebe = c.Combustion.Wiebe ?? new TwoStrokeWiebe(6.908, true);
         var breaks = new List<double> { open, close, soc, soc + duration, open + 360 };
         var eventPorts = new List<PistonPort> { exhaustPort, c.Transfer };
         eventPorts.AddRange(exhaustPathPorts.Skip(1));
@@ -307,8 +309,7 @@ public sealed partial class TwoStrokeSimulator
     private void CylinderComposition(double angle, ReadOnlySpan<double> y, double volume, Span<double> masses, out double temperature)
     {
         double progress = (angle - soc) / duration;
-        double reacted = burning ? burnFuel * (c.Combustion.Wiebe?.Shape(progress, activeWiebeExponent) ??
-            HeatRelease.Fraction(progress, activeWiebeExponent)) : 0;
+        double reacted = burning ? burnFuel * activeWiebe.Shape(progress, activeWiebeExponent) : 0;
         for (int i = 0; i < N; i++)
         {
             masses[i] = y[i] + y[Old + i] + reacted * ReactionRatio(i);
@@ -1103,7 +1104,7 @@ public sealed partial class TwoStrokeSimulator
     private double WiebeRate(double angle)
     {
         double m = activeWiebeExponent;
-        if (c.Combustion.Wiebe is not { } law) return HeatRelease.RatePerDegree(angle, soc, duration, m);
+        var law = activeWiebe;
         double z = (angle - soc) / duration;
         return z <= 0 || z >= 1 ? 0 :
             law.A * (m + 1) * Math.Pow(z, m) * Math.Exp(-law.A * Math.Pow(z, m + 1)) / (duration * law.EndFraction);
@@ -1111,7 +1112,7 @@ public sealed partial class TwoStrokeSimulator
 
     private TwoStrokeCombustionPhases CombustionPhaseAngles()
     {
-        var law = c.Combustion.Wiebe ?? new TwoStrokeWiebe(6.908, true);
+        var law = activeWiebe;
         double Angle(double fraction) => soc - 360 + duration * law.Phase(fraction, activeWiebeExponent);
         return new(Angle(.1), Angle(.5), Angle(.9));
     }

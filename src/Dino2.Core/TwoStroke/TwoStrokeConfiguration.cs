@@ -271,6 +271,12 @@ public sealed record TwoStrokeWiebe(double A, bool Normalize = false)
         Math.Pow(-double.LogP1(-fraction * EndFraction) / A, 1 / (exponent + 1));
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<TwoStrokeCombustionCorrelation>))]
+public enum TwoStrokeCombustionCorrelation
+{
+    Galindo2011Global
+}
+
 public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, double DurationS,
     double AirFuelRatio, double BurnFraction, double WiebeExponent, bool ProductEquilibrium)
 {
@@ -278,6 +284,8 @@ public sealed record TwoStrokeCombustion(double AdvanceDeg, double DelayS, doubl
     public RestrictedOxidationOptions? PartialOxidation { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeWiebe? Wiebe { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeCombustionCorrelation? Correlation { get; init; }
     public double? DurationDeg { get; init; }
     internal double EffectiveBurnFraction => BurnFraction * (Wiebe is { Normalize: false } law ? law.EndFraction : 1);
     internal double CrankDuration(int rpm) => DurationDeg ?? 6 * rpm * DurationS;
@@ -474,6 +482,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         (Numerics.Integrator == TwoStrokeIntegrator.Heun ? "" : "-rk4-experiment-v1");
     public string Revision => Stage15BRevision +
         (Combustion.Wiebe is null ? "" : "-wiebe-configurable-v1") +
+        (Combustion.Correlation is null ? "" : "-combustion-galindo-2011-global-v1") +
         (FrictionModel == TwoStrokeFrictionModel.Blair1996 ? "-friction-blair-1996-v1" : "") +
         (Combustion.PartialOxidation is null ? "" : "-partial-oxidation-v1") +
         (Numerics.IntakeRadialMouth is not null || Numerics.ExhaustRadialMouth is not null ? "-radial-mouth-v1" : "") +
@@ -583,8 +592,10 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             yield return FormattableString.Invariant($"Barrido {profile.Id}: evidencia {profile.Source.Evidence}, dominio SR de 0 a {profile.MaximumSr:G}, incertidumbre estándar SEv {profile.Source.StandardUncertaintySe:G}.");
         else if (!UsesBlairScavenging && Scavenging is null)
             yield return "Barrido histórico: ley de extracción por pureza.";
-        if (Combustion.Wiebe is null)
+        if (Combustion.Wiebe is null && Combustion.Correlation is null)
             yield return "Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.";
+        if (Combustion.Correlation == TwoStrokeCombustionCorrelation.Galindo2011Global)
+            yield return "Combustión Galindo 2011 global: correlación empírica de dos motores SI 2T pequeños; requiere x_r < 0,485 y no constituye validación del motor actual.";
         if (FrictionModel == TwoStrokeFrictionModel.Blair1996)
             yield return "Fricción Blair 1996 motocicleta: prior estimado con banda orientativa de ±50 %.";
         else
@@ -874,6 +885,17 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         Check(Combustion.DelayS, 0, .002, "Demora de encendido");
         Check(Combustion.DurationS, .0003, .004, "Duración de combustión");
         if (Combustion.DurationDeg is double duration) Check(duration, 5, 120, "Duración de combustión [°]");
+        if (Combustion.Correlation is { } correlation)
+        {
+            if (!Enum.IsDefined(correlation)) throw new ArgumentOutOfRangeException(nameof(Combustion.Correlation));
+            if (Combustion.DurationDeg.HasValue || Combustion.Wiebe is not null)
+                throw new ArgumentException("La correlación de combustión 2T define duración y forma; quite la ley Wiebe o duración explícita.");
+            if (Combustion.AdvanceDeg <= -1)
+                throw new ArgumentException("Galindo 2011 global requiere avance mayor que -1° BTDC.");
+            if (TurbulentCombustion is not null || TwoZoneEntrainment is not null || EntrainmentCombustion is not null ||
+                Combustion.PartialOxidation is not null)
+                throw new ArgumentException("Seleccione un único modelo de combustión 2T; Galindo no se combina con turbulencia, entrainment ni oxidación parcial.");
+        }
         Check(Combustion.AirFuelRatio, 11, 22, "Relación aire/combustible");
         if (Combustion.PartialOxidation is { } partial)
         {

@@ -383,7 +383,8 @@ public partial class TwoStrokeWindow : EngineDocument
                     Populate(candidate);
                     Edited();
                 }, "Para usar un perfil propio, declaralo en customBlairProfile y poné blair1990Scavenging en null. " +
-                    "Wiebe explícita y Annand requieren parámetros declarados.");
+                    "Wiebe explícita y Annand requieren parámetros declarados. CombustionCorrelation admite null o Galindo2011Global; " +
+                    "la correlación es empírica, requiere x_r < 0,485 y guarda sus entradas y resultados por ciclo.");
         }
         catch (ArgumentException error) { ShowStatus(error.Message); }
     }
@@ -1162,6 +1163,7 @@ public partial class TwoStrokeWindow : EngineDocument
             var experimental = new List<string>();
             if (config.EntrainmentCombustion is not null) experimental.Add("entrainment (simulación bloqueada)");
             if (config.TurbulentCombustion is not null) experimental.Add("combustión turbulenta experimental");
+            if (config.Combustion.Correlation is not null) experimental.Add("correlación empírica Galindo 2011");
             if (config.CustomBlairProfile is not null) experimental.Add("perfil de barrido personalizado");
             if (config.Reed.DynamicLeaf is not null) experimental.Add("lámina dinámica modal");
             rows.Add(experimental.Count == 0

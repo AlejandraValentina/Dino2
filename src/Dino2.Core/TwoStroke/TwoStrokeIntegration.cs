@@ -87,6 +87,7 @@ public sealed partial class TwoStrokeSimulator
             var initial = Inventory(state, inventory, out double initialMarker);
             double angle = open, peakP = 0, peakT = 0, trap = 0, trapMass = 0, removedMarker = 0;
             double? socResidual = null;
+            Galindo2011CombustionEstimate? galindoEstimate = null;
             double supportReactionImpulse = 0;
             var trappedSpecies = default(SpeciesMasses);
             var residualSpecies = default(SpeciesMasses);
@@ -148,6 +149,7 @@ public sealed partial class TwoStrokeSimulator
             burnFuel = 0;
             duration = nominalDuration;
             activeWiebeExponent = c.Combustion.WiebeExponent;
+            activeWiebe = c.Combustion.Wiebe ?? new TwoStrokeWiebe(6.908, true);
             foreach (double end in events)
             {
                 while (angle < end - 1e-10)
@@ -165,6 +167,8 @@ public sealed partial class TwoStrokeSimulator
                         ? dps / (80 * leaf.NaturalFrequencyHz) : double.PositiveInfinity;
                     double h = Math.Min(end - angle, Math.Min(mechanicalStep,
                         Math.Min(c.Numerics.MaximumStepDeg, .98 * limit)));
+                    if (burning && angle < soc + duration)
+                        h = Math.Min(h, soc + duration - angle);
                     TwoStrokeSample last;
                     double supportImpulseIncrement = 0;
                     CycleFlux energyIncrement = default;
@@ -378,6 +382,24 @@ public sealed partial class TwoStrokeSimulator
                         duration = TurbulentBurn2T.Estimate(c.Geometry, rpm, tempSoc, pressSoc,
                             phiTrap, residualEst, turb).DurationDeg;
                     }
+                    if (c.Combustion.Correlation == TwoStrokeCombustionCorrelation.Galindo2011Global &&
+                        c.Combustion.BurnFraction > 0 && !c.DryMotoring)
+                    {
+                        double trappedMass = SpeciesThermodynamics.TotalMass(state.AsSpan(Old, N));
+                        // The source correlation uses density at spark timing. Between spark
+                        // and SOC this trapped charge is closed, so its mass is unchanged.
+                        double sparkVolume = SliderCrank.At(c.Geometry, 360 - c.Combustion.AdvanceDeg).VolumeM3;
+                        double densityAtSpark = trappedMass / sparkVolume;
+                        double residualEst = trappedMass > 0
+                            ? Math.Clamp(1 - removedMarker / trappedMass, 0, 1) : 0;
+                        galindoEstimate = Galindo2011Combustion.Estimate(densityAtSpark, meanSpeed,
+                            c.Combustion.AdvanceDeg, residualEst);
+                        duration = galindoEstimate.DurationDeg;
+                        activeWiebeExponent = galindoEstimate.WiebeExponent;
+                        activeWiebe = new TwoStrokeWiebe(6.9, false);
+                        burnFuel = c.Combustion.BurnFraction * activeWiebe.EndFraction * Math.Max(0,
+                            Math.Min(state[Old], state[Old + 1] / -SpeciesThermodynamics.ReactionMassRatio(1)));
+                    }
                     if (c.Knock is not null)
                     {
                         var trappedNow = state.AsSpan(Old, N);
@@ -570,6 +592,11 @@ public sealed partial class TwoStrokeSimulator
                     CombustionPhases = burnFuel > 0 ? c.TwoZoneEntrainment is not null
                         ? EntrainmentPhaseAngles(entrainmentFuelLimit, entrainmentTrace)
                         : CombustionPhaseAngles() : null,
+                    CombustionCorrelation = galindoEstimate is null ? null : new(
+                        nameof(TwoStrokeCombustionCorrelation.Galindo2011Global), Galindo2011Combustion.Reference,
+                        galindoEstimate.DensityAtSparkKgM3, galindoEstimate.MeanPistonSpeedMPerS,
+                        galindoEstimate.ResidualFraction, galindoEstimate.DurationDeg,
+                        galindoEstimate.WiebeExponent, galindoEstimate.Warnings),
                     EntrainmentTrace = c.TwoZoneEntrainment is null ? null : entrainmentTrace.AsReadOnly(),
                     EntrainmentReunion = entrainmentReunion,
                     KnockIntegral = knockIndex >= 0 ? state[knockIndex] : null,

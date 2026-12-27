@@ -21,6 +21,7 @@ internal sealed record TwoStrokeScientificOptions(RotaryIntake? RotaryIntake, Du
     public TwoStrokeFrictionModel FrictionModel { get; init; }
     public TwoStrokeHeatTransfer? CylinderHeatTransfer { get; init; }
     public TwoStrokeWiebe? Wiebe { get; init; }
+    public TwoStrokeCombustionCorrelation? CombustionCorrelation { get; init; }
     public BlairCdaMap? ExhaustCdaForward { get; init; }
     public BlairCdaMap? ExhaustCdaReverse { get; init; }
     public CdMapPolicy CdPolicy { get; init; }
@@ -35,7 +36,8 @@ internal sealed record TwoStrokeScientificOptions(RotaryIntake? RotaryIntake, Du
     {
         Blair1990Scavenging = c.Blair1990Scavenging, CustomBlairProfile = c.CustomBlairProfile,
         BlairExtraction = c.BlairExtraction, FrictionModel = c.FrictionModel, CylinderHeatTransfer = c.CylinderHeatTransfer,
-        Wiebe = c.Combustion.Wiebe, ExhaustCdaForward = c.Exhaust.BlairCdaMap, ExhaustCdaReverse = c.Exhaust.BlairCdaReverseMap,
+        Wiebe = c.Combustion.Wiebe, CombustionCorrelation = c.Combustion.Correlation,
+        ExhaustCdaForward = c.Exhaust.BlairCdaMap, ExhaustCdaReverse = c.Exhaust.BlairCdaReverseMap,
         CdPolicy = c.Numerics.CdPolicy, Integrator = c.Numerics.Integrator, RadiatingExhaust = c.Numerics.RadiatingExhaust,
         RadiationFlanged = c.Numerics.RadiationFlanged, PressureSampleStepDeg = c.Numerics.PressureSampleStepDeg
     };
@@ -52,7 +54,8 @@ internal sealed record TwoStrokeScientificOptions(RotaryIntake? RotaryIntake, Du
         Expansion = c.Expansion with { Restriction = ExhaustRestriction },
         Exhaust = c.Exhaust with { BlairCdaMap = ExhaustCdaForward, BlairCdaReverseMap = ExhaustCdaReverse },
         IntakeDuct = c.IntakeDuct with { InteriorSections = IntakeSections },
-        Combustion = c.Combustion with { PartialOxidation = PartialOxidation, Wiebe = Wiebe },
+        Combustion = c.Combustion with { PartialOxidation = PartialOxidation, Wiebe = Wiebe,
+            Correlation = CombustionCorrelation },
         Numerics = c.Numerics with { IntakeRadialMouth = IntakeRadialMouth,
             ExhaustRadialMouth = ExhaustRadialMouth, ResearchHighSpeed = ResearchHighSpeed, Integrator = Integrator,
             CdPolicy = CdPolicy, RadiatingExhaust = RadiatingExhaust, RadiationFlanged = RadiationFlanged,

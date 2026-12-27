@@ -81,6 +81,11 @@ if (args is ["--2t-port-maps"])
     TwoStrokeMapPortsChecks();
     return;
 }
+if (args is ["--2t-galindo"])
+{
+    Galindo2011CombustionChecks();
+    return;
+}
 if (args is ["--supercharging-2t"])
 {
     var basis = TwoStrokeConfiguration.Example with { Speeds = new(6000, 6000, 1) };
@@ -2856,6 +2861,92 @@ static void TransferTimingChecks()
             Near(HeatRelease.Fraction((x.Ca50Deg-x.StartDeg)/x.DurationDeg,2),.5,1e-12,"CA50 inverse");
     }
     Console.WriteLine("PASS inherited transfer events, combustion window guard and prescribed phase conversion");
+}
+
+static void Galindo2011CombustionChecks()
+{
+    var baseline = Galindo2011Combustion.Estimate(1.2, 17, 20, .05);
+    Check(baseline.DurationDeg > 5 && baseline.DurationDeg < 120 && baseline.WiebeExponent > 0,
+        "Galindo global correlation returns a positive duration and shape");
+    var denser = Galindo2011Combustion.Estimate(1.8, 17, 20, .05);
+    var moreResidual = Galindo2011Combustion.Estimate(1.2, 17, 20, .15);
+    Check(denser.DurationDeg < baseline.DurationDeg, "higher spark density shortens the published burn angle");
+    Check(moreResidual.DurationDeg > baseline.DurationDeg && moreResidual.WiebeExponent > baseline.WiebeExponent,
+        "higher residual fraction lengthens the published burn and changes its form factor");
+    bool invalidRejected = false;
+    try { Galindo2011Combustion.Estimate(1.2, 17, 20, .5); }
+    catch (Dino2.Core.FourStroke.ModelDomainException) { invalidRejected = true; }
+    Check(invalidRejected, "Galindo correlation rejects the residual fraction singularity without clipping");
+
+    var highResidual = TwoStrokeConfiguration.Example with
+    {
+        Speeds = new(5000, 5000, 1),
+        Combustion = TwoStrokeConfiguration.Example.Combustion with
+        { Correlation = TwoStrokeCombustionCorrelation.Galindo2011Global }
+    };
+    var highResidualRun = TwoStrokeSimulator.Sweep(highResidual, trace: false).Runs.Single();
+    Check(highResidualRun.Status == TwoStrokeRunStatus.OutsideDomain && highResidualRun.Failure!.Contains("x_r="),
+        "high residual cycle reports the correlation domain boundary as OutsideDomain");
+
+    var cartwrightPath = Path.Combine("evidence", "2t-physical-domain-discharge-development", "runs", "cartwright-A.json");
+    var cartwrightBase = TwoStrokeFiles.Load(cartwrightPath).Current;
+    var source = cartwrightBase with
+    {
+        CrankcaseMinimumM3 = TwoStrokeConfiguration.Example.CrankcaseMinimumM3,
+        Intake = new(145000, 320),
+        Transfer = TwoStrokeConfiguration.Example.Transfer with { RoofM = .030, HeightM = .020, ThroatM2 = .001, Cd = .85 },
+        Combustion = cartwrightBase.Combustion with
+        { Correlation = TwoStrokeCombustionCorrelation.Galindo2011Global, DurationDeg = null, Wiebe = null,
+            PartialOxidation = null, AirFuelRatio = SpeciesThermodynamics.StoichiometricAfr }
+    };
+    source.Validate();
+    var run = TwoStrokeSimulator.Simulate(source, source.Speeds.Start, trace: true);
+    var reference = TwoStrokeSimulator.Simulate(source with
+    { Combustion = source.Combustion with { Correlation = null } }, source.Speeds.Start, trace: false);
+    Check(run.PeriodicError < source.Numerics.PeriodicTolerance && run.CombustionPhases is not null,
+        "Galindo residual-dependent duration integrates to a periodic cycle with ordered burn phases");
+    var phases = run.CombustionPhases!;
+    var correlation = run.CombustionCorrelation!;
+    Check(phases.Ca10DegAtdc < phases.Ca50DegAtdc && phases.Ca50DegAtdc < phases.Ca90DegAtdc,
+        "Galindo burn phases are ordered");
+    Check(correlation.ResidualFraction < 1 / 2.06 &&
+        correlation.DurationDeg > 5 && correlation.WiebeExponent > 0 && correlation.Reference == Galindo2011Combustion.Reference,
+        "periodic point records the actual correlation inputs, output and literature provenance");
+    Check(run.Balance.MassKg is > -1e-12 and < 1e-12 && Math.Abs(run.Balance.EnergyJ) < 1e-7,
+        "Galindo correlation preserves existing cycle mass and energy closure");
+    Check(reference.PeriodicError < source.Numerics.PeriodicTolerance &&
+        Math.Abs(reference.Balance.MassKg) < 1e-12 && Math.Abs(reference.Balance.EnergyJ) < 1e-7,
+        "Dino2 1.9 prescribed-Wiebe reference remains periodic and conservative");
+    var fineNumerics = source with { Numerics = source.Numerics with { MaximumStepDeg = .25 } };
+    var fine = TwoStrokeSimulator.Simulate(fineNumerics, fineNumerics.Speeds.Start, trace: true);
+    Check(fine.CombustionCorrelation is { } fineCorrelation &&
+        Math.Abs(fineCorrelation.DurationDeg - correlation.DurationDeg) < .05 &&
+        fine.CombustionPhases is { } finePhases && Math.Abs(finePhases.Ca50DegAtdc - phases.Ca50DegAtdc) < .5 &&
+        Math.Abs(fine.ShaftPowerW - run.ShaftPowerW) / Math.Max(1, Math.Abs(fine.ShaftPowerW)) < .01,
+        "Galindo cycle and dynamic combustion endpoint converge under temporal refinement");
+    var roundTrip = JsonSerializer.Deserialize<TwoStrokeConfiguration>(JsonSerializer.Serialize(source))!;
+    Check(roundTrip.Combustion.Correlation == TwoStrokeCombustionCorrelation.Galindo2011Global,
+        "Galindo model selection survives project JSON persistence");
+    var csvPath = Path.Combine("evidence", "dino2-2.0", $".galindo-{Guid.NewGuid():N}.csv");
+    try
+    {
+        var sweep = new TwoStrokeSweep(source, [new TwoStrokeRun(run.Rpm, run, null, TwoStrokeRunStatus.Periodic)], source.Revision);
+        TwoStrokeFiles.Export(csvPath, sweep);
+        using var parser = new Microsoft.VisualBasic.FileIO.TextFieldParser(csvPath);
+        parser.SetDelimiters(",");
+        var header = parser.ReadFields()!;
+        var fields = parser.ReadFields()!;
+        Check(header.Length == fields.Length &&
+            fields[Array.IndexOf(header, "combustion_correlation_json")].Contains("Galindo2011Global"),
+            "2T CSV export keeps the computed combustion correlation diagnostics aligned");
+    }
+    finally { if (File.Exists(csvPath)) File.Delete(csvPath); }
+    Console.WriteLine(FormattableString.Invariant(
+        $"PASS Galindo 2011 global correlation: analytic duration={baseline.DurationDeg:F3} deg, m={baseline.WiebeExponent:F4}, integrated duration={correlation.DurationDeg:F3} deg, x_r={correlation.ResidualFraction:F4}, periodic={run.PeriodicError:E3}, mass={run.Balance.MassKg:E3} kg, energy={run.Balance.EnergyJ:E3} J, refined delta power={(fine.ShaftPowerW-run.ShaftPowerW)/run.ShaftPowerW:P3}"));
+    Console.WriteLine(FormattableString.Invariant(
+        $"SYNTHETIC-1.9 rpm={reference.Rpm} power={reference.ShaftPowerW:F3} W torque={reference.ShaftTorqueNm:F4} Nm imep={reference.ImepPa:F1} Pa peakP={reference.PeakPressurePa:F1} Pa fresh={reference.FreshTrappedKg:E6} kg residual={reference.ResidualMassKg:E6} kg scavEff={reference.ScavengingEfficiency:F5} periodic={reference.PeriodicError:E3} mass={reference.Balance.MassKg:E3} kg energy={reference.Balance.EnergyJ:E3} J"));
+    Console.WriteLine(FormattableString.Invariant(
+        $"SYNTHETIC-2.0 rpm={run.Rpm} power={run.ShaftPowerW:F3} W torque={run.ShaftTorqueNm:F4} Nm imep={run.ImepPa:F1} Pa peakP={run.PeakPressurePa:F1} Pa fresh={run.FreshTrappedKg:E6} kg residual={run.ResidualMassKg:E6} kg scavEff={run.ScavengingEfficiency:F5} periodic={run.PeriodicError:E3} mass={run.Balance.MassKg:E3} kg energy={run.Balance.EnergyJ:E3} J"));
 }
 
 static void AcousticModelsChecks()

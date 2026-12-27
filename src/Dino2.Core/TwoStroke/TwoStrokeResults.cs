@@ -208,6 +208,10 @@ public sealed record TwoStrokeOxidationDiagnostics(double SocResidualMassFractio
 
 public sealed record TwoStrokeCombustionPhases(double Ca10DegAtdc, double Ca50DegAtdc, double Ca90DegAtdc);
 
+public sealed record TwoStrokeCombustionCorrelationDiagnostics(string Model, string Reference,
+    double DensityAtSparkKgM3, double MeanPistonSpeedMPerS, double ResidualFraction,
+    double DurationDeg, double WiebeExponent, IReadOnlyList<string> Warnings);
+
 public sealed record TwoStrokeChargeIndicators(double SweptReferenceKg, double BlairReferenceKg,
     double FreshMeteredNetKg, double FreshReedNetKg, double? TransferSrInstantaneous,
     double? MeanExhaustDonorTemperatureK, double TrappedFreshKg, double TransferInKg,
@@ -245,6 +249,8 @@ public sealed record TwoStrokePoint(int Rpm, double IndicatedPowerW, double Shaf
     public TwoStrokeChargeIndicators? ChargeIndicators { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeCombustionPhases? CombustionPhases { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TwoStrokeCombustionCorrelationDiagnostics? CombustionCorrelation { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<EntrainmentTraceSample>? EntrainmentTrace { get; init; }
     public Dino2.Core.Combustion.TwoZoneReunionDiagnostics? EntrainmentReunion { get; init; }
