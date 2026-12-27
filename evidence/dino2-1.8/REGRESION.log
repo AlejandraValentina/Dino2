@@ -53,3 +53,12 @@ CLI HighTorqueLimitedLowLoss request: exit 0; 3 rows completed/feasible, baselin
 The request was repeated after the 1.8.0 version build; `result.json` retains the same Pareto and eligibility result.
 
 Raw local stdout/stderr are in ignored artifacts/dino2-1.8/verify.stdout.log and verify.stderr.log. No global regression failure was observed. Experimental validation remains separate and incomplete; synthetic/unit/integration PASS does not establish engine prediction accuracy.
+
+Portable delivery verification (source commit 37f3bd4132a2840fb594b26e2bc4cf708f991def):
+Archive: artifacts/dino2-1.8-final/distribucion/Dino2-1.8.0-win-x64.zip
+Bytes=68457298; SHA256=38F57976E661A086072F6E8C126A53DE4ACFE9D05991E19B1F026B0F6198A1E6
+Runtime 10.0.16; win-x64; self-contained; clean source tree; exe FileVersion 1.8.0.0.
+Verification report: ok=true, cleanExtraction=true, 519 extracted files, 518 SHA256SUMS entries, all hashes and exact file set verified.
+Actual extracted executable smoke MUSCL 4T: 5/5 RPM, reference Otto, bundled coreclr, save/reopen, CSV curve/trace; PASS.
+Actual extracted executable smoke Pseudoaire 4T: 11/11 RPM, reference Otto, bundled coreclr, save/reopen, CSV curve/trace; PASS.
+Portable and smoke artifacts are local under artifacts/dino2-1.8-final; no push.

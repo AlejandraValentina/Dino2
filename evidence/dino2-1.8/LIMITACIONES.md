@@ -26,7 +26,7 @@
 
 - Un Wizard puede registrar valores estimados y crear proyectos; eso no da trazabilidad experimental automática.
 - Automatización WPF no reemplaza prueba visual manual en escalas/DPI/accesibilidad y un ciclo completo de interacción humana.
-- La integridad de un paquete 1.7.1 no demuestra integridad de un nuevo portable 1.8. La publicación final, el manifiesto, el SHA-256 y el smoke del ejecutable extraído siguen pendientes.
+- Se verificó el portable 1.8.0: 519 archivos extraídos, 518 cubiertos por SHA256SUMS y smokes reales de las plantillas 4T 5/5 y 11/11. Esa integridad de distribución no sustituye validación experimental de modelos.
 
 ## Clasificación final
 

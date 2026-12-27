@@ -12,7 +12,7 @@ Auditoría independiente sobre `feature/dino2-1.8-scientific-validation`, base `
 - Compresión térmica, valvetrain/Cd, contornos, short-circuit/trapping, escape resonante y fricción muestran sensibilidad, pero la evidencia disponible no identifica una causa única ni justifica cambios de ecuación.
 - El código implementa modelos 0D/1D amplios, balances instrumentados y estados explícitos de dominio/convergencia. Esto prueba capacidades del modelo, no una exactitud externa universal.
 - Suite focalizada 4T: 25/25 PASS. Estudios: 7/7 PASS. Núcleo de diseño: 38/38 PASS. Turbo centrífugo mapeado L4: tres puntos convergentes, dentro de dominio y con balances cerrados; mapas sintéticos, no experimento. La campaña sintética 0D/ports-v4 terminó 1/1 con exit 0 en 26:17; el marginal ports-v4 tomó 22:46. La latencia se explica por evaluaciones físicas de propagación y trabajo posterior sin callbacks, no por deadlock observado. El objetivo HighTorqueLimitedLowLoss pasó la prueba del CLI con tres filas factibles; la base fue el mejor resultado y se omitió la comparación A/B.
-- Esta rama repitió Wizard 21/21, suites de rutas/checkpoints y la regresión integral con exit 0. Hard links/junctions/leases pasan; symlinks siguen pendientes por disponibilidad del host. Falta generar y verificar el portable 1.8 real.
+- Esta rama repitió Wizard 21/21, suites de rutas/checkpoints y la regresión integral con exit 0. Hard links/junctions/leases pasan; symlinks siguen pendientes por disponibilidad del host. El portable 1.8 con SHA y smokes reales también quedó verificado.
 
 ## Preparación comercial
 
@@ -51,9 +51,9 @@ Ninguno identificado en el alcance científico de este checkout.
 | Wizard/persistencia | 21/21 Wizard y 126/126 grupos Dino2.Tests PASS | hard links/junctions/leases PASS; symlinks no disponibles en este host |
 | UI Desktop | 51/51 4T, smoke Desktop, generalizado V12/W12/V16/W16 y sobrealimentación PASS | cobertura manual de DPI/accesibilidad pendiente |
 | Rendimiento | W12/L4 biturbo y campaña Cd perfilados en 1.8 | cifras de solver sintético; no equivalen a rendimiento comercial ni comparación de hardware |
-| Portable 1.8 | Pendiente | 1.7.1 verificado con 518 archivos; reempacar SHA y smoke real al cierre |
+| Portable 1.8 | Verificado y smoke real PASS | `PORTABLE.md`; 519 archivos, 518 manifiesto, SHA-256 verificado y smokes MUSCL 5/5 + Pseudoaire 11/11 |
 | Validación experimental integral | No aprobada | Datos compatibles/holdout faltantes |
 
 ## Dictamen tras regresión integral
 
-**Rechazado para uso comercial predictivo** hasta cerrar validación experimental independiente. Build y regresión integral 1.8 terminaron con exit code 0; CLI.2T emitió cinco advertencias históricas esperadas en stderr, separadas del código 0. La validación independiente 2T/4T sigue pendiente por ausencia de datos compatibles, sesiones identificadas y holdouts. El portable 1.8 y sus smokes reales siguen pendientes.
+**Rechazado para uso comercial predictivo** hasta cerrar validación experimental independiente. Build, regresión integral y portable 1.8 con smokes reales terminaron satisfactoriamente. CLI.2T emitió cinco advertencias históricas esperadas en stderr y devolvió código 0. La validación independiente 2T/4T sigue pendiente por ausencia de datos compatibles, sesiones identificadas y holdouts.

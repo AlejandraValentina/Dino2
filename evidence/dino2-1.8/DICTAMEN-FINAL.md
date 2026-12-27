@@ -10,7 +10,7 @@ Rama: `feature/dino2-1.8-scientific-validation`. La línea base científica repr
 
 | Dimensión | Dictamen | Alcance comprobado |
 |---|---|---|
-| Calidad técnica | Aprobada con reservas | Build Release 0/0; verificación integral exit 0; UI, persistencia, exportación y portable 1.8 todavía por cerrar en este dictamen. |
+| Calidad técnica | Aprobada con reservas | Build Release 0/0; regresión integral exit 0; UI, persistencia, exportación y portable 1.8 verificados automáticamente. |
 | Corrección física | Parcial y condicionada al dominio | Balances y cierres pasan casos analíticos/sintéticos; las formulaciones 0D/1D, cierres y correlaciones no sustituyen CFD ni identificación por motor. |
 | Verificación numérica | Aprobada para los casos ensayados | 126/126 grupos Dino2.Tests, 25/25 FourStroke, 24/24 Reactive, 7/7 Studies; familias 2T, multicilindro, turbo y Desktop completaron. No equivale a validación experimental. |
 | Validación experimental 2T | No aprobada | X30 Senior RMSE 7,061822 kW; Junior 7,021757 kW en 15 puntos dentro de dominio y 4 puntos fuera. Curvas digitalizadas ya participaron en desarrollo; faltan sesión de banco, incertidumbre y holdout. |
@@ -67,7 +67,7 @@ No se modificaron ecuaciones físicas: el diagnóstico no identifica con datos i
 | Calibración/incertidumbre/optimización | Implementación e integración verificadas | Campaña sintética Cd exit 0; objective HighTorqueLimitedLowLoss clasifica banda alta y pérdida permitida exacta. Sin calibración de motor con experimento independiente. |
 | Wizard, rutas, checkpoint y persistencia | Verificado automatizadamente | Wizard 21/21; 126/126; hard link/junction/leases PASS. Symlink pendiente por host. |
 | Desktop y UX | Flujo automatizado verificado | 51/51 4T, 11/11 estudios, turbo/supercharging, multicilindro, guardado/reapertura/exportación. Cobertura manual accesible/DPI pendiente. |
-| Portable 1.8 | Pendiente de cierre | La verificación histórica de portable 1.7.1 no acredita el nuevo artefacto. Publicar, verificar manifiesto/hash, extraer limpio y ejecutar smoke antes de distribuir. |
+| Portable 1.8 | Verificado | 1.8.0.0, win-x64 autocontenido, SHA/manifest/extracción exacta y dos smokes reales PASS. Evidencia: `PORTABLE.md`; release source commit `37f3bd4`. |
 | Comparación comercial | Alcance funcional documentado | Sin benchmark común con GT-POWER/AVL CRUISE M; no se afirma equivalencia de precisión. |
 
 ## Reproducción y stderr histórico
@@ -82,7 +82,6 @@ La evidencia MSI local 1.7 (`artifacts/dino2-1.7-manual-b84d9df7/verify-full.log
 2. Congelar/calibrar parámetros solo en la partición de entrenamiento; reportar CA10/50/90, IMEP/BMEP, presión pico, potencia, BSFC, errores por régimen, balances e intervalos predictivos en holdout.
 3. Profilar y reducir asignaciones del turbo/multicilindro en una rama separada, con mismos datos/runtime y A/B de física, periodicidad y balances.
 4. Dar progreso/cancelación explícita a la propagación marginal larga sin alterar modos, pasos diferenciales ni presupuesto estadístico.
-5. Cerrar portable 1.8: publicar con árbol limpio, verificar SHA-256/manifest/RELEASE contra commit, extraer y auditar todos los archivos, correr el smoke sobre el exe extraído.
-6. Probar la UI manualmente en escalas/DPI y con tecnologías de accesibilidad; probar symlinks en un host que los permita.
+5. Probar la UI manualmente en escalas/DPI y con tecnologías de accesibilidad; probar symlinks en un host que los permita.
 
-Referencias y procedimientos: `INVESTIGACION-CIENTIFICA.md`, `REFERENCIAS.md`, `BASE-EXPERIMENTAL.md`, `MODELOS-FISICOS.md`, `VALIDACION-2T.md`, `VALIDACION-4T.md`, `CALIBRACION.md`, `INCERTIDUMBRE.md`, `BENCHMARK.md`, `COMPARACION-COMERCIAL.md`, `LIMITACIONES.md` y `REGRESION.log`.
+Referencias y procedimientos: `INVESTIGACION-CIENTIFICA.md`, `REFERENCIAS.md`, `BASE-EXPERIMENTAL.md`, `MODELOS-FISICOS.md`, `VALIDACION-2T.md`, `VALIDACION-4T.md`, `CALIBRACION.md`, `INCERTIDUMBRE.md`, `BENCHMARK.md`, `COMPARACION-COMERCIAL.md`, `LIMITACIONES.md`, `REGRESION.log` y `PORTABLE.md`.
