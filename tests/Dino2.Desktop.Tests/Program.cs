@@ -25,6 +25,8 @@ internal static class Program
         if (args is ["--generalized-multicylinder", var generalizedOutput]) return RunWpf(generalizedOutput, GeneralizedMulticylinderSmoke.Run);
         if (args is ["--supercharging-desktop", var superOutput]) return RunWpf(superOutput, SuperchargingDesktopSmoke.Run);
         if (args is ["--turbo-desktop", var turboOutput]) return RunWpf(turboOutput, SuperchargingDesktopSmoke.RunTurbo);
+        if (args is ["--2t-optimizer", var optimizerOutput]) return RunWpf(optimizerOutput, TwoStrokeOptimizerSmoke.Run);
+        if (args is ["--2t-optimizer-artifacts", var artifactOutput, var checkpoint]) return RunWpf(artifactOutput, output => TwoStrokeOptimizerSmoke.Artifacts(output, Path.GetFullPath(checkpoint)));
         if (args is ["--ux-heat-map", var heatOutput, var heatStudy])
             return RunWpf(heatOutput, output => Phase2Smoke.VerifyHeatMap(output, heatStudy));
         if (args is ["--ux-original-study", var originalOutput, var originalStudy])

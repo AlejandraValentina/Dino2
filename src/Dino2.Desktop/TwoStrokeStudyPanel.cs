@@ -1,3 +1,5 @@
+using System.IO;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -23,10 +25,17 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private readonly DataGrid rows = Grid("Candidatos 2T");
     private readonly Grid heatMap = new() { Margin = new Thickness(6) };
     private readonly DataGrid diagnostics = Grid("Resultados de candidato por RPM");
+    private readonly DataGrid paretoRows = Grid("Frente Pareto de diseño 2T");
+    private readonly ComboBox paretoFirst = Combo("Primer objetivo Pareto 2T", 205), paretoSecond = Combo("Segundo objetivo Pareto 2T", 205), profile = Combo("Presupuesto de optimización 2T", 135), resolution = Combo("Resolución de búsqueda 2T", 75);
+    private readonly TextBox maximumPressure = new() { Width = 90, Margin = new Thickness(2), ToolTip = "Presión máxima de cilindro [Pa]; vacío desactiva el límite" };
+    private readonly TextBox minimumTrapping = new() { Width = 65, Margin = new Thickness(2), ToolTip = "Eficiencia mínima de atrapamiento [0–1]" };
+    private readonly TextBox maximumShortCircuit = new() { Width = 90, Margin = new Thickness(2), ToolTip = "Masa fresca neta máxima al escape [kg/ciclo]" };
+    private readonly TextBlock paretoStatus = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
     private readonly ScientificPlot power = new() { Caption = "Potencia [kW]" };
     private readonly ScientificPlot torque = new() { Caption = "Par [N·m]" };
     private TwoStrokeStudy? plan;
     private TwoStrokeStudyRun? run;
+    private TwoStrokeParetoDesignRun? pareto;
     private bool unsavedRun;
     private sealed record Candidate(int Id, string Valores, string Estado, double? Objetivo, double? Margen_bajo_Nm,
         string Resolución, string Diagnóstico);
@@ -124,6 +133,30 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         displays.Items.Add(new TabItem { Header = "Mapa 2D", Content = new ScrollViewer
         { Content = heatMap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } });
         displays.Items.Add(new TabItem { Header = "Diagnósticos RPM", Content = diagnostics });
+        var paretoPlan = new StackPanel { Margin = new Thickness(8) };
+        paretoPlan.Children.Add(new TextBlock { Text = "Optimizador multiobjetivo 2T · reutiliza motor base, ejes y límites definidos en Plan. Los extremos de banda deben pertenecer a la grilla RPM. El motor original queda inmutable.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
+        var paretoInputs = new WrapPanel();
+        paretoFirst.ItemsSource = DesignObjectives(); paretoFirst.SelectedIndex = 0;
+        paretoSecond.ItemsSource = DesignObjectives(); paretoSecond.SelectedIndex = 1;
+        profile.ItemsSource = new[] { "Rápido · ≤12", "Equilibrado · ≤36", "Exhaustivo · ≤95" }; profile.SelectedIndex = 1;
+        resolution.ItemsSource = new[] { 1, 2, 4 }; resolution.SelectedIndex = 0;
+        paretoInputs.Children.Add(paretoFirst); paretoInputs.Children.Add(paretoSecond); paretoInputs.Children.Add(profile); paretoInputs.Children.Add(new TextBlock { Text = "Malla ×", VerticalAlignment = VerticalAlignment.Center }); paretoInputs.Children.Add(resolution);
+        paretoInputs.Children.Add(new TextBlock { Text = "Presión máx. [Pa] (opcional)", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5) });
+        AutomationProperties.SetName(maximumPressure, "Presión máxima admisible [Pa]"); paretoInputs.Children.Add(maximumPressure);
+        paretoInputs.Children.Add(new TextBlock { Text = "Atrapamiento mín. [0–1]", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5) });
+        AutomationProperties.SetName(minimumTrapping, "Eficiencia mínima de atrapamiento"); paretoInputs.Children.Add(minimumTrapping);
+        paretoInputs.Children.Add(new TextBlock { Text = "Cortocircuito máx. [kg/ciclo]", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5) });
+        AutomationProperties.SetName(maximumShortCircuit, "Masa máxima de cortocircuito [kg/ciclo]"); paretoInputs.Children.Add(maximumShortCircuit);
+        paretoPlan.Children.Add(paretoInputs);
+        var paretoActions = new WrapPanel();
+        Button(paretoActions, "Ejecutar / guardar checkpoint…", async () => await host.Guard(ExecutePareto));
+        Button(paretoActions, "Reanudar checkpoint…", async () => await host.Guard(ResumePareto));
+        Button(paretoActions, "Elegir en Candidatos", () => SelectParetoCandidate());
+        Button(paretoActions, "Exportar Pareto CSV…", () => host.Guard(ExportPareto));
+        paretoPlan.Children.Add(paretoActions);
+        paretoPlan.Children.Add(paretoStatus);
+        displays.Items.Add(new TabItem { Header = "Optimizador Pareto", Content = new ScrollViewer { Content = paretoPlan, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
+        displays.Items.Add(new TabItem { Header = "Frente Pareto", Content = paretoRows });
         rows.SelectionChanged += (_, _) => ShowCandidate();
         first.SelectionChanged += (_, _) => FillSelected(first, firstStart, firstEnd, firstStep);
         second.SelectionChanged += (_, _) => FillSelected(second, secondStart, secondEnd, secondStep);
@@ -133,6 +166,162 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         firstEnd.Text = "290";
         firstStep.Text = "40";
         summary.Text = "Verificá las diferencias con refinamiento antes de elegir una variante.";
+    }
+
+    private sealed record DesignObjectiveChoice(TwoStrokeDesignObjectiveKind Kind, string Label)
+    { public override string ToString() => Label; }
+
+    private static DesignObjectiveChoice[] DesignObjectives() =>
+    [
+        new(TwoStrokeDesignObjectiveKind.PeakPower, "Potencia pico · maximizar"),
+        new(TwoStrokeDesignObjectiveKind.PeakTorque, "Par pico · maximizar"),
+        new(TwoStrokeDesignObjectiveKind.MeanPower, "Potencia media · maximizar"),
+        new(TwoStrokeDesignObjectiveKind.MeanTorque, "Par medio · maximizar"),
+        new(TwoStrokeDesignObjectiveKind.UsefulBandwidth, "Banda útil ≥80% potencia · maximizar"),
+        new(TwoStrokeDesignObjectiveKind.MinimumBsfc, "BSFC · minimizar"),
+        new(TwoStrokeDesignObjectiveKind.TrappingEfficiency, "Eficiencia de atrapamiento · maximizar"),
+        new(TwoStrokeDesignObjectiveKind.ScavengingEfficiency, "Eficiencia de barrido · maximizar"),
+        new(TwoStrokeDesignObjectiveKind.FreshShortCircuitMass, "Masa fresca en escape · minimizar"),
+        new(TwoStrokeDesignObjectiveKind.MaximumPressure, "Presión máxima · minimizar")
+    ];
+
+    private (TwoStrokeConfiguration Basis, TwoStrokeAxis[] Axes, TwoStrokeDesignObjective[] Objectives, TwoStrokeDesignConstraint[] Constraints) ReadParetoPlan()
+    {
+        var basis = TwoStrokeStudy.Refine(ReadBase(), (int)resolution.SelectedItem);
+        var axes = new List<TwoStrokeAxis> { Axis(first, firstStart, firstEnd, firstStep) };
+        if (second.SelectedItem is TwoStrokeParameterSpec) axes.Add(Axis(second, secondStart, secondEnd, secondStep));
+        var band = Band(bandStart, bandEnd);
+        var objectives = new[] { (DesignObjectiveChoice)paretoFirst.SelectedItem, (DesignObjectiveChoice)paretoSecond.SelectedItem }
+            .Select(choice => new TwoStrokeDesignObjective(choice.Kind, choice.Kind == TwoStrokeDesignObjectiveKind.UsefulBandwidth ? band ?? throw new ArgumentException("La banda útil necesita inicio y fin RPM.") : band)).ToArray();
+        var constraints = new List<TwoStrokeDesignConstraint>();
+        if (!string.IsNullOrWhiteSpace(maximumPressure.Text)) constraints.Add(new(TwoStrokeDesignConstraintKind.MaximumPeakPressurePa, Number(maximumPressure)));
+        if (!string.IsNullOrWhiteSpace(minimumTrapping.Text)) constraints.Add(new(TwoStrokeDesignConstraintKind.MinimumTrappingEfficiency, Number(minimumTrapping)));
+        if (!string.IsNullOrWhiteSpace(maximumShortCircuit.Text)) constraints.Add(new(TwoStrokeDesignConstraintKind.MaximumFreshShortCircuitKg, Number(maximumShortCircuit)));
+        return (basis, axes.ToArray(), objectives, constraints.ToArray());
+    }
+
+    private async Task ExecutePareto()
+    {
+        var spec = ReadParetoPlan();
+        int max = profile.SelectedIndex switch { 0 => 12, 1 => 36, _ => TwoStrokeStudy.MaximumPoints - 1 };
+        var study = TwoStrokeStudy.Create(new(spec.Basis, spec.Axes, new StudyObjective(ObjectiveKind.PeakPower)));
+        if (study.Variants.Count - 1 > max) throw new ArgumentException($"El plan tiene {study.Variants.Count - 1} variantes y el perfil limita a {max}. Ajustá el paso o elegí otro perfil.");
+        var path = host.Choose(true, "Checkpoint Pareto Dino2 (*.json)|*.json", "optimizacion-pareto-2t.checkpoint.json");
+        if (path is null) return;
+        var fingerprint = TwoStrokeParetoDesign.Fingerprint(spec.Basis, spec.Axes, spec.Objectives, spec.Constraints);
+        TwoStrokeFiles.SaveParetoCheckpoint(path, new(new(study.Definition, Array.Empty<TwoStrokeEvaluation>(), true, 0, (int)workers.SelectedItem), fingerprint));
+        await RunPareto(spec, fingerprint, path, null);
+    }
+
+    private async Task ResumePareto()
+    {
+        var spec = ReadParetoPlan();
+        var fingerprint = TwoStrokeParetoDesign.Fingerprint(spec.Basis, spec.Axes, spec.Objectives, spec.Constraints);
+        var path = host.Choose(false, "Checkpoint Pareto Dino2 (*.json)|*.json", "optimizacion-pareto-2t.checkpoint.json");
+        if (path is null) return;
+        var checkpoint = TwoStrokeFiles.LoadParetoCheckpoint(path, fingerprint);
+        await RunPareto(spec, fingerprint, path, checkpoint.Study);
+    }
+
+    private async Task RunPareto((TwoStrokeConfiguration Basis, TwoStrokeAxis[] Axes, TwoStrokeDesignObjective[] Objectives, TwoStrokeDesignConstraint[] Constraints) spec, string fingerprint, string path, TwoStrokeStudyRun? resume)
+    {
+        if (!ConfirmDiscard()) return;
+        int concurrency = (int)workers.SelectedItem;
+        var planForProgress = TwoStrokeStudy.Create(new(spec.Basis, spec.Axes, new StudyObjective(ObjectiveKind.PeakPower)));
+        await host.Execute("Optimizando diseño 2T…", async token =>
+        {
+            bool active = true;
+            var partial = new Dictionary<int, TwoStrokeEvaluation>();
+            var elapsed = Stopwatch.StartNew();
+            var progress = new Progress<TwoStrokeStudyProgress>(p =>
+            {
+                if (!active) return;
+                partial[p.Evaluation.Id] = p.Evaluation;
+                double eta = p.Evaluated == 0 ? 0 : elapsed.Elapsed.TotalSeconds / p.Evaluated * Math.Max(0, p.Total - p.Evaluated);
+                paretoRows.ItemsSource = partial.OrderBy(pair => pair.Key).Select(pair => new
+                {
+                    Id = pair.Key,
+                    Parámetros = string.Join(" / ", planForProgress.Variants[pair.Key].Values.Select(v => TwoStrokeWindow.F(v))),
+                    Estado = pair.Value.Status.ToString(), Objetivos = "pendiente de clasificación"
+                }).ToArray();
+                host.ShowStatus($"Pareto 2T: {p.Evaluated}/{p.Total} candidatos · {p.Evaluation.Status} · ETA ~{eta:F0} s");
+            });
+            var result = await Task.Run(() => TwoStrokeParetoDesign.Run(spec.Basis, spec.Axes, spec.Objectives, concurrency, token, progress,
+                spec.Constraints, resume, snapshot => TwoStrokeFiles.SaveParetoCheckpoint(path, new(snapshot, fingerprint))));
+            active = false;
+            pareto = result; plan = TwoStrokeStudy.Create(result.Study.Definition); run = result.Study; unsavedRun = true;
+            var front = result.ParetoFront.ToHashSet();
+            paretoRows.ItemsSource = result.Candidates.Select(c => new { c.Id, Parámetros = string.Join(" / ", c.ParameterValues.Select(v => TwoStrokeWindow.F(v))), Estado = c.Eligible ? front.Contains(c.Id) ? "Pareto" : "Factible" : c.Exclusion ?? "Inválido", Objetivos = string.Join(" / ", c.Scores.Select(v => v?.ToString("G6") ?? "—")) }).ToArray();
+            paretoStatus.Text = $"{result.Candidates.Count(c => c.Eligible)} factibles · frente [{string.Join(", ", result.ParetoFront)}] · {result.Milliseconds / 1000:F1} s · checkpoint {path}" + (result.Cancelled ? " · cancelado; reanudable" : " · búsqueda de malla terminada") + " · Predicción del modelo; no es validación experimental.";
+            displays.SelectedIndex = 6;
+            host.ShowStatus(result.Cancelled ? "Optimización cancelada; checkpoint guardado." : "Optimización Pareto 2T terminada.");
+        });
+    }
+
+    internal Task RunParetoForTest(TwoStrokeConfiguration basis, IReadOnlyList<TwoStrokeAxis> axes,
+        IReadOnlyList<TwoStrokeDesignObjective> objectives, string checkpointPath) =>
+        RunPareto((basis, axes.ToArray(), objectives.ToArray(), Array.Empty<TwoStrokeDesignConstraint>()),
+            TwoStrokeParetoDesign.Fingerprint(basis, axes, objectives), checkpointPath, null);
+
+    internal Task ResumeParetoForTest(TwoStrokeConfiguration basis, IReadOnlyList<TwoStrokeAxis> axes,
+        IReadOnlyList<TwoStrokeDesignObjective> objectives, string checkpointPath)
+    {
+        var fingerprint = TwoStrokeParetoDesign.Fingerprint(basis, axes, objectives);
+        var checkpoint = TwoStrokeFiles.LoadParetoCheckpoint(checkpointPath, fingerprint);
+        return RunPareto((basis, axes.ToArray(), objectives.ToArray(), Array.Empty<TwoStrokeDesignConstraint>()),
+            fingerprint, checkpointPath, checkpoint.Study);
+    }
+
+    internal void SelectParetoCandidateForTest(int id)
+    {
+        paretoRows.SelectedItem = paretoRows.Items.Cast<object>().Single(item => (int)item.GetType().GetProperty("Id")!.GetValue(item)! == id);
+        SelectParetoCandidate();
+    }
+
+    internal Task VerifyForTest() => Verify();
+    internal void ApplyForTest() => Apply();
+
+    private void SelectParetoCandidate()
+    {
+        if (pareto is null || paretoRows.SelectedItem is null) throw new ArgumentException("Seleccioná una fila del frente Pareto.");
+        var id = (int)paretoRows.SelectedItem.GetType().GetProperty("Id")!.GetValue(paretoRows.SelectedItem)!;
+        var candidate = pareto.Candidates.Single(c => c.Id == id);
+        if (!candidate.Eligible) throw new ArgumentException("El candidato incumple restricciones o no convergió.");
+        var row = run!.Evaluations.Single(e => e.Id == id);
+        var score = plan!.Score(row, run.Evaluations.First(e => e.Id == 0).Sweep);
+        var item = new Candidate(id, string.Join(" / ", candidate.ParameterValues.Select(v => TwoStrokeWindow.F(v))), "Factible", score.Score, score.LowMarginNm, "Revalidación pendiente", "Elegido desde Pareto");
+        rows.ItemsSource = new[] { item }; rows.SelectedItem = item; displays.SelectedIndex = 1;
+        var baseline = pareto.Candidates.Single(c => c.Id == 0);
+        var deltas = pareto.Objectives.Select((objective, index) =>
+        {
+            double? from = baseline.Scores[index], to = candidate.Scores[index];
+            string change = from is double a && to is double b
+                ? $"{a:G5} → {b:G5} {objective.Unit} ({(a == 0 ? "Δ " + (b - a).ToString("G4") : ((b - a) / Math.Abs(a) * 100).ToString("+0.0;-0.0;0") + "%")})"
+                : "sin comparación";
+            return $"{objective.Kind}: {change}";
+        });
+        paretoStatus.Text = $"Candidato #{id}: {string.Join(" / ", candidate.ParameterValues.Select((value, index) => $"{TwoStrokeParameters.Get(plan.Definition.Axes[index].Parameter).Label}={value:G5} {TwoStrokeParameters.Get(plan.Definition.Axes[index].Parameter).Unit}"))}. " + string.Join(" · ", deltas) + ". Verificá ×1/×2/×4 antes de aplicar; la incertidumbre experimental no está cuantificada.";
+    }
+
+    private void ExportPareto()
+    {
+        if (pareto is null) throw new ArgumentException("Ejecutá o reanudá una búsqueda Pareto antes de exportar.");
+        var path = host.Choose(true, "CSV (*.csv)|*.csv", "pareto-2t.csv");
+        if (path is null) return;
+        ExportParetoTo(path);
+        host.ShowStatus("Frente Pareto exportado a CSV.");
+    }
+
+    internal void ExportParetoTo(string path)
+    {
+        if (pareto is null) throw new ArgumentException("Ejecutá o reanudá una búsqueda Pareto antes de exportar.");
+        using var writer = File.CreateText(path);
+        writer.WriteLine("id,eligible,pareto,parameters,objectives,exclusion");
+        foreach (var candidate in pareto.Candidates)
+        {
+            string Q(string? value) => "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
+            writer.WriteLine(FormattableString.Invariant($"{candidate.Id},{candidate.Eligible},{pareto.ParetoFront.Contains(candidate.Id)},{Q(string.Join(";", candidate.ParameterValues.Select(v => v.ToString("R"))))},{Q(string.Join(";", candidate.Scores.Select(v => v?.ToString("R") ?? "")))},{Q(candidate.Exclusion)}"));
+        }
     }
 
     internal void SetBusy(bool busy) => inputs.IsEnabled = files.IsEnabled = candidateActions.IsEnabled = !busy;
