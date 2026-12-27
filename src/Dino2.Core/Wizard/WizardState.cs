@@ -192,6 +192,10 @@ public static class WizardCombustionOptions
         new("combustion.model.wiebe", "Wiebe (modelo por defecto del flujo)", WizardOption.AvailableState,
             "TwoStrokeCombustion expone AdvanceDeg, DelayS, DurationS, BurnFraction y WiebeExponent " +
             "(TwoStrokeConfiguration.cs:274); rangos citados en TwoStrokeConfiguration.cs:873-885."),
+        new("combustion.model.galindo2011", "Galindo 2011 global · correlación empírica 2T", WizardOption.AvailableState,
+            "Opción seleccionable en combustion.correlation. Usa densidad a la chispa, c_m, avance y residuo; requiere x_r < 1/2,06. " +
+            "Eq. (14), Galindo et al., Applied Thermal Engineering 31 (2011), 1190–1199, doi:10.1016/j.applthermaleng.2010.12.020. " +
+            "Evidencia experimental publicada no valida otros motores ni la predicción Dino2."),
         new("combustion.model.turbulent", "Duración turbulenta MK", WizardOption.BlockedState,
             "TurbulentCombustion es experimental (TwoStrokeConfiguration.cs:429, revisión «-turbulent-burn-v1-experimental» " +
             ":500) y es excluyente con el entrainment (TwoStrokeConfiguration.cs:704-705); el flujo no expone sus parámetros."),

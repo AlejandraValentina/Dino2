@@ -430,6 +430,14 @@ public static class WizardChecks
                 "La causa del dominio 2T no cita el ModelId del Core.");
             var wiebe = two.Single(o => o.Key == "combustion.model.wiebe");
             Assert(wiebe.State == WizardOption.AvailableState && !wiebe.IsBlocked, "Wiebe 2T no está disponible.");
+            var galindo = two.Single(o => o.Key == "combustion.model.galindo2011");
+            Assert(galindo.State == WizardOption.AvailableState && galindo.Reason.Contains("1/2,06") &&
+                WizardAdvanced.Fields(WizardEngineKind.TwoT).Any(f => f.Key == "combustion.correlation"),
+                "Galindo 2011 se presenta como alternativa 2T seleccionable con dominio y referencia");
+            var selected = WizardAdvanced.Set(WizardSession.Start(WizardEngineKind.TwoT),
+                "combustion.correlation", "\"Galindo2011Global\"");
+            Assert(WizardAdvanced.BuildTwo(selected).Combustion.Correlation == TwoStrokeCombustionCorrelation.Galindo2011Global,
+                "El asistente aplica la correlación Galindo seleccionada al proyecto editable");
             foreach (string key in new[] { "combustion.model.turbulent", "combustion.model.knock",
                      "combustion.model.entrainment", "combustion.model.twoZone" })
             {

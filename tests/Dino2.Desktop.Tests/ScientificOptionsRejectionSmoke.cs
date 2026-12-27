@@ -27,6 +27,12 @@ internal static class ScientificOptionsRejectionSmoke
         ExpectRejection<FourStrokeScientificOptions>(
             """{"partialOxidation":null,"intakeSections":null,"exhaustSections":null}""",
             "4T");
+        var galindo = ScientificOptionsWindow.Read<TwoStrokeScientificOptions>(
+            """{"rotaryIntake":null,"exhaustRestriction":null,"intakeRadialMouth":null,"exhaustRadialMouth":null,"chamberWalls":null,"partialOxidation":null,"intakeSections":null,"researchHighSpeed":false,"combustionCorrelation":"Galindo2011Global"}""");
+        var applied = galindo.Apply(Dino2.Core.TwoStroke.TwoStrokeConfiguration.Example);
+        Check(applied.Combustion.Correlation == Dino2.Core.TwoStroke.TwoStrokeCombustionCorrelation.Galindo2011Global,
+            "Galindo 2011 model selection deserializes and applies through Desktop scientific options");
+        applied.Validate();
     }
 
     /// <summary>

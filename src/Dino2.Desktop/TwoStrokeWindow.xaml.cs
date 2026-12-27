@@ -34,6 +34,7 @@ public partial class TwoStrokeWindow : EngineDocument
     private readonly Dictionary<string, TextBox> reedLeafInputs = [];
     private ComboBox scheme = null!;
     private ComboBox scavengingModel = null!;
+    private ComboBox combustionModel = null!;
     private ComboBox scavengingExtraction = null!;
     private TextBlock scavengingHelp = null!;
     internal static readonly string[] ScavengingCodes = ["historico", "scre", "yamaha6", "yamaha14", "jetmasa", "custom", "geometrico"];
@@ -227,7 +228,11 @@ public partial class TwoStrokeWindow : EngineDocument
 
         configuration = configuration with
         {
-            Combustion = configuration.Combustion with { ProductEquilibrium = equilibrium.IsChecked == true },
+            Combustion = configuration.Combustion with
+            {
+                ProductEquilibrium = equilibrium.IsChecked == true,
+                Correlation = combustionModel.SelectedIndex == 1 ? TwoStrokeCombustionCorrelation.Galindo2011Global : null
+            },
             Numerics = configuration.Numerics with { Scheme = (Core.GasDynamics.DuctScheme)scheme.SelectedItem },
             Reed = configuration.Reed with { DynamicLeaf = dynamicReed.IsChecked == true ? ReadReedLeaf() : null }
         };
@@ -335,6 +340,7 @@ public partial class TwoStrokeWindow : EngineDocument
         };
         foreach (var (label, input) in reedLeafInputs) input.Text = leafValues[label].ToString("R", CultureInfo.CurrentCulture);
         scheme.SelectedItem = configuration.Numerics.Scheme;
+        combustionModel.SelectedIndex = configuration.Combustion.Correlation == TwoStrokeCombustionCorrelation.Galindo2011Global ? 1 : 0;
         scavengingModel.SelectedIndex = Array.IndexOf(ScavengingCodes, ScavengingCodeFor(configuration));
         scavengingExtraction.SelectedIndex = configuration.BlairExtraction switch
         {

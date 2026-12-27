@@ -47,7 +47,7 @@ public static class WizardAdvanced
             Add(WizardStep.Valvetrain, "transfer.widthProfile transfer.widthProfileSource transfer.widthProfileSha256 transfer.dischargeMap transfer.reverseDischargeMap transfer.portsV4DischargeMap transfer.portsV4ReverseDischargeMap transfer.blairCdaMap transfer.blairCdaReverseMap independentTransfers boostPorts");
             Add(WizardStep.Intake, "rotaryIntake pistonIntake intakeDuct reedWorkLengthM reed.dynamicLeaf reed.dischargeMap reed.reverseDischargeMap supercharging turbocharging");
             Add(WizardStep.Exhaust, "exhaust.widthProfile exhaust.widthProfileSource exhaust.widthProfileSha256 exhaust.dischargeMap exhaust.reverseDischargeMap exhaust.portsV4DischargeMap exhaust.portsV4ReverseDischargeMap exhaust.blairCdaMap exhaust.blairCdaReverseMap expansion powervalve advancedExhaust freshExtractionRatio scavenging blair1990Scavenging blairExtraction customBlairProfile");
-            Add(WizardStep.Combustion, "combustion.productEquilibrium combustion.partialOxidation combustion.wiebe combustion.durationDeg turbulentCombustion knock entrainmentCombustion twoZoneEntrainment dryMotoring");
+            Add(WizardStep.Combustion, "combustion.productEquilibrium combustion.partialOxidation combustion.wiebe combustion.durationDeg combustion.correlation turbulentCombustion knock entrainmentCombustion twoZoneEntrainment dryMotoring");
             Add(WizardStep.Operating, "thermal friction frictionModel numerics cylinderHeatTransfer");
         }
         else

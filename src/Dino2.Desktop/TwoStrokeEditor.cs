@@ -78,6 +78,30 @@ public partial class TwoStrokeWindow
 
         var controls = new Dictionary<string, Control>();
         {
+            var panel = Group("Combustión y pérdidas");
+            combustionModel = new ComboBox
+            {
+                ItemsSource = new[] { "Wiebe prescrita · 1.9", "Galindo 2011 global · empírica" },
+                Margin = new Thickness(0, 2, 0, 2)
+            };
+            AutomationProperties.SetName(combustionModel, "Modelo de combustión 2T");
+            panel.Children.Add(new Label { Content = "Modelo de combustión 2T", Target = combustionModel,
+                Padding = new Thickness(0, 6, 0, 3) });
+            panel.Children.Add(combustionModel);
+            combustionModel.SelectionChanged += (_, _) =>
+            {
+                if (populating) return;
+                if (combustionModel.SelectedIndex == 1)
+                {
+                    template = template with { Combustion = template.Combustion with { Wiebe = null, DurationDeg = null } };
+                    foreach (var (field, input) in inputs.Where(pair => pair.Key.Label.StartsWith("Duración Wiebe [°]", StringComparison.Ordinal)))
+                        input.Text = "0";
+                }
+                Edited();
+            };
+            controls.Add("Modelo de combustión 2T", combustionModel);
+        }
+        {
             var panel = Group("Lumbreras y transfers");
             scavengingModel = new ComboBox { ItemsSource = ScavengingLabels, Margin = new Thickness(0, 2, 0, 2) };
             AutomationProperties.SetName(scavengingModel, "Modelo de barrido");
