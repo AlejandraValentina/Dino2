@@ -29,3 +29,7 @@ La regresión integral detectó que el fixture sintético F-69 de 1.8 codificaba
 ## Qué no demuestra la comparación
 
 TCC y X30 se utilizaron durante el desarrollo de la línea base y no son holdout independiente. TCC no valida combustión. X30 entrega potencia por régimen, sin masa atrapada, presión angular sincronizada, trapping ni pérdidas desglosadas para aislar causas. La coincidencia de 1.8/1.9 en esos casos solo confirma que el cambio 4T no se activa en esos solvers. El estado comercial predictivo requiere datos experimentales independientes y específicos de motor.
+
+## Sello de las ejecuciones finales
+
+Las salidas finales se volvieron a generar desde un árbol limpio en el commit `ac1a0704ecb8d3ca08bfb67af6746b9d70cd3a3b`, con `Dino2 1.9.0.0+ac1a0704…`; CLI TCC-III y X30 devolvieron código 0. Sus stdout/stderr y JSON crudos permanecen bajo `artifacts/dino2-1.9/final/` como artefactos locales. Las tablas y figuras reproducibles se conservan aquí en el repositorio.

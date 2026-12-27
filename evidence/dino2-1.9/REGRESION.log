@@ -1,0 +1,57 @@
+﻿# Dino2 1.9 — regresión integrada
+
+## Resultado
+
+**PASS global registrado: sí.** Ejecución final de `scripts/verify.ps1` en Windows, rama `feature/dino2-1.9-physics-accuracy`, commit de inicio `ac1a0704ecb8d3ca08bfb67af6746b9d70cd3a3b`, árbol limpio. Código de salida de PowerShell: **0**. La compilación Release reportó 0 advertencias y 0 errores. La verificación de versiones configurada, ejecutable y shell reportó Dino2 1.9.0.
+
+Los flujos completos se preservan en [`REGRESION.stdout.log`](REGRESION.stdout.log) y [`REGRESION.stderr.log`](REGRESION.stderr.log). `scripts/verify.ps1` completó CLI Otto, CLI 4T y CLI 2T; pruebas de Core, 4T, reactivo, estudios, 2T, multicilíndrico, Desktop, multicilíndrico generalizado y sobrealimentación.
+
+## Etapas medidas
+
+| Etapa | Segundos | Resultado |
+|---|---:|---|
+| Build Release | 17,52 | PASS |
+| Version consistency | 0,15 | PASS |
+| Desktop turbo | 83,49 | PASS |
+| Dino2.Tests | 1624,96 | PASS, 126/126 grupos |
+| 4T supercharging | 3,48 | PASS |
+| FourStroke | 11,84 | PASS, 25/25 grupos |
+| Reactive | 120,09 | PASS, 24/24 grupos |
+| Studies | 10,47 | PASS, 7/7 grupos |
+| TwoStroke | 47,65 | PASS |
+| TwoStroke supercharging | 48,65 | PASS |
+| TwoStroke turbo | 48,91 | PASS |
+| TwoStroke stage10 | 44,83 | PASS |
+| Multicylinder | 26,72 | PASS |
+| Multicylinder turbo network | 78,89 | PASS |
+| Multicylinder mapped turbo | 66,59 | PASS |
+| Multicylinder grouped turbo | 97,53 | PASS |
+| Turbo sensitivity L4 | 65,48 | PASS |
+| Turbo sensitivity V8 | 133,18 | PASS |
+| Multicylinder physical network | 19,58 | PASS |
+| Multicylinder physical matrix | 82,30 | PASS |
+| Multicylinder shared case | 26,87 | PASS |
+| Multicylinder supercharging components | 0,86 | PASS |
+| Multicylinder supercharged engines | 49,83 | PASS |
+| Desktop full | 167,09 | PASS |
+| Desktop generalized multicylinder | 51,37 | PASS |
+| Desktop supercharging | 39,81 | PASS |
+| CLI Otto | 3,14 | PASS |
+| CLI 4T | 1,48 | PASS |
+| CLI 2T | 9,30 | PASS |
+
+La etapa más cara fue `Dino2.Tests` (27 min 05 s). El callback de calibración ports-v4 apareció a 4:12, 8:26 y 12:46; el marginal completo terminó y la suite siguió con los grupos restantes. Es coste de la configuración de sensibilidad existente, no un PASS inferido del callback.
+
+## stderr y contorno histórico
+
+`REGRESION.stderr.log` contiene el aviso heredado **“LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico”** y sus notas sobre barrido, combustión, fricción y Cd. No se eliminó ni se silenció. PowerShell lo mostró como `NativeCommandError` porque el proceso nativo escribió en stderr, pero la suite completa siguió hasta CLI.2T y devolvió código 0.
+
+La última prueba CLI.2T también se reprodujo aislada con el mismo proyecto histórico. Escribió el aviso a stderr, creó sus CSV y devolvió `LASTEXITCODE=0`. El aviso describe un contorno ausente del caso histórico; el proyecto queda etiquetado “LEGACY / NO PREDICTIVO”. No se presenta ese caso como predicción validada.
+
+## F-69 y cambio de fixture
+
+La primera regresión después del cambio 4T falló únicamente en la expectativa sintética F-69, cuyo valor de 1.8 estaba fijado a 9631,458878930547 W. Tras regenerar el fixture con el diseño y la verdad `friction_constant=62000 Pa` mediante el modelo 1.9, la predicción sintética pasó a 10361,140878263652 W. El smoke aislado reprodujo F-69 con 69 evaluaciones, 43 corridas del solver y residuo de 1,9175e-5 W. El test integral final pasó sin cambiar budget, tolerancias ni ecuaciones para satisfacer la expectativa.
+
+## Lectura científica
+
+Esta ejecución prueba compilación, funcionalidad, persistencia y propiedades numéricas bajo los casos automatizados. No valida exactitud experimental. Los registros TCC/X30 siguen siendo comparaciones heredadas de desarrollo y no son holdouts. La corrección 4T se verifica por identidad de masa/AFR y balances; la precisión predictiva comercial queda pendiente de campañas experimentales independientes.

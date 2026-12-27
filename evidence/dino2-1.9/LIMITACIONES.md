@@ -19,3 +19,7 @@ Las ecuaciones 0D/1D y los balances pueden apoyar estudios preliminares condicio
 ## Software y portable
 
 Estado de regresión, interfaz y portable se declara en `REGRESION.log`, `PORTABLE.md` y `DICTAMEN-FINAL.md` al completar el cierre. Un build o un test numérico no reemplaza una prueba de flujo Desktop ejecutada ni una validación experimental.
+
+## Cierre integrado
+
+La regresión completa terminó con código 0 en el commit limpio `ac1a0704ecb8d3ca08bfb67af6746b9d70cd3a3b`. La campaña y la fase CLI.2T se describen en [`REGRESION.log`](REGRESION.log). Esta conclusión refiere a los automatismos y datos empacados; no cambia el estado de validación experimental independiente.
