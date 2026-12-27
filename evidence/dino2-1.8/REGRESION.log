@@ -1,0 +1,55 @@
+Dino2 1.8.0 - full integration verification
+Source commit under test: 62d765ae3a3c1abe55ac23186404b93590f029b9 (feature/dino2-1.8-scientific-validation)
+Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
+Host PowerShell: 5.1.26100.10248
+Build: PASS, 0 warnings, 0 errors
+Version consistency: PASS, configured/executable 1.8.0.0
+Overall process exit code: 0
+
+Stage timings from scripts/verify.ps1 (seconds):
+build-release=2.38
+version-consistency=0.09
+Dino2.Desktop.Tests.turbo=85.32
+Dino2.Tests=1633.69 (126/126 groups PASS; includes synthetic Cd calibration)
+Dino2.FourStroke.Tests.supercharging=3.92
+Dino2.FourStroke.Tests=11.66 (25/25 groups PASS)
+Dino2.Reactive.Tests=120.46 (24/24 groups PASS)
+Dino2.Studies.Tests=10.61 (7/7 groups PASS)
+Dino2.TwoStroke.Tests=47.63
+Dino2.TwoStroke.Tests.supercharging-2t=49.87
+Dino2.TwoStroke.Tests.turbo-2t=48.77
+Dino2.TwoStroke.Tests.stage10=44.92
+Dino2.Multicylinder.Tests=27.23
+Dino2.Multicylinder.Tests.turbo-network=78.92
+Dino2.Multicylinder.Tests.mapped-turbo=66.86
+Dino2.Multicylinder.Tests.grouped-turbo=98.44
+Dino2.Multicylinder.Tests.turbo-sensitivity.L4=65.49
+Dino2.Multicylinder.Tests.turbo-sensitivity.V8=132.79
+Dino2.Multicylinder.Tests.physical-network=19.52
+Dino2.Multicylinder.Tests.physical-matrix=83.76
+Dino2.Multicylinder.Tests.shared-case=26.62
+Dino2.Multicylinder.Tests.supercharging=0.80
+Dino2.Multicylinder.Tests.supercharging-engines=49.14
+Dino2.Desktop.Tests=170.71 (51/51 4T UI and 11/11 study Desktop checks PASS)
+Dino2.Desktop.Tests.generalized=51.32
+Dino2.Desktop.Tests.supercharging=39.40
+CLI.otto=2.52
+CLI.4T=1.45
+CLI.2T=9.29
+
+CLI.2T stderr behavior:
+The five historical/non-predictive notices were preserved in stderr (359 bytes). CLI.2T stage completed, and the full scripts/verify.ps1 process returned 0. An isolated PowerShell 5.1 controller using ErrorActionPreference=Stop captured NATIVE_EXIT_CODE=0, printed PASS, and itself returned 0. Isolated solver output contained 3 RPM rows and all five notices. No warning was suppressed and no project parameters were changed.
+  LEGACY / NO PREDICTIVO · contorno ausente en el archivo histórico.
+  Barrido histórico: ley de extracción por pureza.
+  Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+  Fricción: formulación histórica por coeficientes.
+  Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.
+
+Additional focused checks after full regression:
+Dino2.Tests --wizard: 21/21 groups PASS.
+Dino2.Tests --output-paths: hard link, junction, same-process and cross-process leases verified; file and directory symlinks unavailable on this Windows host.
+Dino2.Studies.Tests: 7/7 groups PASS with exact HighTorqueLimitedLowLoss allowed-loss boundary assertions.
+CLI HighTorqueLimitedLowLoss request: exit 0; 3 rows completed/feasible, baseline remained best, A/B revalidation explicitly skipped.
+The request was repeated after the 1.8.0 version build; `result.json` retains the same Pareto and eligibility result.
+
+Raw local stdout/stderr are in ignored artifacts/dino2-1.8/verify.stdout.log and verify.stderr.log. No global regression failure was observed. Experimental validation remains separate and incomplete; synthetic/unit/integration PASS does not establish engine prediction accuracy.

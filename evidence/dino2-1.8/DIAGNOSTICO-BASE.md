@@ -40,4 +40,18 @@ La presión TCC es numéricamente estable respecto a la malla probada, pero mant
 
 La prueba independiente `dotnet run --project tests/Dino2.Tests/Dino2.Tests.csproj -c Release --no-build -- --int-04-campaign` terminó en 1577,485 s (26:17,485), exit code 0: `PASS Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver`, 1/1 grupos. El marginal ports-v4 tomó 1366,616 s (22:46,616); el callback de evaluación 3 se emitió a 771,218 s y quedó trabajo posterior sin callbacks de búsqueda. Ver `CALIBRACION-ETAPAS.csv`.
 
-La suite completa anterior se interrumpió al llegar a este grupo por la misma duración sin progreso granular. La reproducción aislada demuestra latencia de una prueba costosa, sin deadlock y con finalización exitosa. La advertencia stderr de la regresión CLI.2T histórica es independiente: este comando no la reproduce ni prueba cómo la gestionó aquel controlador. No se cambiaron tolerancias, presupuesto ni ecuaciones.
+La suite completa anterior se interrumpió al llegar a este grupo por la misma duración sin progreso granular. La reproducción aislada demuestra latencia de una prueba costosa, sin deadlock y con finalización exitosa. No se cambiaron tolerancias, presupuesto ni ecuaciones.
+
+
+
+## Incidencia historica PowerShell: advertencia CLI.2T
+
+Se inspeccionaron artefactos MSI locales: `artifacts/dino2-1.7-manual-b84d9df7/verify-full.log` y `progress.log` (no se asume que esten en Git). El log completo termina tras `VERIFY_STAGE_SECONDS name=CLI.4T`; no contiene marcador CLI.2T ni un exit code nativo. El controlador registro `FAILED LEGACY / NO PREDICTIVO - contorno ausente en el archivo historico` en `progress.log` a las 10:00:17 -03:00. La cadena coincide con la primera advertencia escrita por `WriteTwoStrokeNotices` a stderr para el contorno historico ausente.
+
+Reproduccion actual sin silenciar advertencias:
+
+```powershell
+dotnet run --project src/Dino2.Cli -c Release --no-build -- --2t examples/2t-125cc.json artifacts/dino2-1.8/cli2t-isolated/curve.csv artifacts/dino2-1.8/cli2t-isolated/angle.csv
+```
+
+Exit code nativo 0; 3 regimenes completados y cinco advertencias en stderr. Un controlador PowerShell 5.1 con `$ErrorActionPreference = 'Stop'` imprimio `NATIVE_EXIT_CODE=0` y `PASS isolated CLI.2T PowerShell controller completed`; su exit code fue 0. La regresion integral actual tambien completo CLI.2T en 9,29 s, con las cinco advertencias capturadas por separado y exit code global 0. Evidencia: `REGRESION.log`. La hipotesis queda confirmada para el controlador MSI historico: clasifico stderr como fallo antes de registrar el exit code nativo. No se reproduce con `scripts/verify.ps1` actual ni con el CLI actual; no es un fallo del solver. La politica y las advertencias no se modificaron.

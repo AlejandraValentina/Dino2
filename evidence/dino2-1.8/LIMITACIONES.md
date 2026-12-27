@@ -19,13 +19,14 @@
 - Los resultados están condicionados por malla/paso, tolerancias, inicialización y periodicidad. Un punto no periódico o `DiscretizationSensitive` no se debe presentar como curva estable.
 - El refinamiento TCC es pequeño para ese observable/caso solamente. El caso T09 2T intermedio no converge en evidencia heredada.
 - El W12 turbo tuvo asignación acumulada alta en la prueba heredada; falta medir de nuevo y hacer perfil A/B.
-- Una campaña de tests de calibración 2T consume varios minutos sin publicar etapas en su versión inicial. Se añadieron hitos temporales al test; la nueva compilación debe confirmar que el diagnóstico no cambia resultados.
+- La campaña sintética de calibración Cd tarda 26:17; su marginal ports-v4 tarda 22:46 y parte de ese cierre no publica callbacks. Terminó con código 0 y aserciones PASS, sin reducción de modos/pasos ni relajación de criterios.
+- Perfil fresco W12 turbo por grupo: 1,115 GB de asignación acumulada, 67,3 MB working set, 24,84 s y 35,98 millones de celdas evaluadas. L4 biturbo: 1,372 GB de asignación acumulada, 81,0 MB working set y 31,07 s. No se probó una reducción de asignaciones.
 
 ## Datos, interfaz y portable
 
 - Un Wizard puede registrar valores estimados y crear proyectos; eso no da trazabilidad experimental automática.
 - Automatización WPF no reemplaza prueba visual manual en escalas/DPI/accesibilidad y un ciclo completo de interacción humana.
-- La integridad de un paquete 1.7.1 no demuestra integridad de un nuevo portable 1.8. Se requiere compilar/publicar, generar manifiesto, calcular SHA-256 y correr smoke sobre la extracción real.
+- La integridad de un paquete 1.7.1 no demuestra integridad de un nuevo portable 1.8. La publicación final, el manifiesto, el SHA-256 y el smoke del ejecutable extraído siguen pendientes.
 
 ## Clasificación final
 
