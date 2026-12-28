@@ -6,7 +6,7 @@ Dino2 2.2 incorpora una búsqueda determinista de grilla Pareto sobre `TwoStroke
 
 Las pruebas focalizadas de Core, CLI y Desktop pasaron. La CLI evaluó 3 diseños, devolvió el frente `[0,1]` y produjo los mismos candidatos tras reanudar el checkpoint. Desktop ejecutó la búsqueda, comparó el frente, revalidó el candidato en mallas 1×/2×/4× y aplicó el candidato como B preservando A. La prueba confirmó que un checkpoint terminal vuelve a abrir con `cancelled=false`.
 
-**Estado de entrega:** regresión integral y verificación del portable pendientes. No se declara aprobado hasta registrar ambas.
+**Estado de entrega:** regresión integral Release aprobada con código 0; portable pendiente de publicación y comprobación extraída.
 
 ## Hallazgos por severidad
 
@@ -31,7 +31,7 @@ Las pruebas focalizadas de Core, CLI y Desktop pasaron. La CLI evaluó 3 diseño
 | Wizard, unidades, filtro, CSV y flujo A/B | Verificado | `2T_PARETO_ARTIFACTS=PASS`; ejecución WPF completa |
 | Revalidación refinada 1×/2×/4× | Verificado numéricamente | ejecución WPF con solver real; evidencia de candidatos |
 | CLI y reanudación idéntica | Verificado | `CLI_RESUME_EQUAL=PASS` |
-| Regresión integral Release | Pendiente | Se ejecutará una vez sobre commit limpio |
+| Regresión integral Release | Aprobado | `REGRESION.exitcode.txt` = `0`; build sin warnings/errores; 126/126 grupos generales, 25/25 4T, 24/24 reactivos, 7/7 estudios y CLI 2T/4T pasaron. |
 | Portable, manifiesto, SHA-256 y ejecución extraída | Pendiente | Se ejecutará tras regresión |
 | Validación experimental nueva e incertidumbre predictiva | No disponible | No se introducen datos de banco en esta versión |
 
@@ -45,6 +45,6 @@ La versión puede considerarse candidata a distribución técnica si regresión 
 
 1. Corregir la marca terminal del checkpoint para que una búsqueda completa persista `cancelled=false`; prueba Desktop la reabre y comprueba el estado.
 2. Mantener selección/aplicación bloqueada para campañas parciales y hasta revalidación numérica del candidato.
-3. Ejecutar una sola regresión integral capturando stdout, stderr y código de salida.
+3. Regresión integral Release completada una sola vez con stdout, stderr nativo y código guardados en `REGRESION.log`; el stderr contiene la advertencia histórica de contorno no especificado del CLI 2T, y el proceso terminó con código 0.
 4. Publicar localmente el portable, validar manifiesto y hashes, iniciar Desktop extraído y ejecutar CLI extraída.
 5. Actualizar este dictamen con commits, rutas y resultados definitivos. La validación experimental seguirá identificada como pendiente científica si no hay datos nuevos.
