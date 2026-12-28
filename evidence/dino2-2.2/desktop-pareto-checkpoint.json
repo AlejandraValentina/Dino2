@@ -1793,11 +1793,11 @@
             "numericalRevision": "two-stroke-ssprk2-passive-limiter-v2",
             "modelId": "two-stroke-reed-expansion-isooctane-v1",
             "provenance": {
-              "build": "2.1.0.0\u002B8c796f16a9390f8b04557c945f1b001ee5e0de9b",
+              "build": "2.2.0.0\u002Bff89747e0b219c61f28f1cb83215a6cb8cf3015f",
               "sourceTree": "dirty",
               "physicsModel": "two-stroke-reed-expansion-isooctane-v1",
               "numericalRevision": "two-stroke-ssprk2-passive-limiter-v2",
-              "calculatedUtc": "2026-12-27T23:10:29.9633419+00:00",
+              "calculatedUtc": "2026-12-28T00:07:47.0487805+00:00",
               "resultSchema": 1,
               "physicsRevision": "two-stroke-ssprk2-passive-limiter-v2",
               "persistenceFormat": "result-v1"
@@ -1805,7 +1805,7 @@
             "complete": true
           },
           "error": null,
-          "milliseconds": 16359.0927
+          "milliseconds": 16555.4481
         },
         {
           "id": 1,
@@ -3479,11 +3479,11 @@
             "numericalRevision": "two-stroke-ssprk2-passive-limiter-v2",
             "modelId": "two-stroke-reed-expansion-isooctane-v1",
             "provenance": {
-              "build": "2.1.0.0\u002B8c796f16a9390f8b04557c945f1b001ee5e0de9b",
+              "build": "2.2.0.0\u002Bff89747e0b219c61f28f1cb83215a6cb8cf3015f",
               "sourceTree": "dirty",
               "physicsModel": "two-stroke-reed-expansion-isooctane-v1",
               "numericalRevision": "two-stroke-ssprk2-passive-limiter-v2",
-              "calculatedUtc": "2026-12-27T23:10:46.1421666+00:00",
+              "calculatedUtc": "2026-12-28T00:08:03.4736079+00:00",
               "resultSchema": 1,
               "physicsRevision": "two-stroke-ssprk2-passive-limiter-v2",
               "persistenceFormat": "result-v1"
@@ -3491,7 +3491,7 @@
             "complete": true
           },
           "error": null,
-          "milliseconds": 16071.005
+          "milliseconds": 16336.8602
         },
         {
           "id": 2,
@@ -5144,11 +5144,11 @@
             "numericalRevision": "two-stroke-ssprk2-passive-limiter-v2",
             "modelId": "two-stroke-reed-expansion-isooctane-v1",
             "provenance": {
-              "build": "2.1.0.0\u002B8c796f16a9390f8b04557c945f1b001ee5e0de9b",
+              "build": "2.2.0.0\u002Bff89747e0b219c61f28f1cb83215a6cb8cf3015f",
               "sourceTree": "dirty",
               "physicsModel": "two-stroke-reed-expansion-isooctane-v1",
               "numericalRevision": "two-stroke-ssprk2-passive-limiter-v2",
-              "calculatedUtc": "2026-12-27T23:11:01.6140896+00:00",
+              "calculatedUtc": "2026-12-28T00:08:19.0430286+00:00",
               "resultSchema": 1,
               "physicsRevision": "two-stroke-ssprk2-passive-limiter-v2",
               "persistenceFormat": "result-v1"
@@ -5156,11 +5156,11 @@
             "complete": true
           },
           "error": null,
-          "milliseconds": 15468.0408
+          "milliseconds": 15565.7166
         }
       ],
-      "cancelled": true,
-      "milliseconds": 48013.2473,
+      "cancelled": false,
+      "milliseconds": 48553.5919,
       "workers": 1,
       "checks": null
     },

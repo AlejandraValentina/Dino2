@@ -18,7 +18,7 @@ try {
     Expand-Archive -LiteralPath $archivePath -DestinationPath $verificationRoot -Force
     $releasePath = Join-Path $verificationRoot 'RELEASE.json'
     $release = Get-Content -LiteralPath $releasePath -Raw | ConvertFrom-Json
-    if ($release.product -ne 'Dino2' -or $release.version -ne '2.2.0' -or $release.configuration -ne 'Release' -or
+    if ($release.product -ne 'Dino2' -or $release.version -ne '2.2.0.0' -or $release.configuration -ne 'Release' -or
         $release.rid -ne 'win-x64' -or $release.runtime -ne '10.0.16' -or $release.selfContained -ne $true -or $release.cleanTree -ne $true) {
         throw 'RELEASE.json no coincide con el portable 2.2 self-contained esperado.'
     }
