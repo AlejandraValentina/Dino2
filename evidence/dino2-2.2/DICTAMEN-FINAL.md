@@ -2,49 +2,52 @@
 
 ## Informe ejecutivo
 
-Dino2 2.2 incorpora una búsqueda determinista de grilla Pareto sobre `TwoStrokeStudy`, con hasta dos parámetros, objetivos múltiples, restricciones físicas, reanudación, exportación y flujo WPF de comparación/revalidación/aplicación A/B. El solver y las ecuaciones físicas existentes no se modificaron. La verificación 1×/2×/4× es una comprobación numérica de discretización del mismo modelo.
+Dino2 2.2 integra una busqueda determinista de grilla Pareto sobre `TwoStrokeStudy`, con hasta dos parametros, objetivos multiples, restricciones fisicas, reanudacion, exportacion y flujo WPF de comparacion/revalidacion/aplicacion A/B. El solver y las ecuaciones fisicas existentes no se modificaron. La verificacion 1x/2x/4x mide sensibilidad a discretizacion del mismo modelo.
 
-Las pruebas focalizadas de Core, CLI y Desktop pasaron. La CLI evaluó 3 diseños, devolvió el frente `[0,1]` y produjo los mismos candidatos tras reanudar el checkpoint. Desktop ejecutó la búsqueda, comparó el frente, revalidó el candidato en mallas 1×/2×/4× y aplicó el candidato como B preservando A. La prueba confirmó que un checkpoint terminal vuelve a abrir con `cancelled=false`.
+Las pruebas focalizadas de Core, CLI y Desktop pasaron. La CLI evaluo 3 disenos, devolvio el frente `[0,1]` y produjo candidatos y frente identicos tras reanudar. Desktop ejecuto la busqueda, comparo el frente, revalido el candidato con el solver real en mallas 1x/2x/4x y aplico B preservando A. Un checkpoint terminal se reabrio con `cancelled=false`.
 
-**Estado de entrega:** regresión integral Release aprobada con código 0; portable pendiente de publicación y comprobación extraída.
+La regresion integral Release termino con codigo 0. stdout, stderr, stderr nativo y codigo estan en `REGRESION.log`; `REGRESION.stderr.log` esta vacio. stderr nativo conserva una advertencia de datos historicos sin contorno especificado. El portable limpio verifico 713 archivos, inicio Desktop y ejecuto CLI con 3 candidatos y frente `[0,1]`. SHA-256: `D0789DA3904167BA8A1F5FA6A689703ACD7F07E20270A126DEC8DF1B1F367CCC` (`PORTABLE.md`).
+
+**Dictamen: aprobado con reservas.** La entrega tecnica paso; el modelo no tiene nueva validacion experimental 2.2 ni incertidumbre predictiva cuantificada, por lo que no esta validado para uso predictivo comercial.
 
 ## Hallazgos por severidad
 
-| ID | Severidad | Hallazgo | Evidencia/área | Efecto |
+| ID | Severidad | Hallazgo | Evidencia/area | Efecto |
 |---|---|---|---|---|
-| F-01 | P1 | No existe validación experimental nueva de Dino2 2.2 ni incertidumbre cuantificada de modelo/parámetros. | `LIMITACIONES.md`, resultados de banco disponibles en el repositorio | No habilita uso predictivo comercial ni sustituye ensayo de banco. |
-| F-02 | P2 | La búsqueda es una grilla discreta acotada (máximo 96 candidatos y dos ejes), sin optimización adaptativa ni propagación Monte Carlo. | `TwoStrokeStudy`, `TwoStrokeParetoDesign`, `LIMITACIONES.md` | Puede omitir óptimos entre puntos y no estima robustez ante dispersión. |
-| F-03 | P2 | La interfaz expone tres restricciones de rendimiento; no certifica interferencias 3D, tolerancias, fatiga, materiales, ruido ni emisiones normativas. | `TwoStrokeDesignConstraintKind`, `RESTRICCIONES.md` | Los diseños requieren revisión de ingeniería y fabricación externa. |
-| F-04 | P3 | ETA depende del coste real de cada caso y del equipo; todavía no hay benchmark representativo multiplataforma. | `RENDIMIENTO.md` | No se promete duración para campañas grandes. |
-| — | P0 | Sin hallazgos P0 conocidos en la implementación auditada. | Pruebas focalizadas; regresión aún pendiente | El estado puede cambiar al cerrar la regresión y el portable. |
+| F-01 | P1 | No hay validacion experimental nueva de Dino2 2.2 ni incertidumbre cuantificada del modelo/parametros. | `LIMITACIONES.md`; no se agregaron datos de banco | No habilita prediccion comercial ni reemplaza ensayos de banco. |
+| F-02 | P2 | La busqueda es una grilla discreta de maximo 96 candidatos y dos ejes; no es adaptativa y no propaga incertidumbre Monte Carlo. | `TwoStrokeStudy`, `TwoStrokeParetoDesign`, `LIMITACIONES.md` | Puede omitir optimos entre puntos y no estima robustez ante dispersion. |
+| F-03 | P2 | Hay tres restricciones de rendimiento; no se certifican interferencias 3D, tolerancias, fatiga, materiales, ruido ni emisiones normativas. | `TwoStrokeDesignConstraintKind`, `RESTRICCIONES.md` | Hace falta revision externa de ingenieria/fabricacion. |
+| F-04 | P3 | La ETA depende del coste de cada caso y equipo; no hay benchmark multiplataforma representativo. | `RENDIMIENTO.md` | No se promete una duracion para grillas grandes. |
+| — | P0 | Sin hallazgos P0 conocidos en el alcance implementado. | Pruebas focalizadas y regresion Release | — |
 
 ## Matriz de funcionalidades
 
-| Área | Estado | Evidencia |
+| Area | Estado | Evidencia |
 |---|---|---|
-| Objetivos Pareto, dominancia y filtros de elegibilidad | Verificado | `--2t-pareto-hardening`; frente CLI `[0,1]` |
-| Restricciones de presión, atrapamiento y masa fresca al escape | Verificado | Pruebas Core focalizadas con restricciones válidas e inválidas |
-| Validación de geometría/dominio y exclusión de no convergidos | Verificado | `TwoStrokeStudy` existente, ejercitado por Core y CLI |
-| Checkpoint, huella, rechazo de datos no válidos, cancelación/reanudación | Verificado | prueba Core; prueba Desktop de reapertura y estado terminal |
-| Paralelismo y determinismo | Verificado | igualdad secuencial/paralela en prueba Core |
-| Sensibilidad finita en vecinos de grilla | Verificado | prueba focalizada con diferencias entre candidatos vecinos |
-| Wizard, unidades, filtro, CSV y flujo A/B | Verificado | `2T_PARETO_ARTIFACTS=PASS`; ejecución WPF completa |
-| Revalidación refinada 1×/2×/4× | Verificado numéricamente | ejecución WPF con solver real; evidencia de candidatos |
-| CLI y reanudación idéntica | Verificado | `CLI_RESUME_EQUAL=PASS` |
-| Regresión integral Release | Aprobado | `REGRESION.exitcode.txt` = `0`; build sin warnings/errores; 126/126 grupos generales, 25/25 4T, 24/24 reactivos, 7/7 estudios y CLI 2T/4T pasaron. |
-| Portable, manifiesto, SHA-256 y ejecución extraída | Pendiente | Se ejecutará tras regresión |
-| Validación experimental nueva e incertidumbre predictiva | No disponible | No se introducen datos de banco en esta versión |
+| Objetivos Pareto, dominancia y elegibilidad | Verificado | `--2t-pareto-hardening`; frente CLI `[0,1]` |
+| Restricciones de presion, atrapamiento y masa fresca al escape | Verificado | Prueba Core con restricciones validas e invalidas |
+| Geometria/dominio y exclusion de resultados no convergidos | Verificado | `TwoStrokeStudy`, Core y CLI |
+| Checkpoint, huella, cancelacion y reanudacion | Verificado | Prueba Core y reapertura Desktop; terminal `cancelled=false` |
+| Paralelismo determinista | Verificado | Igualdad secuencial/paralela en Core |
+| Sensibilidad finita en vecinos de grilla | Verificado | Prueba Core focalizada |
+| Asistente, unidades, filtro, CSV y flujo A/B | Verificado | `2T_PARETO_ARTIFACTS=PASS` y campana WPF completa |
+| Revalidacion 1x/2x/4x | Verificado numericamente | Campana Desktop con solver real |
+| CLI y reanudacion identica | Verificado | `CLI_RESUME_EQUAL=PASS`; 3 candidatos, frente `[0,1]` |
+| Regresion integral Release | Aprobado | codigo 0; 126/126 general, 25/25 4T, 24/24 reactivo, 7/7 estudios, suites 2T/multicilindro/Desktop y CLI |
+| Portable, manifiesto, SHA-256 y ejecucion extraida | Aprobado | `PORTABLE_VERIFY=PASS`; 713 hashes; Desktop y CLI ejecutados |
+| Validacion experimental nueva/incertidumbre predictiva | No disponible | No se agregaron datos experimentales en esta version |
 
-## Alcance científico y comercial
+## Alcance cientifico y preparacion comercial
 
-Se verificó que el ranking, las restricciones, la persistencia y la repetición numérica funcionan en los casos automatizados. La revalidación en malla refinada evalúa sensibilidad a resolución y convergencia con el solver vigente; no mide error respecto del motor real. No se presentan como mediciones los puntajes simulados ni se atribuye un óptimo global a una grilla finita.
+Los puntajes, restricciones, persistencia y repeticion numerica se verificaron en casos automatizados. Refinar la malla comprueba sensibilidad numerica y convergencia bajo el solver vigente; no mide error respecto del motor real. Los puntajes son predicciones de modelo y la grilla finita no demuestra un optimo global.
 
-La versión puede considerarse candidata a distribución técnica si regresión y portable pasan. No está preparada para predicción comercial de potencia, emisiones o durabilidad sin validación experimental independiente, cuantificación de incertidumbre y revisión de fabricación.
+La version esta preparada para distribucion tecnica. No esta validada para prediccion comercial de potencia, emisiones o durabilidad sin validacion experimental independiente, cuantificacion de incertidumbre y revision de fabricacion.
 
-## Correcciones verificadas y plan restante
+## Plan de correccion priorizado
 
-1. Corregir la marca terminal del checkpoint para que una búsqueda completa persista `cancelled=false`; prueba Desktop la reabre y comprueba el estado.
-2. Mantener selección/aplicación bloqueada para campañas parciales y hasta revalidación numérica del candidato.
-3. Regresión integral Release completada una sola vez con stdout, stderr nativo y código guardados en `REGRESION.log`; el stderr contiene la advertencia histórica de contorno no especificado del CLI 2T, y el proceso terminó con código 0.
-4. Publicar localmente el portable, validar manifiesto y hashes, iniciar Desktop extraído y ejecutar CLI extraída.
-5. Actualizar este dictamen con commits, rutas y resultados definitivos. La validación experimental seguirá identificada como pendiente científica si no hay datos nuevos.
+1. Para sostener predicciones, obtener ensayos de banco independientes y repetibles; documentar sensores, condiciones y dispersion, y evaluar casos fuera de la calibracion.
+2. Cuantificar incertidumbre de parametros/modelo y estudiar optimizacion robusta; esto requiere datos y criterios cientificos que el repositorio no provee.
+3. Agregar comprobaciones de fabricabilidad, interferencia 3D, materiales y durabilidad con datos/criterios de ingenieria apropiados.
+4. Medir tiempos en equipos representativos antes de publicar promesas de rendimiento.
+
+Los puntos 1-3 son limitaciones cientificas/de ingenieria externas a las pruebas de software completadas; no se presentan como defectos ocultos ni como validaciones hechas.
