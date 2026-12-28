@@ -19,7 +19,7 @@ $examples = Join-Path (Split-Path -Parent $app) 'examples'
 $out = [IO.Path]::GetFullPath($Destination)
 if (Test-Path -LiteralPath $out) { throw "Output already exists: $out" }
 New-Item -ItemType Directory -Path $out | Out-Null
-$process = Start-Process -FilePath $app -WindowStyle Hidden -PassThru
+$process = Start-Process -FilePath $app -WindowStyle Normal -PassThru
 $element = [System.Windows.Automation.AutomationElement]
 $tree = [System.Windows.Automation.TreeScope]::Descendants
 

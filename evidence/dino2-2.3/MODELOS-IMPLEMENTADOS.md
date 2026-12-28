@@ -1,23 +1,23 @@
-# Modelos de barrido — implementación y estado
+# Modelos de barrido: implementación y alcance
 
-## Selector de referencia añadido
+## Cierres de referencia acoplados al solver 2T
 
-`ScavengingReference` incorpora límites teóricos seleccionables y construye una curva conservativa `SEv(SRv)` de resolución `ΔSR=0.001`:
+`ScavengingReference` implementa curvas `SEv(SRv)` con resolución `ΔSR=0.001`:
 
-- `PerfectMixing`: `SEv=1−exp(−(1−SC)SRv)`.
-- `PerfectDisplacement`: `SEv=min((1−SC)SRv,1)`.
-- `DisplacementThenMixing`: Benson–Brandham con `SRpd` aplicado a la entrega efectiva.
+- `PerfectMixing`: `SEv = 1 − exp(−(1−SC) SRv)`.
+- `PerfectDisplacement`: `SEv = min((1−SC) SRv, 1)`.
+- `DisplacementThenMixing`: límite Benson–Brandham, con desplazamiento ideal hasta `SRpd` y mezcla después.
 
-La referencia tiene dominio SR declarado, valida `SC∈[0,1)`, y conserva procedencia y clasificación `Derived`. El modo de mezcla perfecta se acopla al ciclo agregado actual, que ya representa salida de composición mezclada. A 4000 rpm, `RecoveryExample` reproduce el caso base dentro de `1e−14 kg` de masa fresca atrapada y `1e−7 W` de potencia de eje; por ello el selector explícito no introduce una mejora física frente a 2.2.
+Los cierres de desplazamiento se integran con los inventarios jet/bulk del solver. Al agotarse el bulk, se fusiona el volumen activo con los estados extensivos del cilindro conservados; no se recortan masa, energía ni tracer. La validación numérica a 4000 rpm, paso nominal y medio paso, conserva balances, positividad y cotas. Para Benson–Brandham, el cambio de masa fresca atrapada entre pasos fue menor que `2e−8 kg`.
 
-Los modos de desplazamiento puro y dos etapas pasan las ecuaciones y cotas del banco analítico. Su integración a través de las dos zonas Blair permanece bloqueada: el inventario bulk cae a aproximadamente `1e−16 kg` y el integrador Heun reduce el paso sin converger. La validación de configuración impide ejecutar esos dos modos en el ciclo hasta que se implemente y verifique la transición conservativa. No se da por implementada la integración de esos dos modos.
+## Verificación y comparación
 
-## Modelos existentes preservados
+En los cierres teóricos, los casos X30 Senior/Junior a 8500, 11500 y 13500 rpm completaron periodicidad. Frente al commit de Dino2 2.2 `cf6ddcaa1f2715373d819f20566f6247cb05c8c7`, los aumentos de potencia de eje quedaron entre `+44.1%` y `+172.3%`; la masa fresca atrapada también aumentó en todos los puntos. La tabla por régimen está en [CAMPANAS.md](CAMPANAS.md), con salidas reproducibles en `campaigns/x30-2.2-baseline/`.
 
-- Blair 1990 incremental SCRE/Yamaha6 y perfil derivado Yamaha14.
-- Perfil custom tabulado, perfiles CFD importados y conversión de una curva a su routing conservativo.
-- Inventarios jet/bulk, tracer y energía con cierre a presión común.
-- Extracción protegida, volumétrica diagnóstica y JetReach experimental.
+Estos cambios grandes son una respuesta de modelo, no evidencia de más exactitud. Los cierres son límites analíticos isotermos/isobáricos; no están calibrados contra ensayos X30 ni tienen validación experimental independiente. Las predicciones de estos cierres quedan excluidas de recomendaciones de diseño o potencia real.
 
-No se sustituyó el modelo predeterminado ni se calibraron coeficientes contra potencia X30. La tarea 2.3 aún no cumple el criterio de un cierre nuevo sustancial y acoplado cuantitativamente mejor que 2.2.
+`PerfectMixing` reproduce el caso agregado 2.2 a 4000 rpm dentro de `1e−14 kg` de masa fresca y `1e−7 W` de potencia; ese control explícito no constituye una nueva mejora predictiva. Los perfiles incrementales Blair 1990, SCRE/Yamaha 6 y perfiles custom/CFD existentes se conservaron.
 
+## Clasificación científica
+
+La verificación numérica demuestra que el cierre y el solver ejecutan de forma conservativa en los casos que alcanzan periodicidad. No demuestra validez experimental ni aptitud comercial predictiva. Cartwright E/F/R0 y las corridas MUSCL Benson–Brandham que no alcanzan periodicidad se identifican y excluyen en [CAMPANAS.md](CAMPANAS.md). Los dominios sin caracterización experimental suficiente tampoco se presentan como observaciones medidas.

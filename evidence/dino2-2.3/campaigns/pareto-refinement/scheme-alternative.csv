@@ -1,0 +1,6 @@
+return_code,stderr,status,cycles,periodic_error,diagnostic,pi_w,p_shaft_w,fresh_trapped_kg,mass_error_kg,energy_error_j,accepted_steps_diagnostic
+0,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Cierre de referencia DisplacementThenMixing: banco analítico isotermo/isobárico con cortocircuito declarado; control teórico, no perfil predictivo validado.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.",periodic,29,2.6844033505069093E-05,,7504.634100930534,6368.476320747418,9.260518202688095E-05,1.6496260038401014E-19,-1.4210854715202004E-13,33314

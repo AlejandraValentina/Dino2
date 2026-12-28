@@ -82,10 +82,17 @@ internal static class FourStrokeSmoke
             var initialWidth = parameterColumn.Width;
             string Value(string name) => ((TextBlock)reference.FindName(name)).Text;
             bool Active(string name) => ParameterReference.GetIsActive((DependencyObject)reference.FindName(name));
-            window.Activate();
-            Field("Bore").Focus();
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            Assert(reference.IsVisible && reference.ActualWidth > 160 && Active("BoreDimension"), "Geometry is visible and bore focus highlights its dimension");
+            bool activeWindow = window.Activate();
+            var bore = Field("Bore");
+            bool focusAccepted = bore.Focus();
+            for (int attempt = 0; attempt < 20 && (!bore.IsKeyboardFocused || !Active("BoreDimension")); attempt++)
+            {
+                await Task.Delay(10);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            }
+            Assert(focusAccepted && reference.IsVisible && reference.ActualWidth > 160 &&
+                bore.IsKeyboardFocused && Active("BoreDimension"),
+                $"Geometry is visible and bore focus highlights its dimension (activate={activeWindow}, request={focusAccepted}, focused={bore.IsKeyboardFocused}, active={Active("BoreDimension")})");
             Capture("4t-geometria-normal-96dpi.png");
 
             foreach (var (targetName, fieldName, artworkName) in new[]

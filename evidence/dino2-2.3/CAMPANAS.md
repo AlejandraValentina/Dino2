@@ -1,40 +1,46 @@
-# Campañas Dino2 2.3 — verificación numérica
+# Campañas Dino2 2.3 — verificación y límites
 
-Estas corridas verifican solver, conservación y respuesta de modelos. No validan predicciones contra experimentos ni ajustan parámetros a potencia medida.
+Las corridas siguientes verifican ejecución y respuesta numérica. No constituyen validación experimental. Se conservan fallos de periodicidad y se excluyen de recomendaciones.
 
-## X30 Senior/Junior
+## X30 Senior y Junior: control 2.2 y cierres 2.3
 
-Runners: `run_reference_campaign.py` (cierres analíticos PerfectDisplacement y DisplacementThenMixing) y la campaña congelada `../2t-physical-domain-discharge-development/run_x30.py` (caso histórico). Se ejecutaron 8500, 11500 y 13500 rpm para Senior y Junior. Los ocho casos históricos, segmentación equivalente y doble malla Senior fueron periódicos; balances de masa quedaron por debajo de `3e-18 kg` y de energía por debajo de `1.3e-12 J`.
+Se ejecutó el CLI de Dino2 2.2 en el commit `cf6ddcaa1f2715373d819f20566f6247cb05c8c7`, además del CLI 2.3, con las mismas configuraciones fig. 9 y los mismos puntos 8500, 11500 y 13500 rpm. Los seis casos 2.2 y los doce cierres 2.3 completaron periodicidad. La tabla compara potencia de eje y masa fresca atrapada; unidades kW y mg.
 
-Resultados 11500 rpm:
+| Motor | rpm | eje 2.2 | eje PerfectDisplacement | eje Benson–Brandham | fresco 2.2 | fresco PerfectDisplacement | fresco Benson–Brandham |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Senior | 8500 | 7.835 | 11.469 | 11.802 | 70.393 | 91.684 | 93.453 |
+| Senior | 11500 | 13.146 | 19.182 | 18.939 | 84.752 | 110.769 | 109.385 |
+| Senior | 13500 | 9.607 | 25.036 | 21.563 | 63.551 | 122.517 | 107.870 |
+| Junior | 8500 | 5.944 | 14.242 | 14.169 | 58.496 | 107.381 | 106.943 |
+| Junior | 11500 | 7.556 | 17.511 | 17.461 | 59.013 | 101.483 | 101.263 |
+| Junior | 13500 | 6.504 | 17.712 | 17.712 | 51.542 | 92.630 | 92.630 |
 
-| Caso | Pi kW | eje kW | TE | fresco atrapado mg | nota |
-|---|---:|---:|---:|---:|---|
-| Senior histórico | 17.491 | 13.146 | 0.49446 | 84.752 | control congelado |
-| Senior PerfectDisplacement | 23.638 | 19.182 | 0.63448 | 110.769 | ideal, no calibrado |
-| Senior DisplacementThenMixing | 23.384 | 18.939 | 0.68284 | 109.385 | ideal, no calibrado |
-| Junior histórico | 11.738 | 7.556 | 0.51875 | 59.013 | control congelado |
-| Junior PerfectDisplacement | 21.890 | 17.511 | 0.98854 | 101.483 | ideal, no calibrado |
-| Junior DisplacementThenMixing | 21.838 | 17.461 | 0.98383 | 101.263 | ideal, no calibrado |
-
-El cambio grande frente al control histórico muestra que estos cierres son límites analíticos sensibles, no modelos X30 validados. La mitad de paso Benson–Brandham cambia el fresco atrapado Senior en `+0.1010 mg` (`+0.09%`) y Junior en `-0.0064 mg` (`-0.006%`); ambas siguen periódicas. Las trazas y curvas completas están bajo `campaigns/reference-x30/`.
+El cambio de potencia frente a 2.2 es `+45.9%…+172.3%` para PerfectDisplacement y `+44.1%…+172.3%` para Benson–Brandham. La masa fresca atrapada también sube en los seis regímenes. Esa diferencia no puede presentarse como mejora de predicción: ambos cierres son límites teóricos isotermos/isobáricos, no ajustes a datos X30. Sus salidas quedan excluidas de recomendaciones de potencia o fabricación. Los CSV completos y la campaña de reconstrucción están en `campaigns/x30-2.2-baseline/`; `run_x30_22_comparison.py` documenta la ejecución del baseline.
 
 ## Cartwright 125
 
-La campaña A–D a 11740 rpm pasó periodicidad y balances; C (geometría original especificada y difusor A2 segmentado) predijo `13.040 kW` al eje y D (C más mapa Cda) `13.039 kW`. E (reed dinámico verificado aislado) y F (E más mapa Cda) no convergieron en 600 ciclos. R0, la antigua área de presión de reed, tampoco convergió y queda como reproducción de fallo, no resultado utilizable.
+La campaña original A–D a 11740 rpm alcanzó periodicidad y cierre de balances. C predijo `13.040 kW` al eje y D `13.039 kW`. E (lámina dinámica), F (E más mapa Cda) y R0 no alcanzaron periodicidad en sus límites configurados y quedan excluidos de recomendaciones.
 
-E se volvió a correr con paso `0.25°`, Courant `0.22` y ambos Heun/RK4. Ninguno convergió en 600 ciclos. Heun terminó con cambio `0.7144` dominado por velocidad de lámina; RK4 con cambio `0.1186` dominado por marcador fresco de celda 50 del escape. No se elevó tolerancia ni se forzó periodicidad. C y D quedan como alternativas que sí completan el ciclo, sin atribuirles validación experimental.
+E se refinó con paso máximo `0.25°`, Courant `.22`, MUSCL y 300 ciclos en mallas de 32, 64 y 128 celdas de expansión. Los cambios periódicos fueron `6.571e−2`, `1.186e−1` y `2.106e−1`, todos muy por encima de la tolerancia `2e−4`. El campo dominante cambió de momento de admisión a tracer fresco de escape (celdas 50 y 100). La malla no muestra convergencia cíclica; el cambio de celda dominante acompaña a la resolución y no identifica un único error local corregible.
 
-## Optimización Pareto
+También se comparó `FirstOrder` con `MUSCL` (el campo `numerics.scheme` selecciona el esquema espacial del ducto; no un integrador temporal). Con 64 celdas, el residual fue `7.144e−1` para FirstOrder tras 600 ciclos, dominado por velocidad de lámina, y `1.186e−1` para MUSCL, dominado por tracer fresco del escape. Ninguno cierra periodicidad. La lámina dinámica carece además de una curva experimental de alzada/presión asociada a esta configuración. C y D son alternativas periódicas, tampoco se declaran experimentalmente validadas.
 
-Runners y solicitudes: `run_reference_pareto.py`, archivos `.request.json` y resultados en `campaigns/pareto-reference/`. Eje: stinger 180/200/220 mm; objetivos: potencia pico y masa fresca cortocircuitada, 4000–6000 rpm. Con PerfectDisplacement los cuatro candidatos (incluida base) fueron elegibles y frente `[3]`; a 220 mm obtuvo `6319.56 W` y `5.52878e-5 kg`. Con Benson–Brandham, 180 mm obtuvo `6419.80 W` y `5.59156e-5 kg`, 220 mm `6447.71 W` y `5.49360e-5 kg`; frente `[3]`. Base y 200 mm siguieron excluidos por no cerrar periodicidad en 300 ciclos a 6000 rpm (cambios `3.406e-4` y `4.134e-4`, tolerancia `5e-5`). Se conservaron diagnósticos y checkpoints. Es un frente de predicción, no recomendación de fabricación.
+## Benson–Brandham: Pareto y convergencia
 
-La revalidación del candidato 220 mm a 1×/2×/4× está en `campaigns/pareto-refinement/`. PerfectDisplacement cierra la banda completa a las tres precisiones; potencia pico por rpm varía menos de `0.03%` 1×→4×. Benson–Brandham cierra a 1×. A 2× y 4×, 5000 rpm no alcanza periodicidad en 300 ciclos, con el marcador fresco del escape como componente dominante. El retry 2× a 1000 ciclos conserva el mismo residual `4.796e-4`; el retry 4× a 1000 se interrumpió después de más de diez minutos sin terminar, y no se contabiliza como aprobado.
+El Pareto de stinger 180/200/220 mm usa potencia pico y masa fresca cortocircuitada en 4000–6000 rpm. El frente nominal `[3]` y los diagnósticos se preservan en `campaigns/pareto-reference/`. Las variantes no periódicas a 6000 rpm no se consideran elegibles.
+
+La revalidación temporal del diseño de 220 mm mantuvo 32 celdas de expansión y el esquema MUSCL, con paso máximo `0.65°`, `0.325°` y `0.1625°` (1x/2x/4x). En 5000 rpm, 1x cerró con residual `4.116e−5` bajo tolerancia `5e−5`; 2x quedó en `4.796e−4` tras 300 y 1000 ciclos; 4x quedó en `2.600e−4` tras 300. El retry 4x/1000 no produjo resultado completo y no se cuenta como aprobado. El refinamiento temporal MUSCL no es convergente en ese régimen.
+
+Se aisló la dependencia espacial a paso máximo `0.65°`, Courant `.44`, MUSCL y límite de 50 ciclos para mallas 32/64/128. Los tres puntos cerraron en 28/34/38 ciclos, con residuos `4.116e−5`, `1.283e−5` y `2.262e−5`. La potencia indicada fue `7586.76`, `7621.32` y `7703.99 W`; potencia de eje `6444.33`, `6478.60` y `6559.79 W`; masa fresca atrapada `93.7675`, `94.1902` y `95.1449 mg`. Los balances quedaron en orden `1e−18 kg` y `1e−12 J`. El cambio 64→128 aún es `+1.08%` en potencia de eje y `+1.01%` en masa fresca, por lo que falta una malla mayor para afirmar convergencia espacial.
+
+Como hipótesis alternativa se ejecutó FirstOrder a 5000 rpm, malla 32 y paso `0.325°`: cerró en 29 ciclos con residual `2.684e−5`, `6368.48 W` al eje y `92.6052 mg` frescos atrapados. Esto confirma dependencia del esquema; no reemplaza el resultado MUSCL ni demuestra que FirstOrder sea la solución más exacta. Las corridas MUSCL 2x/4x a 5000 rpm se mantienen excluidas.
+
+Una corrida exploratoria espacial a 128 celdas con parámetros distintos (`1.2°`, Courant `.30`, 300 ciclos) se detuvo tras 30 minutos de CPU sin curva final. No se usa como evidencia de periodicidad. Los refinamientos reproducibles y sus parámetros están en `run_nonperiodic_refinements.py` y `run_pareto_alternative_scheme.py`.
 
 ## Desktop y entrega
 
-`--wizard-smoke` pasó los flujos 2T, persistencia y reanudación. `--2t-optimizer` pasó campaña, checkpoint, comparación y aplicación A/B. La suite Desktop completa falla en `FourStrokeSmoke`: no detecta el resaltado de geometría al enfocar el diámetro. No está ligado a estas corridas y queda abierto. La suite completa `Dino2.TwoStroke.Tests` sí pasa.
+El smoke 4T focalizado pasó cinco ejecuciones consecutivas, `51/51` comprobaciones cada una. La geometría no tiene diferencias de código entre el commit 2.2 y esta rama. La primera réplica aislada pasó; el retorno `Activate=False` observado en una ejecución coexistió con foco de teclado efectivo y resaltado activo. El smoke ahora espera el estado de foco real y registra el retorno de activación como diagnóstico. No se reprodujo un defecto funcional 4T ni una regresión 2.3.
 
-El primer smoke del portable detectó un índice inválido en la guarda de rutas de `--generate-physical-synthetic` (`args[4]` con solo cuatro argumentos). Se corrigió para proteger ambos outputs frente al diseño de entrada. El comando local genera ahora la campaña de prueba y `tests/Dino2.Tests` pasó `126/126` grupos, incluyendo calibraciones físicas 0D/ports-v4, wizard y Pareto. El segundo portable pasó integridad de manifiesto y los casos sintéticos 4T/2T mono y multicilíndricos, calibraciones y refinamientos; falló Eindhoven porque el empaquetador omitía CSV de ejemplos. Se corrigió la publicación para incluirlos.
+El auditor portable fallaba porque abría la ventana oculta y esperaba encontrar el editor 4T ya seleccionado, mientras la shell inicia en “Inicio”. Ahora muestra la UI, selecciona “Motor 4T” por UI Automation y espera el botón antes de calcular. El auditor de 4T/2T, multicilindro, Otto y calibración pasó en el portable extraído. El smoke de calibración UI también pasó: continuación con 69 evaluaciones/43 ejecuciones del solver, exportación, refinamiento e instalación de cuatro nodos Cd.
 
-El candidato actual está en `artifacts/dino2-2.3.0-final-r3/distribucion/Dino2-2.3.0-win-x64.zip`, SHA-256 `8B6502452510A9B76FD473006A636D1F5B34DC3C5457B5092D4FBDD13D6C7CC2`, 715 archivos; su manifiesto pasó. El verificador funcional pasó generación, calibración/refinamiento físico 4T, 4T multicilíndrico, 2T mono/multicilíndrico, mapa Cd, Eindhoven y continuación de calibración. Después, `audit-desktop.ps1` no encontró `CalculateButton` en el árbol UI Automation de la ventana oculta y no pudo iniciar la verificación Desktop; la suite Desktop independiente también tiene el fallo 4T de resaltado de geometría documentado arriba. El smoke de calibración UI no llegó a ejecutarse. Por eso el artefacto está construido e íntegro, pero la verificación funcional completa del portable sigue incompleta.
+La regresión `scripts/verify.ps1` completó las 29 etapas; `Dino2.Tests` pasó `126/126` grupos y Desktop completo pasó, incluida la suite 4T `51/51`. El log de etapa quedó en `artifacts/dino2-2.3-regression/release-regression-final.log`. Esto certifica esa regresión de código; la verificación integral del ZIP portable reconstruido desde el commit final se mantiene separada.

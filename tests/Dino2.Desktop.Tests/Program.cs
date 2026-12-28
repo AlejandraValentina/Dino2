@@ -46,6 +46,8 @@ internal static class Program
         if (args is ["--ux-long-reopen", var longOutput, var legacy4t])
             return RunWpf(longOutput, output => UxWorkflowReplay.VerifyLongReopen(output, legacy4t));
         if (args is ["--capture-4t", var captureOutput]) return CaptureFourStroke(captureOutput);
+        if (args is ["--four-stroke-smoke", var fourStrokeOutput])
+            return RunWpf(fourStrokeOutput, output => FourStrokeSmoke.Run(output));
         if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);
         if (args is ["--historical-stage13", var fixtures]) return HistoricalStage13.Run(fixtures);

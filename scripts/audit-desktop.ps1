@@ -35,7 +35,7 @@ $application = (Resolve-Path -LiteralPath $Application).Path
 New-Item -ItemType Directory -Force $Destination | Out-Null
 $dest = (Resolve-Path -LiteralPath $Destination).Path
 $timer = [Diagnostics.Stopwatch]::StartNew()
-$process = Start-Process -FilePath $application -WindowStyle Hidden -PassThru
+$process = Start-Process -FilePath $application -WindowStyle Normal -PassThru
 $elementType = [System.Windows.Automation.AutomationElement]
 $descendants = [System.Windows.Automation.TreeScope]::Descendants
 $children = [System.Windows.Automation.TreeScope]::Children
@@ -94,7 +94,11 @@ try {
         $process.Refresh()
         if ($process.MainWindowHandle -ne 0) {$elementType::FromHandle($process.MainWindowHandle)}
     } 'Inicio 4T'
-    $null = Until {(Lookup $main 'CalculateButton').Current.IsEnabled} '4T preparado'
+    Select-DinoItem $main 'Motor 4T' ([System.Windows.Automation.ControlType]::ListItem)
+    $null = Until {
+        $calculate = Lookup $main 'CalculateButton'
+        $null -ne $calculate -and $calculate.Current.IsEnabled
+    } '4T preparado'
     "startup_ms=$($timer.ElapsedMilliseconds); working_set_bytes=$($process.WorkingSet64)"
     $timer.Restart()
     Click $main 'CalculateButton'

@@ -1,4 +1,4 @@
-# Verificación matemática — corte inicial
+# Verificación matemática — agotamiento zonal y campañas de precisión
 
 ## Ejecutada
 
@@ -18,11 +18,11 @@ Resultados observados:
 - Banco Blair 1990: SCRE `SE=0.871578`, `TE=0.622556`, pureza de escape `0.795653` a `SR=1.4`; refinamiento y pendientes impresas pasan.
 - Banco termodinámico Blair: masa/especies/tracer conservados en compresión, expansión, intercambio, bypass, reversión, nacimiento y agotamiento; el residual energético del banco de agotamiento fue `2.015e−8` relativo.
 
-## Fallo que permanece abierto
+## Diagnóstico original, antes de la corrección
 
-La ejecución exploratoria de los modos `PerfectDisplacement` y `DisplacementThenMixing` falló cerca de 216° y 256° respectivamente al aproximarse la masa de la zona bulk a cero. El paso Heun descendió a alrededor de `1e−10°`. Ahora la prueba confirma que `Validate()` bloquea esas configuraciones con diagnóstico explícito. Hace falta un evento de agotamiento/cambio de representación con conservación de energía, masa, especies y tracer y una prueba de periodicidad después del evento.
+La ejecución exploratoria inicial de `PerfectDisplacement` y `DisplacementThenMixing` falló cerca de 216° y 256° al aproximarse la masa bulk a cero. El paso Heun descendió a alrededor de `1e−10°`. La implementación posterior `36a2342` incorporó la transición conservativa documentada abajo y habilitó ambos cierres en el solver.
 
-No se afirma convergencia de malla/tiempo para un modo que no completa el ciclo. Tampoco se ejecutó Release integral, campaña X30 ni portable.
+La verificación del agotamiento no debe confundirse con convergencia global de todos los motores. X30, Cartwright y el Pareto tienen dictámenes separados en [CAMPANAS.md](CAMPANAS.md). La regresión Release integral pasó; la validación del ZIP final sigue pendiente. Las comparaciones numéricas X30 tampoco son validación experimental.
 
 ## Resolución de agotamiento zonal y acoplamiento 2T (2026-12-28)
 
@@ -43,5 +43,5 @@ Verificación de referencia 2T a 4000 rpm, paso nominal y mitad de paso, para Pe
 
 El refinamiento a la mitad del paso cambia fresco atrapado y residual menos de `2e-8 kg`; los balances siguen pasando. Una corrida con el umbral de fusión `1e-12 kg` también pasa y reporta los mismos valores a las cifras impresas, frente a `1e-14 kg` activo. Es verificación numérica, no validación experimental. El cierre de mezcla perfecta conserva el control base: `SE=0.85923311`, `TE=0.34810871`, `CE=0.44708092`.
 
-Comandos ejecutados: `--scavenging-reference-closures` (incluye refinamiento y aserción de flujo inverso post-agotamiento en PerfectDisplacement), suite completa `Dino2.TwoStroke.Tests` (`PASS`), `--blair-thermodynamic-bank` (`PASS`, incluye evolución progresiva, agotamiento y nacimiento de zona aislados) y `--blair-thermodynamic-reversals` (`PASS`). Sigue pendiente una prueba de reaparición integrada al motor y toda la campaña de motores/UX/optimización/portable indicada en LIMITACIONES.md.
+Comandos ejecutados: `--scavenging-reference-closures` (incluye refinamiento y aserción de flujo inverso post-agotamiento en PerfectDisplacement), suite `Dino2.TwoStroke.Tests` (`PASS`, también dentro de la Release integral), `--blair-thermodynamic-bank` (`PASS`, incluye evolución progresiva, agotamiento y nacimiento de zona aislados) y `--blair-thermodynamic-reversals` (`PASS`). La reaparición integrada al motor no está cubierta. La convergencia de Cartwright E y la sensibilidad temporal MUSCL Benson–Brandham a 5000 rpm siguen abiertas; consulte el dictamen actualizado de campañas.
 

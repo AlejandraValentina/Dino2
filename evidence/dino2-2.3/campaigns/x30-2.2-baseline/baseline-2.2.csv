@@ -1,0 +1,31 @@
+baseline_commit,cycles,diagnostic,engine,fresh_trapped_kg,p_shaft_w,periodic_error,pi_w,return_code,rpm,status,trapping_efficiency
+cf6ddcaa1f2715373d819f20566f6247cb05c8c7,30,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.",Senior,7.039275710320261E-05,7834.972514087901,0.0001420001097016954,10387.213631825023,0,8500,periodic,0.39682696508233634
+cf6ddcaa1f2715373d819f20566f6247cb05c8c7,32,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.",Senior,8.475227198661908E-05,13145.62108053041,0.000173258577413857,17490.53572609053,0,11500,periodic,0.49445963612557
+cf6ddcaa1f2715373d819f20566f6247cb05c8c7,42,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.",Senior,6.355068083955242E-05,9607.478987800077,0.00018074770494180825,15115.630082954496,0,13500,periodic,0.452210171141053
+cf6ddcaa1f2715373d819f20566f6247cb05c8c7,31,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.",Junior,5.849610303759819E-05,5943.9877411217,0.00013673682935978285,8449.138452541458,0,8500,periodic,0.4346643992746071
+cf6ddcaa1f2715373d819f20566f6247cb05c8c7,31,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.",Junior,5.9013013836821485E-05,7556.045307028962,0.00016294343956443482,11738.097076772447,0,11500,periodic,0.5187547679606367
+cf6ddcaa1f2715373d819f20566f6247cb05c8c7,30,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.",Junior,5.1542458704899736E-05,6504.483632254491,0.000124769723756006,11966.973718206109,0,13500,periodic,0.4937434794814544
