@@ -4,7 +4,7 @@
 
 La regresión Release `scripts/verify.ps1` terminó sus 29 etapas sin error. `Dino2.Tests` pasó `126/126` grupos; las suites de solver 4T/reactivo/2T/multicilindro, Desktop y reproducciones CLI también concluyeron. La suite 4T de geometría pasó `51/51` en cinco smoke focalizados y pasó dentro de Desktop integral.
 
-El fallo 4T reportado no se reprodujo en esas ejecuciones. No hay cambios de producto 4T relativos a la geometría desde el commit 2.2. El controlador puede negar `Activate()` aunque el campo ya tenga foco y el vínculo WPF haya resaltado la cota; la prueba ahora espera el foco efectivo. El auditor portable abría la shell oculta en Inicio y buscaba el botón del editor 4T sin navegar; el harness ahora muestra la UI, selecciona Motor 4T y espera el control. Auditor y calibración UI pasaron en la copia extraída. Falta correr la verificación Stage16 completa sobre el portable reconstruido desde el commit final; por ello todavía no se declara PASS global de entrega.
+El fallo 4T reportado no se reprodujo en esas ejecuciones. No hay cambios de producto 4T relativos a la geometría desde el commit 2.2. El controlador puede negar `Activate()` aunque el campo ya tenga foco y el vínculo WPF haya resaltado la cota; la prueba ahora espera el foco efectivo. El auditor portable abría la shell oculta en Inicio y buscaba el botón del editor 4T sin navegar; el harness ahora muestra la UI, selecciona Motor 4T y espera el control. Una primera verificación Stage16 del portable r5 se interrumpió con `Access to the path is denied` durante la calibración CLI; la misma campaña se reprodujo de forma aislada (69 evaluaciones, 43 corridas del solver) y una repetición Stage16 completa en destino limpio pasó, incluida calibración/export/refinamiento Desktop. No se identificó defecto funcional del solver ni de 4T. El timeout de espera del resultado UI se fijó en 600 s para hosts lentos; no afecta criterios ni tolerancias científicas. El ZIP r5 no es el artefacto final: falta repetir Stage16 desde el commit final que incluya este registro.
 
 ## Científico y numérico
 
@@ -18,9 +18,9 @@ Benson–Brandham MUSCL a 5000 rpm cierra a paso nominal, pero deja de hacerlo a
 
 ## Estado de cierre
 
-- Regresión Release: **PASS**.
-- Smoke/auditor Desktop y calibración sobre portable extraído existente: **PASS**.
-- Verificación Stage16 del portable reconstruido desde el commit final: **pendiente**.
+- Regresión Release integral: **PASS**, 29 etapas.
+- Stage16 del portable r5 (commit `915a9b0`), repetición limpia: **PASS**; 4 calibraciones y refinamientos, continuación CLI, auditoría Desktop y calibración/export/refinamiento Desktop.
+- Stage16 del portable regenerado desde el commit final: **pendiente**.
 - Validación experimental de los cierres X30 y Cartwright: **no disponible**.
 - Convergencia temporal MUSCL Benson–Brandham a 5000 rpm y Cartwright E: **no demostrada**.
 

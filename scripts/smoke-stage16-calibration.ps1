@@ -5,7 +5,7 @@ param(
     [switch]$VerifyPhysicalProfile,
     [string]$CdPhysicalCampaign,
     [switch]$ExpectUnresolvedCd,
-    [int]$PhysicalFitTimeoutSeconds = 240
+    [int]$PhysicalFitTimeoutSeconds = 600
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
