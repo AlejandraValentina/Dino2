@@ -35,4 +35,4 @@ La revalidación del candidato 220 mm a 1×/2×/4× está en `campaigns/pareto-r
 
 `--wizard-smoke` pasó los flujos 2T, persistencia y reanudación. `--2t-optimizer` pasó campaña, checkpoint, comparación y aplicación A/B. La suite Desktop completa falla en `FourStrokeSmoke`: no detecta el resaltado de geometría al enfocar el diámetro. No está ligado a estas corridas y queda abierto. La suite completa `Dino2.TwoStroke.Tests` sí pasa.
 
-Portable 2.3.0, SHA-256 y revisión Release integral final siguen pendientes; el empaquetador exige árbol Git limpio y se ejecutará después del commit de estas evidencias.
+El primer smoke del portable detectó un índice inválido en la guarda de rutas de `--generate-physical-synthetic` (`args[4]` con solo cuatro argumentos). Se corrigió para proteger ambos outputs frente al diseño de entrada. El comando local genera ahora la campaña de prueba y `tests/Dino2.Tests` pasó `126/126` grupos, incluyendo calibraciones físicas 0D/ports-v4, wizard y Pareto. El ZIP inicial 2.3.0 pasó integridad de manifiesto (713 archivos), pero contiene el CLI anterior al arreglo; hay que volver a publicarlo desde el commit correctivo y repetir el verifier.

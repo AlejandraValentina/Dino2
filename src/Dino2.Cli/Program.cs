@@ -78,7 +78,7 @@ if (args.Length == 4 && args[0] == "--generate-physical-synthetic")
 {
     try
     {
-        OutputPathGuard.EnsureDistinct([args[1], args[2]], [args[4]]);
+        OutputPathGuard.EnsureDistinct([args[1]], [args[2], args[3]]);
         var truth = PhysicalCalibrationService.GenerateSynthetic(args[1], args[2], args[3]);
         Console.WriteLine($"Synthetic solver campaign generated: {truth.Name}; solver={truth.SolverKind}; observations={truth.SolverPredictions.Count}; classification={truth.Classification}");
         return 0;
