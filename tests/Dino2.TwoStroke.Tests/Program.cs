@@ -41,6 +41,9 @@ if (args is ["--2t-pareto-hardening"])
     var objectives = new[] { new TwoStrokeDesignObjective(TwoStrokeDesignObjectiveKind.PeakPower), new TwoStrokeDesignObjective(TwoStrokeDesignObjectiveKind.MaximumPressure) };
     var firstRun = TwoStrokeParetoDesign.Run(basis, axes, objectives, workers: 2, checkpoint: snapshot => checkpoint = snapshot);
     Check(firstRun.Candidates.Count == 3 && firstRun.Candidates.All(c => c.Eligible), "Pareto checkpoint: ejecución y candidatos factibles");
+    var sensitivity = TwoStrokeParetoDesign.Sensitivity(firstRun, 1);
+    Check(sensitivity.Count == 1 && sensitivity[0].Neighbors == 1 && sensitivity[0].ScoreChangePerStep.All(value => value.HasValue),
+        "Pareto robustness: sensibilidad finita a vecino de diseño perturbado");
     Check(checkpoint?.Evaluations.Count == 3, "Pareto checkpoint: persiste cada evaluación terminada");
     var fingerprint = TwoStrokeParetoDesign.Fingerprint(basis, axes, objectives);
     string folder = Path.Combine(Path.GetTempPath(), "dino2-pareto-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
@@ -61,6 +64,10 @@ if (args is ["--2t-pareto-hardening"])
         [new(TwoStrokeDesignConstraintKind.MaximumPeakPressurePa, 1)], resume: checkpoint);
     Check(rejected.Candidates.All(c => !c.Eligible && c.Exclusion?.Contains("MaximumPeakPressurePa", StringComparison.Ordinal) == true),
         "Pareto constraints: límite duro de presión excluye candidato");
+    bool rejectsInvalidTrap = false;
+    try { _ = TwoStrokeParetoDesign.Run(basis, axes, objectives, constraints: [new(TwoStrokeDesignConstraintKind.MinimumTrappingEfficiency, 1.01)], resume: checkpoint); }
+    catch (ArgumentException) { rejectsInvalidTrap = true; }
+    Check(rejectsInvalidTrap, "Pareto constraints: dominio de eficiencia [0,1]");
     var useful = TwoStrokeParetoDesign.Run(basis, axes,
         [new(TwoStrokeDesignObjectiveKind.UsefulBandwidth, new RpmBand(4000, 4000)), new(TwoStrokeDesignObjectiveKind.PeakTorque)], resume: checkpoint);
     Check(useful.Candidates.All(c => c.Scores[0] == 0), "Pareto objective: banda útil mide anchura de RPM");

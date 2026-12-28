@@ -10,7 +10,7 @@ public static partial class TwoStrokeFiles
     public static void SaveParetoCheckpoint(string path, TwoStrokeDesignCheckpoint checkpoint)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
-        if (checkpoint.Fingerprint.Length != 64 || checkpoint.Study is null)
+        if (checkpoint.Fingerprint.Length != 64 || checkpoint.Fingerprint.Any(character => !Uri.IsHexDigit(character)) || checkpoint.Study is null)
             throw new InvalidDataException("Checkpoint Pareto 2T inválido.");
         WriteJson(path, new ParetoCheckpointDocument("dino2-two-stroke-pareto-checkpoint-v1", checkpoint));
     }

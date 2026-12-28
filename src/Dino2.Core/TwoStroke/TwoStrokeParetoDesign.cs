@@ -28,6 +28,8 @@ public sealed record TwoStrokeDesignObjective(TwoStrokeDesignObjectiveKind Kind,
 
 public enum TwoStrokeDesignConstraintKind { MaximumPeakPressurePa, MinimumTrappingEfficiency, MaximumFreshShortCircuitKg }
 public sealed record TwoStrokeDesignConstraint(TwoStrokeDesignConstraintKind Kind, double Limit);
+public sealed record TwoStrokeDesignSensitivity(TwoStrokeParameter Parameter, double Step,
+    int Neighbors, IReadOnlyList<double?> ScoreChangePerStep);
 public sealed record TwoStrokeDesignCheckpoint(TwoStrokeStudyRun Study, string Fingerprint);
 
 public sealed record TwoStrokeParetoCandidate(int Id, IReadOnlyList<double> ParameterValues,
@@ -44,6 +46,34 @@ public sealed record TwoStrokeParetoDesignRun(TwoStrokeStudyRun Study,
 /// </summary>
 public static class TwoStrokeParetoDesign
 {
+    /// <summary>Finite-difference sensitivity to already evaluated adjacent grid points.</summary>
+    public static IReadOnlyList<TwoStrokeDesignSensitivity> Sensitivity(TwoStrokeParetoDesignRun run, int candidateId)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        var target = run.Candidates.SingleOrDefault(candidate => candidate.Id == candidateId && candidate.Eligible)
+            ?? throw new ArgumentException("La sensibilidad requiere un candidato elegible.", nameof(candidateId));
+        var axes = run.Study.Definition.Axes;
+        var results = new List<TwoStrokeDesignSensitivity>(axes.Count);
+        for (int axis = 0; axis < axes.Count; axis++)
+        {
+            var neighbors = run.Candidates.Where(candidate => candidate.Eligible && candidate.Id != candidateId &&
+                candidate.ParameterValues.Count == target.ParameterValues.Count &&
+                Enumerable.Range(0, axes.Count).Where(index => index != axis)
+                    .All(index => candidate.ParameterValues[index] == target.ParameterValues[index]) &&
+                candidate.ParameterValues[axis] != target.ParameterValues[axis]).ToArray();
+            var changes = new double?[run.Objectives.Count];
+            for (int objective = 0; objective < changes.Length; objective++)
+            {
+                var slopes = neighbors.Where(neighbor => neighbor.Scores[objective].HasValue && target.Scores[objective].HasValue)
+                    .Select(neighbor => (neighbor.Scores[objective]!.Value - target.Scores[objective]!.Value) * axes[axis].Step /
+                        (neighbor.ParameterValues[axis] - target.ParameterValues[axis])).ToArray();
+                if (slopes.Length > 0) changes[objective] = slopes.Average();
+            }
+            results.Add(new(axes[axis].Parameter, axes[axis].Step, neighbors.Length, Array.AsReadOnly(changes)));
+        }
+        return Array.AsReadOnly(results.ToArray());
+    }
+
     public static string Fingerprint(TwoStrokeConfiguration basis, IReadOnlyList<TwoStrokeAxis> axes,
         IReadOnlyList<TwoStrokeDesignObjective> objectives, IReadOnlyList<TwoStrokeDesignConstraint>? constraints = null)
     {
@@ -64,14 +94,15 @@ public static class TwoStrokeParetoDesign
         foreach (var objective in objectives)
         {
             if (!Enum.IsDefined(objective.Kind)) throw new ArgumentException("Objetivo 2T desconocido.", nameof(objectives));
-            if (!double.IsFinite(objective.UsefulPowerFraction) || objective.UsefulPowerFraction is <= 0 or > 1 ||
+            if (!double.IsFinite(objective.UsefulPowerFraction) || objective.UsefulPowerFraction is < 0 or > 1 ||
                 (objective.Kind == TwoStrokeDesignObjectiveKind.UsefulBandwidth && objective.Band is null))
                 throw new ArgumentException("La banda útil requiere banda RPM y una fracción de potencia entre 0 y 1.", nameof(objectives));
             if (objective.Band is { } band && (band.Start > band.End || !rpm.Contains(band.Start) || !rpm.Contains(band.End)))
                 throw new ArgumentException("Los extremos de cada banda deben coincidir con RPM del proyecto.", nameof(objectives));
         }
         constraints ??= [];
-        if (constraints.Any(c => c is null || !Enum.IsDefined(c.Kind) || !double.IsFinite(c.Limit) || c.Limit < 0) ||
+        if (constraints.Any(c => c is null || !Enum.IsDefined(c.Kind) || !double.IsFinite(c.Limit) || c.Limit < 0 ||
+            c.Kind == TwoStrokeDesignConstraintKind.MinimumTrappingEfficiency && c.Limit > 1) ||
             constraints.Select(c => c.Kind).Distinct().Count() != constraints.Count)
             throw new ArgumentException("Restricciones 2T inválidas: límites finitos, no negativos y tipos únicos.", nameof(constraints));
 
@@ -80,6 +111,9 @@ public static class TwoStrokeParetoDesign
         var study = TwoStrokeStudy.Create(new(basis, axes, new StudyObjective(ObjectiveKind.PeakPower)));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var run = study.Run(workers, cancellation, progress, resume, checkpoint);
+        // Per-candidate snapshots are resumable while work is in flight. Persist the terminal
+        // state too, so a completed campaign is not reopened as cancelled.
+        checkpoint?.Invoke(run);
         var curves = run.Evaluations.ToDictionary(row => row.Id, row => row.Sweep?.Runs
             .Where(r => r.Point is not null).Select(r => r.Point!).OrderBy(p => p.Rpm).ToArray() ?? []);
         var candidates = new List<TwoStrokeParetoCandidate>(run.Evaluations.Count);
