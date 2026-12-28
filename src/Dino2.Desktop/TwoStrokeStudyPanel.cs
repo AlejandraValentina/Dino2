@@ -26,11 +26,19 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private readonly Grid heatMap = new() { Margin = new Thickness(6) };
     private readonly DataGrid diagnostics = Grid("Resultados de candidato por RPM");
     private readonly DataGrid paretoRows = Grid("Frente Pareto de diseño 2T");
+    private readonly TextBox paretoFilter = new() { Width = 220, Margin = new Thickness(3), ToolTip = "Filtra por ID, valores, factibilidad u objetivos" };
+    private ParetoRow[] currentParetoRows = [];
     private readonly ComboBox paretoFirst = Combo("Primer objetivo Pareto 2T", 205), paretoSecond = Combo("Segundo objetivo Pareto 2T", 205), profile = Combo("Presupuesto de optimización 2T", 135), resolution = Combo("Resolución de búsqueda 2T", 75);
     private readonly TextBox maximumPressure = new() { Width = 90, Margin = new Thickness(2), ToolTip = "Presión máxima de cilindro [Pa]; vacío desactiva el límite" };
     private readonly TextBox minimumTrapping = new() { Width = 65, Margin = new Thickness(2), ToolTip = "Eficiencia mínima de atrapamiento [0–1]" };
     private readonly TextBox maximumShortCircuit = new() { Width = 90, Margin = new Thickness(2), ToolTip = "Masa fresca neta máxima al escape [kg/ciclo]" };
+    private readonly TextBlock usefulPowerLabel = new() { Text = "Umbral banda útil [0–1]", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5) };
+    private readonly TextBox usefulPowerFraction = new() { Width = 55, Margin = new Thickness(2), Text = "0.8", ToolTip = "Fracción de potencia pico necesaria para considerar útil una RPM" };
     private readonly TextBlock paretoStatus = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
+    private readonly TextBlock wizardHelp = new() { Width = 760, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6) };
+    private readonly Button wizardPrevious = new() { Content = "← Anterior", Margin = new Thickness(2) };
+    private readonly Button wizardNext = new() { Content = "Siguiente →", Margin = new Thickness(2) };
+    private int wizardStep;
     private readonly ScientificPlot power = new() { Caption = "Potencia [kW]" };
     private readonly ScientificPlot torque = new() { Caption = "Par [N·m]" };
     private TwoStrokeStudy? plan;
@@ -39,6 +47,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     private bool unsavedRun;
     private sealed record Candidate(int Id, string Valores, string Estado, double? Objetivo, double? Margen_bajo_Nm,
         string Resolución, string Diagnóstico);
+    private sealed record ParetoRow(int Id, string Parámetros, string Estado, string Objetivos, string Exclusión);
     private sealed record ObjectiveChoice(ObjectiveKind Kind, string Label)
     {
         public override string ToString() => Label;
@@ -138,6 +147,11 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         var paretoInputs = new WrapPanel();
         paretoFirst.ItemsSource = DesignObjectives(); paretoFirst.SelectedIndex = 0;
         paretoSecond.ItemsSource = DesignObjectives(); paretoSecond.SelectedIndex = 1;
+        AutomationProperties.SetName(usefulPowerFraction, "Fracción de potencia de banda útil");
+        paretoInputs.Children.Add(usefulPowerLabel); paretoInputs.Children.Add(usefulPowerFraction);
+        paretoFirst.SelectionChanged += (_, _) => UpdateUsefulPowerVisibility();
+        paretoSecond.SelectionChanged += (_, _) => UpdateUsefulPowerVisibility();
+        UpdateUsefulPowerVisibility();
         profile.ItemsSource = new[] { "Rápido · ≤12", "Equilibrado · ≤36", "Exhaustivo · ≤95" }; profile.SelectedIndex = 1;
         resolution.ItemsSource = new[] { 1, 2, 4 }; resolution.SelectedIndex = 0;
         paretoInputs.Children.Add(paretoFirst); paretoInputs.Children.Add(paretoSecond); paretoInputs.Children.Add(profile); paretoInputs.Children.Add(new TextBlock { Text = "Malla ×", VerticalAlignment = VerticalAlignment.Center }); paretoInputs.Children.Add(resolution);
@@ -151,12 +165,26 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         var paretoActions = new WrapPanel();
         Button(paretoActions, "Ejecutar / guardar checkpoint…", async () => await host.Guard(ExecutePareto));
         Button(paretoActions, "Reanudar checkpoint…", async () => await host.Guard(ResumePareto));
-        Button(paretoActions, "Elegir en Candidatos", () => SelectParetoCandidate());
+        Button(paretoActions, "Verificar y elegir candidato", async () => await host.Guard(SelectParetoAndVerify));
         Button(paretoActions, "Exportar Pareto CSV…", () => host.Guard(ExportPareto));
         paretoPlan.Children.Add(paretoActions);
         paretoPlan.Children.Add(paretoStatus);
         displays.Items.Add(new TabItem { Header = "Optimizador Pareto", Content = new ScrollViewer { Content = paretoPlan, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
-        displays.Items.Add(new TabItem { Header = "Frente Pareto", Content = paretoRows });
+        var paretoView = new DockPanel();
+        var filterBar = new WrapPanel();
+        filterBar.Children.Add(new TextBlock { Text = "Filtrar candidatos", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5) });
+        AutomationProperties.SetName(paretoFilter, "Filtrar candidatos Pareto"); filterBar.Children.Add(paretoFilter);
+        paretoFilter.TextChanged += (_, _) => RenderParetoRows();
+        SetDock(filterBar, Dock.Top); paretoView.Children.Add(filterBar); paretoView.Children.Add(paretoRows);
+        displays.Items.Add(new TabItem { Header = "Frente Pareto", Content = paretoView });
+        var wizard = new WrapPanel { Margin = new Thickness(4) };
+        AutomationProperties.SetName(wizardPrevious, "Paso anterior del asistente de optimización");
+        AutomationProperties.SetName(wizardNext, "Siguiente paso del asistente de optimización");
+        wizardPrevious.Click += (_, _) => SetWizardStep(Math.Max(0, wizardStep - 1));
+        wizardNext.Click += (_, _) => SetWizardStep(Math.Min(7, wizardStep + 1));
+        wizard.Children.Add(wizardPrevious); wizard.Children.Add(wizardNext); wizard.Children.Add(wizardHelp);
+        SetDock(wizard, Dock.Top); Children.Insert(2, wizard);
+        SetWizardStep(0);
         rows.SelectionChanged += (_, _) => ShowCandidate();
         first.SelectionChanged += (_, _) => FillSelected(first, firstStart, firstEnd, firstStep);
         second.SelectionChanged += (_, _) => FillSelected(second, secondStart, secondEnd, secondStep);
@@ -166,6 +194,44 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         firstEnd.Text = "290";
         firstStep.Text = "40";
         summary.Text = "Verificá las diferencias con refinamiento antes de elegir una variante.";
+    }
+
+    private void SetWizardStep(int step)
+    {
+        wizardStep = step;
+        string[] labels = ["Motor", "Objetivo", "Parámetros", "Restricciones", "Ejecución", "Comparación", "Aplicar B", "Informe"];
+        string[] help =
+        [
+            "1/8 · Elegí motor actual, Original A o base de un estudio abierto.",
+            "2/8 · En Plan definí el objetivo escalar y su banda RPM; en Optimizador Pareto podés elegir compromisos múltiples.",
+            "3/8 · En Plan seleccioná uno o dos parámetros y sus límites e incrementos. La malla completa queda acotada.",
+            "4/8 · Activá los límites de presión, atrapamiento o cortocircuito que correspondan. Validaciones geométricas siguen activas.",
+            "5/8 · Elegí presupuesto, resolución y workers; ejecutá y conservá el checkpoint para poder reanudar.",
+            "6/8 · Filtrá candidatos factibles, inspeccioná el frente y compará curvas y diagnósticos por RPM.",
+            "7/8 · Verificá el candidato a ×1/×2/×4 y aplicalo como variante B; A se conserva como referencia.",
+            "8/8 · Exportá el frente a CSV o guardá el estudio. Los valores son predicciones del modelo, no validación experimental."
+        ];
+        wizardHelp.Text = $"Asistente {labels[step]} · {help[step]}";
+        wizardPrevious.IsEnabled = step > 0;
+        wizardNext.IsEnabled = step < 7;
+        switch (step)
+        {
+            case 0: displays.SelectedIndex = 0; baseSource.Focus(); break;
+            case 1: displays.SelectedIndex = 0; objective.Focus(); break;
+            case 2: displays.SelectedIndex = 0; first.Focus(); break;
+            case 3: displays.SelectedIndex = 5; maximumPressure.Focus(); break;
+            case 4: displays.SelectedIndex = 5; profile.Focus(); break;
+            case 5: displays.SelectedIndex = 6; paretoRows.Focus(); break;
+            case 6:
+                displays.SelectedIndex = 1;
+                var apply = candidateActions.Children.OfType<Button>().FirstOrDefault(button => Equals(button.Content, "Aplicar como B"));
+                if (apply is null) rows.Focus(); else apply.Focus();
+                break;
+            case 7:
+                displays.SelectedIndex = 5;
+                paretoFirst.Focus();
+                break;
+        }
     }
 
     private sealed record DesignObjectiveChoice(TwoStrokeDesignObjectiveKind Kind, string Label)
@@ -192,12 +258,21 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         if (second.SelectedItem is TwoStrokeParameterSpec) axes.Add(Axis(second, secondStart, secondEnd, secondStep));
         var band = Band(bandStart, bandEnd);
         var objectives = new[] { (DesignObjectiveChoice)paretoFirst.SelectedItem, (DesignObjectiveChoice)paretoSecond.SelectedItem }
-            .Select(choice => new TwoStrokeDesignObjective(choice.Kind, choice.Kind == TwoStrokeDesignObjectiveKind.UsefulBandwidth ? band ?? throw new ArgumentException("La banda útil necesita inicio y fin RPM.") : band)).ToArray();
+            .Select(choice => new TwoStrokeDesignObjective(choice.Kind,
+                choice.Kind == TwoStrokeDesignObjectiveKind.UsefulBandwidth ? band ?? throw new ArgumentException("La banda útil necesita inicio y fin RPM.") : band,
+                choice.Kind == TwoStrokeDesignObjectiveKind.UsefulBandwidth ? Number(usefulPowerFraction) : .8)).ToArray();
         var constraints = new List<TwoStrokeDesignConstraint>();
         if (!string.IsNullOrWhiteSpace(maximumPressure.Text)) constraints.Add(new(TwoStrokeDesignConstraintKind.MaximumPeakPressurePa, Number(maximumPressure)));
         if (!string.IsNullOrWhiteSpace(minimumTrapping.Text)) constraints.Add(new(TwoStrokeDesignConstraintKind.MinimumTrappingEfficiency, Number(minimumTrapping)));
         if (!string.IsNullOrWhiteSpace(maximumShortCircuit.Text)) constraints.Add(new(TwoStrokeDesignConstraintKind.MaximumFreshShortCircuitKg, Number(maximumShortCircuit)));
         return (basis, axes.ToArray(), objectives, constraints.ToArray());
+    }
+
+    private void UpdateUsefulPowerVisibility()
+    {
+        bool visible = new[] { paretoFirst.SelectedItem, paretoSecond.SelectedItem }
+            .OfType<DesignObjectiveChoice>().Any(choice => choice.Kind == TwoStrokeDesignObjectiveKind.UsefulBandwidth);
+        usefulPowerLabel.Visibility = usefulPowerFraction.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task ExecutePareto()
@@ -228,6 +303,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         if (!ConfirmDiscard()) return;
         int concurrency = (int)workers.SelectedItem;
         var planForProgress = TwoStrokeStudy.Create(new(spec.Basis, spec.Axes, new StudyObjective(ObjectiveKind.PeakPower)));
+        pareto = null; run = null; plan = planForProgress;
         await host.Execute("Optimizando diseño 2T…", async token =>
         {
             bool active = true;
@@ -238,12 +314,10 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
                 if (!active) return;
                 partial[p.Evaluation.Id] = p.Evaluation;
                 double eta = p.Evaluated == 0 ? 0 : elapsed.Elapsed.TotalSeconds / p.Evaluated * Math.Max(0, p.Total - p.Evaluated);
-                paretoRows.ItemsSource = partial.OrderBy(pair => pair.Key).Select(pair => new
-                {
-                    Id = pair.Key,
-                    Parámetros = string.Join(" / ", planForProgress.Variants[pair.Key].Values.Select(v => TwoStrokeWindow.F(v))),
-                    Estado = pair.Value.Status.ToString(), Objetivos = "pendiente de clasificación"
-                }).ToArray();
+                currentParetoRows = partial.OrderBy(pair => pair.Key).Select(pair => new ParetoRow(
+                    pair.Key, string.Join(" / ", planForProgress.Variants[pair.Key].Values.Select(v => TwoStrokeWindow.F(v))),
+                    pair.Value.Status.ToString(), "pendiente de clasificación", pair.Value.Error ?? "")).ToArray();
+                RenderParetoRows();
                 host.ShowStatus($"Pareto 2T: {p.Evaluated}/{p.Total} candidatos · {p.Evaluation.Status} · ETA ~{eta:F0} s");
             });
             var result = await Task.Run(() => TwoStrokeParetoDesign.Run(spec.Basis, spec.Axes, spec.Objectives, concurrency, token, progress,
@@ -251,7 +325,12 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
             active = false;
             pareto = result; plan = TwoStrokeStudy.Create(result.Study.Definition); run = result.Study; unsavedRun = true;
             var front = result.ParetoFront.ToHashSet();
-            paretoRows.ItemsSource = result.Candidates.Select(c => new { c.Id, Parámetros = string.Join(" / ", c.ParameterValues.Select(v => TwoStrokeWindow.F(v))), Estado = c.Eligible ? front.Contains(c.Id) ? "Pareto" : "Factible" : c.Exclusion ?? "Inválido", Objetivos = string.Join(" / ", c.Scores.Select(v => v?.ToString("G6") ?? "—")) }).ToArray();
+            currentParetoRows = result.Candidates.Select(c => new ParetoRow(c.Id,
+                string.Join(" / ", c.ParameterValues.Select(v => TwoStrokeWindow.F(v))),
+                c.Eligible ? front.Contains(c.Id) ? "Pareto" : "Factible" : c.Exclusion ?? "Inválido",
+                string.Join(" · ", c.Scores.Select((value, index) => $"{spec.Objectives[index].Kind}={value?.ToString("G6") ?? "—"} {spec.Objectives[index].Unit}")),
+                c.Exclusion ?? "")).ToArray();
+            RenderParetoRows();
             paretoStatus.Text = $"{result.Candidates.Count(c => c.Eligible)} factibles · frente [{string.Join(", ", result.ParetoFront)}] · {result.Milliseconds / 1000:F1} s · checkpoint {path}" + (result.Cancelled ? " · cancelado; reanudable" : " · búsqueda de malla terminada") + " · Predicción del modelo; no es validación experimental.";
             displays.SelectedIndex = 6;
             host.ShowStatus(result.Cancelled ? "Optimización cancelada; checkpoint guardado." : "Optimización Pareto 2T terminada.");
@@ -274,17 +353,40 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
 
     internal void SelectParetoCandidateForTest(int id)
     {
-        paretoRows.SelectedItem = paretoRows.Items.Cast<object>().Single(item => (int)item.GetType().GetProperty("Id")!.GetValue(item)! == id);
+        paretoRows.SelectedItem = paretoRows.Items.Cast<ParetoRow>().Single(item => item.Id == id);
         SelectParetoCandidate();
     }
 
+    internal int FilterParetoForTest(string filter)
+    {
+        paretoFilter.Text = filter;
+        return paretoRows.Items.Count;
+    }
+
+    private void RenderParetoRows()
+    {
+        string filter = paretoFilter.Text.Trim();
+        paretoRows.ItemsSource = string.IsNullOrEmpty(filter) ? currentParetoRows : currentParetoRows.Where(row =>
+            row.Id.ToString().Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+            row.Parámetros.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+            row.Estado.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+            row.Objetivos.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+            row.Exclusión.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToArray();
+    }
+
     internal Task VerifyForTest() => Verify();
+    internal async Task SelectAndVerifyForTest(int id)
+    {
+        SelectParetoCandidateForTest(id);
+        await SelectParetoAndVerify();
+    }
     internal void ApplyForTest() => Apply();
 
     private void SelectParetoCandidate()
     {
-        if (pareto is null || paretoRows.SelectedItem is null) throw new ArgumentException("Seleccioná una fila del frente Pareto.");
-        var id = (int)paretoRows.SelectedItem.GetType().GetProperty("Id")!.GetValue(paretoRows.SelectedItem)!;
+        if (pareto?.Cancelled == true) throw new ArgumentException("La búsqueda está incompleta. Reanudá el checkpoint antes de recomendar o aplicar un candidato.");
+        if (pareto is null || paretoRows.SelectedItem is not ParetoRow selected) throw new ArgumentException("Seleccioná una fila del frente Pareto.");
+        var id = selected.Id;
         var candidate = pareto.Candidates.Single(c => c.Id == id);
         if (!candidate.Eligible) throw new ArgumentException("El candidato incumple restricciones o no convergió.");
         var row = run!.Evaluations.Single(e => e.Id == id);
@@ -300,7 +402,16 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
                 : "sin comparación";
             return $"{objective.Kind}: {change}";
         });
-        paretoStatus.Text = $"Candidato #{id}: {string.Join(" / ", candidate.ParameterValues.Select((value, index) => $"{TwoStrokeParameters.Get(plan.Definition.Axes[index].Parameter).Label}={value:G5} {TwoStrokeParameters.Get(plan.Definition.Axes[index].Parameter).Unit}"))}. " + string.Join(" · ", deltas) + ". Verificá ×1/×2/×4 antes de aplicar; la incertidumbre experimental no está cuantificada.";
+        var sensitivity = TwoStrokeParetoDesign.Sensitivity(pareto, id).Select(item => item.Neighbors == 0
+            ? $"sensibilidad {item.Parameter}: sin vecino factible"
+            : $"sensibilidad {item.Parameter} por paso {item.Step:G4}: {string.Join(" / ", item.ScoreChangePerStep.Select((value, index) => $"{pareto.Objectives[index].Kind} Δ={value?.ToString("G4") ?? "—"} {pareto.Objectives[index].Unit}"))}");
+        paretoStatus.Text = $"Candidato #{id}: {string.Join(" / ", candidate.ParameterValues.Select((value, index) => $"{TwoStrokeParameters.Get(plan.Definition.Axes[index].Parameter).Label}={value:G5} {TwoStrokeParameters.Get(plan.Definition.Axes[index].Parameter).Unit}"))}. " + string.Join(" · ", deltas) + ". " + string.Join(" · ", sensitivity) + ". Sensibilidad muestreada en vecinos de la grilla; no representa incertidumbre experimental. Verificá ×1/×2/×4 antes de aplicar.";
+    }
+
+    private async Task SelectParetoAndVerify()
+    {
+        SelectParetoCandidate();
+        await Verify();
     }
 
     private void ExportPareto()
@@ -320,11 +431,22 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         foreach (var candidate in pareto.Candidates)
         {
             string Q(string? value) => "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
-            writer.WriteLine(FormattableString.Invariant($"{candidate.Id},{candidate.Eligible},{pareto.ParetoFront.Contains(candidate.Id)},{Q(string.Join(";", candidate.ParameterValues.Select(v => v.ToString("R"))))},{Q(string.Join(";", candidate.Scores.Select(v => v?.ToString("R") ?? "")))},{Q(candidate.Exclusion)}"));
+            var parameterValues = candidate.ParameterValues.Select((value, index) =>
+            {
+                var parameter = TwoStrokeParameters.Get(plan!.Definition.Axes[index].Parameter);
+                return $"{parameter.Label} [{parameter.Unit}]={value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}";
+            });
+            var objectiveValues = candidate.Scores.Select((value, index) =>
+                $"{pareto.Objectives[index].Kind} [{pareto.Objectives[index].Unit}]={value?.ToString("R", System.Globalization.CultureInfo.InvariantCulture) ?? ""}");
+            writer.WriteLine(FormattableString.Invariant($"{candidate.Id},{candidate.Eligible},{pareto.ParetoFront.Contains(candidate.Id)},{Q(string.Join(";", parameterValues))},{Q(string.Join(";", objectiveValues))},{Q(candidate.Exclusion)}"));
         }
     }
 
-    internal void SetBusy(bool busy) => inputs.IsEnabled = files.IsEnabled = candidateActions.IsEnabled = !busy;
+    internal void SetBusy(bool busy)
+    {
+        inputs.IsEnabled = files.IsEnabled = candidateActions.IsEnabled = !busy;
+        paretoRows.IsEnabled = paretoFilter.IsEnabled = !busy;
+    }
 
     private static DataGrid Grid(string name)
     {
@@ -458,6 +580,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         int concurrency = (int)workers.SelectedItem;
         await host.Execute("Ejecutando estudio 2T…", async token =>
         {
+            pareto = null;
             plan = activePlan;
             displays.SelectedIndex = 1;
             var partial = new Dictionary<int, TwoStrokeEvaluation>();
@@ -608,6 +731,11 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
         if (plan is null || run is null || rows.SelectedItem is not Candidate { Id: > 0 } candidate ||
             run.Evaluations.FirstOrDefault(row => row.Id == candidate.Id) is not { Status: StudyStatus.Completed, Sweep: { } result })
             throw new ArgumentException("Seleccioná una variante con curva periódica completa.");
+        var verification = run.Checks?.LastOrDefault(check => check.CandidateId == candidate.Id && check.ReferenceId == 0);
+        if (pareto is not null && (verification is null || verification.NumericalRevision != TwoStrokeStudy.VerificationRevision(plan.Definition.Base) || HistoricalRun(run)))
+            throw new ArgumentException("Revalidá el candidato con el solver actual a ×1/×2/×4 antes de aplicar la variante B.");
+        if (pareto is not null && verification is { Verdict: StudyVerdict.Unavailable or StudyVerdict.Infeasible })
+            throw new ArgumentException("El candidato no tiene evidencia de verificación utilizable y no se puede aplicar como B.");
         host.Apply(plan.Variants[candidate.Id], result, run.Evaluations.FirstOrDefault(row => row.Id == 0)?.Sweep);
     }
 
@@ -622,6 +750,7 @@ internal sealed class TwoStrokeStudyPanel : DockPanel
     internal void LoadStudy(string path)
     {
         var loaded = TwoStrokeFiles.LoadStudy(path);
+        pareto = null;
         plan = TwoStrokeStudy.Create(loaded.Definition);
         run = loaded;
         displays.SelectedIndex = 1;
