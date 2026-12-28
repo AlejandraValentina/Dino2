@@ -41,6 +41,7 @@ try {
         Copy-Item -Path 'docs/*.md' -Destination $docs
         Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.md' -Destination $staging
         Copy-Item -Path 'examples/*.json' -Destination $examples
+        Copy-Item -Path 'examples/*.csv' -Destination $examples
         Copy-Item -LiteralPath 'examples/supercharging-v8-roots.d4m', 'examples/supercharging-2t-roots-intercooler.d2t',
             'examples/turbo-l4-mapped.d4m' -Destination $examples
         @("# Dino2 $label", '', 'Extraé el ZIP completo y ejecutá Dino2.Desktop.exe.',
