@@ -623,6 +623,32 @@ Check("Checkpoint refuses changed measurement uncertainty before resuming", () =
     catch (InvalidDataException ex) when (ex.Message.Contains("observations/sigmas", StringComparison.Ordinal)) { return; }
     throw new Exception("Checkpoint resumed after its measurement uncertainty had changed.");
 });
+Check("Physical checkpoint atomically retries a temporarily locked replacement", () =>
+{
+    var source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
+    var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+    var campaign = JsonSerializer.Deserialize<PhysicalCalibrationCampaign>(File.ReadAllText(source), options)!;
+    string config = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, campaign.ConfigurationFile));
+    campaign = campaign with { ConfigurationFile = config, Starts = 1, MaximumEvaluations = 8, ResumeFrom = null };
+    string campaignPath = Path.Combine(temporary, "locked-checkpoint-campaign.json");
+    string resultPath = Path.Combine(temporary, "locked-checkpoint-result.json");
+    string checkpointPath = resultPath + ".checkpoint.json";
+    File.WriteAllText(campaignPath, JsonSerializer.Serialize(campaign, options));
+    File.WriteAllBytes(checkpointPath, []);
+    using var lockedDestination = new FileStream(checkpointPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+    Task<PhysicalCalibrationResult> running = Task.Run(() => PhysicalCalibrationService.Run(campaignPath, resultPath));
+    string directory = Path.GetDirectoryName(checkpointPath)!;
+    string pattern = Path.GetFileName(checkpointPath) + ".*.tmp";
+    DateTime deadline = DateTime.UtcNow.AddSeconds(15);
+    while (!Directory.EnumerateFiles(directory, pattern).Any() && DateTime.UtcNow < deadline)
+        Thread.Sleep(5);
+    Assert(Directory.EnumerateFiles(directory, pattern).Any(), "Checkpoint writer did not stage an atomic replacement.");
+    Thread.Sleep(75);
+    lockedDestination.Dispose();
+    var result = running.GetAwaiter().GetResult();
+    Assert(result.Optimization.Evaluations > 0 && File.Exists(checkpointPath) && File.Exists(resultPath),
+        "Checkpoint replacement did not complete after the temporary file lock was released.");
+});
 Check("Checkpoint continuation preserves sequence and solver counts, with exact replay still available", () =>
 {
     var source = Path.GetFullPath("examples/physical-4t-friction-campaign.json");
@@ -1229,6 +1255,8 @@ if (args is ["--int-04-operators"])
     checks.RemoveAll(test => !test.Name.StartsWith("INT-04"));
 if (args is ["--int-04-campaign"])
     checks.RemoveAll(test => test.Name != "Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver");
+if (args is ["--checkpoint-lock"])
+    checks.RemoveAll(test => test.Name != "Physical checkpoint atomically retries a temporarily locked replacement");
 
 int failures = 0;
 try

@@ -821,8 +821,23 @@ public static class PhysicalCalibrationService
                 JsonSerializer.Serialize(stream, value, CampaignJson);
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temporary, path, true);
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temporary, path, true);
+                    break;
+                }
+                catch (Exception ex) when (attempt < 4 && ex is IOException or UnauthorizedAccessException)
+                {
+                    // Windows scanners and readers can hold the previous atomic snapshot briefly.
+                    // Retry the replace with a bounded backoff; persistent access failures still surface.
+                    Thread.Sleep(25 << attempt);
+                }
+            }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { throw new IOException($"Could not atomically write physical calibration file '{Path.GetFullPath(path)}'.", ex); }
         finally { File.Delete(temporary); }
     }
 
