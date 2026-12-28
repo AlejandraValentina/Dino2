@@ -29,6 +29,8 @@ E se volvió a correr con paso `0.25°`, Courant `0.22` y ambos Heun/RK4. Ningun
 
 Runners y solicitudes: `run_reference_pareto.py`, archivos `.request.json` y resultados en `campaigns/pareto-reference/`. Eje: stinger 180/200/220 mm; objetivos: potencia pico y masa fresca cortocircuitada, 4000–6000 rpm. Con PerfectDisplacement los cuatro candidatos (incluida base) fueron elegibles y frente `[3]`; a 220 mm obtuvo `6319.56 W` y `5.52878e-5 kg`. Con Benson–Brandham, 180 mm obtuvo `6419.80 W` y `5.59156e-5 kg`, 220 mm `6447.71 W` y `5.49360e-5 kg`; frente `[3]`. Base y 200 mm siguieron excluidos por no cerrar periodicidad en 300 ciclos a 6000 rpm (cambios `3.406e-4` y `4.134e-4`, tolerancia `5e-5`). Se conservaron diagnósticos y checkpoints. Es un frente de predicción, no recomendación de fabricación.
 
+La revalidación del candidato 220 mm a 1×/2×/4× está en `campaigns/pareto-refinement/`. PerfectDisplacement cierra la banda completa a las tres precisiones; potencia pico por rpm varía menos de `0.03%` 1×→4×. Benson–Brandham cierra a 1×. A 2× y 4×, 5000 rpm no alcanza periodicidad en 300 ciclos, con el marcador fresco del escape como componente dominante. El retry 2× a 1000 ciclos conserva el mismo residual `4.796e-4`; el retry 4× a 1000 se interrumpió después de más de diez minutos sin terminar, y no se contabiliza como aprobado.
+
 ## Desktop y entrega
 
 `--wizard-smoke` pasó los flujos 2T, persistencia y reanudación. `--2t-optimizer` pasó campaña, checkpoint, comparación y aplicación A/B. La suite Desktop completa falla en `FourStrokeSmoke`: no detecta el resaltado de geometría al enfocar el diámetro. No está ligado a estas corridas y queda abierto. La suite completa `Dino2.TwoStroke.Tests` sí pasa.
