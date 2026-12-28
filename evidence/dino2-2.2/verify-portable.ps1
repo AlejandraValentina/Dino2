@@ -1,4 +1,4 @@
-param([string]$Archive = 'artifacts/dino2-2.2-final/distribucion/Dino2-2.2.0-win-x64.zip')
+param([string]$Archive = 'artifacts/dino2-2.2.0-final/distribucion/Dino2-2.2.0-win-x64.zip')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
