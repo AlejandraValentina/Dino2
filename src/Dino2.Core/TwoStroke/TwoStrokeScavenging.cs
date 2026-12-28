@@ -5,6 +5,8 @@ namespace Dino2.Core.TwoStroke;
 
 public sealed partial class TwoStrokeSimulator
 {
+    private const double ZoneFusionMassToleranceKg = 1e-14;
+
     private readonly record struct EngineScavengingState(ScavengingZoneState Jet, ScavengingZoneState Bulk,
         ScavengingZoneClosure Closure);
 
@@ -29,10 +31,30 @@ public sealed partial class TwoStrokeSimulator
 
         var jet = new ScavengingZoneState(jetSpecies, y[JetEnergyIndex], jetMarker);
         var bulk = new ScavengingZoneState(bulkSpecies, y[Uc] - y[JetEnergyIndex], bulkMarker);
-        if (bulk.MassKg <= 0)
+        if (bulk.MassKg <= 0 && !c.UsesBlairScavenging)
             throw new ModelDomainException("El cierre jet–masa requiere inventario activo en el donante de retorno y escape.");
         var closure = ScavengingZones.ClosePressure(jet, bulk, volume);
         return new(jet, bulk, closure);
+    }
+
+    private void FuseDepletedBulkZone(Span<double> state)
+    {
+        if (!c.UsesBlairScavenging) return;
+        double bulkMass = 0;
+        for (int i = 0; i < N; i++)
+            bulkMass += ZoneMass(state[i] - state[JetOffset + i]) +
+                ZoneMass(state[Old + i] - state[JetOffset + N + i]);
+        if (bulkMass > ZoneFusionMassToleranceKg) return;
+
+
+        // Re-label the remaining cylinder inventory as one active zone. Species,
+        // total energy and the fresh tracer remain exactly the cylinder extensives.
+        for (int i = 0; i < N; i++)
+        {
+            state[JetOffset + i] = state[i];
+            state[JetOffset + N + i] = state[Old + i];
+        }
+        state[JetEnergyIndex] = state[Uc];
     }
 
     private double ZoneMass(double mass)
@@ -130,6 +152,8 @@ public sealed partial class TwoStrokeSimulator
         ReadOnlySpan<double> acceptedTransfer, double displacementIn,
         double volume, double volumeRate, double signedMixingOut, double signedDisplacementOut, double zoneHeatW)
     {
+        if (zones.Bulk.MassKg == 0)
+            return ApplyBlairSingleZoneRates(rate, zones, volume, volumeRate);
         // The displacement inventory is a subset of the cylinder. Use the accepted
         // cylinder-face packet so runner storage and its thermodynamic state are retained.
         if (acceptedTransfer.Length != Width)
@@ -174,6 +198,8 @@ public sealed partial class TwoStrokeSimulator
         ReadOnlySpan<double> donor, double freshFraction, double donorTemperature, double displacementIn,
         double volume, double volumeRate, double signedMixingOut, double signedDisplacementOut, double zoneHeatW)
     {
+        if (zones.Bulk.MassKg == 0)
+            return ApplyBlairSingleZoneRates(rate, zones, volume, volumeRate);
         var displacementSpecies = new double[N];
         var mixingSpecies = new double[N];
         double mixingMarker = 0, displacementMarker = 0;
@@ -202,15 +228,40 @@ public sealed partial class TwoStrokeSimulator
         return depletionRate > 0 ? 1 / depletionRate : double.PositiveInfinity;
     }
 
+    private double ApplyBlairSingleZoneRates(Span<double> rate, EngineScavengingState zones,
+        double volume, double volumeRate)
+    {
+        var speciesRate = new double[N];
+        double freshMarkerRate = 0;
+        for (int i = 0; i < N; i++)
+        {
+            double fresh = rate[i] * dps;
+            double residual = rate[Old + i] * dps;
+            rate[JetOffset + i] = fresh;
+            rate[JetOffset + N + i] = residual;
+            speciesRate[i] = fresh + residual;
+            freshMarkerRate += fresh;
+        }
+        var jetSource = new ScavengingZoneRate(speciesRate,
+            rate[Uc] * dps + zones.Closure.PressurePa * volumeRate, freshMarkerRate);
+        var emptySource = new ScavengingZoneRate(new double[N], 0, 0);
+        var closure = ScavengingZones.CloseRates(zones.Jet, zones.Bulk, jetSource, emptySource,
+            volume, volumeRate);
+        rate[JetEnergyIndex] = closure.JetInternalEnergyJPerS;
+        return double.PositiveInfinity;
+    }
+
     private static double MixExhaustDonors(EngineScavengingState zones, double jetShare, Span<double> mixture)
     {
         double jetTemperature = zones.Closure.JetTemperatureK;
         double bulkTemperature = zones.Closure.BulkTemperatureK;
         double jetMass = zones.Jet.MassKg;
+        double bulkMass = zones.Bulk.MassKg;
         for (int i = 0; i < mixture.Length; i++)
-            mixture[i] = (1 - jetShare) * mixture[i] + jetShare * zones.Jet.SpeciesKg[i] / jetMass;
+            mixture[i] = (1 - jetShare) * (bulkMass > 0 ? zones.Bulk.SpeciesKg[i] / bulkMass : 0) +
+                jetShare * zones.Jet.SpeciesKg[i] / jetMass;
         return MixedDonorTemperature(mixture, bulkTemperature, jetTemperature,
-            SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, bulkTemperature),
+            bulkMass > 0 ? SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, bulkTemperature) : 0,
             SpeciesThermodynamics.Enthalpy(zones.Jet.SpeciesKg, jetTemperature), jetShare);
     }
 

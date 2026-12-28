@@ -1,10 +1,14 @@
 # Limitaciones y trabajo pendiente
 
-Este corte no completa Dino2 2.3. La referencia de mezcla perfecta es un control coincidente con el caso base y no reduce el error de potencia. Los perfiles perfectos y Benson–Brandham se verifican como curvas, pero su acoplamiento de ciclo falla por agotamiento de la zona residual; por tanto todavía no hay una mejora nueva de barrido integrada y verificada frente a 2.2.
+Este corte no completa Dino2 2.3. La referencia de mezcla perfecta es un control coincidente con el caso base y no reduce el error de potencia. PerfectDisplacement y DisplacementThenMixing (Benson–Brandham) ya completan ciclos 2T con balances y sensibilidad al paso verificados; esto constituye una mejora nueva de barrido integrada, aunque no validada experimentalmente.
 
-Quedan sin ejecutar: diagnóstico completo de X30 y Cartwright en esta base; campaña de motores 2T con mismas condiciones; curvas y CSV A/B; sensibilidad global; cambios en Desktop/Wizard/CSV/persistencia; comparación Pareto y revalidación 1x/2x/4x; regresión Release integral; build, portable y SHA-256. La validación experimental y aptitud comercial predictiva siguen sin demostrar.
+Quedan sin ejecutar: campañas X30 Senior/Junior y Cartwright 125; curvas y CSV A/B; sensibilidad global; integración Desktop/Wizard/CSV/persistencia; comparación Pareto y revalidación 1x/2x/4x; regresión Release integral sobre la revisión final; build portable y SHA-256. La validación experimental y aptitud comercial predictiva siguen sin demostrar.
 
-Próximo bloqueo técnico concreto: formular y probar la transición de la zona bulk agotada al estado de mezcla, sin masa/energía fantasma ni singularidad del paso. Después repetir el balance completo y validar frente al banco analítico antes de usar los modelos en comparativas de potencia.
+Próximo trabajo: verificar reaparición de zona acoplada al motor; completar campañas de motores, sensibilidad, UI/wizard, Pareto y entrega portable.
+
+## Transición numérica verificada
+
+La solución limita el paso con el tiempo característico de agotamiento (`m/|m_dot|`) y activa la transición conservativa al llegar bulk a `1e-14 kg`. El paso no calcula composición o temperatura de una masa residual en cero. Especies, energía y tracer permanecen en el estado del cilindro y pasan al inventario activo; el estado de una zona conserva esos caudales tras la transición. La detección activa una fusión con masa residual finita, no una búsqueda de raíz del evento. Se verificaron PerfectDisplacement y Benson–Brandham a 4000 rpm, a paso nominal y medio paso, además de flujo inverso tras agotamiento y el banco termodinámico. Detalle reproducible en VALIDACION-MATEMATICA.md.
 
 ## Hipótesis de transición ensayada y descartada
 

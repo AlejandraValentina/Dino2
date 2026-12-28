@@ -426,7 +426,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public TwoStrokeBlairProfile? CustomBlairProfile { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ScavengingReference? ScavengingReference { get; init; }
-    internal bool UsesBlairScavenging => Blair1990Scavenging is not null || CustomBlairProfile is not null;
+    internal bool UsesBlairScavenging => Blair1990Scavenging is not null || CustomBlairProfile is not null ||
+        ScavengingReference is { Model: not ScavengingReferenceModel.PerfectMixing };
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedWorkLengthM { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -795,8 +796,6 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             _ = reference.BuildProfile();
             if (Blair1990Scavenging is not null || CustomBlairProfile is not null || Scavenging is not null || FreshExtractionRatio != 1)
                 throw new ArgumentException("El cierre de referencia requiere extracción homogénea y no se combina con otro modelo de barrido.");
-            if (reference.Model != ScavengingReferenceModel.PerfectMixing)
-                throw new ArgumentException($"El cierre de referencia {reference.Model} está disponible solo en el banco analítico: el acoplamiento 2T requiere un evento conservativo de agotamiento de zona antes de simular el ciclo.");
         }
         if (UsesBlairScavenging && IndependentTransfers is { Paths.Count: > 1 } multiTransfer &&
             multiTransfer.Paths.Any(path => path.Jet is null))

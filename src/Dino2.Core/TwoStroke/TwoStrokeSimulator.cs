@@ -80,8 +80,10 @@ public sealed partial class TwoStrokeSimulator
         DuctGeometry? exhaustPrimary = null, bool observeVisuals = false, bool observeNumericalAudit = false)
     {
         c = configuration;
-        customBlairProfile = c.Blair1990Scavenging == Blair1990ScavengingProfile.Yamaha14
-            ? TwoStrokeBlairProfile.Yamaha14 : c.CustomBlairProfile;
+        customBlairProfile = c.ScavengingReference is { Model: not ScavengingReferenceModel.PerfectMixing } reference
+            ? reference.BuildProfile() :
+            (c.Blair1990Scavenging == Blair1990ScavengingProfile.Yamaha14
+                ? TwoStrokeBlairProfile.Yamaha14 : c.CustomBlairProfile);
         blairParameters = c.Blair1990Scavenging switch
         {
             Blair1990ScavengingProfile.Scre => Blair1990Scavenging.Scre,
@@ -385,17 +387,20 @@ public sealed partial class TwoStrokeSimulator
         {
             zones = ReadScavengingState(y, vc);
             pc = zones.Closure.PressurePa;
-            tc = zones.Closure.BulkTemperatureK;
+            tc = zones.Bulk.MassKg > 0 ? zones.Closure.BulkTemperatureK : zones.Closure.JetTemperatureK;
         }
         double extracted = ExhaustFreshFraction(fc, c.FreshExtractionRatio);
-        if (zoned) extracted = zones.Closure.BulkFreshFraction;
-        double jetExhaustShare = c.Scavenging is not null && zoned && zones.Closure.JetVolumeM3 > 0
+        if (zoned) extracted = zones.Bulk.MassKg > 0 ? zones.Closure.BulkFreshFraction : zones.Closure.JetFreshFraction;
+        double jetExhaustShare = blair && zones.Bulk.MassKg == 0 ? 1 :
+            c.Scavenging is not null && zoned && zones.Closure.JetVolumeM3 > 0
             ? ExhaustJetShare(c.Scavenging!.ExhaustJetAccess, zones.Jet.MassKg, zones.Bulk.MassKg)
             : 0;
         for (int i = 0; i < N; i++)
         {
             fractions[i] = crankcase[i] / mk;
-            outFractions[i] = zoned ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg :
+            outFractions[i] = zoned ? zones.Bulk.MassKg > 0
+                    ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg
+                    : zones.Jet.SpeciesKg[i] / zones.Jet.MassKg :
                 fc <= 0 || fc >= 1 || c.FreshExtractionRatio == 1
                 ? masses[i] / mc
                 : extracted * y[i] / fresh + (1 - extracted) * y[Old + i] / (mc - fresh);
@@ -459,12 +464,12 @@ public sealed partial class TwoStrokeSimulator
             transfer = ReactiveCylinder.Nozzle(transferArea, pk, tk, rk, k.Gamma, pc, tc,
                 blair ? transferCylinder.GasConstant : rc,
                 blair ? transferCylinder.Gamma : SpeciesThermodynamics.Gamma(masses, tc));
-            transferTag = transfer * (transfer >= 0 ? fk : blair ? zones.Closure.BulkFreshFraction : fc);
+            transferTag = transfer * (transfer >= 0 ? fk : blair ? extracted : fc);
             deliveredFresh = Math.Max(0, transferTag);
             returnedFresh = Math.Max(0, -transferTag);
             transferH = transfer * (transfer >= 0
                 ? SpeciesThermodynamics.Enthalpy(crankcase, tk)
-                : blair ? SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, tc)
+                : blair ? SpeciesThermodynamics.Enthalpy(zones.Bulk.MassKg > 0 ? zones.Bulk.SpeciesKg : zones.Jet.SpeciesKg, tc)
                 : SpeciesThermodynamics.Enthalpy(masses, tc));
             transferCaseSource.Clear();
             transferCylinderSource.Clear();
@@ -499,12 +504,13 @@ public sealed partial class TwoStrokeSimulator
                 blair ? transferCylinder.Gamma : SpeciesThermodynamics.Gamma(masses, tc));
             for (int i = 0; i < N; i++)
                 boostSpecies[i] = boostMass * (boostMass >= 0 ? fractions[i] :
-                    blair ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg : masses[i] / mc);
+                    blair ? zones.Bulk.MassKg > 0 ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg :
+                        zones.Jet.SpeciesKg[i] / zones.Jet.MassKg : masses[i] / mc);
             boostH = boostMass * (boostMass >= 0
                 ? SpeciesThermodynamics.Enthalpy(crankcase, tk)
-                : blair ? SpeciesThermodynamics.Enthalpy(zones.Bulk.SpeciesKg, tc)
+                : blair ? SpeciesThermodynamics.Enthalpy(zones.Bulk.MassKg > 0 ? zones.Bulk.SpeciesKg : zones.Jet.SpeciesKg, tc)
                 : SpeciesThermodynamics.Enthalpy(masses, tc));
-            boostTag = boostMass * (boostMass >= 0 ? fk : blair ? zones.Closure.BulkFreshFraction : fc);
+            boostTag = boostMass * (boostMass >= 0 ? fk : blair ? extracted : fc);
         }
         double progressRate = 0, displacementFraction = 0, requestedBypass = 0;
         double displacementIn = 0, signedTransferOut = 0, blairBypassEnthalpy = 0, blairBypassFresh = 0;
@@ -595,7 +601,9 @@ public sealed partial class TwoStrokeSimulator
                 var orderedPaths = c.IndependentTransfers!.Paths.OrderBy(p => p.Jet!.Id, StringComparer.Ordinal).ToArray();
                 var packets = transferDucts.LastCylinderFacePackets;
                 double exhaustMid = exhaustPort.RoofM + exhaustPort.HeightM / 2;
-                double rhoBulk = zones.Bulk.MassKg / zones.Closure.BulkVolumeM3;
+                double rhoBulk = zones.Closure.BulkVolumeM3 > 0
+                    ? zones.Bulk.MassKg / zones.Closure.BulkVolumeM3
+                    : zones.Jet.MassKg / zones.Closure.JetVolumeM3;
                 double elapsed = Math.Max(0, angle - c.Transfer.Opening(c.Geometry)) / dps;
                 for (int i = 0; i < packets.Count && i < orderedPaths.Length; i++)
                 {
@@ -622,9 +630,11 @@ public sealed partial class TwoStrokeSimulator
                 double jetSpeed = transfer / (k.Density * aggregateTransferArea);
                 double elapsed = Math.Max(0, angle - c.Transfer.Opening(c.Geometry)) / dps;
                 access = reachAggregate.Access(elapsed, jetSpeed, transfer * jetSpeed,
-                    zones.Bulk.MassKg / zones.Closure.BulkVolumeM3);
+                    zones.Closure.BulkVolumeM3 > 0
+                        ? zones.Bulk.MassKg / zones.Closure.BulkVolumeM3
+                        : zones.Jet.MassKg / zones.Closure.JetVolumeM3);
             }
-            jetExhaustShare = ExhaustJetShare(access, zones.Jet.MassKg, zones.Bulk.MassKg);
+            jetExhaustShare = zones.Bulk.MassKg == 0 ? 1 : ExhaustJetShare(access, zones.Jet.MassKg, zones.Bulk.MassKg);
         }
         double exhaustTemperature = tc;
         if (jetExhaustShare > 0)
@@ -847,20 +857,25 @@ public sealed partial class TwoStrokeSimulator
             // are converted from per-second to per-degree once in the shared tail.
         }
         double enteringTag = exhaustMass > 0 ? Fraction(exhaustTag, exhaustMass) : 0;
+        double reverseCylinderOut = (transferDucts is null ? Math.Min(0, transfer) : signedTransferOut) + Math.Min(0, boostMass);
         double signedBulkOut = blair
-            ? ((transferDucts is null ? Math.Min(0, transfer) : signedTransferOut) + Math.Min(0, boostMass) -
-                (1 - bypassShare) * (1 - jetExhaustShare) * grossExhaustOut) / zones.Bulk.MassKg
+            ? zones.Bulk.MassKg > 0
+                ? (reverseCylinderOut - (1 - bypassShare) * (1 - jetExhaustShare) * grossExhaustOut) / zones.Bulk.MassKg
+                : 0
             : zoned
             ? (transfer - SpeciesThermodynamics.TotalMass(incomingCylinderSource[..N]) +
                 (1 - jetExhaustShare) * Math.Min(0, exhaustMass)) /
                 zones.Bulk.MassKg
             : 0;
         double signedJetOut = jetExhaustShare > 0 ? (1 - bypassShare) * jetExhaustShare * -grossExhaustOut / zones.Jet.MassKg : 0;
+        if (blair && zones.Bulk.MassKg == 0 && zones.Jet.MassKg > 0)
+            signedJetOut += reverseCylinderOut / zones.Jet.MassKg;
         for (int i = 0; i < N; i++)
         {
             double fromTransfer = transferDucts is null
                 ? transfer * (transfer >= 0 ? fractions[i] :
-                    blair ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg : masses[i] / mc)
+                    blair ? zones.Bulk.MassKg > 0 ? zones.Bulk.SpeciesKg[i] / zones.Bulk.MassKg :
+                        zones.Jet.SpeciesKg[i] / zones.Jet.MassKg : masses[i] / mc)
                 : transferCylinderSource[i];
             double taggedTransfer = transferDucts is null
                 ? transfer >= 0 ? fromTransfer * fk : transfer * y[i] / mc
@@ -997,7 +1012,7 @@ public sealed partial class TwoStrokeSimulator
             if (grossExhaustOut > 0 && fresh > 0)
                 freshFuelOut = blair
                     ? blairBypassFreshSpecies[0] + grossExhaustOut * (1 - bypassShare) * (1 - jetExhaustShare) *
-                        (y[0] - y[JetOffset]) / zones.Bulk.MassKg - signedJetOut * y[JetOffset]
+                        (zones.Bulk.MassKg > 0 ? (y[0] - y[JetOffset]) / zones.Bulk.MassKg : 0) - signedJetOut * y[JetOffset]
                     : zoned
                     ? grossExhaustOut * (1 - jetExhaustShare) * (y[0] - y[JetOffset]) / zones.Bulk.MassKg
                         - signedJetOut * y[JetOffset]

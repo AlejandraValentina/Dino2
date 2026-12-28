@@ -872,18 +872,9 @@ if (args is ["--scavenging-reference-closures"])
             Check(expected >= 0 && expected <= Math.Min(1, sr), $"{reference.Model} physical SE bounds");
         }
 
-        if (reference.Model != ScavengingReferenceModel.PerfectMixing)
-        {
-            bool rejectedForEngine = false;
-            try { (TwoStrokeConfiguration.RecoveryExample with { ScavengingReference = reference }).Validate(); }
-            catch (ArgumentException exception) when (exception.Message.Contains("evento conservativo de agotamiento", StringComparison.Ordinal))
-            { rejectedForEngine = true; }
-            Check(rejectedForEngine, $"{reference.Model} remains blocked from cycle use until zone depletion is conservative");
-            Console.WriteLine(FormattableString.Invariant($"REFERENCE,{reference.Model},analytic_bank=PASS,engine_coupling=BLOCKED_BY_ZERO_BULK_EVENT,SRpd={reference.PerfectDisplacementSr:G}"));
-            continue;
-        }
         var configuration = TwoStrokeConfiguration.RecoveryExample with { ScavengingReference = reference };
-        var baseline = TwoStrokeSimulator.Simulate(TwoStrokeConfiguration.RecoveryExample, 4000, trace: false);
+        var baseline = reference.Model == ScavengingReferenceModel.PerfectMixing
+            ? TwoStrokeSimulator.Simulate(TwoStrokeConfiguration.RecoveryExample, 4000, trace: false) : null;
         var point = TwoStrokeSimulator.Simulate(configuration, 4000);
         Near(point.Balance.EnergyJ, 0, 1e-7, $"{reference.Model} full-cycle energy balance");
         Near(point.FreshAccountingResidualKg, 0, 1e-13, $"{reference.Model} fresh tracer balance");
@@ -896,8 +887,27 @@ if (args is ["--scavenging-reference-closures"])
                 : point.Trace.Any(sample => sample.BlairScavengeRatio is > 0) &&
                   point.Trace.Any(sample => sample.BlairBypassKgPerS is not null),
             $"{reference.Model} exposes its transient scavenging state in cycle trace");
-        Near(point.FreshTrappedKg, baseline.FreshTrappedKg, 1e-14, "perfect-mixing reference preserves baseline trapped fresh mass");
-        Near(point.ShaftPowerW, baseline.ShaftPowerW, 1e-7, "perfect-mixing reference preserves baseline shaft power");
+        if (reference.Model == ScavengingReferenceModel.PerfectDisplacement)
+            Check(point.Trace.Any(sample => sample.BlairScavengeRatio is > 1.4 && sample.TransferKgPerS < 0),
+                "perfect-displacement post-depletion reverse transfer remains conservative");
+        if (baseline is not null)
+        {
+            Near(point.FreshTrappedKg, baseline.FreshTrappedKg, 1e-14, "perfect-mixing reference preserves baseline trapped fresh mass");
+            Near(point.ShaftPowerW, baseline.ShaftPowerW, 1e-7, "perfect-mixing reference preserves baseline shaft power");
+        }
+        if (reference.Model != ScavengingReferenceModel.PerfectMixing)
+        {
+            var refinedConfiguration = configuration with
+            {
+                Numerics = configuration.Numerics with { MaximumStepDeg = configuration.Numerics.MaximumStepDeg / 2 }
+            };
+            var refined = TwoStrokeSimulator.Simulate(refinedConfiguration, 4000, trace: false);
+            Near(refined.Balance.EnergyJ, 0, 1e-7, $"{reference.Model} refined-step energy conservation");
+            Near(refined.FreshAccountingResidualKg, 0, 1e-13, $"{reference.Model} refined-step tracer conservation");
+            Check(Math.Abs(refined.FreshTrappedKg - point.FreshTrappedKg) < 2e-8 &&
+                Math.Abs(refined.ResidualMassKg - point.ResidualMassKg) < 2e-8,
+                $"{reference.Model} depletion transition sensitivity to half maximum step");
+        }
         Console.WriteLine(FormattableString.Invariant($"REFERENCE,{reference.Model},rpm=4000,SE={point.ScavengingEfficiency:G8},TE={point.TrappingEfficiency:G8},CE={point.ChargingEfficiency:G8},trapped_kg={point.FreshTrappedKg:G8},residual_kg={point.ResidualMassKg:G8},energy_j={point.Balance.EnergyJ:E3},tracer_kg={point.FreshAccountingResidualKg:E3}"));
     }
     Console.WriteLine("SCAVENGING_REFERENCE_CLOSURES=PASS");

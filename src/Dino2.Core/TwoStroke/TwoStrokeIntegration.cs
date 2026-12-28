@@ -643,7 +643,10 @@ public sealed partial class TwoStrokeSimulator
         if (c.UsesBlairScavenging && !(state[BlairProgressIndex] >= 0 && double.IsFinite(state[BlairProgressIndex])))
             throw new NumericalStateException("Progreso de barrido Blair 1990 inválido.");
         if (HasScavengingZones)
+        {
             ProjectZoneRoundoff(state);
+            FuseDepletedBulkZone(state);
+        }
         if (HasScavengingZones && !burning && angle <= soc)
             _ = ReadScavengingState(state, SliderCrank.At(c.Geometry, angle).VolumeM3);
         var crankcase = state.Slice(Case, N);
