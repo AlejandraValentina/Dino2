@@ -424,6 +424,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
     public BlairZoneExtraction? BlairExtraction { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TwoStrokeBlairProfile? CustomBlairProfile { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ScavengingReference? ScavengingReference { get; init; }
     internal bool UsesBlairScavenging => Blair1990Scavenging is not null || CustomBlairProfile is not null;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReedWorkLengthM { get; init; }
@@ -495,6 +497,7 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             ? "-cell-wall-v1" : "") +
         (Scavenging is null ? "" : "-scavenging-jet-bulk-v1") +
         (UsesBlairScavenging ? "-scavenging-blair-1990-thermodynamic-v1" : "") +
+        (ScavengingReference is null ? "" : "-scavenging-reference-closure-v1") +
         (CustomBlairProfile is not null || Blair1990Scavenging == Blair1990ScavengingProfile.Yamaha14 ? "-profile-v1" : "") +
         (Scavenging?.ExhaustJetAccess > 0 ? "-jet-exhaust-access-v1" : "") +
         (BlairExtraction is null ? "" : "-blair-extraction-v1") +
@@ -590,6 +593,8 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
             yield return "Barrido Yamaha14 experimental: perfil derivado, dominio SR de 0 a 1,8.";
         else if (CustomBlairProfile is { } profile && profile.Source.Evidence != ScavengingEvidence.Measured)
             yield return FormattableString.Invariant($"Barrido {profile.Id}: evidencia {profile.Source.Evidence}, dominio SR de 0 a {profile.MaximumSr:G}, incertidumbre estándar SEv {profile.Source.StandardUncertaintySe:G}.");
+        if (ScavengingReference is { } reference)
+            yield return $"Cierre de referencia {reference.Model}: banco analítico isotermo/isobárico con cortocircuito declarado; control teórico, no perfil predictivo validado.";
         else if (!UsesBlairScavenging && Scavenging is null)
             yield return "Barrido histórico: ley de extracción por pureza.";
         if (Combustion.Wiebe is null && Combustion.Correlation is null)
@@ -782,8 +787,17 @@ public sealed record TwoStrokeConfiguration(CylinderGeometry Geometry, double Cr
         }
         if (UsesBlairScavenging && (Scavenging is not null ||
             Numerics.Exterior != ExteriorBoundary.PressureReservoir || FreshExtractionRatio != 1 ||
-            (Blair1990Scavenging is { } blair && (!Enum.IsDefined(blair) || CustomBlairProfile is not null))))
-            throw new ArgumentException("El barrido Blair requiere ports-v4 y extracción homogénea por zona; su acoplamiento CFD requiere paquetes de cara identificados.");
+            (Blair1990Scavenging is { } blair && (!Enum.IsDefined(blair) || CustomBlairProfile is not null || ScavengingReference is not null)) ||
+            (CustomBlairProfile is not null && ScavengingReference is not null)))
+            throw new ArgumentException("El barrido por perfil requiere ports-v4, extracción homogénea por zona y un único selector de perfil.");
+        if (ScavengingReference is { } reference)
+        {
+            _ = reference.BuildProfile();
+            if (Blair1990Scavenging is not null || CustomBlairProfile is not null || Scavenging is not null || FreshExtractionRatio != 1)
+                throw new ArgumentException("El cierre de referencia requiere extracción homogénea y no se combina con otro modelo de barrido.");
+            if (reference.Model != ScavengingReferenceModel.PerfectMixing)
+                throw new ArgumentException($"El cierre de referencia {reference.Model} está disponible solo en el banco analítico: el acoplamiento 2T requiere un evento conservativo de agotamiento de zona antes de simular el ciclo.");
+        }
         if (UsesBlairScavenging && IndependentTransfers is { Paths.Count: > 1 } multiTransfer &&
             multiTransfer.Paths.Any(path => path.Jet is null))
             throw new ArgumentException("El barrido Blair multicara requiere un TransferJet con identificador único en cada runner para fijar un orden reproducible.");

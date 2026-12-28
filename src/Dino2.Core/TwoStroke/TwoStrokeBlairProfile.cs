@@ -11,6 +11,57 @@ public sealed record ScavengingProfileSource(string Reference, ScavengingEvidenc
 
 public sealed record ScavengingCurvePoint(double Sr, double Se);
 
+/// <summary>Analytical reference closures for the equal-volume scavenging bank.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ScavengingReferenceModel>))]
+public enum ScavengingReferenceModel { PerfectMixing, PerfectDisplacement, DisplacementThenMixing }
+
+/// <summary>
+/// Explicit ideal/reference scavenging law. These limits are useful for bounds and sensitivity
+/// studies; they are not a geometry-derived or experimentally validated cylinder profile.
+/// </summary>
+public sealed record ScavengingReference(ScavengingReferenceModel Model,
+    double PerfectDisplacementSr = 0, double DirectShortCircuitFraction = 0, double MaximumSr = 2)
+{
+    public TwoStrokeBlairProfile BuildProfile()
+    {
+        if (!Enum.IsDefined(Model) || !(MaximumSr is >= .01 and <= 10) ||
+            !(PerfectDisplacementSr >= 0) || !double.IsFinite(PerfectDisplacementSr) ||
+            !(DirectShortCircuitFraction is >= 0 and < 1) || !double.IsFinite(DirectShortCircuitFraction))
+            throw new ArgumentException("El cierre de referencia requiere parámetros finitos y dominio SR válido.");
+        if (Model == ScavengingReferenceModel.DisplacementThenMixing &&
+            !(PerfectDisplacementSr > 0 && PerfectDisplacementSr <= (1 - DirectShortCircuitFraction) * MaximumSr))
+            throw new ArgumentException("SRpd debe ser positivo y alcanzable dentro del dominio después del cortocircuito declarado.");
+
+        const double step = .001;
+        var curve = new List<ScavengingCurvePoint>((int)Math.Ceiling(MaximumSr / step) + 1) { new(0, 0) };
+        int count = (int)Math.Ceiling(MaximumSr / step);
+        for (int i = 1; i <= count; i++)
+        {
+            double sr = Math.Min(MaximumSr, i * step);
+            double effective = (1 - DirectShortCircuitFraction) * sr;
+            double se = Model switch
+            {
+                ScavengingReferenceModel.PerfectMixing => 1 - Math.Exp(-effective),
+                ScavengingReferenceModel.PerfectDisplacement => Math.Min(effective, 1),
+                ScavengingReferenceModel.DisplacementThenMixing => effective <= PerfectDisplacementSr
+                    ? effective
+                    : 1 - (1 - PerfectDisplacementSr) * Math.Exp(-(effective - PerfectDisplacementSr)),
+                _ => throw new ArgumentOutOfRangeException(nameof(Model))
+            };
+            curve.Add(new(sr, se));
+        }
+        string parameters = Model == ScavengingReferenceModel.DisplacementThenMixing
+            ? FormattableString.Invariant($"; SRpd={PerfectDisplacementSr:R}; shortCircuit={DirectShortCircuitFraction:R}")
+            : FormattableString.Invariant($"; shortCircuit={DirectShortCircuitFraction:R}");
+        var profile = new TwoStrokeBlairProfile($"reference-{Model.ToString().ToLowerInvariant()}",
+            new($"Analytical equal-volume limit ({Model}){parameters}", ScavengingEvidence.Derived, 0,
+                "Closed-form benchmark; not an engine calibration or experimental uncertainty"),
+            MaximumSr, Curve: curve);
+        profile.Validate();
+        return profile;
+    }
+}
+
 /// <summary>Routing used to generate a geometric bench curve at equal volumes.</summary>
 public sealed record GeometricBlairRouting(double DisplacementCapacity, double DirectBypass);
 
@@ -68,7 +119,7 @@ public sealed record TwoStrokeBlairProfile(string Id, ScavengingProfileSource So
             var a = curve[i - 1];
             var b = curve[i];
             double delta = b.Se - a.Se;
-            if (!(b.Sr > a.Sr && b.Se < 1 && delta >= 0 && delta <= b.Sr - a.Sr))
+            if (!(b.Sr > a.Sr && b.Se <= 1 && delta >= 0 && delta <= b.Sr - a.Sr))
                 throw new ArgumentException("La curva SEv requiere inventarios positivos y pureza saliente entre cero y uno.");
         }
         if (Cfd is { } cfd)

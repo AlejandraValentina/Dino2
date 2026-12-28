@@ -840,6 +840,69 @@ if (args is ["--blair-scavenging-bank"])
     Console.WriteLine("BLAIR_SCAVENGING_BANK=PASS");
     return;
 }
+if (args is ["--scavenging-reference-closures"])
+{
+    var references = new[]
+    {
+        new ScavengingReference(ScavengingReferenceModel.PerfectMixing, MaximumSr: 1.8),
+        new ScavengingReference(ScavengingReferenceModel.PerfectDisplacement, MaximumSr: 1.8),
+        new ScavengingReference(ScavengingReferenceModel.DisplacementThenMixing,
+            PerfectDisplacementSr: .65, DirectShortCircuitFraction: .12, MaximumSr: 1.8)
+    };
+    foreach (var reference in references)
+    {
+        var profile = reference.BuildProfile();
+        var curve = profile.Curve!;
+        foreach (double sr in new[] { .2, .65, 1.0, 1.4 })
+        {
+            var upper = curve.First(p => p.Sr >= sr);
+            var lower = curve.Last(p => p.Sr <= sr);
+            double interpolated = upper.Sr == lower.Sr ? lower.Se :
+                lower.Se + (sr - lower.Sr) / (upper.Sr - lower.Sr) * (upper.Se - lower.Se);
+            double effective = (1 - reference.DirectShortCircuitFraction) * sr;
+            double expected = reference.Model switch
+            {
+                ScavengingReferenceModel.PerfectMixing => 1 - Math.Exp(-effective),
+                ScavengingReferenceModel.PerfectDisplacement => Math.Min(effective, 1),
+                _ => effective <= reference.PerfectDisplacementSr ? effective :
+                    1 - (1 - reference.PerfectDisplacementSr) *
+                        Math.Exp(-(effective - reference.PerfectDisplacementSr))
+            };
+            Near(interpolated, expected, 1e-12, $"{reference.Model} analytical SE at SR={sr}");
+            Check(expected >= 0 && expected <= Math.Min(1, sr), $"{reference.Model} physical SE bounds");
+        }
+
+        if (reference.Model != ScavengingReferenceModel.PerfectMixing)
+        {
+            bool rejectedForEngine = false;
+            try { (TwoStrokeConfiguration.RecoveryExample with { ScavengingReference = reference }).Validate(); }
+            catch (ArgumentException exception) when (exception.Message.Contains("evento conservativo de agotamiento", StringComparison.Ordinal))
+            { rejectedForEngine = true; }
+            Check(rejectedForEngine, $"{reference.Model} remains blocked from cycle use until zone depletion is conservative");
+            Console.WriteLine(FormattableString.Invariant($"REFERENCE,{reference.Model},analytic_bank=PASS,engine_coupling=BLOCKED_BY_ZERO_BULK_EVENT,SRpd={reference.PerfectDisplacementSr:G}"));
+            continue;
+        }
+        var configuration = TwoStrokeConfiguration.RecoveryExample with { ScavengingReference = reference };
+        var baseline = TwoStrokeSimulator.Simulate(TwoStrokeConfiguration.RecoveryExample, 4000, trace: false);
+        var point = TwoStrokeSimulator.Simulate(configuration, 4000);
+        Near(point.Balance.EnergyJ, 0, 1e-7, $"{reference.Model} full-cycle energy balance");
+        Near(point.FreshAccountingResidualKg, 0, 1e-13, $"{reference.Model} fresh tracer balance");
+        Check(point.FreshTrappedKg > 0 && point.ResidualMassKg > 0 &&
+            point.TrappingEfficiency is >= 0 and <= 1 && point.ScavengingEfficiency is >= 0 and <= 1 &&
+            point.ChargingEfficiency is >= 0,
+            $"{reference.Model} integrated cycle state and efficiency bounds");
+        Check(reference.Model == ScavengingReferenceModel.PerfectMixing
+                ? point.Trace.Count > 0 && point.Trace.All(sample => sample.CylinderMassKg > 0)
+                : point.Trace.Any(sample => sample.BlairScavengeRatio is > 0) &&
+                  point.Trace.Any(sample => sample.BlairBypassKgPerS is not null),
+            $"{reference.Model} exposes its transient scavenging state in cycle trace");
+        Near(point.FreshTrappedKg, baseline.FreshTrappedKg, 1e-14, "perfect-mixing reference preserves baseline trapped fresh mass");
+        Near(point.ShaftPowerW, baseline.ShaftPowerW, 1e-7, "perfect-mixing reference preserves baseline shaft power");
+        Console.WriteLine(FormattableString.Invariant($"REFERENCE,{reference.Model},rpm=4000,SE={point.ScavengingEfficiency:G8},TE={point.TrappingEfficiency:G8},CE={point.ChargingEfficiency:G8},trapped_kg={point.FreshTrappedKg:G8},residual_kg={point.ResidualMassKg:G8},energy_j={point.Balance.EnergyJ:E3},tracer_kg={point.FreshAccountingResidualKg:E3}"));
+    }
+    Console.WriteLine("SCAVENGING_REFERENCE_CLOSURES=PASS");
+    return;
+}
 if (args is ["--blair-thermodynamic-bank"])
 {
     BlairThermodynamicBankChecks();
