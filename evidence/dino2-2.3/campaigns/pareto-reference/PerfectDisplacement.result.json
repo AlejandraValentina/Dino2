@@ -1,0 +1,57 @@
+{
+  "project": "E:\\dino2\\evidence\\dino2-2.3\\campaigns\\pareto-reference\\125cc-PerfectDisplacement.dino2",
+  "algorithm": "2t-grid-pareto-v1",
+  "paretoFront": [
+    3
+  ],
+  "candidates": [
+    {
+      "id": 0,
+      "parameterValues": [],
+      "scores": [
+        6223.9693630608235,
+        5.745291583052438E-05
+      ],
+      "eligible": true,
+      "exclusion": null
+    },
+    {
+      "id": 1,
+      "parameterValues": [
+        180
+      ],
+      "scores": [
+        6278.49680687417,
+        5.626662080948487E-05
+      ],
+      "eligible": true,
+      "exclusion": null
+    },
+    {
+      "id": 2,
+      "parameterValues": [
+        200
+      ],
+      "scores": [
+        6278.226027112692,
+        5.54738519840479E-05
+      ],
+      "eligible": true,
+      "exclusion": null
+    },
+    {
+      "id": 3,
+      "parameterValues": [
+        220
+      ],
+      "scores": [
+        6319.5556494752445,
+        5.528776620497112E-05
+      ],
+      "eligible": true,
+      "exclusion": null
+    }
+  ],
+  "cancelled": false,
+  "milliseconds": 104323.6007
+}

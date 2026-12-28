@@ -2,9 +2,9 @@
 
 Este corte no completa Dino2 2.3. La referencia de mezcla perfecta es un control coincidente con el caso base y no reduce el error de potencia. PerfectDisplacement y DisplacementThenMixing (Benson–Brandham) ya completan ciclos 2T con balances y sensibilidad al paso verificados; esto constituye una mejora nueva de barrido integrada, aunque no validada experimentalmente.
 
-Quedan sin ejecutar: campañas X30 Senior/Junior y Cartwright 125; curvas y CSV A/B; sensibilidad global; integración Desktop/Wizard/CSV/persistencia; comparación Pareto y revalidación 1x/2x/4x; regresión Release integral sobre la revisión final; build portable y SHA-256. La validación experimental y aptitud comercial predictiva siguen sin demostrar.
+Se ejecutaron las campañas X30 Senior/Junior (8500/11500/13500 rpm), Cartwright A–D y la grilla Pareto de referencia; resultados y exclusiones están en CAMPANAS.md. E/F/R0 de Cartwright no cierran periodicidad y no se usan para predicción. Quedan pendientes sensibilidad global, comparación A/B de la nueva ley en Desktop, Pareto de diseño con revalidación 1x/2x/4x y portable/SHA-256. La suite Desktop completa conserva un fallo 4T de resaltado de geometría; los smoke tests enfocados de wizard 2T y optimizer 2T pasan. La validación experimental y aptitud comercial predictiva siguen sin demostrar.
 
-Próximo trabajo: verificar reaparición de zona acoplada al motor; completar campañas de motores, sensibilidad, UI/wizard, Pareto y entrega portable.
+Próximo trabajo: verificar reaparición de zona acoplada al motor; completar sensibilidad global y ensayos de precisión para los candidatos Pareto; investigar o mantener excluidos los casos no periódicos de Cartwright E/F/R0 con evidencia; completar portable.
 
 ## Transición numérica verificada
 
@@ -12,5 +12,5 @@ La solución limita el paso con el tiempo característico de agotamiento (`m/|m_
 
 ## Hipótesis de transición ensayada y descartada
 
-Se probó redirigir gradualmente el caudal de salida del bulk hacia el inventario jet cuando el bulk bajaba del umbral numérico de proyección `1e−12 kg`. Aunque la partición algebraica conservaba el caudal firmado, la integración del motor terminó en una garganta de admisión fuera del intervalo termodinámico implementado `200–6000 K`. La hipótesis no conserva de forma demostrada la energía de los paquetes y se retiró del código; no se modificaron límites ni tolerancias. El error exacto se reproduce al volver a implementar el routing y ejecutar `--scavenging-reference-closures` en la revisión experimental; el árbol comprometido conserva el bloqueo explícito de los modos no acoplados.
+Se probó redirigir gradualmente el caudal de salida del bulk hacia el inventario jet cuando el bulk bajaba del umbral numérico de proyección `1e−12 kg`. Aunque la partición algebraica conservaba el caudal firmado, la integración del motor terminó en una garganta de admisión fuera del intervalo termodinámico implementado `200–6000 K`. La hipótesis no conserva de forma demostrada la energía de los paquetes y se retiró del código; no se modificaron límites ni tolerancias. El error exacto se reproduce al volver a implementar el routing y ejecutar `--scavenging-reference-closures` en la revisión experimental que precedió a `36a2342`; se sustituyó por la transición conservativa documentada arriba.
 

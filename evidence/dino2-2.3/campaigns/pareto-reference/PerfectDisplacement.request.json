@@ -1,0 +1,25 @@
+{
+  "project": "125cc-PerfectDisplacement.dino2",
+  "workers": 2,
+  "checkpoint": "PerfectDisplacement-max300.checkpoint.json",
+  "axes": [
+    {
+      "parameter": "StingerLength",
+      "minimum": 180,
+      "maximum": 220,
+      "step": 20
+    }
+  ],
+  "objectives": [
+    {
+      "kind": "PeakPower",
+      "rpmStart": 4000,
+      "rpmEnd": 6000
+    },
+    {
+      "kind": "FreshShortCircuitMass",
+      "rpmStart": 4000,
+      "rpmEnd": 6000
+    }
+  ]
+}

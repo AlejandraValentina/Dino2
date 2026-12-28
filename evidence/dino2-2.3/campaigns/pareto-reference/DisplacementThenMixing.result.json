@@ -1,0 +1,57 @@
+{
+  "project": "E:\\dino2\\evidence\\dino2-2.3\\campaigns\\pareto-reference\\125cc-DisplacementThenMixing.dino2",
+  "algorithm": "2t-grid-pareto-v1",
+  "paretoFront": [
+    3
+  ],
+  "candidates": [
+    {
+      "id": 0,
+      "parameterValues": [],
+      "scores": [
+        null,
+        null
+      ],
+      "eligible": false,
+      "exclusion": "2T a 6000 RPM: cambio 3,406E-004 tras 100 ciclos. Componente dominante: escape \u00B7 celda 21 \u00B7 marcador fresco."
+    },
+    {
+      "id": 1,
+      "parameterValues": [
+        180
+      ],
+      "scores": [
+        6419.804702435461,
+        5.591555408841078E-05
+      ],
+      "eligible": true,
+      "exclusion": null
+    },
+    {
+      "id": 2,
+      "parameterValues": [
+        200
+      ],
+      "scores": [
+        null,
+        null
+      ],
+      "eligible": false,
+      "exclusion": "2T a 6000 RPM: cambio 4,134E-004 tras 100 ciclos. Componente dominante: escape \u00B7 celda 26 \u00B7 energ\u00EDa."
+    },
+    {
+      "id": 3,
+      "parameterValues": [
+        220
+      ],
+      "scores": [
+        6447.709184520898,
+        5.493598332846001E-05
+      ],
+      "eligible": true,
+      "exclusion": null
+    }
+  ],
+  "cancelled": false,
+  "milliseconds": 105876.1558
+}

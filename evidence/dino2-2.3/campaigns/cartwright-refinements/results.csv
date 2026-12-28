@@ -1,0 +1,13 @@
+case,cycles,diagnostic,energy_error_j,mass_error_kg,p_shaft_w,periodic_error,pi_w,return_code,status,stderr
+E-step025-courant022-scheme0,,"2T a 11740 RPM: cambio 7,144E-001 tras 600 ciclos. Componente dominante: velocidad de lámina.",,,,,,1,NonConverged,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción Blair 1996 motocicleta: prior estimado con banda orientativa de ±50 %.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.
+Lámina dinámica experimental; requiere datos de alzada y presión."
+E-step025-courant022-scheme1,,"2T a 11740 RPM: cambio 1,186E-001 tras 600 ciclos. Componente dominante: escape · celda 50 · marcador fresco.",,,,,,1,NonConverged,"Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Barrido histórico: ley de extracción por pureza.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción Blair 1996 motocicleta: prior estimado con banda orientativa de ±50 %.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.
+Lámina dinámica experimental; requiere datos de alzada y presión."
