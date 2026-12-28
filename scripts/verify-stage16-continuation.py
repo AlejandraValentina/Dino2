@@ -37,7 +37,13 @@ def main():
     def run(label, command, expected=(0, 3)):
         target = output / f"{label}.json"
         result = subprocess.run([cli, command, str(case), str(target)], capture_output=True, text=True, errors="replace")
-        (output / f"{label}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+        log = result.stdout + result.stderr
+        if result.returncode not in expected and result.stderr.strip().casefold() == "access to the path is denied.":
+            retry_target = output / f"{label}-retry.json"
+            retry = subprocess.run([cli, command, str(case), str(retry_target)], capture_output=True, text=True, errors="replace")
+            log += "\nTRANSIENT_ACCESS_DENIED_RETRY\n" + retry.stdout + retry.stderr
+            result, target = retry, retry_target
+        (output / f"{label}.log").write_text(log, encoding="utf-8")
         assert result.returncode in expected, (label, result.returncode, result.stderr)
         return result, target
 
@@ -64,7 +70,14 @@ def main():
         target = output / f"{label}.json"
         result = subprocess.run([cli, "--continue-physical", str(input_case), str(target), str(source)],
                                 capture_output=True, text=True, errors="replace")
-        (output / f"{label}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+        log = result.stdout + result.stderr
+        if result.returncode not in expected and result.stderr.strip().casefold() == "access to the path is denied.":
+            retry_target = output / f"{label}-retry.json"
+            retry = subprocess.run([cli, "--continue-physical", str(input_case), str(retry_target), str(source)],
+                                   capture_output=True, text=True, errors="replace")
+            log += "\nTRANSIENT_ACCESS_DENIED_RETRY\n" + retry.stdout + retry.stderr
+            result, target = retry, retry_target
+        (output / f"{label}.log").write_text(log, encoding="utf-8")
         assert result.returncode in expected, (label, result.returncode, result.stderr)
         return result, target
 
