@@ -143,7 +143,9 @@ public static class FourStrokeCamCampaign
     {
         ArgumentNullException.ThrowIfNull(baseConfiguration);
         var speeds = baseConfiguration.Speeds.Values().ToArray();
-        foreach (var objective in objectives) objective.Validate(speeds, baseConfiguration.Thermochemistry is not null);
+        // EngineSimulation always tracks fuel mass for the 4T cylinder model, including the
+        // prescribed Wiebe path; MinimumBsfc remains ineligible when a candidate has no net fuel.
+        foreach (var objective in objectives) objective.Validate(speeds, tracksFuel: true);
         return new DesignCampaign(name, baseConfiguration, parameters, objectives, constraints, seed,
             sampleSize, maximumEvaluations, adaptiveProbe);
     }
