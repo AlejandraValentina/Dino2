@@ -37,4 +37,4 @@ Portable Stage16 harness follow-up: first extracted-package attempt reached Desk
 PASS extracted portable Desktop audit after harness fix: 4T 112.48 s, 2T 26.24 s, captured 4T/2T, multi-4T, multi-2T and calibration views; exit 0.
 PASS extracted portable Otto/4T smoke: exit 0; bundled coreclr path verified.
 PASS extracted portable physical-calibration Desktop smoke: continuation 69 evaluations/43 solver runs, export, refinement and four Cd nodes with full coverage/covariance; exit 0.
-PENDING rerun `verify-stage16-portable.ps1` on a newly published archive containing the harness fix.
+PASS rerun `scripts/verify-stage16-portable.ps1` on the portable rebuilt from commit 7332cb2: `STAGE16_PORTABLE=PASS`. Archive SHA-256 `6F4F9ADA0F64219061572750ED875E06D4C9452DF4421361C1B73845AC8C13A4`; complete extracted-package checks are in `PORTABLE.md`.
