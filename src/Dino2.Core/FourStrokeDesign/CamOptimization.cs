@@ -130,7 +130,9 @@ public static class FourStrokeDesignParameters
         var spec = StudyParameters.Get(parameter);
         if (spec.RequiresDucts && configuration.Ducts is null)
             throw new ArgumentException($"{spec.Label} requiere conductos 1D activos.", nameof(id));
-        return DesignParameterSpec.FromStudy(parameter, minimum, maximum, step);
+        // Keep the stable campaign namespace in the actual parameter ID as well as the factory
+        // input. The study registry's legacy enum name is not sufficient to rebuild checkpoints.
+        return DesignParameterSpec.FromStudy(parameter, minimum, maximum, step) with { Id = id };
     }
 }
 
