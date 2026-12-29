@@ -52,6 +52,9 @@ public sealed class WizardWindow : Window
     private Button _backButton = null!;
     private Button _forwardButton = null!;
     private Button _createButton = null!;
+    private RadioButton _guidedMode = null!;
+    private RadioButton _advancedMode = null!;
+    private bool _isAdvancedMode;
 
     /// <summary>Ruta del proyecto a crear; nulo = diálogo SaveFileDialog. Las pruebas la sustituyen.</summary>
     internal Func<string>? ProjectPathProvider { get; set; }
@@ -81,6 +84,14 @@ public sealed class WizardWindow : Window
     /// </summary>
     internal IReadOnlyList<string> ReviewInheritedLines => _reviewInheritedLines;
 
+    internal bool IsAdvancedMode => _isAdvancedMode;
+
+    internal void SetAdvancedModeForVerification(bool advanced)
+    {
+        if (advanced) _advancedMode.IsChecked = true;
+        else _guidedMode.IsChecked = true;
+    }
+
     public WizardWindow() : this(null) { }
 
     internal WizardWindow(WizardEngineKind? engine)
@@ -109,6 +120,14 @@ public sealed class WizardWindow : Window
         });
         _stepLabel = new TextBlock { FontSize = 13, Margin = new Thickness(0, 4, 0, 0), Foreground = MutedBrush() };
         header.Children.Add(_stepLabel);
+        var mode = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        mode.Children.Add(new TextBlock { Text = "Nivel de diseño:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        _guidedMode = new RadioButton { Content = "Guiado", IsChecked = true, GroupName = "WizardDesignMode", Margin = new Thickness(0, 0, 12, 0) };
+        _advancedMode = new RadioButton { Content = "Avanzado", GroupName = "WizardDesignMode", Margin = new Thickness(0, 0, 12, 0) };
+        RegisterName("WizardGuidedMode", _guidedMode); RegisterName("WizardAdvancedMode", _advancedMode);
+        _guidedMode.Checked += (_, _) => SetAdvancedMode(false);
+        _advancedMode.Checked += (_, _) => SetAdvancedMode(true);
+        mode.Children.Add(_guidedMode); mode.Children.Add(_advancedMode); header.Children.Add(mode);
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
 
@@ -215,6 +234,12 @@ public sealed class WizardWindow : Window
 
     private void BuildFields(WizardStep step)
     {
+        _stepHost.Children.Add(new TextBlock
+        {
+            Text = _isAdvancedMode ? "Avanzado: podés editar los controles tipados de este paso y revisar la configuración heredada." :
+                "Guiado: completá los datos principales; lo que no ingreses se heredará del template y se marcará como estimado.",
+            TextWrapping = TextWrapping.Wrap, Foreground = MutedBrush(), Margin = new Thickness(0, 0, 0, 8)
+        });
         foreach (var (key, field) in _session.FieldsFor(step))
         {
             var label = new Label { Content = LabelFor(key), Padding = new Thickness(0, 8, 0, 2) };
@@ -227,7 +252,7 @@ public sealed class WizardWindow : Window
             _stepHost.Children.Add(FieldValidation.ErrorLabel(box));
         }
         if (step == WizardStep.Combustion) BuildCombustionOptions();
-        BuildAdvancedFields(step);
+        if (_isAdvancedMode) BuildAdvancedFields(step);
     }
 
     /// <summary>
@@ -332,6 +357,21 @@ public sealed class WizardWindow : Window
         BuildInheritedSections();
         foreach (var (key, value) in _session.AdvancedOverrides)
             _stepHost.Children.Add(new TextBlock { Text = $"• {key}: {value.GetRawText()} (editado/importado)", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) });
+        _stepHost.Children.Add(new TextBlock { Text = "Procedencia de parámetros guiados:", FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 12, 0, 3) });
+        foreach (var entry in _session.Provenance.Values.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            string reference = string.IsNullOrWhiteSpace(entry.Reference) ? "sin referencia declarada" : entry.Reference;
+            string uncertainty = string.IsNullOrWhiteSpace(entry.Uncertainty) ? "" : $" · incertidumbre {entry.Uncertainty}";
+            string origin = entry.Origin switch
+            {
+                ProvenanceOrigin.Measured => "medido",
+                ProvenanceOrigin.Estimated => "estimado/ingresado",
+                _ => "no declarado"
+            };
+            _stepHost.Children.Add(new TextBlock { Text = $"• {LabelFor(entry.Key)} = {entry.ValueCanonical.ToString("G6", CultureInfo.InvariantCulture)} {entry.Unit} · {origin} · {reference}{uncertainty}",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1), Foreground = MutedBrush() });
+        }
         _stepHost.Children.Add(new TextBlock
         {
             Text = $"Geometría: bore {Val(WizardFields.Bore):0.####} m · carrera {Val(WizardFields.Stroke):0.####} m · CR {Val(WizardFields.Compression):0.##} · " +
@@ -422,6 +462,13 @@ public sealed class WizardWindow : Window
         _forwardButton.Visibility = step == WizardStep.Review ? Visibility.Collapsed : Visibility.Visible;
         _createButton.Visibility = step == WizardStep.Review ? Visibility.Visible : Visibility.Collapsed;
         UpdateCreateGate();
+    }
+
+    private void SetAdvancedMode(bool advanced)
+    {
+        if (_isAdvancedMode == advanced) return;
+        _isAdvancedMode = advanced;
+        if (_stepHost is not null) RebuildStep();
     }
 
     private void UpdateCreateGate() => _createButton.IsEnabled = _formatErrors.Count == 0 && _session.CanCreate;

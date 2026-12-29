@@ -46,7 +46,6 @@ internal static class WizardSmoke
         Assert(!Named(wizard, "WizardBack").IsEnabled, "«Atrás» habilitado en el primer paso.");
         Click(Named(wizard, "WizardForward"));
         Assert(wizard.Session.CurrentStep == WizardStep.Geometry, "«Adelante» no llegó a Geometría.");
-
         var bore = wizard.Box(WizardFields.Bore) ?? throw new Exception("Geometría no muestra el campo bore.");
         // Rango 0.02–0.2 (Configuration.cs:110). El validador 4T de geometría asocia el error al campo bore
         // (WizardStepValidator.cs, dictamen WIZ-03), así que la UI lo muestra por campo; las reglas agregadas
@@ -65,6 +64,17 @@ internal static class WizardSmoke
         Click(Named(wizard, "WizardForward"));
         Assert(wizard.Box(WizardFields.Bore)?.Text == "0.09", "Atrás/Adelante perdió el valor editado del bore.");
 
+        var advancedField = WizardAdvanced.Fields(WizardEngineKind.FourT).First(f => f.Step == WizardStep.Valvetrain);
+        Assert(!wizard.IsAdvancedMode, "El asistente debe arrancar en modo guiado.");
+        wizard.SetAdvancedModeForVerification(true);
+        Click(Named(wizard, "WizardForward"));
+        Assert(wizard.IsAdvancedMode && wizard.Session.CurrentStep == WizardStep.Valvetrain && wizard.Box(advancedField.Key) is not null,
+            "El modo avanzado debe exponer parámetros tipados del paso actual.");
+        wizard.SetAdvancedModeForVerification(false);
+        Assert(!wizard.IsAdvancedMode && wizard.Box(advancedField.Key) is null,
+            "Volver al modo guiado debe conservar la edición sin dejar controles avanzados duplicados.");
+        Click(Named(wizard, "WizardBack"));
+
         // 3. Régimen: campo entero rechaza decimales (caso negativo) y admite el valor válido.
         for (int i = 0; i < 5; i++) Click(Named(wizard, "WizardForward")); // Geometría→…→Régimen.
         Assert(wizard.Session.CurrentStep == WizardStep.Operating, "La navegación no llegó a Régimen.");
@@ -74,11 +84,13 @@ internal static class WizardSmoke
             "RPM 1500.5 no mostró el error de entero por campo.");
         rpm.Text = "1000";
         Assert(!FieldValidation.GetIsInvalid(rpm), "RPM entero válido quedó marcado como inválido.");
+        wizard.SetAdvancedModeForVerification(true);
         var thermal = wizard.Box("thermal") ?? throw new Exception("Falta editor avanzado 4T.");
         thermal.Text = "{\"wallTemperatureK\":100,\"hohenbergMultiplier\":1}";
         Assert(FieldValidation.GetIsInvalid(thermal), "Temperatura avanzada inválida no marcada.");
         thermal.Text = "{\"wallTemperatureK\":475,\"hohenbergMultiplier\":1}";
         Assert(!FieldValidation.GetIsInvalid(thermal), "Temperatura avanzada corregida sigue inválida.");
+        wizard.SetAdvancedModeForVerification(false);
 
         // 4. Revisión y creación editable 4T con el contrato real de apertura.
         Click(Named(wizard, "WizardForward"));
@@ -115,6 +127,7 @@ internal static class WizardSmoke
 
         // 6. Creación editable 2T con el contrato real de apertura.
         var two = new WizardWindow(WizardEngineKind.TwoT);
+        two.SetAdvancedModeForVerification(true);
         for (int i = 0; i < 4; i++) Click(Named(two, "WizardForward")); // Plantilla→Escape.
         two.Box("freshExtractionRatio")!.Text = "0.9";
         string advancedDraft = Path.Combine(output, "wizard-advanced-2t-draft.json");
