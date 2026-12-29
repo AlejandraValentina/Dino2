@@ -73,13 +73,15 @@ void Objectives()
     Near(new StudyObjective(ObjectiveKind.MeanTorque, new(2000, 4000)).Evaluate(curve).Score, 17.5);
     StudyPoint[] physicalCurve =
     [
-        Point(1000, 1000, 10) with { VolumetricEfficiency = .72, PumpingWorkJ = -12, PeakPressurePa = 4e6 },
-        Point(2000, 3000, 15) with { VolumetricEfficiency = .84, PumpingWorkJ = -20, PeakPressurePa = 5e6 },
-        Point(4000, 9000, 20) with { VolumetricEfficiency = .90, PumpingWorkJ = 30, PeakPressurePa = 7e6 }
+        Point(1000, 1000, 10) with { VolumetricEfficiency = .72, PumpingWorkJ = -12, PeakPressurePa = 4e6, MaximumValveContactLoadN = 400 },
+        Point(2000, 3000, 15) with { VolumetricEfficiency = .84, PumpingWorkJ = -20, PeakPressurePa = 5e6, MaximumValveContactLoadN = 300 },
+        Point(4000, 9000, 20) with { VolumetricEfficiency = .90, PumpingWorkJ = 30, PeakPressurePa = 7e6, MaximumValveContactLoadN = 500 }
     ];
     Near(new StudyObjective(ObjectiveKind.MaximumVolumetricEfficiency).Evaluate(physicalCurve).Score, .84);
     Near(new StudyObjective(ObjectiveKind.MinimumPumpingWorkMagnitude).Evaluate(physicalCurve).Score, 22);
     Near(new StudyObjective(ObjectiveKind.MinimumPeakPressure, new(1000, 2000)).Evaluate(physicalCurve).Score, 5e6);
+    Near(new StudyObjective(ObjectiveKind.UsefulPowerBandwidth) { UsefulPowerFraction = .3 }.Evaluate(physicalCurve).Score, 2000);
+    Near(new StudyObjective(ObjectiveKind.MinimumValveDynamicLoad).Evaluate(physicalCurve).Score, 500);
     Check(new StudyObjective(ObjectiveKind.MinimumPumpingWorkMagnitude).Minimizes &&
         new StudyObjective(ObjectiveKind.MinimumPeakPressure).Minimizes &&
         !new StudyObjective(ObjectiveKind.MaximumVolumetricEfficiency).Minimizes,

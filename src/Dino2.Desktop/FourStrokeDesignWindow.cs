@@ -21,8 +21,12 @@ internal sealed class FourStrokeDesignWindow : Window
     private readonly TextBox exhaustLift = Input("7"), exhaustDuration = Input("240"), exhaustCenter = Input("600");
     private readonly TextBox baseRadius = Input("12"), openingRamp = Input("5"), closingRamp = Input("5"), clearance = Input("0.2"), rollerRadius = Input("6");
     private readonly TextBox camArm = Input("28"), valveArm = Input("35"), rockerAngle = Input("0");
+    private readonly TextBox valveMassG = Input("45"), retainerMassG = Input("12"), effectiveSpringMassG = Input("18");
+    private readonly TextBox springRate = Input("24000"), springPreload = Input("35"), springInstalledMm = Input("35");
+    private readonly TextBox springSolidMm = Input("20"), springDamping = Input("0.7"), springGasForce = Input("0");
     private readonly TextBox rpm = Input("6000"), sampleSize = Input("8"), budget = Input("24"), seed = Input("251029");
     private readonly TextBox maxPressure = Input("25000000"), maxTemperature = Input("2500"), minMeanPower = Input("0");
+    private readonly TextBox minContactForce = Input("0"), minBlockMarginMm = Input("0");
     private readonly ComboBox law = new() { ItemsSource = Enum.GetValues<CamMotionLaw>(), SelectedItem = CamMotionLaw.Polynomial345, MinWidth = 150 };
     private readonly ComboBox mechanism = new() { ItemsSource = Enum.GetValues<ValveMechanism>(), SelectedItem = ValveMechanism.DirectActing, MinWidth = 150 };
     private readonly ComboBox follower = new() { ItemsSource = Enum.GetValues<FollowerKind>(), SelectedItem = FollowerKind.Roller, MinWidth = 150 };
@@ -31,6 +35,10 @@ internal sealed class FourStrokeDesignWindow : Window
     private readonly CheckBox pressureConstraint = new() { Content = "Máximo de presión pico [Pa]", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox temperatureConstraint = new() { Content = "Máximo de temperatura [K]", VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox powerConstraint = new() { Content = "Potencia media mínima [W]", VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox contactConstraint = new() { Content = "Carga mínima de contacto estimada [N]", VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox blockConstraint = new() { Content = "Margen mínimo a bloqueo [mm]", VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBox bandStart = new() { MinWidth = 110, Margin = new Thickness(4) };
+    private readonly ComboBox bandEnd = new() { MinWidth = 110, Margin = new Thickness(4) };
     private readonly List<ParameterEntry> parameterEntries = new();
     private readonly List<(ObjectiveKind Kind, CheckBox Check)> objectiveChecks = new();
     private readonly Button cancelOptimization = new() { Content = "Cancelar campaña", Margin = new Thickness(3), Padding = new Thickness(7, 4, 7, 4), IsEnabled = false };
@@ -84,6 +92,13 @@ internal sealed class FourStrokeDesignWindow : Window
         AddRow(cam, "Círculo base [mm]", baseRadius); AddRow(cam, "Rampa apertura/cierre [°]", openingRamp); AddRow(cam, "Rampa cierre [°]", closingRamp);
         AddRow(cam, "Holgura [mm]", clearance); AddRow(cam, "Radio rodillo [mm]", rollerRadius);
         AddRow(cam, "Balancín · brazo leva [mm]", camArm); AddRow(cam, "Balancín · brazo válvula [mm]", valveArm); AddRow(cam, "Balancín · ángulo inicial [°]", rockerAngle);
+        cam.Children.Add(new TextBlock { Text = "Resorte y masas estimadas (usadas sólo en el balance dinámico preliminar y la optimización de cargas)",
+            FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 10, 4, 2) });
+        AddRow(cam, "Masa móvil de válvula [g]", valveMassG); AddRow(cam, "Masa de platillo [g]", retainerMassG);
+        AddRow(cam, "Masa efectiva de resorte [g]", effectiveSpringMassG); AddRow(cam, "Rigidez [N/m]", springRate);
+        AddRow(cam, "Precarga [N]", springPreload); AddRow(cam, "Altura instalada [mm]", springInstalledMm);
+        AddRow(cam, "Altura sólida [mm]", springSolidMm); AddRow(cam, "Amortiguamiento [N·s/m]", springDamping);
+        AddRow(cam, "Fuerza de gas constante [N]", springGasForce);
         AddRow(cam, "RPM para dinámica/tapa", rpm);
         cam.Children.Add(new TextBlock { Text = "Dinámica: balance preliminar de resorte prescrito; no calcula surge, contacto flexible ni fatiga.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
         tabs.Items.Add(new TabItem { Header = "Levas y dinámica", Content = new ScrollViewer { Content = cam, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
@@ -101,6 +116,7 @@ internal sealed class FourStrokeDesignWindow : Window
         opt.Children.Add(new TextBlock { Text = "Restricciones duras configurables", FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 10, 4, 2) });
         AddConstraintRow(opt, pressureConstraint, maxPressure); AddConstraintRow(opt, temperatureConstraint, maxTemperature);
         AddConstraintRow(opt, powerConstraint, minMeanPower);
+        AddConstraintRow(opt, contactConstraint, minContactForce); AddConstraintRow(opt, blockConstraint, minBlockMarginMm);
         tabs.Items.Add(new TabItem { Header = "Optimización Pareto", Content = new ScrollViewer { Content = opt, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
         BuildParameterChoices();
         tabs.Items.Add(new TabItem { Header = "Resultados / límites", Content = new ScrollViewer { Content = report, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
@@ -112,6 +128,11 @@ internal sealed class FourStrokeDesignWindow : Window
     private void AddObjectiveChoices(Panel panel)
     {
         panel.Children.Add(new TextBlock { Text = "Objetivos Pareto (seleccioná dos o más)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 10, 4, 2) });
+        int[] speeds = configuration.Speeds.Values().ToArray();
+        bandStart.ItemsSource = speeds; bandStart.SelectedIndex = 0;
+        bandEnd.ItemsSource = speeds; bandEnd.SelectedIndex = speeds.Length - 1;
+        AddRow(panel, "Banda común de análisis · RPM", bandStart);
+        AddRow(panel, "Hasta · RPM simuladas", bandEnd);
         var choices = new[]
         {
             (ObjectiveKind.PeakPower, "Potencia máxima [W]", true),
@@ -119,18 +140,18 @@ internal sealed class FourStrokeDesignWindow : Window
             (ObjectiveKind.MeanPower, "Potencia media [W]", false),
             (ObjectiveKind.MeanTorque, "Par medio [N·m]", true),
             (ObjectiveKind.MaximumVolumetricEfficiency, "Eficiencia volumétrica media", true),
+            (ObjectiveKind.UsefulPowerBandwidth, "Ancho útil de potencia (RPM muestreadas)", false),
             (ObjectiveKind.MinimumPumpingWorkMagnitude, "Magnitud media de trabajo de bombeo [J/ciclo]", false),
-            (ObjectiveKind.MinimumPeakPressure, "Presión pico mínima [Pa]", false)
+            (ObjectiveKind.MinimumPeakPressure, "Presión pico mínima [Pa]", false),
+            (ObjectiveKind.MinimumValveDynamicLoad, "Carga máxima estimada de válvula [N]", false)
         };
         foreach (var (kind, label, selected) in choices)
         {
             var check = new CheckBox { Content = label, IsChecked = selected, Margin = new Thickness(4) };
             objectiveChecks.Add((kind, check)); panel.Children.Add(check);
         }
-        var bsfc = new CheckBox { Content = "Consumo específico mínimo [g/kWh]", IsEnabled = configuration.Thermochemistry is not null,
-            ToolTip = configuration.Thermochemistry is null ? "Este modelo no expone un balance termoquímico de combustible para este objetivo." : null,
-            Margin = new Thickness(4) };
-        if (bsfc.IsEnabled) objectiveChecks.Add((ObjectiveKind.MinimumBsfc, bsfc));
+        var bsfc = new CheckBox { Content = "Consumo específico mínimo [g/kWh]", Margin = new Thickness(4) };
+        objectiveChecks.Add((ObjectiveKind.MinimumBsfc, bsfc));
         panel.Children.Add(bsfc);
     }
 
@@ -233,7 +254,12 @@ internal sealed class FourStrokeDesignWindow : Window
             CamSideArmM = intakeCam.CamSideArmM, ValveSideArmM = intakeCam.ValveSideArmM, RockerInitialAngleDeg = intakeCam.RockerInitialAngleDeg,
             MaximumValveLiftM = Number(exhaustLift) / 1000, DurationCrankDeg = Number(exhaustDuration), CenterCrankDeg = Number(exhaustCenter) };
         intakeCam.Validate(); exhaustCam.Validate();
-        configuration = configuration with { IntakeValve = intakeCam.ApplyTo(configuration.IntakeValve), ExhaustValve = exhaustCam.ApplyTo(configuration.ExhaustValve) };
+        var spring = new ValveSpringDesign(Number(valveMassG) / 1000, Number(retainerMassG) / 1000,
+            Number(effectiveSpringMassG) / 1000, Number(springRate), Number(springPreload), Number(springInstalledMm) / 1000,
+            Number(springSolidMm) / 1000, Number(springDamping), Number(springGasForce));
+        spring.Validate();
+        configuration = configuration with { IntakeValve = intakeCam.ApplyTo(configuration.IntakeValve),
+            ExhaustValve = exhaustCam.ApplyTo(configuration.ExhaustValve), IntakeValveSpring = spring, ExhaustValveSpring = spring };
         var kinematics = CamKinematics.Analyze(intakeCam, exhaustCam, Number(rpm), .5);
         string contact;
         try
@@ -251,8 +277,7 @@ internal sealed class FourStrokeDesignWindow : Window
         var result = EngineSimulation.Run(configuration);
         if (!result.Complete) { report.Text = "Simulación no completa: " + string.Join("; ", result.Failures.Select(f => $"{f.Rpm} RPM {f.Kind}: {f.Message}")); return; }
         report.Text = "Solver 4T · perfiles generados\n" + string.Join("\n", result.Points.Select(p => FormattableString.Invariant($"{p.Rpm} rpm: {p.BrakePowerW / 1000:F3} kW, {p.BrakeTorqueNm:F3} N·m, VE {p.VolumetricEfficiency:P2}, residuo masa {p.MassResidualKg:G3} kg, energía {p.EnergyResidualJ:G3} J")));
-        var spring = new ValveSpringDesign(.045, .012, .018, 24000, 35, .035, .020, .7, 0);
-        var dynamic = ValveSpringModel.Evaluate(intakeCam, spring, Number(rpm));
+        var dynamic = ValveSpringModel.Evaluate(intakeCam, configuration.IntakeValveSpring!, Number(rpm));
         report.Text += FormattableString.Invariant($"\n\nDinámica prescrita a {dynamic.Rpm:G0} rpm: fn {dynamic.NaturalFrequencyHz:G4} Hz; razón evento/fn {dynamic.FrequencyRatio:G4}; contacto mínimo {dynamic.MinimumContactForceN:G4} N; margen a bloqueo {dynamic.MinimumBlockMarginM * 1000:G4} mm; pérdida de contacto predicha={dynamic.ContactLossPredicted}.\nParámetros de resorte ilustrativos; resultado preliminar.");
     }
 
@@ -286,8 +311,11 @@ internal sealed class FourStrokeDesignWindow : Window
                 throw new ArgumentException($"Seleccioná entre 1 y {DesignParameterSpec.MaximumFreeParameters} parámetros libres.");
             var parameters = selected.Select(p => FourStrokeDesignParameters.Create(p.Id, configuration, intakeCam, exhaustCam,
                 Number(p.Minimum), Number(p.Maximum), Number(p.Step))).ToArray();
+            if (bandStart.SelectedItem is not int firstRpm || bandEnd.SelectedItem is not int lastRpm || firstRpm > lastRpm)
+                throw new ArgumentException("La banda de optimización requiere límites RPM válidos en orden creciente.");
+            var band = new RpmBand(firstRpm, lastRpm);
             var objectives = objectiveChecks.Where(x => x.Check.IsChecked == true)
-                .Select(x => new StudyObjective(x.Kind)).ToArray();
+                .Select(x => new StudyObjective(x.Kind, band) { UsefulPowerFraction = .9 }).ToArray();
             if (objectives.Length < 2) throw new ArgumentException("Seleccioná al menos dos objetivos para formar el frente Pareto.");
             var constraints = new List<DesignConstraint>();
             if (pressureConstraint.IsChecked == true)
@@ -296,6 +324,10 @@ internal sealed class FourStrokeDesignWindow : Window
                 constraints.Add(new("maximum-peak-temperature", DesignConstraintKind.MaxPeakTemperatureK, Number(maxTemperature), true));
             if (powerConstraint.IsChecked == true)
                 constraints.Add(new("minimum-mean-power", DesignConstraintKind.MinMeanPowerW, Number(minMeanPower), true));
+            if (contactConstraint.IsChecked == true)
+                constraints.Add(new("minimum-valve-contact-force", DesignConstraintKind.MinValveContactForceN, Number(minContactForce), true));
+            if (blockConstraint.IsChecked == true)
+                constraints.Add(new("minimum-valve-spring-block-margin", DesignConstraintKind.MinSpringBlockMarginM, Number(minBlockMarginMm) / 1000, true));
             int samples = WholeNumber(sampleSize, "Muestras iniciales", 1, DesignCampaign.MaximumSampleSize);
             int maximum = WholeNumber(budget, "Presupuesto", 2, 10000);
             if (maximum < samples + 1) throw new ArgumentException("El presupuesto debe incluir la línea base y las muestras iniciales.");

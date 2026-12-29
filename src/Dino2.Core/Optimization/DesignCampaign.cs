@@ -38,7 +38,11 @@ public sealed record DesignParameterSpec(string Id, string Label, string Unit, d
     }
 }
 
-public enum DesignConstraintKind { MaxPeakPressurePa, MaxPeakTemperatureK, MinMeanPowerW }
+public enum DesignConstraintKind
+{
+    MaxPeakPressurePa, MaxPeakTemperatureK, MinMeanPowerW,
+    MinValveContactForceN, MinSpringBlockMarginM
+}
 
 /// <summary>
 /// Restricción física o de fabricación declarativa y serializable.
@@ -91,6 +95,8 @@ public static class DesignConstraintSet
                 DesignConstraintKind.MaxPeakPressurePa => points.Max(p => p.PeakPressurePa),
                 DesignConstraintKind.MaxPeakTemperatureK => points.Max(p => p.PeakTemperatureK),
                 DesignConstraintKind.MinMeanPowerW => new StudyObjective(ObjectiveKind.MeanPower).Evaluate(points).Score ?? double.NaN,
+                DesignConstraintKind.MinValveContactForceN => points.Min(p => p.MinimumValveContactForceN ?? double.NaN),
+                DesignConstraintKind.MinSpringBlockMarginM => points.Min(p => p.MinimumSpringBlockMarginM ?? double.NaN),
                 _ => double.NaN
             };
             if (!double.IsFinite(observed))
@@ -101,7 +107,8 @@ public static class DesignConstraintSet
             }
             bool breached = constraint.Kind switch
             {
-                DesignConstraintKind.MinMeanPowerW => observed < constraint.Limit,
+                DesignConstraintKind.MinMeanPowerW or DesignConstraintKind.MinValveContactForceN or
+                    DesignConstraintKind.MinSpringBlockMarginM => observed < constraint.Limit,
                 _ => observed > constraint.Limit
             };
             if (breached)

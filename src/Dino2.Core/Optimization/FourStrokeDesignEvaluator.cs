@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using Dino2.Core.FourStroke;
+using Dino2.Core.FourStrokeDesign;
 using Dino2.Core.Studies;
 using Dino2.Core.Thermochemistry;
 
@@ -98,7 +99,7 @@ public sealed class FourStrokeDesignEvaluator : IDesignEvaluator, IScaledDesignE
                 FourStrokeFailureKind.NonConverged => StudyStatus.NonConverged,
                 _ => StudyStatus.NumericalFailure
             };
-            var points = Array.AsReadOnly(result.Points.Select(StudyPoint.From).ToArray());
+            var points = Array.AsReadOnly(result.Points.Select(point => WithValveDynamics(point, configuration)).ToArray());
             return Build(candidate.Id, status, points,
                 failure is null ? null : $"{failure.Rpm} RPM · {failure.Message}", clock.Elapsed.TotalMilliseconds);
         }
@@ -126,4 +127,27 @@ public sealed class FourStrokeDesignEvaluator : IDesignEvaluator, IScaledDesignE
     private static DesignEvaluation Failed(int id, StudyStatus status, string message, Stopwatch clock) =>
         new(id, status, Array.Empty<StudyPoint>(), Array.Empty<double?>(),
             new DesignFeasibility(false, Array.Empty<DesignViolation>()), message, clock.Elapsed.TotalMilliseconds);
+
+    private static StudyPoint WithValveDynamics(FourStrokePoint point, FourStrokeConfiguration configuration)
+    {
+        var intake = Estimate(configuration.IntakeValve.CamDesign, configuration.IntakeValveSpring, point.Rpm);
+        var exhaust = Estimate(configuration.ExhaustValve.CamDesign, configuration.ExhaustValveSpring, point.Rpm);
+        if (intake is null || exhaust is null) return StudyPoint.From(point);
+        var p = StudyPoint.From(point);
+        return p with
+        {
+            MaximumValveContactLoadN = Math.Max(intake.Value.MaximumAbsoluteContactLoadN, exhaust.Value.MaximumAbsoluteContactLoadN),
+            MinimumValveContactForceN = Math.Min(intake.Value.MinimumContactForceN, exhaust.Value.MinimumContactForceN),
+            MinimumSpringBlockMarginM = Math.Min(intake.Value.MinimumBlockMarginM, exhaust.Value.MinimumBlockMarginM)
+        };
+    }
+
+    private static (double MaximumAbsoluteContactLoadN, double MinimumContactForceN, double MinimumBlockMarginM)?
+        Estimate(CamLobeDesign? cam, ValveSpringDesign? spring, int rpm)
+    {
+        if (cam is null || spring is null) return null;
+        var analysis = ValveSpringModel.Evaluate(cam, spring, rpm);
+        double maximumAbsoluteLoad = analysis.Samples.Max(sample => Math.Abs(sample.RequiredCamContactForceN));
+        return (maximumAbsoluteLoad, analysis.MinimumContactForceN, analysis.MinimumBlockMarginM);
+    }
 }

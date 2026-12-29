@@ -367,11 +367,14 @@ Test("Cam multiobjective campaign evaluates complete 4T solver candidates and bu
     var speeds = new RpmRange(3000, 6000, 3000);
     var intake = new CamLobeDesign { MaximumValveLiftM = .008, CenterCrankDeg = 100, DurationCrankDeg = 240 };
     var exhaust = intake with { MaximumValveLiftM = .007, CenterCrankDeg = 600 };
+    var spring = new ValveSpringDesign(.045, .012, .018, 24000, 35, .035, .020, .7, 0);
     var basis = FourStrokeConfiguration.Example with
     {
         Speeds = speeds,
         IntakeValve = intake.ApplyTo(FourStrokeConfiguration.Example.IntakeValve),
-        ExhaustValve = exhaust.ApplyTo(FourStrokeConfiguration.Example.ExhaustValve)
+        ExhaustValve = exhaust.ApplyTo(FourStrokeConfiguration.Example.ExhaustValve),
+        IntakeValveSpring = spring,
+        ExhaustValveSpring = spring
     };
     var parameters = new DesignParameterSpec[]
     {
@@ -381,7 +384,8 @@ Test("Cam multiobjective campaign evaluates complete 4T solver candidates and bu
     var objectives = new StudyObjective[]
     {
         new(ObjectiveKind.PeakPower, new RpmBand(3000, 6000)),
-        new(ObjectiveKind.MeanTorque, new RpmBand(3000, 6000))
+        new(ObjectiveKind.MeanTorque, new RpmBand(3000, 6000)),
+        new(ObjectiveKind.MinimumValveDynamicLoad, new RpmBand(3000, 6000))
     };
     var campaign = FourStrokeCamCampaign.Create("synthetic-cam-pareto-smoke", basis, parameters, objectives,
         [new DesignConstraint("pressure-headroom", DesignConstraintKind.MaxPeakPressurePa, 20e6, true)],
@@ -389,7 +393,8 @@ Test("Cam multiobjective campaign evaluates complete 4T solver candidates and bu
     var run = DesignEngine.Run(campaign, new FourStrokeDesignEvaluator(campaign));
     string candidateStates = string.Join(" | ", run.Evaluations.Select(e => $"{e.CandidateId}:{e.Status}/{e.Feasibility.Feasible}/scores={string.Join(',', e.Scores)}:{e.Error}"));
     Assert(!run.Cancelled && !run.BudgetExhausted && run.Evaluations.Count == 3 && run.ParetoFront.Count > 0 &&
-        run.Evaluations.All(e => e.Status == Dino2.Core.Studies.StudyStatus.Completed && e.Eligible && e.Scores.Count == 2),
+        run.Evaluations.All(e => e.Status == Dino2.Core.Studies.StudyStatus.Completed && e.Eligible &&
+            e.Scores.Count == 3 && e.Scores[2] is > 0 && double.IsFinite(e.Scores[2]!.Value)),
         $"Cam Pareto campaign did not evaluate finite, feasible, solver-complete candidates: {candidateStates}; front={string.Join(',', run.ParetoFront)}");
     Assert(run.Evaluations.All(e => e.Points.Count == 2 && e.Points.All(p => p.Rpm is 3000 or 6000)),
         "Pareto candidate did not run all configured RPM points.");

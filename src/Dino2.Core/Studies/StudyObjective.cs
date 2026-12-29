@@ -3,13 +3,17 @@
 public enum ObjectiveKind
 {
     PeakPower, PeakTorque, MeanPower, MeanTorque, HighTorqueLimitedLowLoss, MinimumBsfc,
-    MaximumVolumetricEfficiency, MinimumPumpingWorkMagnitude, MinimumPeakPressure
+    MaximumVolumetricEfficiency, MinimumPumpingWorkMagnitude, MinimumPeakPressure,
+    UsefulPowerBandwidth, MinimumValveDynamicLoad
 }
 public sealed record RpmBand(int Start, int End);
 
 public sealed record StudyObjective(ObjectiveKind Kind, RpmBand? Band = null, RpmBand? LowBand = null, double AllowedLowLossNm = 0)
 {
-    public bool Minimizes => Kind is ObjectiveKind.MinimumBsfc or ObjectiveKind.MinimumPumpingWorkMagnitude or ObjectiveKind.MinimumPeakPressure;
+    public bool Minimizes => Kind is ObjectiveKind.MinimumBsfc or ObjectiveKind.MinimumPumpingWorkMagnitude or
+        ObjectiveKind.MinimumPeakPressure or ObjectiveKind.MinimumValveDynamicLoad;
+    /// <summary>Threshold against the in-band peak for sampled useful-bandwidth objective.</summary>
+    public double UsefulPowerFraction { get; init; } = .9;
     public bool RequiresReference => Kind == ObjectiveKind.HighTorqueLimitedLowLoss;
     public string Unit => Kind switch
     {
@@ -18,12 +22,15 @@ public sealed record StudyObjective(ObjectiveKind Kind, RpmBand? Band = null, Rp
         ObjectiveKind.MaximumVolumetricEfficiency => "–",
         ObjectiveKind.MinimumPumpingWorkMagnitude => "J/ciclo",
         ObjectiveKind.MinimumPeakPressure => "Pa",
+        ObjectiveKind.UsefulPowerBandwidth => "RPM",
+        ObjectiveKind.MinimumValveDynamicLoad => "N",
         _ => "N·m"
     };
 
     public void Validate(IReadOnlyList<int> rpm, bool tracksFuel)
     {
-        if (!Enum.IsDefined(Kind) || !double.IsFinite(AllowedLowLossNm) || AllowedLowLossNm < 0)
+        if (!Enum.IsDefined(Kind) || !double.IsFinite(AllowedLowLossNm) || AllowedLowLossNm < 0 ||
+            !double.IsFinite(UsefulPowerFraction) || UsefulPowerFraction is <= 0 or > 1)
             throw new ArgumentException("Objetivo o pérdida de torque inválidos.");
         if (Kind == ObjectiveKind.MinimumBsfc && !tracksFuel)
             throw new ArgumentException("Consumo específico requiere el balance de combustible de un modelo termoquímico.");
@@ -61,6 +68,36 @@ public sealed record StudyObjective(ObjectiveKind Kind, RpmBand? Band = null, Rp
                 return new(Average(band, p => Math.Abs(p.PumpingWorkJ)), null);
             case ObjectiveKind.MinimumPeakPressure:
                 return new(band.Max(p => p.PeakPressurePa), null);
+            case ObjectiveKind.UsefulPowerBandwidth:
+                double peakPower = band.Max(p => p.BrakePowerW);
+                if (!double.IsFinite(peakPower) || peakPower <= 0)
+                    return new(null, null, "Ancho útil requiere potencia positiva y finita en la banda");
+                double threshold = peakPower * UsefulPowerFraction;
+                int first = -1, last = -1, widest = 0, currentFirst = -1, currentLast = -1;
+                for (int i = 0; i < band.Length; i++)
+                {
+                    if (band[i].BrakePowerW >= threshold)
+                    {
+                        if (currentFirst < 0) currentFirst = i;
+                        currentLast = i;
+                    }
+                    else if (currentFirst >= 0)
+                    {
+                        int width = band[currentLast].Rpm - band[currentFirst].Rpm;
+                        if (width > widest) { widest = width; first = currentFirst; last = currentLast; }
+                        currentFirst = currentLast = -1;
+                    }
+                }
+                if (currentFirst >= 0)
+                {
+                    int width = band[currentLast].Rpm - band[currentFirst].Rpm;
+                    if (width > widest) { widest = width; first = currentFirst; last = currentLast; }
+                }
+                return new(first < 0 ? 0 : band[last].Rpm - band[first].Rpm, null);
+            case ObjectiveKind.MinimumValveDynamicLoad:
+                if (band.Any(p => p.MaximumValveContactLoadN is not double load || !double.IsFinite(load)))
+                    return new(null, null, "Faltan leva y datos de resorte para estimar la carga dinámica de válvulas");
+                return new(band.Max(p => p.MaximumValveContactLoadN!.Value), null);
             case ObjectiveKind.HighTorqueLimitedLowLoss:
                 if (reference is null || reference.Count == 0) return new(null, null, "Falta base convergida para evaluar la restricción");
                 double margin = Average(Slice(points, LowBand), p => p.BrakeTorqueNm) -

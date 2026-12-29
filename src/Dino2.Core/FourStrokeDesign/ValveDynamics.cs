@@ -4,6 +4,7 @@ public sealed record ValveSpringDesign(double ValveMassKg, double RetainerMassKg
     double StiffnessNPerM, double PreloadN, double InstalledHeightM, double SolidHeightM,
     double DampingNsPerM, double GasForceN)
 {
+    public string Provenance { get; init; } = "estimación ingresada para análisis preliminar; no es medición de hardware";
     public double MovingMassKg => ValveMassKg + RetainerMassKg + EffectiveSpringMassKg;
 
     public void Validate()
@@ -18,7 +19,7 @@ public sealed record ValveSpringDesign(double ValveMassKg, double RetainerMassKg
         Positive(StiffnessNPerM, "Rigidez de resorte"); Positive(PreloadN, "Precarga", true);
         Positive(InstalledHeightM, "Altura instalada"); Positive(SolidHeightM, "Altura de bloqueo");
         Positive(DampingNsPerM, "Amortiguamiento", true);
-        if (!double.IsFinite(GasForceN) || MovingMassKg <= 0 || SolidHeightM >= InstalledHeightM)
+        if (!double.IsFinite(GasForceN) || MovingMassKg <= 0 || SolidHeightM >= InstalledHeightM || string.IsNullOrWhiteSpace(Provenance))
             throw new ArgumentException("Masa total, fuerza de gas o alturas de resorte inválidas.");
     }
 }

@@ -9,7 +9,9 @@ public sealed record StudyPoint(int Rpm, double IndicatedPowerW, double BrakePow
     double VolumetricEfficiency, double FuelMassKgPerCycle, double NetWorkJ, double PeakPressurePa,
     double PeakTemperatureK, int Cycles, double PeriodicError, double MassResidualKg, double EnergyResidualJ,
     double? SpeciesResidualKg = null, double? DuctEnergyResidualJ = null, double? DuctMomentumResidualNs = null,
-    bool FlameCorrelationExtrapolated = false, double PumpingWorkJ = 0)
+    bool FlameCorrelationExtrapolated = false, double PumpingWorkJ = 0,
+    double? MaximumValveContactLoadN = null, double? MinimumValveContactForceN = null,
+    double? MinimumSpringBlockMarginM = null)
 {
     public static StudyPoint From(FourStrokePoint p) => new(p.Rpm, p.IndicatedPowerW, p.BrakePowerW, p.BrakeTorqueNm,
         p.VolumetricEfficiency, p.FuelMassKg, p.NetWorkJ, p.PeakPressurePa, p.PeakTemperatureK, p.Cycles, p.PeriodicError,

@@ -118,6 +118,11 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
     public EngineSupercharging? Supercharging { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FourStrokeHeadDesign? HeadDesign { get; init; }
+    /// <summary>Estimated valve spring inputs used by the preliminary design analysis; they do not alter the gas solver.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dino2.Core.FourStrokeDesign.ValveSpringDesign? IntakeValveSpring { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dino2.Core.FourStrokeDesign.ValveSpringDesign? ExhaustValveSpring { get; init; }
 
     public string ModelIdentifier => (Ducts?.Identifier ?? Thermochemistry?.Identifier ?? FourStrokeResult.ModelId) +
         (Thermochemistry?.PartialOxidation is null ? "" : "-partial-oxidation-v1") +
@@ -154,6 +159,8 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
                 Math.Abs(head.Exhaust.MaximumLiftM - ExhaustValve.MaximumLiftM) > 1e-12)
                 throw new ArgumentException("La geometría de tapa debe corresponder al cilindro y a las válvulas activas.");
         }
+        IntakeValveSpring?.Validate();
+        ExhaustValveSpring?.Validate();
         foreach (var reservoir in new[] { Intake, Exhaust })
         {
             Range(reservoir.PressurePa, 20000, 300000, "Presión absoluta de depósito [Pa]");
