@@ -49,6 +49,7 @@ internal static class Program
         if (args is ["--four-stroke-smoke", var fourStrokeOutput])
             return RunWpf(fourStrokeOutput, output => FourStrokeSmoke.Run(output));
         if (args is ["--reference-smoke", var referenceOutput]) return FourStrokeReferenceSmoke.Run(referenceOutput);
+        if (args is ["--4t-design-smoke", var fourStrokeDesignOutput]) return RunWpf(fourStrokeDesignOutput, FourStrokeSmoke.PhysicalDefaults);
         if (args is ["--cycle-smoke", var cycleOutput]) return CycleVisualizationSmoke.Run(cycleOutput);
         if (args is ["--historical-stage13", var fixtures]) return HistoricalStage13.Run(fixtures);
         if (args is ["--ux131-captures", var ux131Output]) return RunWpf(ux131Output, Ux131Captures.Run);

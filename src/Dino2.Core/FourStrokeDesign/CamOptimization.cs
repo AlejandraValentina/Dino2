@@ -27,6 +27,10 @@ public static class CamDesignParameters
         ValveParameter("intake-center-crank-deg", "Centro de admisión", "° cigüeñal", minimum, maximum, step, template, true,
             (lobe, value) => lobe with { CenterCrankDeg = value });
 
+    public static DesignParameterSpec ExhaustCenterDeg(CamLobeDesign template, double minimum, double maximum, double step = 1) =>
+        ValveParameter("exhaust-center-crank-deg", "Centro de escape", "° cigüeñal", minimum, maximum, step, template, false,
+            (lobe, value) => lobe with { CenterCrankDeg = value });
+
     public static DesignParameterSpec LobeSeparationCamDeg(CamLobeDesign intakeTemplate, CamLobeDesign exhaustTemplate,
         double minimum, double maximum, double step = 1)
     {
@@ -77,6 +81,57 @@ public static class CamDesignParameters
     }
 
     private static double PositiveModulo(double value, double modulus) => (value % modulus + modulus) % modulus;
+}
+
+/// <summary>Stable parameter IDs for rebuilding solver-backed 4T campaigns from a checkpoint.</summary>
+public static class FourStrokeDesignParameters
+{
+    public const string IntakeLift = "cam:intake-lift-mm";
+    public const string ExhaustLift = "cam:exhaust-lift-mm";
+    public const string IntakeDuration = "cam:intake-duration-crank-deg";
+    public const string ExhaustDuration = "cam:exhaust-duration-crank-deg";
+    public const string IntakeCenter = "cam:intake-center-crank-deg";
+    public const string ExhaustCenter = "cam:exhaust-center-crank-deg";
+    public const string LobeSeparation = "cam:lobe-separation-cam-deg";
+    public const string StudyPrefix = "study:";
+
+    /// <summary>
+    /// Rebuilds one parameter from stable ID and SI-aware configuration writers. Cam dimensions
+    /// regenerate the sampled valve profile, so they change the actual flow areas used by the solver.
+    /// Study parameters reuse the validated 4T study registry; duct dimensions require an active duct.
+    /// </summary>
+    public static DesignParameterSpec Create(string id, FourStrokeConfiguration configuration,
+        CamLobeDesign intakeTemplate, CamLobeDesign exhaustTemplate, double minimum, double maximum, double step)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(intakeTemplate);
+        ArgumentNullException.ThrowIfNull(exhaustTemplate);
+        return id switch
+        {
+            IntakeLift => CamDesignParameters.IntakeLiftMm(intakeTemplate, minimum, maximum, step),
+            ExhaustLift => CamDesignParameters.ExhaustLiftMm(exhaustTemplate, minimum, maximum, step),
+            IntakeDuration => CamDesignParameters.IntakeDurationDeg(intakeTemplate, minimum, maximum, step),
+            ExhaustDuration => CamDesignParameters.ExhaustDurationDeg(exhaustTemplate, minimum, maximum, step),
+            IntakeCenter => CamDesignParameters.IntakeCenterDeg(intakeTemplate, minimum, maximum, step),
+            ExhaustCenter => CamDesignParameters.ExhaustCenterDeg(exhaustTemplate, minimum, maximum, step),
+            LobeSeparation => CamDesignParameters.LobeSeparationCamDeg(intakeTemplate, exhaustTemplate, minimum, maximum, step),
+            _ when id.StartsWith(StudyPrefix, StringComparison.Ordinal) => CreateStudy(id, configuration, minimum, maximum, step),
+            _ => throw new ArgumentException($"ID de parámetro 4T desconocido: '{id}'.", nameof(id))
+        };
+    }
+
+    private static DesignParameterSpec CreateStudy(string id, FourStrokeConfiguration configuration,
+        double minimum, double maximum, double step)
+    {
+        if (!Enum.TryParse(id[StudyPrefix.Length..], ignoreCase: false, out StudyParameter parameter) ||
+            !Enum.IsDefined(parameter))
+            throw new ArgumentException($"Parámetro de estudio desconocido: '{id}'.", nameof(id));
+        var spec = StudyParameters.Get(parameter);
+        if (spec.RequiresDucts && configuration.Ducts is null)
+            throw new ArgumentException($"{spec.Label} requiere conductos 1D activos.", nameof(id));
+        return DesignParameterSpec.FromStudy(parameter, minimum, maximum, step);
+    }
 }
 
 public static class FourStrokeCamCampaign

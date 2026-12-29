@@ -395,6 +395,32 @@ Test("Cam multiobjective campaign evaluates complete 4T solver candidates and bu
         "Pareto candidate did not run all configured RPM points.");
     Console.WriteLine(FormattableString.Invariant($"CAM-PARETO candidates={run.Evaluations.Count} front=[{string.Join(",", run.ParetoFront)}] objectives=peak-power,mean-torque seed={campaign.Seed} · synthetic model optimization, no experimental guarantee"));
 });
+Test("Stable 4T design parameter catalog rebuilds cam traces and validates coupled study dimensions", () =>
+{
+    var basis = FourStrokeConfiguration.Example;
+    var intake = new CamLobeDesign { MaximumValveLiftM = basis.IntakeValve.MaximumLiftM,
+        DurationCrankDeg = basis.IntakeValve.ClosesDeg - basis.IntakeValve.OpensDeg,
+        CenterCrankDeg = (basis.IntakeValve.ClosesDeg + basis.IntakeValve.OpensDeg) / 2 };
+    var exhaust = new CamLobeDesign { MaximumValveLiftM = basis.ExhaustValve.MaximumLiftM,
+        DurationCrankDeg = basis.ExhaustValve.ClosesDeg - basis.ExhaustValve.OpensDeg,
+        CenterCrankDeg = (basis.ExhaustValve.ClosesDeg + basis.ExhaustValve.OpensDeg) / 2 };
+    var cam = FourStrokeDesignParameters.Create(FourStrokeDesignParameters.IntakeLift, basis, intake, exhaust, 7, 9, .25);
+    var camCandidate = cam.Write(basis, 8.5);
+    Assert(Math.Abs(camCandidate.IntakeValve.MaximumLiftM - .0085) < 1e-12 &&
+        camCandidate.IntakeValve.LiftProfile is { Count: > 1000 } &&
+        camCandidate.IntakeValve.CamDesign?.MaximumValveLiftM == .0085,
+        "Cam parameter must update the exact periodic lift trace and valve metadata consumed by the solver.");
+    var geometry = FourStrokeDesignParameters.Create(FourStrokeDesignParameters.StudyPrefix + StudyParameter.Compression,
+        basis, intake, exhaust, 9, 12, .5).Write(basis, 11);
+    Assert(geometry.Geometry.CompressionRatio == 11, "Study-backed compression parameter must write the candidate configuration.");
+    try
+    {
+        FourStrokeDesignParameters.Create(FourStrokeDesignParameters.StudyPrefix + StudyParameter.IntakeLength,
+            basis, intake, exhaust, 100, 120, 5);
+        throw new Exception("Duct design parameter was accepted without an active 1D gas path.");
+    }
+    catch (ArgumentException) { }
+});
 Test("Cam profile changes the 4T valve-flow cycle while retaining a reference baseline", () =>
 {
     var historical = FourStrokeSimulator.Simulate(single, 3000);

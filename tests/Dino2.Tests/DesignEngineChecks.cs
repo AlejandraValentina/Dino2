@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Dino2.Core.FourStroke;
+using Dino2.Core.FourStrokeDesign;
 using Dino2.Core.Optimization;
 using Dino2.Core.Studies;
+using Dino2.Storage;
 
 /// <summary>
 /// Comprobaciones deterministas del núcleo de optimización de diseño (OPT-02, Core sin solver
@@ -152,6 +154,39 @@ public static class DesignEngineChecks
 
     public static void Register(Action<string, Action> check)
     {
+        check("Design 4T checkpoint atomically preserves campaign definition and deterministic continuation", () =>
+        {
+            var basis = FourStrokeConfiguration.Example with { Speeds = new RpmRange(1000, 2000, 500) };
+            var intake = new CamLobeDesign { MaximumValveLiftM = basis.IntakeValve.MaximumLiftM,
+                DurationCrankDeg = basis.IntakeValve.ClosesDeg - basis.IntakeValve.OpensDeg,
+                CenterCrankDeg = (basis.IntakeValve.OpensDeg + basis.IntakeValve.ClosesDeg) / 2 };
+            var exhaust = new CamLobeDesign { MaximumValveLiftM = basis.ExhaustValve.MaximumLiftM,
+                DurationCrankDeg = basis.ExhaustValve.ClosesDeg - basis.ExhaustValve.OpensDeg,
+                CenterCrankDeg = (basis.ExhaustValve.OpensDeg + basis.ExhaustValve.ClosesDeg) / 2 };
+            var parameter = FourStrokeDesignParameters.Create(FourStrokeDesignParameters.StudyPrefix + StudyParameter.Compression,
+                basis, intake, exhaust, 9, 12, 1);
+            var campaign = FourStrokeCamCampaign.Create("checkpoint-test", basis, [parameter],
+                [new StudyObjective(ObjectiveKind.MeanPower)], [], 7126, 2, 8, adaptiveProbe: false);
+            var initial = DesignEngine.Run(campaign, new Recorder(ScoreSum));
+            string path = Path.Combine(Path.GetTempPath(), "Dino2-design-campaign-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                FourStrokeDesignCampaignFile.Save(path, campaign, initial.State, intake, exhaust);
+                var loaded = FourStrokeDesignCampaignFile.Load(path);
+                Assert(loaded.Campaign.CampaignHash == campaign.CampaignHash && loaded.State.CampaignHash == campaign.CampaignHash &&
+                    loaded.Campaign.Parameters.Single().Id == parameter.Id && loaded.Campaign.Base == campaign.Base,
+                    "The reloaded checkpoint lost stable campaign inputs.");
+                var resumed = DesignEngine.Run(loaded.Campaign, new Recorder(ScoreSum), default, loaded.State);
+                Assert(!resumed.Cancelled && resumed.State.Phase == "done" && resumed.State.BudgetUsed == initial.State.BudgetUsed &&
+                    resumed.ParetoFront.SequenceEqual(initial.ParetoFront), "Continuation differs after atomic save/load.");
+                string json = File.ReadAllText(path).Replace(campaign.CampaignHash, new string('0', 64), StringComparison.Ordinal);
+                File.WriteAllText(path, json);
+                try { FourStrokeDesignCampaignFile.Load(path); throw new Exception("A campaign hash mismatch was accepted."); }
+                catch (InvalidDataException) { }
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        });
+
         check("Design engine LHS: secuencia reproducible y estratificación por dimensión", () =>
         {
             var prngA = new DesignPrng(987);

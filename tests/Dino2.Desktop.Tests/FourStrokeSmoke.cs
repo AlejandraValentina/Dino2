@@ -26,6 +26,13 @@ internal static class FourStrokeSmoke
             await window.SimulateAsync();
             var result = window.CurrentResult ?? throw new Exception(((TextBlock)window.FindName("Status")).Text);
             var design = new FourStrokeDesignWindow(result.Configuration, _ => { });
+            var optimizerParameters = design.OptimizationParameterIdsForVerification;
+            var optimizerObjectives = design.OptimizationObjectivesForVerification;
+            if (optimizerParameters.Count < 10 || !optimizerParameters.Contains("cam:exhaust-lift-mm") ||
+                !optimizerParameters.Contains("study:Compression") || optimizerObjectives.Count < 6 ||
+                !optimizerObjectives.Contains(Dino2.Core.Studies.ObjectiveKind.MaximumVolumetricEfficiency) ||
+                !optimizerObjectives.Contains(Dino2.Core.Studies.ObjectiveKind.MinimumPumpingWorkMagnitude))
+                throw new Exception("El optimizador 4T Desktop no expone los parámetros multiparámetro/objetivos físicos previstos.");
             design.GenerateForVerification();
             if (design.ConfigurationForVerification.IntakeValve.CamDesign is null ||
                 design.ConfigurationForVerification.IntakeValve.LiftProfile is not { Count: > 1000 })
