@@ -32,4 +32,4 @@ Así, la falla observada en una ejecución previa no se reprodujo ni en el CLI f
 
 ## Estado del cambio
 
-Este diagnóstico no cambia el solver ni declara resuelto el caso de temperatura. Se conserva la falla original como pendiente de reproducción exacta. Las pruebas actuales distinguen verificación numérica de validación experimental; los casos sintéticos no constituyen validación de motor.
+La falla de temperatura permanece pendiente de reproducción exacta; la optimización de memoria de buffers se documenta por separado en [RENDIMIENTO.md](RENDIMIENTO.md) y no altera el cierre termodinámico. Las pruebas actuales distinguen verificación numérica de validación experimental; los casos sintéticos no constituyen validación de motor.

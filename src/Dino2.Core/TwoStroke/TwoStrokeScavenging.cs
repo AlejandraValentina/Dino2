@@ -6,6 +6,17 @@ namespace Dino2.Core.TwoStroke;
 public sealed partial class TwoStrokeSimulator
 {
     private const double ZoneFusionMassToleranceKg = 1e-14;
+    private static readonly double[] EmptySpeciesRate = new double[N];
+    // Evaluate is single-threaded per simulator instance. These workspaces hold
+    // only intermediate species rates/inventories and are consumed before the
+    // next stage evaluation; the conserved state remains in the integrator.
+    private readonly double[] scavengingJetSpeciesScratch = new double[N];
+    private readonly double[] scavengingBulkSpeciesScratch = new double[N];
+    private readonly double[] scavengingJetRateScratch = new double[N];
+    private readonly double[] scavengingBulkRateScratch = new double[N];
+    private readonly double[] scavengingDisplacementSpeciesScratch = new double[N];
+    private readonly double[] scavengingMixingSpeciesScratch = new double[N];
+    private readonly double[] scavengingDisplacementInflowScratch = new double[N];
 
     private readonly record struct EngineScavengingState(ScavengingZoneState Jet, ScavengingZoneState Bulk,
         ScavengingZoneClosure Closure);
@@ -14,8 +25,8 @@ public sealed partial class TwoStrokeSimulator
     {
         // Store the jet as a subset of the existing extensives. The bulk is the
         // complementary inventory, including energy and fresh/residual species.
-        var jetSpecies = new double[N];
-        var bulkSpecies = new double[N];
+        var jetSpecies = scavengingJetSpeciesScratch;
+        var bulkSpecies = scavengingBulkSpeciesScratch;
         double jetMarker = 0, bulkMarker = 0;
         for (int i = 0; i < N; i++)
         {
@@ -115,8 +126,8 @@ public sealed partial class TwoStrokeSimulator
         bool active = zones.Closure.JetVolumeM3 > 0;
         double mixingRate = active ? 1 / mixingTime : 0;
         double jetRemoval = mixingRate - signedJetOut;
-        var jetSpeciesRate = new double[N];
-        var bulkSpeciesRate = new double[N];
+        var jetSpeciesRate = scavengingJetRateScratch;
+        var bulkSpeciesRate = scavengingBulkRateScratch;
         double jetMarkerRate = 0, bulkMarkerRate = 0;
         for (int i = 0; i < N; i++)
         {
@@ -162,9 +173,9 @@ public sealed partial class TwoStrokeSimulator
         if (displacementIn > 0 && !(acceptedMass > 0))
             throw new ModelDomainException("Blair solicita desplazamiento sin paquete aceptado en la cara del cilindro.");
         double markerShare = acceptedMass > 0 ? Math.Clamp(acceptedTransfer[gas.Tag] / acceptedMass, 0, 1) : 0;
-        var displacementSpecies = new double[N];
-        var mixingSpecies = new double[N];
-        var displacementInflow = new double[N];
+        var displacementSpecies = scavengingDisplacementSpeciesScratch;
+        var mixingSpecies = scavengingMixingSpeciesScratch;
+        var displacementInflow = scavengingDisplacementInflowScratch;
         double mixingMarker = 0, displacementMarker = 0;
         for (int i = 0; i < N; i++)
         {
@@ -200,8 +211,8 @@ public sealed partial class TwoStrokeSimulator
     {
         if (zones.Bulk.MassKg == 0)
             return ApplyBlairSingleZoneRates(rate, zones, volume, volumeRate);
-        var displacementSpecies = new double[N];
-        var mixingSpecies = new double[N];
+        var displacementSpecies = scavengingDisplacementSpeciesScratch;
+        var mixingSpecies = scavengingMixingSpeciesScratch;
         double mixingMarker = 0, displacementMarker = 0;
         for (int i = 0; i < N; i++)
         {
@@ -231,7 +242,7 @@ public sealed partial class TwoStrokeSimulator
     private double ApplyBlairSingleZoneRates(Span<double> rate, EngineScavengingState zones,
         double volume, double volumeRate)
     {
-        var speciesRate = new double[N];
+        var speciesRate = scavengingJetRateScratch;
         double freshMarkerRate = 0;
         for (int i = 0; i < N; i++)
         {
@@ -244,7 +255,7 @@ public sealed partial class TwoStrokeSimulator
         }
         var jetSource = new ScavengingZoneRate(speciesRate,
             rate[Uc] * dps + zones.Closure.PressurePa * volumeRate, freshMarkerRate);
-        var emptySource = new ScavengingZoneRate(new double[N], 0, 0);
+        var emptySource = new ScavengingZoneRate(EmptySpeciesRate, 0, 0);
         var closure = ScavengingZones.CloseRates(zones.Jet, zones.Bulk, jetSource, emptySource,
             volume, volumeRate);
         rate[JetEnergyIndex] = closure.JetInternalEnergyJPerS;

@@ -1397,13 +1397,21 @@ if (args is ["--stage7", var campaign])
 
 if (args.Contains("--stage7-profile"))
 {
-    Console.WriteLine("run,rpm,total_ms,duct_prepare_ms,interface_ms,duct_balance_ms,cylinder_ms,crankcase_ms,evaluations,cycles,steps,shaft_w,allocated");
+    Console.WriteLine("model,run,rpm,total_ms,duct_prepare_ms,interface_ms,duct_balance_ms,cylinder_ms,crankcase_ms,evaluations,cycles,steps,shaft_w,allocated");
     double Ms(long ticks) => TwoStrokeProfile.Milliseconds(ticks);
+    var profileBase = config with { Numerics = config.Numerics with { Exterior = ExteriorBoundary.PressureReservoir } };
+    var profiles = new[]
+    {
+        ("un-zoned", profileBase),
+        ("perfect-displacement", profileBase with { ScavengingReference = new ScavengingReference(
+            ScavengingReferenceModel.PerfectDisplacement, MaximumSr: 1.8) })
+    };
+    foreach (var (model, profileConfig) in profiles)
     for (int i = 0; i < 4; i++)
     {
         long alloc = GC.GetAllocatedBytesForCurrentThread();
-        var (point, profile) = TwoStrokeSimulator.ProfileOperatingPoint(config, 5000);
-        Console.WriteLine($"{i},{point.Rpm},{Ms(profile.Total):F3},{Ms(profile.DuctPreparation):F3},{Ms(profile.InterfaceFlux):F3},{Ms(profile.DuctBalance):F3},{Ms(profile.CylinderThermo):F3},{Ms(profile.CrankcaseThermo):F3},{profile.Evaluations},{point.Cycles},{point.TotalAcceptedSteps},{point.ShaftPowerW:R},{GC.GetAllocatedBytesForCurrentThread() - alloc}");
+        var (point, profile) = TwoStrokeSimulator.ProfileOperatingPoint(profileConfig, 5000);
+        Console.WriteLine($"{model},{i},{point.Rpm},{Ms(profile.Total):F3},{Ms(profile.DuctPreparation):F3},{Ms(profile.InterfaceFlux):F3},{Ms(profile.DuctBalance):F3},{Ms(profile.CylinderThermo):F3},{Ms(profile.CrankcaseThermo):F3},{profile.Evaluations},{point.Cycles},{point.TotalAcceptedSteps},{point.ShaftPowerW:R},{GC.GetAllocatedBytesForCurrentThread() - alloc}");
     }
     return;
 }
