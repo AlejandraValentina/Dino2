@@ -1,0 +1,1030 @@
+  Determinando los proyectos que se van a restaurar...
+  Se ha restaurado E:\dino2\src\Dino2.Storage\Dino2.Storage.csproj (en 661 ms).
+  Se ha restaurado E:\dino2\src\Dino2.Core\Dino2.Core.csproj (en 661 ms).
+  Se ha restaurado E:\dino2\tests\Dino2.Reactive.Tests\Dino2.Reactive.Tests.csproj (en 661 ms).
+  Se ha restaurado E:\dino2\tests\Dino2.FourStroke.Tests\Dino2.FourStroke.Tests.csproj (en 661 ms).
+  Se ha restaurado E:\dino2\src\Dino2.Cli\Dino2.Cli.csproj (en 661 ms).
+  Se ha restaurado E:\dino2\tests\Dino2.Multicylinder.Tests\Dino2.Multicylinder.Tests.csproj (en 660 ms).
+  Se ha restaurado E:\dino2\tests\Dino2.Tests\Dino2.Tests.csproj (en 662 ms).
+  Se ha restaurado E:\dino2\tests\Dino2.TwoStroke.Tests\Dino2.TwoStroke.Tests.csproj (en 661 ms).
+  Se ha restaurado E:\dino2\tests\Dino2.Studies.Tests\Dino2.Studies.Tests.csproj (en 662 ms).
+  Se ha restaurado E:\dino2\tests\Dino2.Desktop.Tests\Dino2.Desktop.Tests.csproj (en 1,76 s).
+  Se ha restaurado E:\dino2\src\Dino2.Desktop\Dino2.Desktop.csproj (en 1,75 s).
+  Dino2.Core -> E:\dino2\src\Dino2.Core\bin\Release\net10.0\Dino2.Core.dll
+  Dino2.Storage -> E:\dino2\src\Dino2.Storage\bin\Release\net10.0\Dino2.Storage.dll
+  Dino2.Cli -> E:\dino2\src\Dino2.Cli\bin\Release\net10.0\Dino2.Cli.dll
+  Dino2.FourStroke.Tests -> E:\dino2\tests\Dino2.FourStroke.Tests\bin\Release\net10.0\Dino2.FourStroke.Tests.dll
+  Dino2.Studies.Tests -> E:\dino2\tests\Dino2.Studies.Tests\bin\Release\net10.0\Dino2.Studies.Tests.dll
+  Dino2.Tests -> E:\dino2\tests\Dino2.Tests\bin\Release\net10.0\Dino2.Tests.dll
+  Dino2.Reactive.Tests -> E:\dino2\tests\Dino2.Reactive.Tests\bin\Release\net10.0\Dino2.Reactive.Tests.dll
+  Dino2.Multicylinder.Tests -> E:\dino2\tests\Dino2.Multicylinder.Tests\bin\Release\net10.0\Dino2.Multicylinder.Tests.dll
+  Dino2.TwoStroke.Tests -> E:\dino2\tests\Dino2.TwoStroke.Tests\bin\Release\net10.0\Dino2.TwoStroke.Tests.dll
+  Dino2.Desktop -> E:\dino2\src\Dino2.Desktop\bin\Release\net10.0-windows\Dino2.Desktop.dll
+  Dino2.Desktop.Tests -> E:\dino2\tests\Dino2.Desktop.Tests\bin\Release\net10.0-windows\Dino2.Desktop.Tests.dll
+
+Compilación correcta.
+    0 Advertencia(s)
+    0 Errores
+
+Tiempo transcurrido 00:00:27.44
+VERIFY_STAGE_SECONDS name=build-release seconds=30,21
+PASS version-consistency configured=2.4.0.0 executable=2.4.0.0 desktop=Dino2 2.4
+VERIFY_STAGE_SECONDS name=version-consistency seconds=0,13
+PASS turbo Desktop L4 configurado desde el asistente
+PASS turbo Desktop L4 configuración guardada antes de simular
+Desktop L4 status=Converged, detail=, cycles=178, error=9,51576E-06
+PASS turbo Desktop L4 dentro de dominio
+PASS turbo Desktop L4 balance visible
+PASS turbo Desktop L4-balance área de diseño 1366x768
+PASS turbo Desktop L4-balance área de diseño 1920x1080
+PASS turbo Desktop L4 gráfica desde resultado
+PASS turbo Desktop L4-plot área de diseño 1366x768
+PASS turbo Desktop L4 mapa del compresor
+PASS turbo Desktop L4-compressor área de diseño 1920x1080
+PASS turbo Desktop L4-red área de diseño 1150x680
+PASS turbo Desktop L4 reabierto con balance
+PASS turbo Desktop L4 exportado
+PASS turbo Desktop V8 configurado desde el asistente
+PASS turbo Desktop V8 sustituye el segundo turbo
+PASS turbo Desktop V8 configuración guardada antes de simular
+Desktop V8 status=Converged, detail=, cycles=56, error=6,76794E-06
+PASS turbo Desktop V8 dentro de dominio
+PASS turbo Desktop V8 balance visible
+PASS turbo Desktop V8-balance área de diseño 1366x768
+PASS turbo Desktop V8-balance área de diseño 1920x1080
+PASS turbo Desktop V8 gráfica desde resultado
+PASS turbo Desktop V8-plot área de diseño 1366x768
+PASS turbo Desktop V8-red área de diseño 1150x680
+PASS turbo Desktop V8 reabierto con balance
+PASS turbo Desktop V8 exportado
+PASS turbo Desktop W12 configurado desde el asistente
+PASS turbo Desktop W12 configuración guardada antes de simular
+Desktop W12 status=Converged, detail=, cycles=62, error=5,20271E-06
+PASS turbo Desktop W12 dentro de dominio
+PASS turbo Desktop W12 balance visible
+PASS turbo Desktop W12-balance área de diseño 1366x768
+PASS turbo Desktop W12-balance área de diseño 1920x1080
+PASS turbo Desktop W12 gráfica desde resultado
+PASS turbo Desktop W12-plot área de diseño 1366x768
+PASS turbo Desktop W12-red área de diseño 1150x680
+PASS turbo Desktop W12 reabierto con balance
+PASS turbo Desktop W12 exportado
+PASS turbo Desktop 2T medio simulado desde Desktop
+PASS turbo Desktop 2T balance medio visible
+PASS turbo Desktop 2t-turbo área de diseño 1366x768
+PASS turbo Desktop 2t-turbo área de diseño 1920x1080
+PASS turbo Desktop 2T traza de ciclo calculada
+PASS turbo Desktop 2t-turbo-ciclo área de diseño 1366x768
+PASS turbo Desktop 2T reabierto con balance
+PASS turbo Desktop 2T exportado con balance
+VERIFY_STAGE_SECONDS name=Dino2.Desktop.Tests.turbo seconds=143,80
+START Independent numerical reference (80 x 80 mm, r=10)
+PASS Independent numerical reference (80 x 80 mm, r=10) elapsed=00:00:00.0063031
+START Energy conservation over 150 deterministic configurations
+PASS Energy conservation over 150 deterministic configurations elapsed=00:00:00.0025520
+START Net work equals independent numerical integral of p dV
+PASS Net work equals independent numerical integral of p dV elapsed=00:00:00.0044022
+START Four-stroke cycle frequency and torque-power identity at every RPM
+PASS Four-stroke cycle frequency and torque-power identity at every RPM elapsed=00:00:00.0011203
+START RPM sweep endpoints, non-divisible interval and single point
+PASS RPM sweep endpoints, non-divisible interval and single point elapsed=00:00:00.0039561
+START Zero heat yields zero work, power and torque
+PASS Zero heat yields zero work, power and torque elapsed=00:00:00.0007960
+START Geometry, heat and pressure scaling
+PASS Geometry, heat and pressure scaling elapsed=00:00:00.0008058
+START Invalid physical inputs and nonfinite numbers rejected
+PASS Invalid physical inputs and nonfinite numbers rejected elapsed=00:00:00.0017868
+START Invalid and excessive RPM sweeps rejected without looping
+PASS Invalid and excessive RPM sweeps rejected without looping elapsed=00:00:00.0011969
+START Engineering envelope corner cases remain finite
+PASS Engineering envelope corner cases remain finite elapsed=00:00:00.0007634
+START Configuration persistence and deterministic recalculation
+PASS Configuration persistence and deterministic recalculation elapsed=00:00:00.1846828
+START Malformed, incomplete, incompatible and unknown JSON rejected
+PASS Malformed, incomplete, incompatible and unknown JSON rejected elapsed=00:00:00.0791965
+START CSV round trip numbers and traceability across decimal cultures
+PASS CSV round trip numbers and traceability across decimal cultures elapsed=00:00:00.0151263
+START Experimental covariance blocks whiten correlated residuals and preserve diagonal weighting
+PASS Experimental covariance blocks whiten correlated residuals and preserve diagonal weighting elapsed=00:00:00.1032076
+START Singular covariance projects residuals onto an independently checked resolvable subspace
+PASS Singular covariance projects residuals onto an independently checked resolvable subspace elapsed=00:00:00.0109607
+START Physical observation contracts reject unsupported planes and never alias transfer pressure
+PASS Physical observation contracts reject unsupported planes and never alias transfer pressure elapsed=00:00:04.6086214
+START Experimental chamber pressure observer applies the registered sensor plane and transient response
+PASS Experimental chamber pressure observer applies the registered sensor plane and transient response elapsed=00:00:00.3923548
+START Mono 2T phase observers wrap an EVO-origin trace to the requested PMS angle
+PASS Mono 2T phase observers wrap an EVO-origin trace to the requested PMS angle elapsed=00:00:03.5273877
+START Network wall heat comes from integrated cylinder traces
+PASS Network wall heat comes from integrated cylinder traces elapsed=00:00:04.0650449
+START Physical 4T combustion observes phased heat and separates the work balance
+PASS Physical 4T combustion observes phased heat and separates the work balance elapsed=00:00:00.6824949
+START Cd propagation follows covariance modes and conditions correlated held coefficients
+PASS Cd propagation follows covariance modes and conditions correlated held coefficients elapsed=00:00:00.0067508
+START Scaled simplex fits correlated bounded parameters and resumes its pending transition
+PASS Scaled simplex fits correlated bounded parameters and resumes its pending transition elapsed=00:00:00.0268787
+START Likelihood profile counts competing minima and preserves inadmissible grid points
+PASS Likelihood profile counts competing minima and preserves inadmissible grid points elapsed=00:00:00.0100770
+START Mouth reflections recover complex Fourier components and reject out-of-band harmonics
+PASS Mouth reflections recover complex Fourier components and reject out-of-band harmonics elapsed=00:00:00.0464333
+START Cd refinement gates global numerical inference independently of absolute agreement
+PASS Cd refinement gates global numerical inference independently of absolute agreement elapsed=00:00:00.0034601
+START Integrated reed and local duct cycle ledgers distinguish absent hardware from zero impulse
+PASS Integrated reed and local duct cycle ledgers distinguish absent hardware from zero impulse elapsed=00:00:00.0017684
+START Transfer branch operators preserve the selected face, signed flux and missing wall limits
+PASS Transfer branch operators preserve the selected face, signed flux and missing wall limits elapsed=00:00:00.0021369
+START Checkpoint refuses changed measurement uncertainty before resuming
+PASS Checkpoint refuses changed measurement uncertainty before resuming elapsed=00:00:00.0226186
+START Physical checkpoint atomically retries a temporarily locked replacement
+PASS Physical checkpoint atomically retries a temporarily locked replacement elapsed=00:00:00.8093164
+START Checkpoint continuation preserves sequence and solver counts, with exact replay still available
+PASS Checkpoint continuation preserves sequence and solver counts, with exact replay still available elapsed=00:00:03.1688184
+START Continuation checkpoint persists cursor, PRNG initializations, cache and reservations, and rejects tampered or rebudgeted resumes
+PASS Continuation checkpoint persists cursor, PRNG initializations, cache and reservations, and rejects tampered or rebudgeted resumes elapsed=00:00:01.0683542
+START Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver
+CALIBRATION 0d: prepare configuration elapsed=00:00:00.0001565
+CALIBRATION 0d: GenerateSynthetic start elapsed=00:00:00.1025499
+CALIBRATION 0d: GenerateSynthetic complete runs=1 elapsed=00:00:01.5679191
+CALIBRATION 0d: fit start elapsed=00:00:00.0000762
+CALIBRATION 0d: fit evaluation=1 objective=0,102842491 best=0,102842491 elapsed=00:00:01.5158011
+CALIBRATION 0d: fit evaluation=2 objective=0,33964093 best=0,102842491 elapsed=00:00:03.0261087
+CALIBRATION 0d: fit evaluation=3 objective=1,19114008E-26 best=1,19114008E-26 elapsed=00:00:04.5756048
+CALIBRATION 0d: fit complete evaluations=3 elapsed=00:00:09.2846341
+CALIBRATION 0d: 0d marginal run start elapsed=00:00:00.0011047
+CALIBRATION 0d: 0d marginal evaluation=1 objective=9,31353118 best=9,31353118 elapsed=00:00:19.5410412
+CALIBRATION 0d: 0d marginal evaluation=2 objective=9,55018705 best=9,31353118 elapsed=00:00:38.8286317
+CALIBRATION 0d: 0d marginal evaluation=3 objective=9,21062833 best=9,21062833 elapsed=00:00:58.9209944
+CALIBRATION 0d: 0d marginal run complete evaluations=3 elapsed=00:01:43.6956921
+CALIBRATION ports-v4: prepare configuration elapsed=00:00:00.0000005
+CALIBRATION ports-v4: GenerateSynthetic start elapsed=00:00:00.0134509
+CALIBRATION ports-v4: GenerateSynthetic complete runs=1 elapsed=00:00:26.6530132
+CALIBRATION ports-v4: fit start elapsed=00:00:00.0000038
+CALIBRATION ports-v4: fit evaluation=1 objective=0,19360466 best=0,19360466 elapsed=00:00:26.0916389
+CALIBRATION ports-v4: fit evaluation=2 objective=1,34068229 best=0,19360466 elapsed=00:00:52.3894422
+CALIBRATION ports-v4: fit evaluation=3 objective=0 best=0 elapsed=00:01:19.1445825
+CALIBRATION ports-v4: fit complete evaluations=3 elapsed=00:02:38.8722717
+CALIBRATION ports-v4: ports-v4 marginal run start elapsed=00:00:00.0007653
+CALIBRATION ports-v4: ports-v4 marginal evaluation=1 objective=9,40401721 best=9,40401721 elapsed=00:05:36.0946718
+CALIBRATION ports-v4: ports-v4 marginal evaluation=2 objective=10,550922 best=9,40401721 elapsed=00:11:19.7614249
+CALIBRATION ports-v4: ports-v4 marginal evaluation=3 objective=9,21036173 best=9,21036173 elapsed=00:17:05.5524617
+CALIBRATION ports-v4: ports-v4 marginal run complete evaluations=3 elapsed=00:30:02.8317580
+PASS Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver elapsed=00:35:03.0386565
+START Directional Cd maps preserve face/direction, uncertainty, coverage and closed area
+PASS Directional Cd maps preserve face/direction, uncertainty, coverage and closed area elapsed=00:00:00.0028838
+START Instrument transfer response deconvolves amplitude and phase
+PASS Instrument transfer response deconvolves amplitude and phase elapsed=00:00:00.0006852
+START Geometry covariance agrees between linearization and seeded Monte Carlo
+PASS Geometry covariance agrees between linearization and seeded Monte Carlo elapsed=00:00:00.0784139
+START Measured geometry is propagated through the physical solver into joint campaign covariance
+PASS Measured geometry is propagated through the physical solver into joint campaign covariance elapsed=00:00:00.9201657
+START Lumped thermal bank closes energy and exposes stationary rank deficiency
+PASS Lumped thermal bank closes energy and exposes stationary rank deficiency elapsed=00:00:00.0017729
+START Acoustic single-pole operator obeys reflection identity, passivity and certified band
+PASS Acoustic single-pole operator obeys reflection identity, passivity and certified band elapsed=00:00:00.0012099
+START Likelihood profiles reoptimize nuisance parameters and expose open intervals
+PASS Likelihood profiles reoptimize nuisance parameters and expose open intervals elapsed=00:00:00.0491945
+START Parameter-dependent covariance contributes Gaussian log determinant
+PASS Parameter-dependent covariance contributes Gaussian log determinant elapsed=00:00:00.0044128
+START Archived Eindhoven auxiliary bank reproduces independent acoustic estimate
+PASS Archived Eindhoven auxiliary bank reproduces independent acoustic estimate elapsed=00:00:00.3190663
+START Cd map calibrator recovers a directional 2x2 experimental grid and node uncertainty
+PASS Cd map calibrator recovers a directional 2x2 experimental grid and node uncertainty elapsed=00:00:00.0135550
+START Lumped thermal calibrator recovers conductances and heat capacity from heating/cooling
+PASS Lumped thermal calibrator recovers conductances and heat capacity from heating/cooling elapsed=00:00:00.1037874
+START Refinement budget keeps numerical error separate from measurement uncertainty
+PASS Refinement budget keeps numerical error separate from measurement uncertainty elapsed=00:00:00.0043093
+START Reed modal bank reports structural frequency, damping and contact guard
+PASS Reed modal bank reports structural frequency, damping and contact guard elapsed=00:00:00.0010539
+START INT-04 solver-derived friction and combustion operators accept the solver contract and reject wrong channels
+PASS INT-04 solver-derived friction and combustion operators accept the solver contract and reject wrong channels elapsed=00:00:00.0013817
+START INT-04 campaign validation binds solver-derived operators to route, component and observable
+PASS INT-04 campaign validation binds solver-derived operators to route, component and observable elapsed=00:00:00.6925524
+START INT-04 combustion heat release reaches the multi-4T solver per cylinder and rejects foreign routes and phase
+PASS INT-04 combustion heat release reaches the multi-4T solver per cylinder and rejects foreign routes and phase elapsed=00:00:18.9478597
+START DesignTools kinematics: TDC/BDC and opening symmetry
+PASS DesignTools kinematics: TDC/BDC and opening symmetry elapsed=00:00:00.1430866
+START DesignTools areas: throat cap, developed vs chord width, overlap detection
+PASS DesignTools areas: throat cap, developed vs chord width, overlap detection elapsed=00:00:00.0090676
+START DesignTools area-time: rpm scaling, step convergence, Blair order of magnitude
+PASS DesignTools area-time: rpm scaling, step convergence, Blair order of magnitude elapsed=00:00:00.0597030
+START DesignTools expansion: wave-timing lengths, volume, cone development
+PASS DesignTools expansion: wave-timing lengths, volume, cone development elapsed=00:00:00.0037334
+START DesignTools rotary disk: trapezoidal law, wrap through 0 deg, validation
+PASS DesignTools rotary disk: trapezoidal law, wrap through 0 deg, validation elapsed=00:00:00.1137065
+START DesignTools reed dynamics: cantilever frequency and damped free decay
+PASS DesignTools reed dynamics: cantilever frequency and damped free decay elapsed=00:00:00.0753240
+START DesignTools turbulent burn: MK laminar speed, domain flags, Ct scaling
+PASS DesignTools turbulent burn: MK laminar speed, domain flags, Ct scaling elapsed=00:00:00.0697130
+START DesignTools persistence and exports: JSON round-trip, SVG/CSV ports
+PASS DesignTools persistence and exports: JSON round-trip, SVG/CSV ports elapsed=00:00:00.0876336
+START 1.7 entrainment components: confined sphere geometry and conservative two-step burn-up
+PASS 1.7 entrainment components: confined sphere geometry and conservative two-step burn-up elapsed=00:00:00.0809495
+START 1.3 powervalve: ley por régimen, ventana efectiva y CR atrapada
+PASS 1.3 powervalve: ley por régimen, ventana efectiva y CR atrapada elapsed=00:00:00.1650843
+START 1.3 architecture: V4 candidates reproduce the independent balance script (corrected normalization)
+PASS 1.3 architecture: V4 candidates reproduce the independent balance script (corrected normalization) elapsed=00:00:00.2029173
+START 1.3 entrainment: quasi-dimensional burn, phases and turbulence effect
+PASS 1.3 entrainment: quasi-dimensional burn, phases and turbulence effect elapsed=00:00:00.0371371
+START 1.3 knock: Douaud-Eyzat delay anchors and Livengood-Wu integral
+PASS 1.3 knock: Douaud-Eyzat delay anchors and Livengood-Wu integral elapsed=00:00:00.0735794
+START 1.3 geometric scavenging: jet access bounds and SEv curve
+PASS 1.3 geometric scavenging: jet access bounds and SEv curve elapsed=00:00:00.1245734
+START 1.3 Cd library: declared domains, no silent extrapolation
+PASS 1.3 Cd library: declared domains, no silent extrapolation elapsed=00:00:00.0022563
+START 1.3 solver powervalve: closed valve changes the cycle, fully open reproduces baseline
+PASS 1.3 solver powervalve: closed valve changes the cycle, fully open reproduces baseline elapsed=00:00:07.6339453
+START 1.3 solver advanced exhaust: direct auxiliary and 1D branch conserve and deliver
+PASS 1.3 solver advanced exhaust: direct auxiliary and 1D branch conserve and deliver elapsed=00:00:13.3792191
+START 1.3 solver JetReach multicara: extracción orientada por chorro con transfers 1D
+PASS 1.3 solver JetReach multicara: extracción orientada por chorro con transfers 1D elapsed=00:00:29.0080156
+START 1.3 solver boost + knock + entrainment: periodic, conservative, diagnostic
+PASS 1.3 solver boost + knock + entrainment: periodic, conservative, diagnostic elapsed=00:00:05.7608342
+START Wizard advanced: every declared field can be read for both engine types
+PASS Wizard advanced: every declared field can be read for both engine types elapsed=00:00:00.0829488
+START Wizard advanced 2T: edits propagate and draft round-trips
+PASS Wizard advanced 2T: edits propagate and draft round-trips elapsed=00:00:00.0942678
+START Wizard advanced 2T: intake selection rejects incompatible combinations
+PASS Wizard advanced 2T: intake selection rejects incompatible combinations elapsed=00:00:00.0118568
+START Wizard advanced 4T: import/edit, invalid configurations block creation
+PASS Wizard advanced 4T: import/edit, invalid configurations block creation elapsed=00:00:00.0141614
+START Wizard advanced 4T: MUSCL requires compatible thermochemistry and round-trips
+PASS Wizard advanced 4T: MUSCL requires compatible thermochemistry and round-trips elapsed=00:00:00.0090292
+START Wizard 4T: arranque Draft, defaults Core y procedencia estimada
+PASS Wizard 4T: arranque Draft, defaults Core y procedencia estimada elapsed=00:00:00.0011045
+START Wizard 2T: navegación completa Template→Review→Created
+PASS Wizard 2T: navegación completa Template→Review→Created elapsed=00:00:00.0009641
+START Wizard puerta blanda: error no bloquea avance pero sí la creación
+PASS Wizard puerta blanda: error no bloquea avance pero sí la creación elapsed=00:00:00.0010134
+START Wizard Back conserva valores y errores; inmutabilidad
+PASS Wizard Back conserva valores y errores; inmutabilidad elapsed=00:00:00.0008111
+START Wizard procedencia: edición manual, template y medido con referencia
+PASS Wizard procedencia: edición manual, template y medido con referencia elapsed=00:00:00.0026225
+START Wizard JSON: ida y vuelta preserva estado, campos y procedencia
+PASS Wizard JSON: ida y vuelta preserva estado, campos y procedencia elapsed=00:00:00.0011199
+START Wizard archivo atómico: escribir, sobrescribir, reanudar, confirmar y recuperar con error
+PASS Wizard archivo atómico: escribir, sobrescribir, reanudar, confirmar y recuperar con error elapsed=00:00:00.0184048
+START Wizard 4T: rangos cotejados contra el comportamiento real de Core
+PASS Wizard 4T: rangos cotejados contra el comportamiento real de Core elapsed=00:00:00.0012050
+START Wizard 4T: validación progresiva del punto de operación (regla cruzada del Core)
+PASS Wizard 4T: validación progresiva del punto de operación (regla cruzada del Core) elapsed=00:00:00.0013127
+START Wizard 2T: rangos cotejados contra el comportamiento real de Core
+PASS Wizard 2T: rangos cotejados contra el comportamiento real de Core elapsed=00:00:00.0011115
+START Wizard puerta dura: revalidación fresca detecta dependencia entre pasos
+PASS Wizard puerta dura: revalidación fresca detecta dependencia entre pasos elapsed=00:00:00.0006788
+START Wizard puerta dura: Operating inválido bloquea creación y Confirm (4T y 2T)
+PASS Wizard puerta dura: Operating inválido bloquea creación y Confirm (4T y 2T) elapsed=00:00:00.0011167
+START Wizard SetField: rechaza claves ajenas al motor y valores no finitos
+PASS Wizard SetField: rechaza claves ajenas al motor y valores no finitos elapsed=00:00:00.0015906
+START Wizard combustible/combustión: dominio fijo y opciones con causa (WIZ-04)
+PASS Wizard combustible/combustión: dominio fijo y opciones con causa (WIZ-04) elapsed=00:00:00.0049285
+START Wizard secciones heredadas: manifiesto declarado con causa citada (WIZ-04)
+PASS Wizard secciones heredadas: manifiesto declarado con causa citada (WIZ-04) elapsed=00:00:00.0019895
+START Wizard JSON: round-trip determinista y rechazo de datos corruptos
+PASS Wizard JSON: round-trip determinista y rechazo de datos corruptos elapsed=00:00:00.0021319
+START Design engine LHS: secuencia reproducible y estratificación por dimensión
+PASS Design engine LHS: secuencia reproducible y estratificación por dimensión elapsed=00:00:00.0032013
+START Design engine pausa/reanudación: checkpoint JSON idéntico a ejecución ininterrumpida
+PASS Design engine pausa/reanudación: checkpoint JSON idéntico a ejecución ininterrumpida elapsed=00:00:00.0812159
+START Design engine clasificación: inválidos separados, sin potencia ficticia ni NaN/inf óptimo
+PASS Design engine clasificación: inválidos separados, sin potencia ficticia ni NaN/inf óptimo elapsed=00:00:00.0023852
+START Design engine presupuesto: agotamiento exacto sin duplicados, reanudación sin llamadas extra e inválidas cuentan
+PASS Design engine presupuesto: agotamiento exacto sin duplicados, reanudación sin llamadas extra e inválidas cuentan elapsed=00:00:00.0023416
+START Design engine frente Pareto: dominancia declarada, minimización y empates conservados
+PASS Design engine frente Pareto: dominancia declarada, minimización y empates conservados elapsed=00:00:00.0010566
+START Design engine integración 4T: evaluador real produce curvas, puntuaciones y presupuesto
+PASS Design engine integración 4T: evaluador real produce curvas, puntuaciones y presupuesto elapsed=00:00:00.3905835
+START Design engine pausa adaptativa: fase y base persistidas, reanudación coincide con ininterrumpida
+PASS Design engine pausa adaptativa: fase y base persistidas, reanudación coincide con ininterrumpida elapsed=00:00:00.0021920
+START Design engine pausa por excepción: OCE del evaluador deja sonda pendiente y reanudación la recupera
+PASS Design engine pausa por excepción: OCE del evaluador deja sonda pendiente y reanudación la recupera elapsed=00:00:00.0014317
+START Design engine mejora persistida: AdaptiveBaseId se actualiza en el estado, no solo en locales
+PASS Design engine mejora persistida: AdaptiveBaseId se actualiza en el estado, no solo en locales elapsed=00:00:00.0011329
+START Design engine cuantización: sondas adaptativas caen en la rejilla de fabricación
+PASS Design engine cuantización: sondas adaptativas caen en la rejilla de fabricación elapsed=00:00:00.0010126
+START Design engine pausa multidimensional: dirección y mejora persistidas, reanudación sin repetir la sonda positiva
+PASS Design engine pausa multidimensional: dirección y mejora persistidas, reanudación sin repetir la sonda positiva elapsed=00:00:00.0015675
+START Design engine pausa multidimensional por excepción: sonda negativa pendiente conserva dirección y presupuesto
+PASS Design engine pausa multidimensional por excepción: sonda negativa pendiente conserva dirección y presupuesto elapsed=00:00:00.0012604
+START Design engine agotamiento desde sonda pendiente: dirección, mejora, base, pasos y dimensión idénticos a la referencia (regresión OPT-02)
+PASS Design engine agotamiento desde sonda pendiente: dirección, mejora, base, pasos y dimensión idénticos a la referencia (regresión OPT-02) elapsed=00:00:00.0376577
+START Design engine OCE en sonda positiva: sonda pendiente positiva se recupera y coincide con la referencia
+PASS Design engine OCE en sonda positiva: sonda pendiente positiva se recupera y coincide con la referencia elapsed=00:00:00.0012080
+START Design engine mejora negativa: pausa tras pasada con mejora de la sonda negativa persiste la nueva base
+PASS Design engine mejora negativa: pausa tras pasada con mejora de la sonda negativa persiste la nueva base elapsed=00:00:00.0012508
+START Design engine OCE en sonda negativa con mejora: el reintento actualiza base y trayectoria (regresión OPT-02)
+PASS Design engine OCE en sonda negativa con mejora: el reintento actualiza base y trayectoria (regresión OPT-02) elapsed=00:00:00.0017993
+START Design engine pausa tras pasada sin mejora: reanudación conserva reducción de paso y avance de dimensión
+PASS Design engine pausa tras pasada sin mejora: reanudación conserva reducción de paso y avance de dimensión elapsed=00:00:00.0014034
+START Design engine puntuaciones no finitas: pausa, recarga JSON y continuación con NaN e infinitos (regresión OPT-02)
+PASS Design engine puntuaciones no finitas: pausa, recarga JSON y continuación con NaN e infinitos (regresión OPT-02) elapsed=00:00:00.0524265
+START Design engine candidato inválido en sonda: pausa tras evaluación inválida y reanudación idéntica
+PASS Design engine candidato inválido en sonda: pausa tras evaluación inválida y reanudación idéntica elapsed=00:00:00.0015625
+START Design engine restricciones no finitas: NaN/Inf rechazan y excluyen del frente
+PASS Design engine restricciones no finitas: NaN/Inf rechazan y excluyen del frente elapsed=00:00:00.0016374
+START Design engine sensibilidad: pendientes y coeficiente lineal sobre función conocida
+PASS Design engine sensibilidad: pendientes y coeficiente lineal sobre función conocida elapsed=00:00:00.0037571
+START Design engine sensibilidad: no elegibles y refinamiento adaptativo excluidos; parámetro sin variación omitido
+PASS Design engine sensibilidad: no elegibles y refinamiento adaptativo excluidos; parámetro sin variación omitido elapsed=00:00:00.0134052
+START Design engine interacciones: término cruzado bilineal identificable en esquinas
+PASS Design engine interacciones: término cruzado bilineal identificable en esquinas elapsed=00:00:00.0036672
+START Design engine interacciones: menos de cuatro muestras o columna degenerada omiten el par
+PASS Design engine interacciones: menos de cuatro muestras o columna degenerada omiten el par elapsed=00:00:00.0013513
+START Design engine cambios recomendados: dirección, ganancia y evidencia; sin base elegible no hay cambio
+PASS Design engine cambios recomendados: dirección, ganancia y evidencia; sin base elegible no hay cambio elapsed=00:00:00.0036846
+START Design engine comparación A/B: veredictos, ventaja y curvas
+PASS Design engine comparación A/B: veredictos, ventaja y curvas elapsed=00:00:00.0031689
+START Design engine comparación A/B: evaluaciones no elegibles no se clasifican (regresión revisión OPT-03)
+PASS Design engine comparación A/B: evaluaciones no elegibles no se clasifican (regresión revisión OPT-03) elapsed=00:00:00.0011060
+START Design engine cambios recomendados: coherencia con la evidencia observada (regresión revisión OPT-03)
+PASS Design engine cambios recomendados: coherencia con la evidencia observada (regresión revisión OPT-03) elapsed=00:00:00.0013238
+START Design engine cambios recomendados: refinamiento adaptativo elegible incluido (regresión revisión OPT-03)
+PASS Design engine cambios recomendados: refinamiento adaptativo elegible incluido (regresión revisión OPT-03) elapsed=00:00:00.0013469
+START Design engine insights integración 4T: conclusiones con simulador real y curvas
+PASS Design engine insights integración 4T: conclusiones con simulador real y curvas elapsed=00:00:00.6166286
+START Design engine revalidación determinista: dobles ×1/×2/×4, veredictos, bandas y motivos
+PASS Design engine revalidación determinista: dobles ×1/×2/×4, veredictos, bandas y motivos elapsed=00:00:00.0121044
+START Design engine revalidación determinista: preferencia de minimización (MinimumBsfc)
+PASS Design engine revalidación determinista: preferencia de minimización (MinimumBsfc) elapsed=00:00:00.0016282
+START Design engine revalidación persistible: registro JSON, reconstrucción y normalización no finita (OPT-04)
+PASS Design engine revalidación persistible: registro JSON, reconstrucción y normalización no finita (OPT-04) elapsed=00:00:00.0100797
+START Design engine revalidación integración 4T: simulador real ×1/×2/×4, determinismo y persistencia
+PASS Design engine revalidación integración 4T: simulador real ×1/×2/×4, determinismo y persistencia elapsed=00:00:04.2212430
+START Design engine revalidación tras pausa/reanudación: registro persistido y determinismo
+PASS Design engine revalidación tras pausa/reanudación: registro persistido y determinismo elapsed=00:00:00.0026347
+START Design engine revalidación persistida en checkpoint: decisiones conservadas y curvas vacías
+PASS Design engine revalidación persistida en checkpoint: decisiones conservadas y curvas vacías elapsed=00:00:00.0011141
+START Design engine revalidación: motivos explícitos de salto (sin elegibles, base mejor)
+PASS Design engine revalidación: motivos explícitos de salto (sin elegibles, base mejor) elapsed=00:00:00.0012233
+START Design engine checkpoint alterado: versión y huella inválidas rechazadas
+PASS Design engine checkpoint alterado: versión y huella inválidas rechazadas elapsed=00:00:00.0010860
+START CLI output path guard rejects aliases and preserves inputs
+hard-link=verified; junction=verified; file-symlink=unavailable; directory-symlink=unavailable; concurrent-lease=same-process+cross-process-verified
+PASS CLI output path guard rejects aliases and preserves inputs elapsed=00:00:00.2113386
+127/127 test groups passed.
+VERIFY_STAGE_SECONDS name=Dino2.Tests seconds=2207,97
+4T-ATM brakeW=12853.7054 bmep=958936.289 volEff=0.9023671 massRes=-1.626E-019 energyRes=-1.137E-013
+4T-ROOTS-IC outletPa=214019 outletK=339.34 mdotMean=0.0292886755 shaftCompW=3520.6159 coupled=True iters=11 brakeW=26514.4378 atmBrakeW=12853.7054 bmep=1978079.93 volEff=0.9348473
+4T-CENT outletPa=126388 outletK=353.80 mdotMean=0.0160982977 shaftCompW=598.270484 coupled=True status=Inside brakeW=14508.5416
+PASS 4T monocilíndrico sobrealimentado: Roots+IC y centrífugo por mapa (acoplamiento medio).
+VERIFY_STAGE_SECONDS name=Dino2.FourStroke.Tests.supercharging seconds=3,07
+REFLECTION matched=0,00008, pressure=-0,95786, closed=0,95765, strong=-0,77100
+QUARTER measured=0,011520483s analytic=0,011521112s
+PASS Physical reservoir boundaries, quarter-wave and distributed wall sources (8264,6 ms)
+APERTURE PULSE Δp=-25 Pa α=0 R=0.98499
+APERTURE PULSE Δp=-25 Pa α=0.3 R=-0.98278
+APERTURE PULSE Δp=-25 Pa α=1 R=-0.98466
+APERTURE PULSE Δp=25 Pa α=0 R=0.98484
+APERTURE PULSE Δp=25 Pa α=0.3 R=-0.98134
+APERTURE PULSE Δp=25 Pa α=1 R=-0.98482
+PLENUM V=0.1 L · Rmin=-0.6327 · L∞/A ramal=0.0312, tronco=0.0045
+PLENUM V=0.5 L · Rmin=-0.8542 · L∞/A ramal=0.0352, tronco=0.0020
+PLENUM V=2.4 L · Rmin=-0.9453 · L∞/A ramal=0.0352, tronco=0.0005
+PLENUM V=10 L · Rmin=-0.9678 · L∞/A ramal=0.0351, tronco=0.0001
+PLENUM V=30 L · Rmin=-0.9726 · L∞/A ramal=0.0351, tronco=0.0000
+PLENUM V=0.5 L · Rmin=-0.7478 · L∞/A ramal=0.0212, tronco=0.0030
+PASS Compact aperture choking, shock and dynamic plenum acoustics (2324,6 ms)
+PASS Variable-property jumps, local transfer and port domain (C13-01 to C13-03) (30,6 ms)
+PORTS-v4 seed=140301 accepted=1889 outsideDomain=159 free=177 sonic=961 discharge=1053
+PASS Certified port closure, regimes, predictor and generated states (39,2 ms)
+PASS prescribed port area: unique bounded bilinear area, forward/reverse flux, malformed capacity rejected
+PASS implicit monotone port capacity: subsonic expansion root and certified saturation
+PASS ports-v4 mapped Cd: implicit accepted-state pressure ratio, forward/reverse, independent mass/enthalpy checks, explicit coverage rejection
+PASS Cd map resolves against the accepted ports-v4 mixed state (56,3 ms)
+PASS Slider-crank endpoints, analytic derivative and displacement (1,5 ms)
+PASS NASA sensible energy derivative, inversion and continuity (6,5 ms)
+PASS Valve lift periodicity and curtain/throat geometry (0,3 ms)
+PASS Discharge map bilinear reference, bounded domain, valve coupling and CSV metadata (70,5 ms)
+PASS Measured crank-angle lift profile interpolation, periodicity and geometric area (7,7 ms)
+CAM 4T 3000 RPM reference=38,888963 N·m profile=38,736552 N·m · synthetic verification, not experiment
+PASS Cam profile changes the 4T valve-flow cycle while retaining a reference baseline (262,3 ms)
+PASS Independent sonic mass flux, choking and reverse flow (0,1 ms)
+PASS Normalized finite Wiebe heat integrates to supplied energy (12,8 ms)
+PASS RK4 independent exponential solution and fourth-order refinement (0,4 ms)
+PASS Closed adiabatic cylinder conservation and independent reversible compression (14,2 ms)
+PASS Hohenberg pressure units and friction coefficient units (0,1 ms)
+PASS Periodic firing cycle, mass/energy closure and work decomposition (69,5 ms)
+Grid W[1,.5,.25]=488,69311836443177,488,6931277436566,488,69314376206523; errors=2,540E-005,1,602E-005
+PASS Grid/time refinement and independent trace work quadrature (170,7 ms)
+Sensitivity: base=10481,778W lift4mm=8701,246W spark5deg=10219,443W torque6000=19,3254Nm
+PASS Reproducibility, RPM response, valve lift and spark sensitivity (276,6 ms)
+PASS Cancellation and explicit nonconvergence failures (33,4 ms)
+PASS Motoring, limiting RPM and valve timing regression (298,2 ms)
+PASS 4T projects retain A/B, reject missing or incompatible data, and export traceability (87,7 ms)
+BENCHMARK {"runtime":"10.0.15","logicalProcessors":12,"elapsedMs":[555.1096,570.4571,555.0214],"medianMs":555.1096,"allocatedBytes":[13731560,13747152,13738688],"rpmPoints":11,"acceptedSteps":107981,"rejectedSteps":1018,"rhsEvaluations":1307988}
+PASS Measured full sweep and reusable numerical artifacts (5050,6 ms)
+PASS Independent duct Sod, rigid reflection, variable area balance and temporal order (203,2 ms)
+PASS MUSCL wave propagation and reflection, strong shock, area and refinement (409,8 ms)
+25/25 4T test groups passed.
+VERIFY_STAGE_SECONDS name=Dino2.FourStroke.Tests seconds=18,49
+PASS Generic turbine expansion and turbo-shaft energy balance, equilibrium and zero-speed step (9 ms)
+PASS Turbine map convention, two-axis interpolation, round-trip and explicit coverage limits (91 ms)
+SHAFT-PRESCRIBED warmW=1982.045 hotW=2814.867 openW=748.487 initialRpm=31330.44 heatedRpm=41651.36 doubledInertiaRpm=38662.59 loadRpm=31806.57 gateRpm=8209.09 refinementRpm=41955.375/41793.759/41715.648/41645.293
+PASS Turbo shaft response to prescribed engine demand, enthalpy and wastegate steps (11 ms)
+PASS Stoichiometric species, elemental conservation and derived chemical energy (4 ms)
+PASS Temperature-dependent mixture U, cp, R and inversion; NASA reference vectors (36 ms)
+PASS Closed constant-volume reaction conserves total chemical energy without extra LHV (3 ms)
+PASS Two-zone common pressure, interzone transfer, reaction and RK4 refinement (20 ms)
+PASS Two-zone flame geometry couples pending fresh volume and flags correlation limits (39 ms)
+PASS Laminar correlation and conditioned duration respond to temperature, pressure, dilution and RPM (4 ms)
+SOC 500 K, 506625 Pa: extrapolated=False; duration=38,758456330806105
+SOC 325 K, 506625 Pa: extrapolated=True; duration=43,57388612628792
+SOC 500 K, 60795 Pa: extrapolated=True; duration=36,111899570119995
+SOC 725 K, 506625 Pa: extrapolated=True; duration=31,60225787550738
+PASS AC-05 practical combustion correlation domain and unchanged duration (6 ms)
+Reactive 3000: W=477,0793536781109J Pb=10218,97603885976W Tpeak=2880,77K duration=33,887deg
+PASS Open reactive cycle closes mass, all species, elements and total energy (309 ms)
+ENTRAINMENT4T rpm=1500 cycles=7 accepted=7337 rejected=3304 burn=9,956016329839747E-06kg CA50=NaNdeg dE=6,347661951622285E-08J elapsed=5485,5ms rhs=56628
+ENTRAINMENT4T laminar-surface fuel=2,106524140015927E-05kg CA50=418,8218649185876deg dE=2,8743812663378776E-08J
+ENTRAINMENT4T EVO500 fuel=2,5354564087967713E-05kg CA50=418,62293880033116deg CA90=489,29973170528314deg dE=-7,421643886118545E-07J
+ENTRAINMENT4T correlation-based closure blocked: Entrainment fuera de dominio a 371,5808°: OutsideCorrelationDomain; Tu=750,071 K, p=2,1931E+06 Pa, phi=1, residuo=0,020904, correlación=Metghalchi1977ThesisIsooctaneStoichiometric.
+PASS 4T entrainment is coupled from global SOC through conservative EVO reunion (70879 ms)
+ENTRAINMENT2T rpm=3000 cycles=34 steps=1435 rejected=1984 fuel=1,3374165857542977E-06kg CA10=75,14613204792579deg CA50=NaNdeg dE=6,431639754111984E-08J elapsed=15884,1ms
+ENTRAINMENT2T laminar-surface blocked by declared domain: 3000 RPM, ciclo 5, 343,88°: Entrainment 2T fuera de dominio a 343,8800°: OutsideCorrelationDomain; Tu=753,657 K, p=655444 Pa, phi=1, residuo=0,030754, correlación=Metghalchi1977ThesisIsooctaneStoichiometric.
+ENTRAINMENT2T 2000rpm baseline blocked by declared domain: 2000 RPM, ciclo 7, 348,5157°: Entrainment 2T fuera de dominio a 348,5157°: OutsideCorrelationDomain; Tu=750 K, p=558790 Pa, phi=1, residuo=0,032573, correlación=Metghalchi1977ThesisIsooctaneStoichiometric.
+PASS 2T entrainment participates in periodic host integration and reunites before EVO (30198 ms)
+PASS Temporal and cycle convergence; independent p dV quadrature (883 ms)
+PASS Files preserve model and declared evidence; reject incompatible fuel/energy (268 ms)
+PASS Unreacted fuel carries chemical enthalpy; cancellation and nonconvergence stay explicit (255 ms)
+PASS Reproducible reference-v1, frozen-v2 and conditioned-v2 comparisons and sensitivities (11694 ms)
+PASS Reduced UV vessels conserve energy and elements; expansion recombines products (100 ms)
+PASS Equilibrium cycle balances, frozen transport, independent work and A/B persistence (308 ms)
+PASS Equilibrium angular and periodic convergence (1319 ms)
+PASS Matched v1/v2/v3 and combustion, losses and mechanical sensitivities (16318 ms)
+PASS mixing: 11.526292643287958 J/K; cooling Sgen=4.785861016414913 J/K
+PASS 18 restricted UV cases, mass/elements/energy/entropy
+PASS closed 4T interval Sgen=1.0957659059790386 J/K; friction=168930.2368046715 Pa
+PASS Mixture entropy, restricted rich UV and empirical loss decomposition (140 ms)
+PASS Coupled 1D conservation, periodicity, refinement, reproducibility and geometry A/B (70255 ms)
+PASS MUSCL integration, A/B resolution, motored pressure ratio and explicit nonconvergence (7148 ms)
+24/24 reactive test groups passed.
+VERIFY_STAGE_SECONDS name=Dino2.Reactive.Tests seconds=211,32
+PASS Finite factorial grid, engineering units, model capabilities and hard limits
+PASS Objectives with known answers, constraint and specific fuel consumption
+PASS Known interacting objective, ranking and empirical resolution classes
+PASS Physical studies deterministic in parallel; base immutable and reused
+PASS Invalid combinations, nonperiodicity and cancellation retain distinct states
+PASS Study and diagnostics round trip, CSV and corrupted data rejection
+PASS MUSCL length remeshing and verified 0D candidate
+7/7 study test groups passed.
+VERIFY_STAGE_SECONDS name=Dino2.Studies.Tests seconds=12,89
+PASS synthetic cantilever leaf: k=20.249999999999993 N/m f1=126.88484680980521 Hz
+PASS integrated jet SOC + mapped exhaust/transfer faces: Periodic; cycles=29; jet_access=0.6; mapped_exposure_faces=3
+PASS 2T 1D exhaust Cd map: forward/reverse ports-v4, accepted mass conservation, residual and trace values
+PASS 2T reed Cd maps: quasi-static and dynamic ports-v4 flow with directional selection
+PASS transfer ducts: independent waves and two-path ports-v4 species/energy/tag balance
+PASS independent transfer pressure profiles, coordinates, nonmutation and all-duct refinement
+PASS transfer branch directions: delivered=5.7524E-002 kg/s returned=6.6417E-002 kg/s net=-8.8924E-003 kg/s; balanced_return_p=83810.6 Pa
+PASS transfer face contracts: independent openings, reflux donor and width-profile provenance
+PASS inherited transfer events, combustion window guard and prescribed phase conversion
+PASS 15C two-zone exchange: mass=2.000E-004 kg, energy=-1.814812E+002 J, common_pressure=531913.4 Pa, compression_dpdt=1.371873E+006 Pa/s, activation_T=550 K, jet_volume=3.998E-005 m3
+PASS jet SOC merge preserves acoustic memory, Cd exposure, and all non-jet state
+PASS 2T state labels: exhaust and independent transfer branches are mapped to their actual meshes
+15D wall harmonic f=0.3 Hz measured_gain=0.07918613 reference_gain=0.07918667 measured_phase_deg=-84.319382 reference_phase_deg=-84.319370
+15D wall harmonic f=1.0 Hz measured_gain=0.02385857 reference_gain=0.02386262 measured_phase_deg=-88.290691 reference_phase_deg=-88.290712
+15D wall harmonic f=3.0 Hz measured_gain=0.00795664 reference_gain=0.00795735 measured_phase_deg=-89.430075 reference_phase_deg=-89.430087
+PASS 15D acoustic references: |R|=0.999950; input=8.7900E-008 J stored=6.7931E-008 J dissipated=1.9970E-008 J; wall_T=459.45 K wall_residual=1.819E-012 J
+RADIATION flanged=False; ka=0.05; amplitude_ratio=0.9999855; phase_error_deg=0.001449; relative_energy_residual=3.363E-016
+RADIATION flanged=False; ka=0.15; amplitude_ratio=1.0000258; phase_error_deg=0.038914; relative_energy_residual=9.799E-016
+RADIATION flanged=False; ka=0.25; amplitude_ratio=1.0002847; phase_error_deg=0.176560; relative_energy_residual=1.649E-015
+RADIATION flanged=True; ka=0.05; amplitude_ratio=0.9999879; phase_error_deg=0.004339; relative_energy_residual=4.381E-016
+RADIATION flanged=True; ka=0.15; amplitude_ratio=1.0001634; phase_error_deg=0.114992; relative_energy_residual=1.366E-015
+RADIATION flanged=True; ka=0.25; amplitude_ratio=1.0012376; phase_error_deg=0.512692; relative_energy_residual=2.334E-015
+HOT_RADIATING_PULSE cells=96; return_s=0.0007114880180574464; reference_s=0.0007120868239675562; reflected_energy_ratio=0.9962592126091359
+RADIATING_DUCT cells=12; transit_s=0.0006997084548104956; return_s=0.0014577259475218659; radiated_fraction=2.54573191E-002; relative_residual=2.046E-016
+RADIATING_DUCT cells=24; transit_s=0.0006997084548104956; return_s=0.0014285714285714286; radiated_fraction=2.40725306E-002; relative_residual=2.681E-016
+RADIATING_DUCT cells=48; transit_s=0.0006997084548104956; return_s=0.00141399416909621; radiated_fraction=2.37206363E-002; relative_residual=3.966E-016
+PASS cell-wall thermal storage and ambient balance in first-order and MUSCL ducts
+PASS Anderson resolves two slow modes and excludes the integration ledger
+PASS compact reed work preserves power over a fixed physical length across three meshes
+2T segmented wave: 96 cells, R=-0.4567, return=1.7805E-003 s.
+2T segmented wave: 192 cells, R=-0.5296, return=1.8064E-003 s.
+2T analytical verification: perfect mixing and bounded passive reconstruction.
+2T reference 3461.2 ms, 51 cycles, 853 steps, 2063.91136 W.
+PORT CONTOUR 2T 5000 RPM reference=2063.91136 W profile=2265.25158 W · synthetic verification, not experiment
+PASS incompatible physical restart rejected
+2T: geometry, mesh, reed, conservation, scavenging, periodicity, determinism, variants, limits, storage and CSV passed.
+VERIFY_STAGE_SECONDS name=Dino2.TwoStroke.Tests seconds=68,97
+2T-ATM rpm=6000 shaftW=1622.42502 trappedKg=3.31059461E-05 delivery=0.4052427 scavEff=0.54954 trapEff=0.5446163 massRes=4.131E-019 energyRes=2.629E-013
+2T-ROOTS-IC outletPa=151544 outletK=319.56 mdotMean=0.0126705405 shaftCompW=651.094832 heatW=624.612012 iters=4 coupled=True status=Inside shaftW=4768.67281 trappedKg=7.284935E-05 delivery=0.6623466 scavEff=0.7608328 trapEff=0.4588995 massRes=5.081E-020 energyRes=-1.990E-013
+2T-CENT outletPa=161248 outletK=389.90 mdotMean=0.0126501856 shaftCompW=965.276868 coupled=True status=Inside shaftW=4091.22387 trappedKg=7.12548165E-05
+2T-MULTI-ROOTS outletPa=160881 mdotMean=0.0399228858 shaftCompW=2349.80583 coupled=True shaftW=6658.91897 atmShaftW=3794.15299 ifaceSpecies=2.046E-018 ifaceEnergy=2.274E-013
+PASS 2T sobrealimentado: monocilíndrico Roots+IC, centrífugo por mapa y multicilíndrico común.
+VERIFY_STAGE_SECONDS name=Dino2.TwoStroke.Tests.supercharging-2t seconds=76,24
+2T-TURBO status=Periodic detail= TwoStrokeTurboSummary { ShaftSpeedRpm = 34428.756589834964, IntakePressurePa = 141774.2478531802, IntakeTemperatureK = 356.7526617616562, CollectorPressurePa = 124764.83610701188, CollectorTemperatureK = 951.0782094773788, IntakeMassFlowKgPerS = 0.01108389816047268, ExhaustMassFlowKgPerS = 0.011083738612853191, ExhaustSensiblePowerW = 8502.705054082679, TurbineMassFlowKgPerS = 0.010872705818274686, WastegateMassFlowKgPerS = 0.0002106821888662223, WastegateOpening = 0.1, TurbinePowerW = 451.2161608597216, CompressorPowerW = 449.4485659564301, BearingLossW = 1.8026854795809448, MechanicalLossW = 41.726161630874174, IntercoolerHeatW = 0, ShaftResidualW = -0.03509057628947754, IntakeMassResidualKgPerS = -2.799363943359334E-07, ExhaustMassResidualKgPerS = -3.506057122838052E-07, CollectorTemperatureResidualK = -0.13296693037966634, EnergyResidualW = 0.2689613193680316, Evaluations = 18, Cycles = 297, AcceptedSteps = 221269, RejectedSteps = 8, CompressorDomain = Inside, TurbineDomain = Inside, IntermediatePressurePa = , MechanicalCompressorPowerW = 0, IntermediateMassResidualKgPerS = , MechanicalCompressorDomain =  }
+BENCH,2T-turbo,6000,Periodic,18421,56569856,49368912,297,221269,8,18,-0.0350905763
+  freshDelivered=0.000124726397 freshTrapped=6.35899771E-05 trapping=0.463738 scavenging=0.759756 freshShortCircuitNet=4.72490929E-05 brakeW=4445.44931 peakK=2517.9975 mass=-6.744E-019 energy=-8.811E-013 periodic=4.79336E-06
+2T-COMBINED status=Periodic detail= TwoStrokeTurboSummary { ShaftSpeedRpm = 42613.06955330534, IntakePressurePa = 168203.40774219288, IntakeTemperatureK = 378.34902261970217, CollectorPressurePa = 139352.702520301, CollectorTemperatureK = 959.7924596007886, IntakeMassFlowKgPerS = 0.013755517153881378, ExhaustMassFlowKgPerS = 0.013755518060950387, ExhaustSensiblePowerW = 10709.375618086391, TurbineMassFlowKgPerS = 0.013497394704258656, WastegateMassFlowKgPerS = 0.0002615412122624515, WastegateOpening = 0.1, TurbinePowerW = 836.8735835347959, CompressorPowerW = 834.8874808431897, BearingLossW = 2.231215104259582, MechanicalLossW = 77.44147731450641, IntercoolerHeatW = 0, ShaftResidualW = -0.24511241265336192, IntakeMassResidualKgPerS = 2.2750187384304454E-07, ExhaustMassResidualKgPerS = 3.417855570720524E-06, CollectorTemperatureResidualK = 0.13684020242840234, EnergyResidualW = -2.66097568652566, Evaluations = 28, Cycles = 403, AcceptedSteps = 305516, RejectedSteps = 16, CompressorDomain = Inside, TurbineDomain = Inside, IntermediatePressurePa = 162695.3178145548, MechanicalCompressorPowerW = 52.181904577624096, IntermediateMassResidualKgPerS = -1.1257072194872236E-06, MechanicalCompressorDomain = Inside }
+  freshDelivered=0.000152887998 freshTrapped=7.64380706E-05 trapping=0.453195 scavenging=0.7905 freshShortCircuitNet=6.11171822E-05 brakeW=5526.3516 peakK=2568.7877 mass=5.685E-020 energy=-3.837E-013 periodic=4.72658E-06
+2T-UNBALANCED status=NonConverged detail=Turbo 2T medio: 24 evaluaciones, dominio pAdm=100000–290000 Pa, pEsc=100000–290000 Pa, eje=0–150000 RPM, Tesc=250–1800 K. Último intento 115797/121098 Pa, 22974.1 RPM. Compresor Inside, turbina Inside; residuo de caudal admisión 0.000220384 kg/s, escape -0.00104608 kg/s, eje 98.0406 W, temperatura 4.62841 K.
+2T-OUTSIDE status=OutsideDomain detail=Mapa de turbina fuera de cobertura: su primera línea (200000 RPM corregidas) supera la cobertura alcanzable con Tesc ≥ 250 K y eje ≤ 150000 RPM.
+VERIFY_STAGE_SECONDS name=Dino2.TwoStroke.Tests.turbo-2t seconds=78,68
+n=1, rpm=5000, P=2063.91136, cycles=51, ms=3913
+n=2, a=False, e=False, rpm=5000, Periodic, cycles=51, error=3.3177E-05, dominant=cilindro 2 · escape · celda 13 · energía, W=4127.68576, Mass=1.2343E-018, U=-1.9753E-012, marker=-4.0658E-019, eval=7794776, ms=7424, bytes=25509352, 
+n=2, a=True, e=True, rpm=5000, Periodic, cycles=53, error=0.00012625, dominant=colector y expansión común, W=3794.15299, Mass=8.7836E-019, U=-3.1086E-014, marker=2.8291E-018, eval=8588888, ms=7675, bytes=29706800, 
+n=3, a=False, e=False, rpm=5000, Periodic, cycles=52, error=3.2493E-05, dominant=cilindro 3 · escape · celda 13 · energía, W=6191.50779, Mass=1.2317E-018, U=-3.3538E-012, marker=1.7618E-019, eval=12183468, ms=10940, bytes=33100424, 
+n=3, a=True, e=True, rpm=5000, Periodic, cycles=47, error=0.00011011, dominant=colector y expansión común, W=4996.94148, Mass=-4.8837E-019, U=7.1054E-014, marker=-4.8789E-019, eval=9814672, ms=9003, bytes=37343488, 
+n=4, a=False, e=False, rpm=5000, Periodic, cycles=52, error=3.2112E-05, dominant=cilindro 4 · escape · celda 13 · energía, W=8255.37802, Mass=2.4889E-018, U=-1.8758E-012, marker=5.6243E-019, eval=16367120, ms=14901, bytes=44381144, 
+n=4, a=True, e=True, rpm=5000, Periodic, cycles=46, error=0.00010164, dominant=colector y expansión común, W=5140.88861, Mass=1.9827E-019, U=-1.5108E-012, marker=-2.9511E-018, eval=11621608, ms=10840, bytes=46637944, 
+PASS límites aislados, redes compartidas, balances, fases, periodicidad y cancelación 2T.
+VERIFY_STAGE_SECONDS name=Dino2.TwoStroke.Tests.stage10 seconds=73,76
+UNION dx=24.265/24.965 Pa; dt=24.965/25.012 Pa; retorno=24.795 Pa; c=344.55 m/s; arribo=1.2761E-003 s; reversión=7.103300513372164E-05; balances=2.58E-019 kg/2.56E-013 J
+PASS manifold momentum support radiation=False; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+PASS manifold momentum support radiation=True; impulse=2.83176138E-004 N·s; residual=-5.421E-020 N·s
+N=1,ms=350,P=9510.62563,W=357.496537
+N=2,shared=False,rpm=4000,status=Converged,cycles=6,periodic=1.28084E-05,W=714.993096,P=19021.2521,fill=0.7512671,mass=5.897E-019,elements=5.421E-019,U=-1.364E-012,cells=554432,steps=8663,rejected=0,ms=571,bytes=3149720,detail=
+N=2,shared=True,rpm=4000,status=Converged,cycles=27,periodic=0.000246684,W=640.082798,P=16586.3797,fill=0.6829108,mass=-7.344E-018,elements=3.524E-018,U=-1.592E-012,cells=3742752,steps=38987,rejected=0,ms=3614,bytes=26190256,detail=
+N=3,shared=True,rpm=4000,status=Converged,cycles=15,periodic=0.000271405,W=935.01159,P=24062.2151,fill=0.6692292,mass=-6.699E-018,elements=4.445E-018,U=3.638E-012,cells=2793600,steps=21825,rejected=0,ms=2769,bytes=15994296,detail=
+N=4,shared=True,rpm=4000,status=Converged,cycles=18,periodic=0.000181211,W=1204.17322,P=30698.1385,fill=0.6522824,mass=6.407E-018,elements=3.686E-018,U=3.865E-012,cells=4170080,steps=26063,rejected=0,ms=4315,bytes=19389640,detail=
+N=3,shared=False,rpm=4000,status=Converged,cycles=6,periodic=9.50784E-06,W=1072.48982,P=28531.9195,fill=0.7512672,mass=8.268E-018,elements=6.668E-018,U=-2.046E-012,cells=838080,steps=8730,rejected=0,ms=776,bytes=958560,detail=
+N=4,shared=False,rpm=4000,status=Converged,cycles=6,periodic=1.2802E-05,W=1429.9862,P=38042.5044,fill=0.7512671,mass=-1.000E-018,elements=7.589E-019,U=2.046E-012,cells=1111936,steps=8687,rejected=0,ms=1038,bytes=977208,detail=
+N=2,shared=True,rpm=4000,status=Converged,cycles=20,periodic=0.000270918,W=640.23568,P=16591.382,fill=0.6830409,mass=-2.407E-018,elements=4.337E-018,U=-3.979E-012,cells=2772384,steps=28879,rejected=0,ms=2666,bytes=19799248,detail=
+ESTUDIO casos=5; ms1=13462; ms2=10166
+PASS fases, límite monocilíndrico, 2–4 cilindros, conservación, periodicidad, no convergencia y cancelación.
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests seconds=41,96
+L4-TURBO: status=Converged periodic=9.09802E-06 cycles=179 brakeW=66148.7918 compTurboJ=138.254237 turbineJ=138.439988 lossJ=14.3609084 balanceE=-2.075E-012 detail=
+BENCH,L4-Roots,4000,Converged,44115,63766528,800343336,179,259191,0,33176448,0.79563611
+  pIntake=168036.78 pExhaust=180734.99
+  turbo-compressor-Intake-intake-all: m=0.002225785, Wgas=131.34153, Wshaft=138.25424, Wturb=0, loss=6.9127119
+  turbo-intercooler-Intake-intake-all: m=0.0022257723, Wgas=0, Wshaft=0, Wturb=0, loss=0
+  turbo-turbine-Exhaust-exhaust-all: m=0.0010304309, Wgas=-145.7263, Wshaft=0, Wturb=138.43999, loss=7.2863151
+  turbo-wastegate-Exhaust-exhaust-all: m=0.0011953111, Wgas=0, Wshaft=0, Wturb=0, loss=0
+  shaft turbo-1: rpm=51527.732 dE=0.023869083 residualP=0.79563611
+BENCH,L4-Roots-seeded,4000,Converged,27108,74379264,595320640,133,192583,0,24650624,0.827569347
+BENCH,L4-biturbo,4000,Converged,47263,77307904,1371523296,191,276567,0,35400576,0.425439403
+L4-BITURBO: status=Converged periodic=9.19082E-06 brakeW=64661.2552 shafts=2 domain=Inside balanceE=1.069E-011 detail=
+  turbo-A: rpm=53127.276 meanResidual=0.4254394 W
+  turbo-B: rpm=53127.276 meanResidual=0.4254394 W
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.turbo-network seconds=119,93
+L4-MAPPED rpm=4000 status=Converged periodic=9.51576E-06 cycles=178 shaft=148092.07 residualW=0.986587 brakeW=79985.912 mass=5.576E-018 energy=-8.271E-012 steps=257743/0 evaluations=32991104 ms=40150 detail=
+  CompressorCentrifugal domain=Inside kg/s=0.087973315 compressorJ=240.80039 turbineJ=0 heatJ=0 
+    end: inletPa=100000 outletPa=196252.57 inletK=320 outletNodeK=400.79031 correctedRpm=140529.06 correctedKg/s=0.095952362 ratio=1.9625257 eta=0.744285 opening=
+  Intercooler domain=Inside kg/s=0.087972858 compressorJ=0 turbineJ=0 heatJ=-219.16846 
+    end: inletPa=196252.57 outletPa=195412.8 inletK=400.79031 outletNodeK=339.96947 correctedRpm= correctedKg/s= ratio= eta= opening=
+  Turbine domain=Inside kg/s=0.042530724 compressorJ=0 turbineJ=241.29525 heatJ=0 
+    end: inletPa=208020.57 outletPa=105000 inletK=1352.8344 outletNodeK=800 correctedRpm=68346.898 correctedKg/s=0.042803299 ratio=1.9811483 eta=0.74 opening=
+  Wastegate domain=Inside kg/s=0.045440546 compressorJ=0 turbineJ=0 heatJ=0 
+    end: inletPa=208020.57 outletPa=105000 inletK=1352.8344 outletNodeK=800 correctedRpm= correctedKg/s= ratio= eta= opening=0.480206
+  Exhaust-exhaust-all Pa=218274.88 K=1366.1422
+  Exhaust-exhaust-all-boundary Pa=105000 K=800
+  Intake-intake-all Pa=196787.83 K=340.38922
+  Intake-intake-all-boundary Pa=100000 K=320
+  charge-Intake-intake-all Pa=197621.88 K=401.49
+L4-MAPPED rpm=3500 status=Converged periodic=9.04452E-06 cycles=152 shaft=145651.26 residualW=0.844264 brakeW=78643.433 mass=6.253E-018 energy=1.285E-011 steps=221311/0 evaluations=28327808 ms=33525 detail=
+  CompressorCentrifugal domain=Inside kg/s=0.082591006 compressorJ=255.22285 turbineJ=0 heatJ=0 
+    end: inletPa=100000 outletPa=195894.11 inletK=320 outletNodeK=399.85843 correctedRpm=138212.89 correctedKg/s=0.090076117 ratio=1.9589411 eta=0.750131 opening=
+  Intercooler domain=Inside kg/s=0.082590624 compressorJ=0 turbineJ=0 heatJ=-232.80763 
+    end: inletPa=195894.11 outletPa=195219.85 inletK=399.85843 outletNodeK=338.04173 correctedRpm= correctedKg/s= ratio= eta= opening=
+  Turbine domain=Inside kg/s=0.041841745 compressorJ=0 turbineJ=255.77478 heatJ=0 
+    end: inletPa=201637.03 outletPa=105000 inletK=1313.3531 outletNodeK=800 correctedRpm=68223.312 correctedKg/s=0.042168949 ratio=1.9203526 eta=0.74 opening=
+  Wastegate domain=Inside kg/s=0.040747453 compressorJ=0 turbineJ=0 heatJ=0 
+    end: inletPa=201637.03 outletPa=105000 inletK=1313.3531 outletNodeK=800 correctedRpm= correctedKg/s= ratio= eta= opening=0.41637
+  Exhaust-exhaust-all Pa=212740.77 K=1330.6297
+  Exhaust-exhaust-all-boundary Pa=105000 K=800
+  Intake-intake-all Pa=196448.2 K=338.41731
+  Intake-intake-all-boundary Pa=100000 K=320
+  charge-Intake-intake-all Pa=197180.44 K=400.51284
+L4-MAPPED rpm=3750 status=Converged periodic=9.09063E-06 cycles=161 shaft=146794.14 residualW=0.893823 brakeW=79601.085 mass=-9.593E-018 energy=-1.674E-011 steps=233127/0 evaluations=29840256 ms=35801 detail=
+  CompressorCentrifugal domain=Inside kg/s=0.085404129 compressorJ=247.76868 turbineJ=0 heatJ=0 
+    end: inletPa=100000 outletPa=195839.48 inletK=320 outletNodeK=400.29728 correctedRpm=139297.41 correctedKg/s=0.093155634 ratio=1.9583948 eta=0.745816 opening=
+  Intercooler domain=Inside kg/s=0.085403725 compressorJ=0 turbineJ=0 heatJ=-225.76905 
+    end: inletPa=195839.48 outletPa=195082.81 inletK=400.29728 outletNodeK=339.01354 correctedRpm= correctedKg/s= ratio= eta= opening=
+  Turbine domain=Inside kg/s=0.04222838 compressorJ=0 turbineJ=248.28922 heatJ=0 
+    end: inletPa=204898.08 outletPa=105000 inletK=1332.9339 outletNodeK=800 correctedRpm=68251.741 correctedKg/s=0.042493009 ratio=1.9514103 eta=0.74 opening=
+  Wastegate domain=Inside kg/s=0.043173874 compressorJ=0 turbineJ=0 heatJ=0 
+    end: inletPa=204898.08 outletPa=105000 inletK=1332.9339 outletNodeK=800 correctedRpm= correctedKg/s= ratio= eta= opening=0.448981
+  Exhaust-exhaust-all Pa=215609.39 K=1348.0975
+  Exhaust-exhaust-all-boundary Pa=105000 K=800
+  Intake-intake-all Pa=196393.69 K=339.4139
+  Intake-intake-all-boundary Pa=100000 K=320
+  charge-Intake-intake-all Pa=197178.21 K=400.98057
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.mapped-turbo seconds=110,36
+V6 turbo por grupo: n=6 intakeGroups=0 exhaustGroups=0 status=Converged cycles=64 W=3364.51675 P=96408.3556 torque=230.157995 bmep=1198739.56 volEff=1.171172 periodic=7.08244E-06 mass=-2.206E-017 energy=8.924E-012 iface=2.103E-017/6.366E-012 steps=92927/0 cells=17841984 ms=20558 detail=
+  managedAllocationBytes=559862896 peakWorkingSetBytes=51941376
+  turbo-1 speedRpm=51247.095 residualW=-0.1974925 exhaustKg/s=0.025668727
+  turbo-2 speedRpm=43701.06 residualW=0.070030344 exhaustKg/s=0.022731999
+V8 turbo por grupo: n=8 intakeGroups=0 exhaustGroups=0 status=Converged cycles=56 W=4513.87487 P=129457.974 torque=309.058148 bmep=1207258.39 volEff=1.176172 periodic=6.74562E-06 mass=-5.511E-017 energy=1.521E-012 iface=2.559E-017/3.631E-012 steps=81535/0 cells=20872960 ms=23459 detail=
+  managedAllocationBytes=493395096 peakWorkingSetBytes=57376768
+  turbo-1 speedRpm=51495.263 residualW=0.0010365658 exhaustKg/s=0.03434294
+  turbo-2 speedRpm=43844.156 residualW=-0.10480382 exhaustKg/s=0.030404223
+V12 turbo por grupo: n=12 intakeGroups=0 exhaustGroups=0 status=Converged cycles=45 W=6809.38638 P=195453.469 torque=466.610786 bmep=1215132.26 volEff=1.180311 periodic=8.31375E-06 mass=1.957E-021 energy=-8.015E-012 iface=1.605E-017/7.390E-012 steps=65879/0 cells=25297536 ms=27871 detail=
+  managedAllocationBytes=403058104 peakWorkingSetBytes=57970688
+  turbo-1 speedRpm=51674.737 residualW=0.30591907 exhaustKg/s=0.051600026
+  turbo-2 speedRpm=43981.274 residualW=-0.20471427 exhaustKg/s=0.045675469
+W12 turbo por grupo: n=12 intakeGroups=0 exhaustGroups=0 status=Converged cycles=64 W=6729.04477 P=192817.077 torque=460.316863 bmep=1198741.83 volEff=1.171174 periodic=7.31209E-06 mass=-1.704E-017 energy=-6.906E-012 iface=1.583E-017/1.046E-011 steps=93695/0 cells=35978880 ms=41381 detail=
+  managedAllocationBytes=1115308248 peakWorkingSetBytes=62935040
+  turbo-1 speedRpm=51247.102 residualW=-0.19749265 exhaustKg/s=0.025668728
+  turbo-2 speedRpm=43651.591 residualW=0.069506376 exhaustKg/s=0.022732
+  turbo-3 speedRpm=51318.493 residualW=-0.23147077 exhaustKg/s=0.025668765
+  turbo-4 speedRpm=43677.461 residualW=0.06745201 exhaustKg/s=0.022731997
+W16 turbo por grupo: n=16 intakeGroups=0 exhaustGroups=0 status=Converged cycles=57 W=9027.75312 P=258916.06 torque=618.116562 bmep=1207258.91 volEff=1.176172 periodic=7.18359E-06 mass=5.990E-017 energy=-1.114E-011 iface=2.434E-017/6.480E-012 steps=83903/0 cells=42958336 ms=49196 detail=
+  managedAllocationBytes=1003561592 peakWorkingSetBytes=62935040
+  turbo-1 speedRpm=51495.249 residualW=-0.02206052 exhaustKg/s=0.034342984
+  turbo-2 speedRpm=43849.075 residualW=-0.063708372 exhaustKg/s=0.03040418
+  turbo-3 speedRpm=51502.802 residualW=-0.036145549 exhaustKg/s=0.034342996
+  turbo-4 speedRpm=43828.639 residualW=-0.065732868 exhaustKg/s=0.030404185
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.grouped-turbo seconds=163,37
+motor,caso,rpm,estado,potencia_W,par_Nm,bsfc_g_kWh,p_adm_Pa,p_esc_Pa,t_adm_K,t_esc_K,rotor_rpm,residuo_eje_W,masa_residuo_kg,energia_residuo_J,error_periodico,ciclos,ms,pasos_aceptados,pasos_rechazados,evaluaciones_celda
+L4,atmosferico,4000,Converged,30697.2057,73.2841804,295.830492,92412.7274,129065.712,,,,,-4.845E-019,4.547E-013,5.6408872E-06,25,6423,36199,0,5791840
+L4,mecanico,4000,Converged,63808.8174,152.33233,263.782762,160920.893,148946.411,333.283833,1378.47962,,,1.578E-017,-2.871E-012,7.3457501E-06,36,8065,52127,0,7506288
+L4,turbo-base,4000,Converged,66096.5755,157.793951,251.860383,163389.068,180704.452,334.154477,1355.12553,51495.322,0.0173919934,1.743E-017,-3.297E-012,6.767052E-06,56,11548,81087,0,10379136
+L4,area-turbina-110pct,4000,Converged,68193.7193,162.800513,250.219551,167080.773,179789.391,334.852851,1355.01338,52776.3259,0.0288760827,-7.276E-018,-3.894E-012,6.8527704E-06,56,11322,81087,0,10379136
+L4,cilindrada-compresor-110pct,4000,Converged,66101.4682,157.805631,251.856028,163397.714,180707.172,334.155772,1355.12466,46814.8417,0.10715017,-1.974E-017,1.762E-012,7.6643202E-06,58,11693,83983,0,10749824
+L4,wastegate-umbral-140kPa,4000,Converged,63382.9791,151.315716,252.861077,156611.296,171757.69,332.728176,1352.24577,49559.0752,0.00468874705,-4.911E-019,-1.265E-012,6.8274303E-06,57,11615,82535,0,10564480
+L4,intercooler-efectividad-050,4000,Converged,63131.5201,150.715402,254.477381,164427.48,179368.273,354.230776,1364.79237,49802.1086,0.434335912,3.339E-018,5.599E-012,1.7235254E-06,55,11128,79639,0,10193792
+L4,inercia-150pct,4000,Converged,66097.5101,157.796182,251.858648,163389.862,180705.091,334.154144,1355.12317,51495.3757,0.0531565785,-9.301E-018,-4.945E-012,5.8348545E-06,59,11875,85431,0,10935168
+L4,perdidas-200pct,4000,Converged,66062.8347,157.7134,251.8837,163323.252,180686.528,334.14158,1355.11795,51473.8161,0.0173800053,-1.297E-017,4.093E-012,6.765595E-06,56,11227,81087,0,10379136
+L4,rpm-4250,4250,Converged,65665.6524,147.543715,259.649644,163654.046,182065.503,335.011402,1373.50226,52684.8312,0.0342379987,-4.586E-018,-3.865E-012,6.1669005E-06,60,12308,88316,0,11304448
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.turbo-sensitivity.L4 seconds=108,14
+motor,caso,rpm,estado,potencia_W,par_Nm,bsfc_g_kWh,p_adm_Pa,p_esc_Pa,t_adm_K,t_esc_K,rotor_rpm,residuo_eje_W,masa_residuo_kg,energia_residuo_J,error_periodico,ciclos,ms,pasos_aceptados,pasos_rechazados,evaluaciones_celda
+V8,atmosferico,4000,Converged,61394.4136,146.568366,295.830502,92416.2128,129081.117,,,,,1.165E-017,2.274E-013,5.6491228E-06,25,12183,36399,0,11647680
+V8,mecanico,4000,Converged,127617.707,304.664833,263.782642,160926.911,148997.21,333.285521,1378.74355,,,-8.067E-018,-1.376E-011,7.3457813E-06,36,16135,52415,0,15095520
+V8,turbo-base,4000,Converged,132193.203,315.588025,251.860286,163395.568,180753.149,334.15645,1355.26461,51499.0751,0.0173904706,-3.759E-017,-5.684E-014,6.7679355E-06,56,22917,81535,0,20872960
+V8,area-turbina-110pct,4000,Converged,136387.497,325.601165,250.219453,167087.355,179840.703,334.85478,1355.1713,52780.5577,0.030658726,-1.973E-017,3.081E-011,6.8445751E-06,56,22855,81535,0,20872960
+V8,cilindrada-compresor-110pct,4000,Converged,132202.887,315.611144,251.856106,163404.201,180755.866,334.157746,1355.26379,46818.983,0.107151622,1.056E-017,9.038E-012,7.6762074E-06,58,23862,84447,0,21618432
+V8,wastegate-umbral-140kPa,4000,Converged,126766.02,302.63158,252.860971,156617.514,171805.302,332.730127,1352.39166,49562.8439,0.00468819307,1.378E-017,4.547E-013,6.8273588E-06,57,23271,82991,0,21245696
+V8,intercooler-efectividad-050,4000,Converged,126262.962,301.430617,254.477433,164433.531,179414.486,354.232683,1364.91944,49805.8916,0.43431758,1.788E-018,-1.023E-011,1.7231392E-06,55,22696,80079,0,20500224
+V8,inercia-150pct,4000,Converged,132194.993,315.592298,251.858735,163396.381,180753.789,334.156124,1355.26229,51497.8846,0.0531572503,1.687E-017,1.316E-011,5.8344117E-06,59,24290,85903,0,21991168
+V8,perdidas-200pct,4000,Converged,132125.721,315.426924,251.883604,163329.75,180735.19,334.143553,1355.25683,51477.5692,0.0173805918,6.434E-017,-3.297E-012,6.7651467E-06,56,22877,81535,0,20872960
+V8,rpm-4250,4250,Converged,131331.366,295.087569,259.649555,163661.94,182115.193,335.014096,1373.60213,52687.1919,0.0352309112,1.384E-017,8.413E-012,6.1301091E-06,60,25409,90236,0,23100416
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.turbo-sensitivity.V8 seconds=217,37
+L4 histórico 4-1: n=4 intakeGroups=1 exhaustGroups=1 status=Converged cycles=18 W=1204.17322 P=30698.1385 torque=73.2864073 bmep=572550.057 volEff=0.6522824 periodic=0.000181211 mass=3.196E-018 energy=5.002E-012 iface=1.193E-018/1.251E-012 steps=26063/0 cells=4170080 ms=4526 detail=
+L4 red física equivalente: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1204.17322 P=30698.1385 torque=73.2864073 bmep=572550.057 volEff=0.6522824 periodic=0.000181211 mass=2.248E-018 energy=9.280E-012 iface=5.638E-018/6.821E-012 steps=26063/0 cells=4170080 ms=4267 detail=
+L4 conducto uniforme 16 celdas: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1197.46183 P=30480.8 torque=72.7675499 bmep=568496.483 volEff=0.6490773 periodic=0.000188043 mass=-1.340E-018 energy=-4.164E-012 iface=7.969E-018/4.206E-012 steps=26063/0 cells=4587088 ms=4419 detail=
+L4 dos tramos de 8 celdas: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1197.46182 P=30480.7997 torque=72.7675491 bmep=568496.477 volEff=0.6490773 periodic=0.000188052 mass=7.366E-018 energy=5.684E-012 iface=9.162E-018/2.785E-012 steps=26063/0 cells=4587088 ms=4416 detail=
+L4 admisión con plenum y escape 4-2-1 asimétrico: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1107.21573 P=27509.6808 torque=65.6745253 bmep=513082.229 volEff=0.6240375 periodic=0.00016367 mass=3.458E-018 energy=-8.100E-013 iface=4.716E-018/6.025E-012 steps=31151/0 cells=6479408 ms=6201 detail=
+L4 4-2-1 permutado: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1107.21573 P=27509.6808 torque=65.6745253 bmep=513082.229 volEff=0.6240375 periodic=0.00016367 mass=3.458E-018 energy=-8.100E-013 iface=4.716E-018/6.025E-012 steps=31151/0 cells=6479408 ms=6175 detail=
+Caudal firmado secondary-a: [-0.0419355314, 0.00023106555] kg/s (positivo hacia los cilindros)
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.physical-network seconds=31,56
+L6 escape 6-1: n=6 intakeGroups=0 exhaustGroups=0 status=Converged cycles=14 W=1683.15493 P=42035.4067 torque=100.352141 bmep=522667.403 volEff=0.6197687 periodic=0.000139043 mass=5.461E-018 energy=7.361E-012 iface=1.006E-017/1.080E-011 steps=20327/0 cells=4553248 ms=5107 detail=
+V8 por bancada: n=8 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=2408.34611 P=61396.2662 torque=146.572789 bmep=572549.956 volEff=0.6522822 periodic=0.000181209 mass=3.799E-018 energy=-6.636E-012 iface=4.228E-018/4.547E-012 steps=26207/0 cells=8386240 ms=8583 detail=
+V12 por bancada: n=12 intakeGroups=0 exhaustGroups=0 status=Converged cycles=14 W=3366.30925 P=84070.7939 torque=200.704236 bmep=522667.282 volEff=0.619769 periodic=0.000139047 mass=1.456E-018 energy=1.458E-011 iface=1.279E-017/1.052E-011 steps=20495/0 cells=9181760 ms=9490 detail=
+W12 por fila: n=12 intakeGroups=0 exhaustGroups=0 status=Converged cycles=21 W=3738.69519 P=96204.5452 torque=229.671434 bmep=598102.692 volEff=0.6690467 periodic=0.000223862 mass=-5.756E-018 energy=7.219E-012 iface=8.674E-018/6.139E-012 steps=30743/0 cells=15740416 ms=16125 detail=
+W16 admisión por bancada y escape por fila: n=16 intakeGroups=0 exhaustGroups=0 status=Converged cycles=12 W=4388.27899 P=108916.583 torque=260.01919 bmep=507849.98 volEff=0.6018642 periodic=0.000100867 mass=-1.976E-017 energy=-2.248E-011 iface=8.836E-018/1.234E-011 steps=17663/0 cells=10739104 ms=11062 detail=
+L4 encendido simultáneo 2+2: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=17 W=1175.66172 P=29768.1872 torque=71.0663122 bmep=555205.564 volEff=0.6406107 periodic=0.000196258 mass=5.839E-018 energy=-4.121E-013 iface=1.019E-017/7.049E-012 steps=24547/0 cells=3927520 ms=3835 detail=
+L4 resolución espacial 8: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1204.17322 P=30698.1385 torque=73.2864073 bmep=572550.057 volEff=0.6522824 periodic=0.000181211 mass=2.248E-018 energy=9.280E-012 iface=5.638E-018/6.821E-012 steps=26063/0 cells=4170080 ms=4177 detail=
+L4 resolución espacial 16: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1205.04872 P=30726.5956 torque=73.3543436 bmep=573080.81 volEff=0.6526865 periodic=0.000179973 mass=7.312E-018 energy=6.821E-013 iface=9.595E-018/2.121E-012 steps=32270/0 cells=10326400 ms=8953 detail=
+L4 resolución espacial 32: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1206.04261 P=30758.9785 torque=73.431652 bmep=573684.781 volEff=0.653119 periodic=0.000179329 mass=-8.247E-018 energy=3.183E-012 iface=6.939E-018/2.274E-012 steps=63909/0 cells=40901760 ms=33072 detail=
+ΔW espacial 8→16: 0.875495613 J · 16→32: 0.993891483 J
+L4 paso máximo 0.4°: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1204.17414 P=30698.116 torque=73.2863535 bmep=572549.637 volEff=0.6522832 periodic=0.000181092 mass=1.258E-018 energy=-2.558E-013 iface=6.939E-018/1.648E-012 steps=32400/0 cells=5184000 ms=5079 detail=
+L4 paso máximo 0.2°: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1204.17797 P=30698.2352 torque=73.2866381 bmep=572551.86 volEff=0.6522851 periodic=0.000181043 mass=-7.398E-018 energy=-1.207E-011 iface=1.171E-017/1.228E-011 steps=64800/0 cells=10368000 ms=9814 detail=
+L4 paso máximo 0.1°: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1204.17861 P=30698.2546 torque=73.2866845 bmep=572552.222 volEff=0.6522855 periodic=0.000180999 mass=7.516E-020 energy=2.416E-013 iface=1.518E-017/1.239E-011 steps=129600/0 cells=20736000 ms=19038 detail=
+ΔW temporal .4→.2: 0.00383181192 J · .2→.1: 0.000640374386 J
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.physical-matrix seconds=135,29
+CASE phase=30 status=Periodic cycles=76 periodic=0.000102333936 minCm3=183.216328 maxCm3=424.344346 ratio=2.31608368 pMin=81018.9057 pMax=192189.718 pDV=-12.7119513 transferKg=0.000176894115 trappedKg=9.70357287E-05 oppositeSamples=32 power=4948.74634 mass=3.856E-019 energy=1.819E-012 detail=
+Cárter común, orden invertido: n=2 intakeGroups=0 exhaustGroups=0 sharedCase=True status=Periodic cycles=76 Pshaft=4948.74634 PbakeTorque=9.4514093 bsfc=660.486537 mass=-9.087E-019 U=1.577E-012 marker=1.755E-018 iface=0.000E+000/0.000E+000 convergence=0.000102334 ms=10033 fail=
+PASS cárter compartido: flujos opuestos, orden y reinicio.
+L2 2T cárter común, geometrías desiguales, auxiliar y boost: n=2 intakeGroups=0 exhaustGroups=0 sharedCase=True status=Periodic cycles=58 Pshaft=5637.66076 PbakeTorque=10.7671389 bsfc=797.089809 mass=-3.619E-019 U=-1.023E-012 marker=1.179E-018 iface=0.000E+000/0.000E+000 convergence=0.000154992 ms=9785 fail=
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.shared-case seconds=41,77
+ROOTS mdot=0.252156546 eta_v=0.964707013 eta_is=0.771796702 T2=356.4224 Pgas=17292.800 Peje=18202.947
+TORNILLO acoplado w=63392.774 sobre eta_is=0.732640736 bajo eta_is=0.940448691
+CENTRIFUGO mdot=0.101050353 mdot_corr=0.101050353 eta_is=0.684991565 T2=365.074 Peje=8049.685
+INTERCOOLER básico T2=336.0000 NTU T2=325.1406 Qntu=14292.933 dp=9.00
+PASS sobrealimentación: componentes analíticos, mapas, intercooler, bypass y transmisión.
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.supercharging seconds=0,81
+L4 físico atmosférico: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=18 W=1204.17322 P=30698.1385 torque=73.2864073 bmep=572550.057 volEff=0.6522824 periodic=0.000181211 mass=2.248E-018 energy=9.280E-012 iface=5.638E-018/6.821E-012 steps=26063/0 cells=4170080 ms=4834 detail=
+L4 Roots: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=24 W=2946.13752 P=73107.7491 torque=174.531895 bmep=1363530.43 volEff=1.499453 periodic=0.000250354 mass=-1.025E-018 energy=-6.480E-012 iface=7.373E-018/9.095E-012 steps=34751/0 cells=5004144 ms=5261 detail=
+L4-ROOTS: boostMeanPa=251334 plenumMeanK=467.92 compWorkJ=414.197784 compPowerW=13806.5928 brakeW=73107.7491 atmBrakeW=30698.1385 worst=Inside links=1
+  comp-Intake-intake-all kind=CompressorRoots massCycleKg=0.00278929235 avgMdot=0.0929764118 WgasJ=393.487895 WshaftJ=414.197784 heatJ=0 status=Inside detail=
+L4 Roots+intercooler: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=28 W=2993.28449 P=79312.8976 torque=189.345596 bmep=1479262.47 volEff=1.511884 periodic=0.000314163 mass=-1.317E-018 energy=5.116E-012 iface=2.277E-017/2.001E-011 steps=40543/0 cells=5838192 ms=6249 detail=
+L4-ROOTS-IC: boostMeanPa=207189 plenumMeanK=343.35 compWorkJ=278.880271 compPowerW=9296.00905 brakeW=79312.8976 atmBrakeW=30698.1385 worst=Inside links=2
+  comp-Intake-intake-all kind=CompressorRoots massCycleKg=0.00281520683 avgMdot=0.0938402277 WgasJ=264.936258 WshaftJ=278.880271 heatJ=0 status=Inside detail=
+  ic-Intake-intake-all kind=Intercooler massCycleKg=0.00281426179 avgMdot=0.0938087263 WgasJ=0 WshaftJ=0 heatJ=-246.380243 status=Inside detail=
+L4 tornillo+IC+bypass: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=30 W=3318.61584 P=90201.2196 torque=215.33955 bmep=1682340.23 volEff=1.668075 periodic=0.000257187 mass=-2.643E-017 energy=4.320E-012 iface=1.399E-017/2.365E-011 steps=43439/0 cells=6255216 ms=6822 detail=
+L4-SCREW-IC-BP: boostMeanPa=226247 plenumMeanK=341.10 compWorkJ=268.254435 compPowerW=8941.8145 brakeW=90201.2196 atmBrakeW=30698.1385 worst=Inside links=3
+  bp-Intake-intake-all kind=BypassRecirculation massCycleKg=4.76040991E-05 avgMdot=0.0015868033 WgasJ=0 WshaftJ=0 heatJ=0 status=Inside detail=
+  comp-Intake-intake-all kind=CompressorScrew massCycleKg=0.00310556919 avgMdot=0.103518973 WgasJ=254.841713 WshaftJ=268.254435 heatJ=0 status=Inside detail=
+  ic-Intake-intake-all kind=Intercooler massCycleKg=0.00305708149 avgMdot=0.101902716 WgasJ=0 WshaftJ=0 heatJ=-241.538439 status=Inside detail=
+L4 centrífugo+IC: n=4 intakeGroups=0 exhaustGroups=0 status=Converged cycles=19 W=2670.75143 P=70582.641 torque=168.503643 bmep=1316434.71 volEff=1.35656 periodic=0.000259353 mass=3.346E-018 energy=-1.643E-011 iface=1.843E-017/1.228E-011 steps=27511/0 cells=3961584 ms=4535 detail=
+L4-CENT-IC: boostMeanPa=186677 plenumMeanK=341.93 compWorkJ=227.640152 compPowerW=7588.00507 brakeW=70582.641 atmBrakeW=30698.1385 worst=Inside links=2
+  comp-Intake-intake-all kind=CompressorCentrifugal massCycleKg=0.00252393194 avgMdot=0.0841310647 WgasJ=220.810948 WshaftJ=227.640152 heatJ=0 status=Inside detail=
+  ic-Intake-intake-all kind=Intercooler massCycleKg=0.00252378522 avgMdot=0.0841261741 WgasJ=0 WshaftJ=0 heatJ=-208.082946 status=Inside detail=
+V8 Roots por bancada: n=8 intakeGroups=0 exhaustGroups=0 status=Converged cycles=24 W=5892.28472 P=146215.775 torque=349.06445 bmep=1363533.01 volEff=1.499453 periodic=0.00027515 mass=-2.645E-017 energy=1.251E-012 iface=1.041E-017/1.910E-011 steps=34943/0 cells=10063584 ms=10737 detail=
+V8-ROOTS-BANK: boostMeanPa=251340 plenumMeanK=467.92 compWorkJ=828.396738 compPowerW=27613.2246 brakeW=146215.775 atmBrakeW=30698.1385 worst=Inside links=2
+  comp-Intake-intake-B1 kind=CompressorRoots massCycleKg=0.00278929236 avgMdot=0.092976412 WgasJ=393.487863 WshaftJ=414.197751 heatJ=0 status=Inside detail=
+  comp-Intake-intake-B2 kind=CompressorRoots massCycleKg=0.00278929214 avgMdot=0.0929764046 WgasJ=393.489038 WshaftJ=414.198987 heatJ=0 status=Inside detail=
+V8 Roots común: n=8 intakeGroups=0 exhaustGroups=0 status=Converged cycles=19 W=5961.66294 P=145328.392 torque=346.945979 bmep=1355257.73 volEff=1.542161 periodic=0.000228865 mass=-9.129E-019 energy=-1.307E-011 iface=1.269E-017/2.547E-011 steps=27663/0 cells=7524336 ms=7949 detail=
+V8-ROOTS-COMMON: boostMeanPa=267487 plenumMeanK=478.23 compWorkJ=916.757508 compPowerW=30558.5836 brakeW=145328.392 atmBrakeW=30698.1385 worst=Inside links=1
+  comp-Intake-intake-all kind=CompressorRoots massCycleKg=0.00573763866 avgMdot=0.191254622 WgasJ=870.919633 WshaftJ=916.757508 heatJ=0 status=Inside detail=
+L4 admisión prescrita: n=4 intakeGroups=1 exhaustGroups=1 status=Converged cycles=15 W=2469.03745 P=71652.0394 torque=171.056644 bmep=1336380.03 volEff=1.258521 periodic=0.000169071 mass=1.197E-017 energy=4.547E-013 iface=2.239E-017/5.038E-012 steps=21719/0 cells=3475040 ms=3553 detail=
+L4-PRESCRIBED: junctionMeanPa=166640 brakeW=71652.0394
+W12 Roots por fila: n=12 intakeGroups=0 exhaustGroups=0 status=Converged cycles=24 W=6164.39553 P=163293.546 torque=389.834625 bmep=1015194.34 volEff=1.059906 periodic=0.000218976 mass=1.889E-017 energy=6.494E-012 iface=1.784E-017/1.364E-011 steps=35135/0 cells=15740480 ms=16997 detail=
+W12-ROOTS-ROW: boostMeanPa=157504 plenumMeanK=386.87 compWorkJ=338.954189 compPowerW=11298.473 brakeW=163293.546 atmBrakeW=30698.1385 worst=Inside links=4
+  comp-Intake-intake-R1 kind=CompressorRoots massCycleKg=0.00147870013 avgMdot=0.0492900042 WgasJ=80.5028876 WshaftJ=84.7398816 heatJ=0 status=Inside detail=
+  comp-Intake-intake-R2 kind=CompressorRoots massCycleKg=0.00147870129 avgMdot=0.049290043 WgasJ=80.500819 WshaftJ=84.7377042 heatJ=0 status=Inside detail=
+  comp-Intake-intake-R3 kind=CompressorRoots massCycleKg=0.00147870159 avgMdot=0.049290053 WgasJ=80.5002679 WshaftJ=84.7371241 heatJ=0 status=Inside detail=
+  comp-Intake-intake-R4 kind=CompressorRoots massCycleKg=0.00147870033 avgMdot=0.0492900111 WgasJ=80.5025053 WshaftJ=84.7394793 heatJ=0 status=Inside detail=
+W16 Roots por bancada: n=16 intakeGroups=0 exhaustGroups=0 status=Converged cycles=12 W=5881.02104 P=155236.746 torque=370.600431 bmep=723828.967 volEff=0.7804354 periodic=6.82677E-05 mass=-1.938E-017 energy=-6.750E-012 iface=1.545E-017/1.774E-011 steps=17663/0 cells=10173888 ms=10929 detail=
+W16-ROOTS-BANK: boostMeanPa=110855 plenumMeanK=345.55 compWorkJ=59.4327978 compPowerW=1981.09326 brakeW=155236.746 atmBrakeW=30698.1385 worst=Inside links=2
+  comp-Intake-intake-B1 kind=CompressorRoots massCycleKg=0.00290354172 avgMdot=0.096784724 WgasJ=28.2327376 WshaftJ=29.7186712 heatJ=0 status=Inside detail=
+  comp-Intake-intake-B2 kind=CompressorRoots massCycleKg=0.00290354567 avgMdot=0.0967848558 WgasJ=28.2284203 WshaftJ=29.7141266 heatJ=0 status=Inside detail=
+PASS motores sobrealimentados: L4 Roots/tornillo/centrífugo, intercooler, bypass, V8 por bancada y modo prescrito.
+VERIFY_STAGE_SECONDS name=Dino2.Multicylinder.Tests.supercharging-engines seconds=81,46
+PASS Window calculates default RPM sweep
+PASS RPM grid receives results
+PASS Editing removes previous results and disables export
+PASS Decimal comma and geometry affect the physical calculation
+PASS Opening configuration requests recalculation
+PASS Save/open reproduces result
+PASS Fractional RPM rejected visibly without crashing
+PASS Nonfinite editor input rejected
+PASS Failed load preserves current configuration
+PASS Zero heat and single RPM render safely
+PASS 4T UI Project and execution commands follow the requested order
+PASS 4T UI Project command labels are complete and untruncated
+PASS 4T UI Advanced model settings are outside both bars and new motors default to v4 MUSCL with estimated Wiebe
+PASS 4T UI Example uses the primary blue style with white foreground
+PASS 4T UI A pin starts neutral and disabled without a reference
+PASS 4T UI Geometry is visible and bore focus highlights its dimension (activate=False, request=True, focused=True, active=True)
+PASS 4T UI BoreTarget focuses its editor and highlights the artwork
+PASS 4T UI StrokeTarget focuses its editor and highlights the artwork
+PASS 4T UI RodTarget focuses its editor and highlights the artwork
+PASS 4T UI ChamberTarget focuses its editor and highlights the artwork
+PASS 4T UI ChamberLabelTarget focuses its editor and highlights the artwork
+PASS 4T UI FormulaTarget focuses its editor and highlights the artwork
+PASS 4T UI Compression highlights the chamber and formula together
+PASS 4T UI Geometry metrics update from decimal comma input without running the simulator
+PASS 4T UI Geometry clears stale metrics for compression value []
+PASS 4T UI Geometry clears stale metrics for compression value [-]
+PASS 4T UI Geometry clears stale metrics for compression value [NaN]
+PASS 4T UI Geometry clears stale metrics for compression value [1]
+PASS 4T UI Geometry clears stale metrics for compression value [17]
+PASS 4T UI Metrics recover when the input is corrected
+PASS 4T UI Widening the parameter panel puts editors and diagram side by side
+PASS 4T UI Compact panel stacks the diagram and preserves the results viewport
+PASS 4T UI All four editors fit in the compact viewport at the top
+PASS 4T UI New project starts with the same 1D model as the default document
+PASS 4T UI Inputs disabled during background calculation
+PASS 4T UI 3 RPM simulated off the UI thread
+PASS 4T UI Default model includes species and chemical-energy diagnostics
+PASS 4T UI Reactive heating value is derived, not an independent heat input
+PASS 4T UI A pin enables after a current result is available
+PASS 4T UI A pin becomes active, larger and highlighted when A is retained
+PASS 4T UI Editing invalidates B and preserves immutable A and its pin state
+PASS 4T UI Stale results cannot be exported
+PASS 4T UI Valve lift changes physical simulation
+PASS 4T UI A/B differences visible at matching RPM
+PASS 4T UI Loaded project restores the visible A reference before recalculation
+PASS 4T UI Project reload reproduces B and original A
+PASS 4T UI Removing A returns the pin to its neutral state
+PASS 4T UI Invalid mechanics rejected visibly
+PASS 4T UI Cancellation preserves input and publishes no partial B
+PASS 4T UI Reference v1 remains selectable while preserving saved original A
+PASS 4T UI Cross-model A/B cannot masquerade as a mechanical gain
+PASS 4T UI Frozen species model supports prescribed reference combustion
+PASS 4T UI 1D project restores duct model and editable geometry
+PASS 4T UI 1D Windows calculation publishes diagnostics
+PASS 4T UI Duct length changes B filling and preserves immutable A
+PASS 4T UI Desktop saves both duct geometries
+PASS 4T UI MUSCL example selects the correct model
+PASS 4T UI Equivalent A/B enables resolution check
+PASS 4T UI Refined A/B preserves original result
+PASS 4T UI Export includes mesh evidence and valve flows
+PASS 4T UI Editing invalidates resolution and B only
+51/51 4T desktop checks passed.
+PASS 4T Desktop · 11/11 RPM, CFL .20, paso .15°, periódico 1e-6 · 109495 ms
+PASS study UI Opens existing 4T and preserves A
+PASS study UI Previews unique cost before running
+PASS study UI Runs outside the UI thread with cancellation
+PASS study UI Shows complete factorial results and objective rank
+PASS study UI Separates sampled rank from comparison at three resolutions
+PASS study UI An unsaved study requires confirmation
+PASS study UI The saved study is safe to replace
+PASS study UI Reloads evaluated curves and exports resolution evidence
+PASS study UI Applying B keeps original A and invalidates stale manual B
+PASS study UI Manually simulates the selected configuration from the study
+PASS study UI Cancellation leaves a safe inspectable state
+11/11 study desktop checks passed.
+PASS audit compatible versioned desktop examples
+PASS audit plot zoom reduces both axes
+PASS audit plot cursor reports a calculated sample, ignoring gaps
+PASS audit plot resets to the original zero-based scale
+PASS audit graph exports a readable PNG
+PASS audit inactive duct parameters cannot block 0D runs
+PASS audit 4T preserves inspected RPM when retaining A
+PASS audit 4T exports trace for the inspected RPM
+PASS audit compact window retains the cancellation control
+PASS audit 4T Desktop exposes map import, domain viewer and constant-Cd controls
+PASS audit 4T Desktop saves and reopens Cd map points and provenance
+PASS audit 4T Cd viewer displays every sample, provenance and coverage
+PASS audit 4T Desktop can return to constant Cd and displays map coverage
+PASS audit historical aggregate transfer result opens visibly as obsolete in Desktop
+AUDIT large_project_bytes=24008184; rpm=80; open_ms=390; working_set_bytes=490242048
+PASS audit reading a large 2T project yields to the WPF dispatcher
+PASS audit large project restores all settings
+PASS audit the large 2T result displays all RPMs
+PASS audit malformed nested project leaves the previous work intact
+PASS audit missing file leaves the previous work intact
+PASS audit 2T Desktop exposes distinct transfer, exhaust and reed map controls
+PASS audit 2T Desktop exposes independent transfer-face topology controls
+PASS audit 2T Desktop transfer-face editor builds a validated two-branch configuration
+PASS audit 2T Desktop imports and preserves reverse ports-v4 face-map provenance
+PASS audit 2T Desktop Cd constant control clears face maps while retaining independent transfer geometry
+PASS audit 2T Desktop disables constant Cd controls when an active map supplies capacity
+PASS audit 2T Desktop stores transfer, ports-v4 exhaust and reed maps with provenance
+PASS audit 2T Cd viewer displays transfer, exhaust and reed samples with conventions
+PASS audit 2T Desktop re-enables scalar Cd controls after maps are cleared
+PASS audit 2T Desktop returns ports and reed to constant Cd
+PASS multi Desktop la simulación ejecuta en segundo plano
+PASS multi Desktop muestra una simulación acoplada
+PASS multi Desktop la edición invalida B y conserva A
+PASS multi Desktop A/B y diagnóstico individual en la misma aplicación
+PASS multi Desktop el proyecto recupera configuraciones y curvas
+PASS multi Desktop exporta el ciclo completo por cilindro
+PASS multi Desktop previsualiza el plan de estudio
+PASS multi Desktop estudio real, deduplicación y clasificación
+PASS multi Desktop recupera estudio y curva desde el archivo
+PASS multi Desktop la variante del estudio se aplica a B
+PASS multi Desktop cancelación conserva A y deja B sin resultados
+PASS multi 2T Desktop edición de transfers 1D por cara disponible
+PASS multi 2T Desktop cálculo de fondo
+PASS multi 2T Desktop motor acoplado, ciclo y barrido
+PASS multi 2T Desktop edición de escape preserva A
+PASS multi 2T Desktop comparación A/B
+PASS multi 2T Desktop guardado y reapertura con contraste
+PASS multi 2T Desktop conserva el contraste histórico del esquema sin presión prescrita
+PASS multi 2T Desktop rechaza un contraste de revisión incompatible
+PASS multi 2T Desktop CSV trazable de ambos cilindros
+PASS multi 2T Desktop plan con tamaño anticipado
+PASS multi 2T Desktop estudio físico y clasificación
+PASS multi 2T Desktop recupera el estudio
+PASS multi 2T Desktop aplica B con A inmutable
+PASS multi 2T Desktop cancelación preserva A
+PASS multi 2T Desktop topología por cara activa ports-v4 al integrarse en multicilindro
+PASS multi 2T Desktop multicilindro puede regresar al contrato transfer agregado
+PASS calibration Desktop cancels a running physical campaign and retains its checkpoint
+PASS calibration Desktop restores a persisted physical search and publishes diagnostics
+PASS calibration Desktop installs a Cd map into a reloadable 2T project and rejects a missing declared face
+PASS calibration Desktop exercises solver-in-the-loop refinement exploration and records Evaluated variants in its artifact
+PASS calibration Desktop refinement smoke rejects an exploration where all variants failed
+PASS calibration Desktop loads a physical campaign, displays classification/diagnostics and persists outputs
+PASS shell inicia con el 4T alojado en la ventana única
+PASS shell la entrada de configuración presenta los textos UTF-8 esperados
+PASS shell la entrada de configuración usa el engranaje outline estándar
+PASS shell el menú Herramientas abre el editor generalizado 4T como ventana del shell
+PASS shell el botón de configuración abre su ventana modal asociada al shell
+PASS shell los controles alojados se muestran y los diálogos pertenecen al shell
+PASS shell el título y el pie del shell derivan la versión del ensamblado
+PASS shell la edición marca el motor con cambios sin guardar
+PASS shell F5 disponible con el foco en el panel lateral
+PASS shell el atajo inicia el cálculo y muestra el indicador mientras trabaja, o publica el resultado si termina antes de observarlo
+PASS shell el cálculo alojado termina y publica resultados
+CAPTURE shell-04t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-04t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Motor 2T
+CAPTURE shell-02t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-02t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Multicilíndrico 4T
+CAPTURE shell-multi-4t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-multi-4t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Multicilíndrico 2T
+CAPTURE shell-multi-2t-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-multi-2t-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Otto ideal
+CAPTURE shell-otto-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-otto-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Calibración
+PASS shell la calibración alojada reproduce la referencia F-69
+PASS shell los residuos se pueden inspeccionar en el mismo documento
+CAPTURE shell-calibracion-residuos-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-calibracion-residuos-1040-144dpi.png 1560x990 dpi=144
+PASS shell volver a calibración conserva el ajuste
+CAPTURE shell-calibracion-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-calibracion-1040-144dpi.png 1560x990 dpi=144
+PASS shell navega a Validación
+PASS shell la biblioteca 4T compara 1440 medidas de arrastre empaquetadas con Desktop
+CAPTURE shell-validacion-experimental-1440-96dpi.png 1440x850 dpi=96
+CAPTURE shell-validacion-experimental-1040-144dpi.png 1560x990 dpi=144
+PASS shell volver al 4T conserva configuración y resultados
+PASS shell el panel lateral se reduce a íconos en ventanas angostas
+PASS shell el cierre consulta cada simulador y termina
+PASS ui los pasos de marca son 1, 2 o 5 por potencia de diez
+PASS ui las marcas caen en múltiplos del paso dentro de la vista
+PASS ui las etiquetas usan los decimales del paso y no agregan separadores de miles
+PASS ui ComputeFit no modifica una ventana que ya cabe en el área útil
+PASS ui ComputeFit no supera el área útil menos 20 aunque quede bajo el mínimo nominal
+PASS ui ComputeFit con área útil igual al mínimo más 20 devuelve el mínimo
+PASS ui ComputeFit ignora el origen del área útil (barra de tareas a la izquierda o arriba)
+PASS ui ComputeFit nunca devuelve un tamaño negativo
+PASS ui Nearest ordenado coincide con el barrido lineal en lecturas deterministas
+PASS ui Nearest ordenado coincide con el barrido lineal en un barrido determinista de toda la vista
+PASS ui IsMonotonicX acepta X creciente y rechaza X decreciente
+PASS ui IsMonotonicX tolera huecos NaN
+PASS ui ApplyFit rebaja los mínimos al tamaño resultante cuando el área útil es menor que el nominal
+PASS ui ApplyFit restaura el mínimo nominal cuando el área útil lo permite
+PASS ui BuildPath diezma la línea densa monótona a 3 puntos por columna (1200 en una figura)
+PASS ui BuildPath conserva el primer y el último punto de la línea al diezmar
+PASS ui BuildPath abre una figura por tramo cuando hay huecos NaN
+PASS ui BuildPath conserva los extremos de cada tramo NaN y no emite puntos NaN
+PASS ui BuildPath dibuja completa la línea no monótona (p–V) sin diezmar
+PASS ui Nearest ordenado coincide con el barrido lineal en una curva con huecos NaN
+PASS ui El fallback no monótono de Nearest equivale a la sobrecarga de referencia (barrido lineal)
+rendimiento hover 20.000 puntos / 200 lecturas: ordenado 0,355 ms, lineal 27,106 ms (mediana de 5)
+rendimiento geometría 20.000 puntos: diezmar 1,317 ms, completo 1,033 ms (mediana de 5)
+PASS ui el eje vertical empieza en cero y termina en un valor redondo
+PASS ui un número mal escrito se marca al escribirlo
+PASS ui la coma decimal se acepta y limpia la marca
+PASS ui las RPM exigen enteros
+PASS ui un campo deshabilitado no se marca
+PASS ui sin campos inválidos tras corregir
+PASS ui la notación exponencial se acepta
+PASS ui los separadores de miles se rechazan
+PASS ui NaN se rechaza
+PASS ui el infinito se rechaza
+PASS ui un campo válido oculta la etiqueta inline
+PASS ui la etiqueta inline vive en el contenedor del campo
+PASS ui un campo inválido muestra la etiqueta inline con el mensaje accionable
+PASS ui el texto de ayuda accesible repite el mensaje accionable
+PASS ui corregir el campo limpia la etiqueta inline y la ayuda
+PASS ui un decimal se rechaza en campo entero
+PASS ui un entero fuera de rango se rechaza
+PASS ui las RPM vuelven a ser válidas
+PASS ui con unidades conmutadas la etiqueta del campo muestra [in]
+PASS ui la verificación nombra el campo inválido con la etiqueta mostrada, no con la nativa
+PASS ui sin unidades conmutadas la etiqueta vuelve a [mm]
+PASS ui el selector dividido representa el modelo 0
+PASS ui el selector dividido representa el modelo 1
+PASS ui el selector dividido representa el modelo 2
+PASS ui el selector dividido representa el modelo 3
+PASS ui el selector dividido representa el modelo 4
+PASS ui el selector dividido representa el modelo 5
+PASS ui el selector dividido representa el modelo 6
+PASS ui el selector dividido representa el modelo 7
+PASS ui el selector dividido representa el modelo 8
+PASS ui el flujo Otto muestra la etiqueta inline con el mensaje accionable
+PASS ui la ayuda accesible del flujo Otto repite el mensaje accionable
+PASS ui las RPM del flujo Otto exigen enteros
+PASS ui las RPM fuera de rango se marcan y nombran al campo responsable
+PASS ui el paso fuera de rango nombra 'Paso RPM' y limpia el campo corregido
+PASS ui corregir el paso limpia la marca y la etiqueta inline
+PASS ui corregir los campos del flujo Otto limpia la etiqueta inline y la ayuda
+PASS options-reject control positivo 2T: el baseline válido deserializa sin error
+PASS options-reject negative 2T: JsonException por Disallow menciona el miembro no mapeado (mensaje real: The JSON property 'burnLaw' could not be mapped to any .NET member contained in type 'Dino2.Desktop.TwoStrokeScientificOptions'.)
+PASS options-reject control positivo 4T: el baseline válido deserializa sin error
+PASS options-reject negative 4T: JsonException por Disallow menciona el miembro no mapeado (mensaje real: The JSON property 'burnLaw' could not be mapped to any .NET member contained in type 'Dino2.Desktop.FourStrokeScientificOptions'.)
+PASS options-reject Galindo 2011 model selection deserializes and applies through Desktop scientific options
+Desktop smoke checks passed; images in E:\dino2\artifacts\verification
+VERIFY_STAGE_SECONDS name=Dino2.Desktop.Tests seconds=264,97
+PASS generalized multicylinder Desktop verifica la arquitectura y las conexiones antes de simular
+PASS generalized multicylinder Desktop crea y simula V12 desde la ventana con resultados individuales
+RESULT Desktop V12: status=Converged; cycles=13; periodic=0,000182921535; powerW=82828,5892; torqueNm=197,738691; cells=8525888; steps=19031/0; ms=9368
+PASS generalized multicylinder Desktop proyecto V12 guarda geometría editada, red y resultados convergidos
+PASS generalized multicylinder Desktop reabre V12 con arquitectura y resultados individuales
+PASS generalized multicylinder Desktop muestra gráfica 0 con datos
+RESULT Desktop W12: status=Converged; cycles=21; periodic=0,000209483665; powerW=95526,9275; torqueNm=228,053741; cells=15740416; steps=30743/0; ms=16192
+PASS generalized multicylinder Desktop crea, simula y guarda W12 de cuatro filas
+PASS generalized multicylinder Desktop reabre W12 con resultados individuales
+PASS generalized multicylinder Desktop muestra gráfica 10 con datos
+PASS generalized multicylinder Desktop muestra gráfica 12 con datos
+PASS generalized multicylinder Desktop muestra gráfica 14 con datos
+PASS generalized multicylinder Desktop muestra gráfica 15 con datos
+PASS generalized multicylinder Desktop presenta los seis tiros split-pin y doce cilindros asociados
+PASS generalized multicylinder Desktop edita y persiste split angular y estación axial de todos los tiros
+PASS generalized multicylinder Desktop simula W12 split-pin editado
+PASS generalized multicylinder Desktop crea, simula y reabre V16 con 16 resultados
+PASS generalized multicylinder Desktop crea, simula y reabre W16 con 16 resultados
+PASS generalized multicylinder Desktop exporta barrido y trazas completas a CSV
+PASS generalized multicylinder Desktop simula L2 con cárter compartido a 30°
+PASS generalized multicylinder Desktop simula V4 2T con encendidos simultáneos
+Capturas y proyectos reales guardados en E:\dino2\artifacts\verification\generalized
+VERIFY_STAGE_SECONDS name=Dino2.Desktop.Tests.generalized seconds=84,48
+PASS supercharging Desktop V8 atmosférico simulado desde la ventana
+PASS supercharging Desktop Roots aplicado desde el editor
+PASS supercharging Desktop resumen permanente muestra el compresor
+PASS supercharging Desktop V8 Roots+intercooler simulado con potencia absorbida visible
+PASS supercharging Desktop proyecto Roots persiste componentes, resultados y trabajo por bancada
+RESULT Desktop V8 Roots: brakeW=158625,688 compW=18595,4617 status=Converged
+PASS supercharging Desktop exportación ZIP recupera CSV de resultados y trazas
+PASS supercharging Desktop gráfica de potencia absorbida con datos
+PASS supercharging Desktop gráfica de presión de admisión con datos
+PASS supercharging Desktop centrífugo aplicado desde el editor
+PASS supercharging Desktop centrífugo sintético converge dentro del mapa y la procedencia se persiste
+RESULT Desktop V8 centrífugo: status=Converged brakeW=159251,588 compW=20493,0586 worst=Inside
+PASS supercharging Desktop mapa del compresor con punto de funcionamiento
+PASS supercharging Desktop turbo Roots con wastegate aplicado desde el editor
+PASS supercharging Desktop turbo ejecutado, balance de eje visible y proyecto persiste turbina, wastegate y régimen
+PASS supercharging Desktop reapertura del proyecto conserva resumen de régimen y balance turbo
+PASS supercharging Desktop reapertura Roots recupera componentes y resultados
+PASS supercharging Desktop Desktop 2T Roots+intercooler calcula, descuenta eje y conserva diagnóstico
+PASS supercharging Desktop Desktop 2T guarda y reabre componentes y resultado acoplado
+PASS supercharging Desktop Desktop 2T exporta resultados con configuración
+Capturas y proyectos de sobrealimentación en E:\dino2\artifacts\verification\supercharging-desktop
+VERIFY_STAGE_SECONDS name=Dino2.Desktop.Tests.supercharging seconds=62,23
+otto-air-standard-v1: 11 puntos; W=249.87530538485063 J/ciclo; eta=0.6018928294465027; par=19.884445004297937 Nm indicados ideales.
+VERIFY_STAGE_SECONDS name=CLI.otto seconds=1,07
+four-stroke-0d-air-v1: 11 RPM, 767,6 ms. Sin validación experimental.
+1000: Pi=3531.12 W, Pb=3085.37 W, Tb=29.4631 Nm, VE=0.95077, cycles=5, periodic=3.335E-009
+1500: Pi=5784.19 W, Pb=5051.02 W, Tb=32.1558 Nm, VE=0.95384, cycles=6, periodic=8.546E-010
+2000: Pi=8047.51 W, Pb=6999.10 W, Tb=33.4183 Nm, VE=0.95033, cycles=6, periodic=1.754E-009
+2500: Pi=10221.08 W, Pb=8838.59 W, Tb=33.7609 Nm, VE=0.94282, cycles=6, periodic=3.031E-009
+3000: Pi=12217.33 W, Pb=10481.78 W, Tb=33.3645 Nm, VE=0.93234, cycles=6, periodic=5.646E-009
+3500: Pi=13957.75 W, Pb=11845.75 W, Tb=32.3196 Nm, VE=0.91902, cycles=8, periodic=1.287E-009
+4000: Pi=15370.97 W, Pb=12853.71 W, Tb=30.6860 Nm, VE=0.90237, cycles=11, periodic=1.624E-009
+4500: Pi=16387.88 W, Pb=13431.13 W, Tb=28.5017 Nm, VE=0.88128, cycles=6, periodic=1.836E-008
+5000: Pi=16945.56 W, Pb=13511.06 W, Tb=25.8042 Nm, VE=0.85430, cycles=6, periodic=3.315E-008
+5500: Pi=17021.39 W, Pb=13066.98 W, Tb=22.6874 Nm, VE=0.82094, cycles=7, periodic=3.115E-009
+6000: Pi=16662.89 W, Pb=12142.52 W, Tb=19.3254 Nm, VE=0.78269, cycles=7, periodic=5.964E-009
+VERIFY_STAGE_SECONDS name=CLI.4T seconds=1,79
+4000: Pi=1972.80 W, P=1225.81 W, T=2.9264 Nm, fresh=3.4507E-005 kg, cycles=67, periodic=3.712E-005
+5000: Pi=3112.65 W, P=2063.91 W, T=3.9418 Nm, fresh=4.1436E-005 kg, cycles=51, periodic=3.126E-005
+6000: Pi=2960.06 W, P=1622.43 W, T=2.5822 Nm, fresh=3.3106E-005 kg, cycles=58, periodic=4.804E-005
+two-stroke-reed-expansion-isooctane-v1: 12.806 s.
+VERIFY_STAGE_SECONDS name=CLI.2T seconds=14,05
