@@ -1,0 +1,31 @@
+Dino2 2.6 regression log — Release integral
+Date: 2026-12-29
+Branch: feature/dino2-2.6-consolidation
+Base: 47a7e367e4f3f12eec7c8bfb65e1fa7ef4130103
+Candidate code commit: db9505f
+
+PASS build Release: 0 warnings, 0 errors.
+PASS version consistency: configured/executable 2.6.0.0; Desktop Dino2 2.6.
+PASS Desktop turbo acceptance: L4, V8, W12, 2T; 136.00 s; convergence, balance, plots, export/reopen, screenshot resolution coverage. Other UI scales still not verified.
+PASS Dino2.Tests: 128/128 groups, 2159.23 s.
+PASS Dino2.FourStroke.Tests.supercharging: 4.70 s.
+PASS Dino2.FourStroke.Tests: 29/29 groups, 18.59 s.
+PASS Dino2.Reactive.Tests: 209.54 s.
+PASS Dino2.Studies.Tests: 12.67 s.
+PASS Dino2.TwoStroke.Tests: 67.85 s.
+PASS Dino2.TwoStroke.Tests.supercharging-2t: 75.03 s.
+PASS Dino2.TwoStroke.Tests.turbo-2t: 77.26 s.
+PASS Dino2.TwoStroke.Tests.stage10: 73.65 s.
+PASS Dino2.Multicylinder.Tests: 41.24 s.
+PASS multicylinder turbo-network: 118.37 s; mapped-turbo: 109.25 s; grouped-turbo: 160.44 s.
+PASS turbo sensitivity L4: 107.20 s; V8: 217.48 s.
+PASS physical network: 31.28 s; physical matrix: 134.67 s; shared-case: 42.08 s; supercharging: 0.86 s; supercharging engines: 79.45 s.
+PASS Dino2.Desktop.Tests: 260.17 s; generalized: 83.64 s; supercharging: 60.67 s.
+PASS CLI Otto: 1.22 s; CLI 4T: 1.83 s; CLI 2T: 13.91 s.
+PASS controller scripts/verify.ps1: process exit code 0. Combined stdout/stderr transcript: `artifacts/dino2-2.6/verify-release-final.log`.
+
+Regression diagnostic/fix: initial run had 127/128 because a stable 4T study ID was stripped by `DesignParameterSpec.FromStudy`, then persisted as legacy enum `Compression`; checkpoint load rejected it. Fixed by retaining `study:Compression` in the produced parameter ID. Focused design-core 38/38, FourStroke 29/29 and 4T Desktop 11/11 RPM passed; final full regression then passed 128/128.
+
+Earlier long-run characterization: focal physical calibration campaign passed 1/1 in 34 min 24 s; ports-v4 marginalization took 29 min 28 s. This is a reproducible performance bottleneck, not a failed test. No covariance modes or perturbations were removed.
+
+Stage16 and portable verification are not included in this Release controller run; see PORTABLE.md.
