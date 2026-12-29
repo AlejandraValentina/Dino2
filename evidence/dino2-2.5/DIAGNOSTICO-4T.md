@@ -43,3 +43,11 @@ El perfil importado actual tiene coordenada de **ángulo de cigüeñal 0–720°
 5. S. Poonia et al., “Valve-Train Dynamics Calculation, Model Simulation and Actual Testing for Friction Reduction to Improve FE,” SAE 2022-28-0074, 2022, DOI <https://doi.org/10.4271/2022-28-0074>. Distingue cálculo, simulación y prueba física del tren.
 
 Las referencias motivan el alcance del modelo preliminar; sus correlaciones o datos no se presentan como calibrados para un motor concreto.
+
+## Estado tras la implementación 2.5
+
+La rama añade tipos de dominio `CamLobeDesign`, `CamKinematics`, `CamContactGeometry`, `ValveSpringModel`, `FourStrokeHeadDesign`, parámetros de campaña y exportación/importación CSV/DXF. Se conserva el fallback legacy para archivos sin `LiftProfile`; las propiedades nuevas son opcionales para compatibilidad. El perfil generado se guarda en la configuración de válvula y es consumido por `ValveFlow`/`EngineSimulation`.
+
+Verificación actualizada en `CORE-4T.log` y `DESKTOP-4T.log`: 28/28 grupos Core, 53/53 checks de escritorio; exit code 0 en ambos. La línea base 25/25 arriba se refiere al commit base 2.4, antes de las adiciones 2.5.
+
+Hallazgos por prioridad: el acoplamiento está demostrado cuantitativamente en un caso sintético, pero la diferencia no es validación experimental; el perfil controlado modifica el torque y puede empeorarlo. CAD se limita a DXF 2D directo. El rocker no genera contacto CAD. Geometría de tapa es estimada y no resuelve 3D. El panel usa el solver y tiene Pareto de alzada de admisión; faltan la campaña comparativa con X30/TCC-III, la optimización completa 4T de conductos/escape y la regresión Release/portable final. Ver `LIMITACIONES.md`.

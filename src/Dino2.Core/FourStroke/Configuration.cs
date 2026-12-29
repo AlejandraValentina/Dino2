@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Supercharging;
 using Dino2.Core.Thermochemistry;
+using Dino2.Core.FourStrokeDesign;
 
 namespace Dino2.Core.FourStroke;
 
@@ -26,12 +27,15 @@ public sealed record PoppetValve(double DiameterM, double MaximumLiftM, int Coun
     public string? LiftProfileSource { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LiftProfileSha256 { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CamLobeDesign? CamDesign { get; init; }
 
     public bool Equals(PoppetValve? other) => other is not null && DiameterM == other.DiameterM &&
         MaximumLiftM == other.MaximumLiftM && Count == other.Count && DischargeCoefficient == other.DischargeCoefficient &&
         OpensDeg == other.OpensDeg && ClosesDeg == other.ClosesDeg &&
         (LiftProfile is null ? other.LiftProfile is null : other.LiftProfile is not null && LiftProfile.SequenceEqual(other.LiftProfile)) &&
         LiftProfileSource == other.LiftProfileSource && LiftProfileSha256 == other.LiftProfileSha256 &&
+        CamDesignEquivalent(CamDesign, other.CamDesign) &&
         (DischargeMap is null ? other.DischargeMap is null : other.DischargeMap is not null &&
             DischargeMap.Metadata == other.DischargeMap.Metadata && DischargeMap.Points.SequenceEqual(other.DischargeMap.Points)) &&
         (ReverseDischargeMap is null ? other.ReverseDischargeMap is null : other.ReverseDischargeMap is not null &&
@@ -42,11 +46,30 @@ public sealed record PoppetValve(double DiameterM, double MaximumLiftM, int Coun
         var hash = new HashCode();
         hash.Add(DiameterM); hash.Add(MaximumLiftM); hash.Add(Count); hash.Add(DischargeCoefficient);
         hash.Add(OpensDeg); hash.Add(ClosesDeg); hash.Add(LiftProfileSource); hash.Add(LiftProfileSha256);
+        if (CamDesign is { } design)
+        {
+            hash.Add(design.MotionLaw); hash.Add(design.Mechanism); hash.Add(design.Follower);
+            hash.Add(design.BaseCircleRadiusM); hash.Add(design.MaximumValveLiftM); hash.Add(design.DurationCrankDeg);
+            hash.Add(design.CenterCrankDeg); hash.Add(design.OpeningRampCrankDeg); hash.Add(design.ClosingRampCrankDeg);
+            hash.Add(design.ValveClearanceM); hash.Add(design.RollerRadiusM); hash.Add(design.CamSideArmM);
+            hash.Add(design.ValveSideArmM); hash.Add(design.RockerInitialAngleDeg); hash.Add(design.RockerInputSign);
+            hash.Add(design.RockerOutputSign); foreach (var point in design.ControlPoints) hash.Add(point);
+        }
         if (DischargeMap is not null) { hash.Add(DischargeMap.Metadata); foreach (var point in DischargeMap.Points) hash.Add(point); }
         if (ReverseDischargeMap is not null) { hash.Add(ReverseDischargeMap.Metadata); foreach (var point in ReverseDischargeMap.Points) hash.Add(point); }
         if (LiftProfile is not null) foreach (var point in LiftProfile) hash.Add(point);
         return hash.ToHashCode();
     }
+
+    private static bool CamDesignEquivalent(CamLobeDesign? a, CamLobeDesign? b) =>
+        a is null ? b is null : b is not null && a.MotionLaw == b.MotionLaw && a.Mechanism == b.Mechanism &&
+        a.Follower == b.Follower && a.BaseCircleRadiusM == b.BaseCircleRadiusM &&
+        a.MaximumValveLiftM == b.MaximumValveLiftM && a.DurationCrankDeg == b.DurationCrankDeg &&
+        a.CenterCrankDeg == b.CenterCrankDeg && a.OpeningRampCrankDeg == b.OpeningRampCrankDeg &&
+        a.ClosingRampCrankDeg == b.ClosingRampCrankDeg && a.ValveClearanceM == b.ValveClearanceM &&
+        a.RollerRadiusM == b.RollerRadiusM && a.CamSideArmM == b.CamSideArmM && a.ValveSideArmM == b.ValveSideArmM &&
+        a.RockerInitialAngleDeg == b.RockerInitialAngleDeg && a.RockerInputSign == b.RockerInputSign &&
+        a.RockerOutputSign == b.RockerOutputSign && a.ControlPoints.SequenceEqual(b.ControlPoints);
 }
 public sealed record Combustion(double SparkAdvanceDeg, double IgnitionDelayS, double DurationS,
     double AirFuelRatio, double LowerHeatingValueJPerKg, double HeatReleaseEfficiency, double WiebeExponent)
@@ -93,6 +116,8 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
     /// <summary>Sobrealimentación mecánica acoplada en media (1.5). Nulo = atmosférico/prescrito histórico. Con cadena, `Intake` es el ambiente (entrada del compresor).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EngineSupercharging? Supercharging { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FourStrokeHeadDesign? HeadDesign { get; init; }
 
     public string ModelIdentifier => (Ducts?.Identifier ?? Thermochemistry?.Identifier ?? FourStrokeResult.ModelId) +
         (Thermochemistry?.PartialOxidation is null ? "" : "-partial-oxidation-v1") +
@@ -119,6 +144,16 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
             Combustion is null || Thermal is null || Friction is null || Speeds is null || Solver is null)
             throw new ArgumentException("La configuración 4T contiene una sección nula.");
         ValidateGeometry(Geometry);
+        if (HeadDesign is { } head)
+        {
+            head.Validate();
+            if (head.Cylinder != Geometry || head.Intake.Count != IntakeValve.Count || head.Exhaust.Count != ExhaustValve.Count ||
+                Math.Abs(head.Intake.DiameterM - IntakeValve.DiameterM) > 1e-12 ||
+                Math.Abs(head.Exhaust.DiameterM - ExhaustValve.DiameterM) > 1e-12 ||
+                Math.Abs(head.Intake.MaximumLiftM - IntakeValve.MaximumLiftM) > 1e-12 ||
+                Math.Abs(head.Exhaust.MaximumLiftM - ExhaustValve.MaximumLiftM) > 1e-12)
+                throw new ArgumentException("La geometría de tapa debe corresponder al cilindro y a las válvulas activas.");
+        }
         foreach (var reservoir in new[] { Intake, Exhaust })
         {
             Range(reservoir.PressurePa, 20000, 300000, "Presión absoluta de depósito [Pa]");
@@ -194,6 +229,15 @@ public sealed record FourStrokeConfiguration(CylinderGeometry Geometry,
             previous = point.CrankAngleDeg;
         }
         double tolerance = Math.Max(1e-12, valve.MaximumLiftM * 1e-8);
+        if (valve.CamDesign is { } design)
+        {
+            design.Validate();
+            if (Math.Abs(design.MaximumValveLiftM - valve.MaximumLiftM) > tolerance ||
+                Math.Abs(design.OpeningCrankDeg - valve.OpensDeg) > 1e-9 ||
+                Math.Abs(design.ClosingCrankDeg - valve.ClosesDeg) > 1e-9 ||
+                profile.Any(point => Math.Abs(design.ValveLiftAtCrankDeg(point.CrankAngleDeg) - point.LiftM) > tolerance))
+                throw new ArgumentException("La definición de leva persistida no coincide con su perfil de alzada.");
+        }
         if (ValveFlow.Lift(valve, valve.OpensDeg) > tolerance || ValveFlow.Lift(valve, valve.ClosesDeg) > tolerance ||
             profile.Max(point => point.LiftM) <= 0)
             throw new ArgumentException("Los eventos de apertura/cierre deben coincidir con alzada cero y el perfil debe tener alzada positiva.");

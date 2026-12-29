@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using Dino2.Core.FourStroke;
+using Dino2.Core.FourStrokeDesign;
+using Dino2.Core.Optimization;
+using Dino2.Core.Studies;
 using Dino2.Core.Numerics;
 using Dino2.Core.GasDynamics;
 using Dino2.Core.Supercharging;
@@ -214,6 +217,183 @@ Test("Measured crank-angle lift profile interpolation, periodicity and geometric
         throw new Exception("Profile above maximum valve lift was accepted");
     }
     catch (ArgumentException ex) when (ex.Message.Contains("perfil", StringComparison.OrdinalIgnoreCase)) { }
+});
+Test("Cam motion families, crank/cam conversion, rocker geometry and solver-coupled area", () =>
+{
+    var basis = FourStrokeConfiguration.Example with { Speeds = new(3000, 3000, 1) };
+    CamLobeDesign Make(CamMotionLaw law) => new()
+    {
+        MotionLaw = law, Mechanism = ValveMechanism.DirectActing, Follower = FollowerKind.Roller,
+        BaseCircleRadiusM = .014, RollerRadiusM = .006, MaximumValveLiftM = .008,
+        ValveClearanceM = .0002, DurationCrankDeg = 240, CenterCrankDeg = 100
+    };
+    foreach (CamMotionLaw law in Enum.GetValues<CamMotionLaw>())
+    {
+        var lobe = Make(law);
+        if (law == CamMotionLaw.ClampedSpline)
+            lobe = lobe with { ControlPoints = [new(0, 0), new(.1, .08), new(.25, .5), new(.4, .9), new(.5, 1)] };
+        lobe.Validate();
+        Assert(lobe.ContinuityOrder == law switch
+        {
+            CamMotionLaw.Cycloidal or CamMotionLaw.Polynomial345 => CamContinuityOrder.C2,
+            CamMotionLaw.Polynomial4567 => CamContinuityOrder.C3,
+            _ => CamContinuityOrder.C1
+        }, $"{law}: derivative continuity contract changed.");
+        Near(lobe.ValveLiftAtCrankDeg(lobe.OpeningCrankDeg), 0, 1e-12);
+        Near(lobe.ValveLiftAtCrankDeg(lobe.CenterCrankDeg), .008, 1e-12);
+        Near(lobe.ValveLiftAtCrankDeg(lobe.ClosingCrankDeg), 0, 1e-12);
+        double h = 1e-3;
+        double edgeVelocity = (lobe.ValveLiftAtCrankDeg(lobe.OpeningCrankDeg + h) -
+            lobe.ValveLiftAtCrankDeg(lobe.OpeningCrankDeg - h)) / (2 * h);
+        Assert(Math.Abs(edgeVelocity) < 1e-4, $"{law} did not preserve zero endpoint velocity: {edgeVelocity:R} m/degree");
+        var generated = lobe.ApplyTo(basis.IntakeValve);
+        (basis with { IntakeValve = generated }).Validate(false);
+        Assert(generated.LiftProfile!.Count >= 1441 && generated.LiftProfile[0].LiftM == generated.LiftProfile[^1].LiftM &&
+            generated.LiftProfileSource!.StartsWith("generated-cam:") && generated.LiftProfileSha256!.Length == 64,
+            $"{law}: generated profile lost periodicity or provenance");
+    }
+    Assert(Math.Abs(Make(CamMotionLaw.Harmonic).ValveLiftAtCrankDeg(40) -
+        Make(CamMotionLaw.Sinusoidal).ValveLiftAtCrankDeg(40)) > 1e-5, "Harmonic family collapsed to the sinusoidal law.");
+    var rocker = Make(CamMotionLaw.Polynomial4567) with
+    {
+        Mechanism = ValveMechanism.RockerArm, CamSideArmM = .028, ValveSideArmM = .035,
+        RockerInitialAngleDeg = 5, RockerInputSign = -1, RockerOutputSign = -1
+    };
+    rocker.Validate();
+    Near(rocker.ValveLiftAtCrankDeg(rocker.CenterCrankDeg), .008, 1e-11);
+    var intake = Make(CamMotionLaw.Polynomial345);
+    var exhaust = Make(CamMotionLaw.Cycloidal) with { CenterCrankDeg = 600, MaximumValveLiftM = .007, DurationCrankDeg = 240 };
+    var analysis = CamKinematics.Analyze(intake, exhaust, 6000, .5);
+    Near(analysis.LobeSeparationCamDeg, 110, 1e-12);
+    Assert(analysis.PeakAccelerationMPerS2 > 0 && analysis.PeakJerkMPerS3 > 0 &&
+        analysis.DurationAt050MmCrankDeg is > 0 && analysis.DurationAt100MmCrankDeg is > 0,
+        "Cam kinematic output is incomplete.");
+    var contact = CamContactGeometry.Analyze(intake);
+    Assert(contact.Samples.Count == 1441 && contact.MaximumPressureAngleDeg > 0 &&
+        contact.Samples[0].CamAngleDeg == 0 && contact.Samples[^1].CamAngleDeg == 360,
+        "Cam contact geometry/closure is invalid.");
+    string csvPath = Path.Combine(Path.GetTempPath(), "dino2-cam-" + Guid.NewGuid().ToString("N") + ".csv");
+    string dxfPath = Path.Combine(Path.GetTempPath(), "dino2-cam-" + Guid.NewGuid().ToString("N") + ".dxf");
+    try
+    {
+        FourStrokeDesignFiles.ExportValveLiftCsv(csvPath, intake, .5);
+        FourStrokeDesignFiles.ExportCamProfileDxf(dxfPath, intake, 720);
+        var importedValve = FourStrokeDesignFiles.ImportValveLiftCsv(csvPath, FourStrokeConfiguration.Example.IntakeValve);
+        var imported = importedValve.LiftProfile!;
+        string dxf = File.ReadAllText(dxfPath);
+        var expectedProfile = intake.CreateValveLiftProfile(.5);
+        bool csvOk = imported.Count == expectedProfile.Count && importedValve.LiftProfileSha256?.Length == 64 &&
+            imported.Zip(expectedProfile).All(pair => pair.First.CrankAngleDeg == pair.Second.CrankAngleDeg &&
+                Math.Abs(pair.First.LiftM - pair.Second.LiftM) <= 1e-14);
+        bool unitsOk = dxf.Contains("$INSUNITS\r\n70\r\n4\r\n", StringComparison.Ordinal);
+        bool polylineOk = dxf.Contains("LWPOLYLINE", StringComparison.Ordinal) &&
+            dxf.Contains("\r\n90\r\n720\r\n", StringComparison.Ordinal) && dxf.Split("\r\n10\r\n").Length - 1 == 720;
+        Assert(csvOk && unitsOk && polylineOk,
+            $"CSV/DXF export did not preserve units/count/profile: csv={csvOk}, units={unitsOk}, polyline={polylineOk}.");
+    }
+    finally { File.Delete(csvPath); File.Delete(dxfPath); }
+    var flatContact = CamContactGeometry.Analyze(intake with { Follower = FollowerKind.FlatTappet }, 720);
+    Assert(flatContact.Samples.Count == 721 && flatContact.Samples.All(p => double.IsFinite(p.XMetres) && double.IsFinite(p.YMetres)),
+        "Flat tappet envelope produced a non-finite or unclosed profile.");
+    try
+    {
+        CamContactGeometry.Analyze(intake with { Mechanism = ValveMechanism.RockerArm });
+        throw new Exception("Unsupported rocker CAD geometry was silently accepted.");
+    }
+    catch (NotSupportedException ex) when (ex.Message.Contains("pivote", StringComparison.OrdinalIgnoreCase)) { }
+    var baseline = FourStrokeSimulator.Simulate(basis, 3000);
+    var generatedIntake = intake.ApplyTo(basis.IntakeValve);
+    var cammedConfiguration = basis with { IntakeValve = generatedIntake };
+    var cammed = FourStrokeSimulator.Simulate(cammedConfiguration, 3000);
+    var baselineTrapped = baseline.Trace.Single(p => Math.Abs(p.AngleDeg - basis.IntakeValve.ClosesDeg) < 1e-9).FreshMassKg;
+    var cammedTrapped = cammed.Trace.Single(p => Math.Abs(p.AngleDeg - basis.IntakeValve.ClosesDeg) < 1e-9).FreshMassKg;
+    Assert(Math.Abs(cammed.IndicatedTorqueNm - baseline.IndicatedTorqueNm) > 1e-5 &&
+        Math.Abs(cammedTrapped - baselineTrapped) > 1e-9 &&
+        Math.Abs(cammed.PumpingWorkJ - baseline.PumpingWorkJ) > 1e-5,
+        "Generated cam was not coupled into gas exchange, trapped mass and pumping work.");
+    var persistentHead = FourStrokeHeadDesign.Editable125CcConcept with
+    {
+        Cylinder = basis.Geometry,
+        Intake = new HeadValveGeometry(basis.IntakeValve.Count, basis.IntakeValve.DiameterM,
+            basis.IntakeValve.DiameterM * .92, basis.IntakeValve.DiameterM * .85,
+            basis.IntakeValve.MaximumLiftM, 45, 0, .014),
+        Exhaust = new HeadValveGeometry(basis.ExhaustValve.Count, basis.ExhaustValve.DiameterM,
+            basis.ExhaustValve.DiameterM * .92, basis.ExhaustValve.DiameterM * .85,
+            basis.ExhaustValve.MaximumLiftM, 45, 0, .014),
+        BowlVolumeM3 = basis.Geometry.DisplacementM3 / (basis.Geometry.CompressionRatio - 1),
+        Provenance = "synthetic 4T persistence fixture"
+    };
+    string projectPath = Path.Combine(Path.GetTempPath(), "dino2-designed-head-" + Guid.NewGuid().ToString("N") + ".json");
+    try
+    {
+        var persistent = cammedConfiguration with { HeadDesign = persistentHead };
+        FourStrokeFiles.Save(projectPath, new(persistent, null));
+        var restored = FourStrokeFiles.Load(projectPath).Current;
+        Assert(restored.IntakeValve == generatedIntake && restored.HeadDesign == persistentHead,
+            "Generated cam/head design did not survive project save/reopen.");
+    }
+    finally { File.Delete(projectPath); }
+    Console.WriteLine(FormattableString.Invariant($"CAM-DESIGN 6000 rpm LSA={analysis.LobeSeparationCamDeg:F3}°cam peak={analysis.PeakLiftM * 1000:F3} mm alpha={contact.MaximumPressureAngleDeg:F3}° Tind ref={baseline.IndicatedTorqueNm:F6} Nm cam={cammed.IndicatedTorqueNm:F6} Nm · synthetic numerical verification"));
+});
+Test("Valve spring preliminary force balance and 125 cc editable head geometry", () =>
+{
+    var intake = new CamLobeDesign { MaximumValveLiftM = .008, CenterCrankDeg = 100, DurationCrankDeg = 240 };
+    var exhaust = intake with { MaximumValveLiftM = .007, CenterCrankDeg = 600 };
+    var spring = new ValveSpringDesign(.035, .012, .008, 30000, 180, .050, .030, 12, 0);
+    var dynamic = ValveSpringModel.Evaluate(intake, spring, 6000, .5);
+    Assert(dynamic.NaturalFrequencyHz > 0 && dynamic.MaximumContactForceN > dynamic.MinimumContactForceN &&
+        dynamic.MinimumBlockMarginM > 0 && !dynamic.SpringBlockPredicted,
+        "Preliminary spring force/frequency/coil-bind calculation failed.");
+    var outside = ValveSpringModel.Evaluate(intake, spring with { ValveMassKg = 1, StiffnessNPerM = 1000,
+        PreloadN = 0, SolidHeightM = .047 }, 12000, .5);
+    Assert(outside.ContactLossPredicted && outside.SpringBlockPredicted,
+        "Insufficient preload/mass or coil-bind conditions were not surfaced as risk flags.");
+    var leastContact = dynamic.Samples.MinBy(p => p.RequiredCamContactForceN)!;
+    var head = FourStrokeHeadDesign.Editable125CcConcept;
+    var report = head.Analyze(6000, .25, intake, exhaust);
+    var geometryOnly = head.Analyze(3000);
+    Assert(Math.Abs(report.DisplacementM3 * 1e6 - 124.75) < .3 &&
+        Math.Abs(report.CompressionRatio - 10.5) < 1e-10 &&
+        report.Intake.GoverningGeometricAreaM2 > 0 && report.Intake.GeometricAreaTimeM2S > 0 &&
+        report.Intake.SpecificAreaTimeSM > 0 && report.ProjectedSeatBridgeM > 0,
+        "125 cc editable head geometry/flow metrics invalid.");
+    Assert(geometryOnly.Intake.GeometricAreaTimeM2S is null &&
+        Math.Abs(report.Intake.GeometricAreaTimeM2S!.Value / head.Analyze(3000, .25, intake, exhaust).Intake.GeometricAreaTimeM2S!.Value - .5) < 1e-12,
+        "Head area-time requires a selected cam profile and scales inversely with RPM.");
+    Console.WriteLine(FormattableString.Invariant($"VALVE-DYNAMICS 6000 rpm fn={dynamic.NaturalFrequencyHz:F2} Hz ratio={dynamic.FrequencyRatio:F3} Fcontact=[{dynamic.MinimumContactForceN:F2},{dynamic.MaximumContactForceN:F2}] N min@{leastContact.CrankAngleDeg:F2}° inertia={leastContact.InertialForceN:F2} N block={dynamic.MinimumBlockMarginM * 1000:F2} mm; HEAD Vd={report.DisplacementM3 * 1e6:F3} cc CR={report.CompressionRatio:F3} At,eff={report.Intake.GoverningGeometricAreaM2 * 1e4:F3} cm² At/Vd={report.Intake.SpecificAreaTimeSM:F4} s/m · synthetic generic concept"));
+});
+Test("Cam multiobjective campaign evaluates complete 4T solver candidates and builds an eligible Pareto front", () =>
+{
+    var speeds = new RpmRange(3000, 6000, 3000);
+    var intake = new CamLobeDesign { MaximumValveLiftM = .008, CenterCrankDeg = 100, DurationCrankDeg = 240 };
+    var exhaust = intake with { MaximumValveLiftM = .007, CenterCrankDeg = 600 };
+    var basis = FourStrokeConfiguration.Example with
+    {
+        Speeds = speeds,
+        IntakeValve = intake.ApplyTo(FourStrokeConfiguration.Example.IntakeValve),
+        ExhaustValve = exhaust.ApplyTo(FourStrokeConfiguration.Example.ExhaustValve)
+    };
+    var parameters = new DesignParameterSpec[]
+    {
+        CamDesignParameters.IntakeLiftMm(intake, 7.5, 8.5, .5),
+        CamDesignParameters.IntakeDurationDeg(intake, 220, 260, 20)
+    };
+    var objectives = new StudyObjective[]
+    {
+        new(ObjectiveKind.PeakPower, new RpmBand(3000, 6000)),
+        new(ObjectiveKind.MeanTorque, new RpmBand(3000, 6000))
+    };
+    var campaign = FourStrokeCamCampaign.Create("synthetic-cam-pareto-smoke", basis, parameters, objectives,
+        [new DesignConstraint("pressure-headroom", DesignConstraintKind.MaxPeakPressurePa, 20e6, true)],
+        seed: 251024, sampleSize: 2, maximumEvaluations: 4, adaptiveProbe: false);
+    var run = DesignEngine.Run(campaign, new FourStrokeDesignEvaluator(campaign));
+    string candidateStates = string.Join(" | ", run.Evaluations.Select(e => $"{e.CandidateId}:{e.Status}/{e.Feasibility.Feasible}/scores={string.Join(',', e.Scores)}:{e.Error}"));
+    Assert(!run.Cancelled && !run.BudgetExhausted && run.Evaluations.Count == 3 && run.ParetoFront.Count > 0 &&
+        run.Evaluations.All(e => e.Status == Dino2.Core.Studies.StudyStatus.Completed && e.Eligible && e.Scores.Count == 2),
+        $"Cam Pareto campaign did not evaluate finite, feasible, solver-complete candidates: {candidateStates}; front={string.Join(',', run.ParetoFront)}");
+    Assert(run.Evaluations.All(e => e.Points.Count == 2 && e.Points.All(p => p.Rpm is 3000 or 6000)),
+        "Pareto candidate did not run all configured RPM points.");
+    Console.WriteLine(FormattableString.Invariant($"CAM-PARETO candidates={run.Evaluations.Count} front=[{string.Join(",", run.ParetoFront)}] objectives=peak-power,mean-torque seed={campaign.Seed} · synthetic model optimization, no experimental guarantee"));
 });
 Test("Cam profile changes the 4T valve-flow cycle while retaining a reference baseline", () =>
 {

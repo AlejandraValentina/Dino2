@@ -1,0 +1,54 @@
+PASS 4T UI Project and execution commands follow the requested order
+PASS 4T UI Project command labels are complete and untruncated
+PASS 4T UI Advanced model settings are outside both bars and new motors default to v4 MUSCL with estimated Wiebe
+PASS 4T UI Example uses the primary blue style with white foreground
+PASS 4T UI A pin starts neutral and disabled without a reference
+PASS 4T UI Geometry is visible and bore focus highlights its dimension (activate=True, request=True, focused=True, active=True)
+PASS 4T UI BoreTarget focuses its editor and highlights the artwork
+PASS 4T UI StrokeTarget focuses its editor and highlights the artwork
+PASS 4T UI RodTarget focuses its editor and highlights the artwork
+PASS 4T UI ChamberTarget focuses its editor and highlights the artwork
+PASS 4T UI ChamberLabelTarget focuses its editor and highlights the artwork
+PASS 4T UI FormulaTarget focuses its editor and highlights the artwork
+PASS 4T UI Compression highlights the chamber and formula together
+PASS 4T UI Geometry metrics update from decimal comma input without running the simulator
+PASS 4T UI Geometry clears stale metrics for compression value []
+PASS 4T UI Geometry clears stale metrics for compression value [-]
+PASS 4T UI Geometry clears stale metrics for compression value [NaN]
+PASS 4T UI Geometry clears stale metrics for compression value [1]
+PASS 4T UI Geometry clears stale metrics for compression value [17]
+PASS 4T UI Metrics recover when the input is corrected
+PASS 4T UI Widening the parameter panel puts editors and diagram side by side
+PASS 4T UI Compact panel stacks the diagram and preserves the results viewport
+PASS 4T UI All four editors fit in the compact viewport at the top
+PASS 4T UI New project starts with the same 1D model as the default document
+PASS 4T UI Inputs disabled during background calculation
+PASS 4T UI 3 RPM simulated off the UI thread
+PASS 4T UI Default model includes species and chemical-energy diagnostics
+PASS 4T UI Cam designer creates a persisted 720° valve trace consumed by the solver
+PASS 4T UI Head designer attaches an editable conceptual geometry to the 4T configuration
+PASS 4T UI Reactive heating value is derived, not an independent heat input
+PASS 4T UI A pin enables after a current result is available
+PASS 4T UI A pin becomes active, larger and highlighted when A is retained
+PASS 4T UI Editing invalidates B and preserves immutable A and its pin state
+PASS 4T UI Stale results cannot be exported
+PASS 4T UI Valve lift changes physical simulation
+PASS 4T UI A/B differences visible at matching RPM
+PASS 4T UI Loaded project restores the visible A reference before recalculation
+PASS 4T UI Project reload reproduces B and original A
+PASS 4T UI Removing A returns the pin to its neutral state
+PASS 4T UI Invalid mechanics rejected visibly
+PASS 4T UI Cancellation preserves input and publishes no partial B
+PASS 4T UI Reference v1 remains selectable while preserving saved original A
+PASS 4T UI Cross-model A/B cannot masquerade as a mechanical gain
+PASS 4T UI Frozen species model supports prescribed reference combustion
+PASS 4T UI 1D project restores duct model and editable geometry
+PASS 4T UI 1D Windows calculation publishes diagnostics
+PASS 4T UI Duct length changes B filling and preserves immutable A
+PASS 4T UI Desktop saves both duct geometries
+PASS 4T UI MUSCL example selects the correct model
+PASS 4T UI Equivalent A/B enables resolution check
+PASS 4T UI Refined A/B preserves original result
+PASS 4T UI Export includes mesh evidence and valve flows
+PASS 4T UI Editing invalidates resolution and B only
+53/53 4T desktop checks passed.

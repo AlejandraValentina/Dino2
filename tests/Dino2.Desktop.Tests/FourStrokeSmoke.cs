@@ -25,6 +25,16 @@ internal static class FourStrokeSmoke
             if (window.PhysicsModelIndex != 8) throw new Exception($"Nuevo motor 4T no selecciona v4 MUSCL + Wiebe escalada: {window.PhysicsModelIndex}");
             await window.SimulateAsync();
             var result = window.CurrentResult ?? throw new Exception(((TextBlock)window.FindName("Status")).Text);
+            var design = new FourStrokeDesignWindow(result.Configuration, _ => { });
+            design.GenerateForVerification();
+            if (design.ConfigurationForVerification.IntakeValve.CamDesign is null ||
+                design.ConfigurationForVerification.IntakeValve.LiftProfile is not { Count: > 1000 })
+                throw new Exception("El diseñador de leva no generó un perfil conectado al contrato de válvula del solver.");
+            design.AnalyzeHeadForVerification();
+            if (design.ConfigurationForVerification.HeadDesign is null)
+                throw new Exception("El análisis de tapa no persistió geometría conceptual en la configuración 4T.");
+            design.Close();
+            Console.WriteLine("PASS 4T Diseño · leva conectada al perfil del solver y tapa conceptual persistida");
             int[] rpm = Enumerable.Range(2, 11).Select(i => 500 * i).ToArray();
             if (!result.Configuration.Speeds.Values().SequenceEqual(rpm) || !result.Points.Select(p => p.Rpm).SequenceEqual(rpm) ||
                 result.Failures.Count != 0 || result.Configuration.Ducts?.Courant != .20 || result.Configuration.Solver.MaximumStepDeg != .15 ||
@@ -198,6 +208,15 @@ internal static class FourStrokeSmoke
             await pending;
             Assert(window.CurrentResult?.Points.Count == 3, "3 RPM simulated off the UI thread");
             Assert(window.CurrentResult!.Model==ThermochemicalOptions.EquilibriumModelId&&window.CurrentResult.Points.All(p=>p.Chemistry is not null),"Default model includes species and chemical-energy diagnostics");
+            var designWindow = new FourStrokeDesignWindow(window.CurrentResult.Configuration, _ => { });
+            designWindow.GenerateForVerification();
+            Assert(designWindow.ConfigurationForVerification.IntakeValve.CamDesign is not null &&
+                designWindow.ConfigurationForVerification.IntakeValve.LiftProfile is { Count: > 1000 },
+                "Cam designer creates a persisted 720° valve trace consumed by the solver");
+            designWindow.AnalyzeHeadForVerification();
+            Assert(designWindow.ConfigurationForVerification.HeadDesign is not null,
+                "Head designer attaches an editable conceptual geometry to the 4T configuration");
+            designWindow.Close();
             Assert(Field("Lhv").IsReadOnly,"Reactive heating value is derived, not an independent heat input");
             var a = window.CurrentResult!;
             Assert(referenceButton.IsEnabled, "A pin enables after a current result is available");

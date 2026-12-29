@@ -1,0 +1,54 @@
+REFLECTION matched=0,00008, pressure=-0,95786, closed=0,95765, strong=-0,77100
+QUARTER measured=0,011520483s analytic=0,011521112s
+PASS Physical reservoir boundaries, quarter-wave and distributed wall sources (7708,4 ms)
+APERTURE PULSE Δp=-25 Pa α=0 R=0.98499
+APERTURE PULSE Δp=-25 Pa α=0.3 R=-0.98278
+APERTURE PULSE Δp=-25 Pa α=1 R=-0.98466
+APERTURE PULSE Δp=25 Pa α=0 R=0.98484
+APERTURE PULSE Δp=25 Pa α=0.3 R=-0.98134
+APERTURE PULSE Δp=25 Pa α=1 R=-0.98482
+PLENUM V=0.1 L · Rmin=-0.6327 · L∞/A ramal=0.0312, tronco=0.0045
+PLENUM V=0.5 L · Rmin=-0.8542 · L∞/A ramal=0.0352, tronco=0.0020
+PLENUM V=2.4 L · Rmin=-0.9453 · L∞/A ramal=0.0352, tronco=0.0005
+PLENUM V=10 L · Rmin=-0.9678 · L∞/A ramal=0.0351, tronco=0.0001
+PLENUM V=30 L · Rmin=-0.9726 · L∞/A ramal=0.0351, tronco=0.0000
+PLENUM V=0.5 L · Rmin=-0.7478 · L∞/A ramal=0.0212, tronco=0.0030
+PASS Compact aperture choking, shock and dynamic plenum acoustics (2304,0 ms)
+PASS Variable-property jumps, local transfer and port domain (C13-01 to C13-03) (29,4 ms)
+PORTS-v4 seed=140301 accepted=1889 outsideDomain=159 free=177 sonic=961 discharge=1053
+PASS Certified port closure, regimes, predictor and generated states (38,0 ms)
+PASS prescribed port area: unique bounded bilinear area, forward/reverse flux, malformed capacity rejected
+PASS implicit monotone port capacity: subsonic expansion root and certified saturation
+PASS ports-v4 mapped Cd: implicit accepted-state pressure ratio, forward/reverse, independent mass/enthalpy checks, explicit coverage rejection
+PASS Cd map resolves against the accepted ports-v4 mixed state (25,0 ms)
+PASS Slider-crank endpoints, analytic derivative and displacement (0,3 ms)
+PASS NASA sensible energy derivative, inversion and continuity (2,7 ms)
+PASS Valve lift periodicity and curtain/throat geometry (0,1 ms)
+PASS Discharge map bilinear reference, bounded domain, valve coupling and CSV metadata (20,0 ms)
+PASS Measured crank-angle lift profile interpolation, periodicity and geometric area (7,5 ms)
+CAM-DESIGN 6000 rpm LSA=110.000°cam peak=8.000 mm alpha=30.926° Tind ref=38.888963 Nm cam=39.531813 Nm · synthetic numerical verification
+PASS Cam motion families, crank/cam conversion, rocker geometry and solver-coupled area (355,3 ms)
+VALVE-DYNAMICS 6000 rpm fn=117.54 Hz ratio=0.425 Fcontact=[140.84,459.16] N min@132.50° inertia=-215.06 N block=12.00 mm; HEAD Vd=124.817 cc CR=10.500 At,eff=6.283 cm² At/Vd=0.0218 s/m · synthetic generic concept
+PASS Valve spring preliminary force balance and 125 cc editable head geometry (14,0 ms)
+CAM-PARETO candidates=3 front=[2] objectives=peak-power,mean-torque seed=251024 · synthetic model optimization, no experimental guarantee
+PASS Cam multiobjective campaign evaluates complete 4T solver candidates and builds an eligible Pareto front (682,7 ms)
+CAM 4T 3000 RPM reference=38,888963 N·m profile=38,736552 N·m · synthetic verification, not experiment
+PASS Cam profile changes the 4T valve-flow cycle while retaining a reference baseline (143,6 ms)
+PASS Independent sonic mass flux, choking and reverse flow (0,2 ms)
+PASS Normalized finite Wiebe heat integrates to supplied energy (12,8 ms)
+PASS RK4 independent exponential solution and fourth-order refinement (0,4 ms)
+PASS Closed adiabatic cylinder conservation and independent reversible compression (12,5 ms)
+PASS Hohenberg pressure units and friction coefficient units (0,1 ms)
+PASS Periodic firing cycle, mass/energy closure and work decomposition (67,2 ms)
+Grid W[1,.5,.25]=488,69311836443177,488,6931277436566,488,69314376206523; errors=2,540E-005,1,602E-005
+PASS Grid/time refinement and independent trace work quadrature (164,1 ms)
+Sensitivity: base=10481,778W lift4mm=8701,246W spark5deg=10219,443W torque6000=19,3254Nm
+PASS Reproducibility, RPM response, valve lift and spark sensitivity (274,4 ms)
+PASS Cancellation and explicit nonconvergence failures (32,8 ms)
+PASS Motoring, limiting RPM and valve timing regression (290,8 ms)
+PASS 4T projects retain A/B, reject missing or incompatible data, and export traceability (59,0 ms)
+BENCHMARK {"runtime":"10.0.15","logicalProcessors":12,"elapsedMs":[566.3597,546.6579,539.3636],"medianMs":546.6579,"allocatedBytes":[13739168,13732192,13739096],"rpmPoints":11,"acceptedSteps":107981,"rejectedSteps":1018,"rhsEvaluations":1307988}
+PASS Measured full sweep and reusable numerical artifacts (4919,1 ms)
+PASS Independent duct Sod, rigid reflection, variable area balance and temporal order (239,1 ms)
+PASS MUSCL wave propagation and reflection, strong shock, area and refinement (388,6 ms)
+28/28 4T test groups passed.

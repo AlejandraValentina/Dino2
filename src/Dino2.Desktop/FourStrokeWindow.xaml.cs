@@ -52,6 +52,19 @@ public partial class FourStrokeWindow : EngineDocument
     }
     internal FourStrokeResult? OriginalResult { get; private set; }
 
+    internal void OpenFourStrokeDesign()
+    {
+        try
+        {
+            var dialog = new FourStrokeDesignWindow(ReadConfiguration(false), ApplyStudyVariant) { Owner = this };
+            dialog.ShowDialog();
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        {
+            Status.Text = "No se pudo abrir Diseño 4T: " + error.Message;
+        }
+    }
+
     private void ImportIntakeLift_Click(object sender, RoutedEventArgs e) => ImportLiftProfile(true);
     private void ImportExhaustLift_Click(object sender, RoutedEventArgs e) => ImportLiftProfile(false);
 

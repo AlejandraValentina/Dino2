@@ -32,6 +32,7 @@ internal sealed class FourStrokeWorkspacePanel : DockPanel
         Margin = new Thickness(8);
         var tools = new WrapPanel();
         Button(tools, "Asistente de motor…", owner.CreateWorkshopProject);
+        Button(tools, "Diseño 4T: levas, dinámica, tapa y Pareto…", owner.OpenFourStrokeDesign);
         Button(tools, "Integrar motor abierto", owner.StartWorkshop);
         Button(tools, "Abrir variante", () => WithSelection(owner.ActivateVariant));
         Button(tools, "Duplicar…", () => WithSelection(owner.DuplicateVariant));
