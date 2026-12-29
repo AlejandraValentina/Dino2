@@ -612,7 +612,19 @@ internal sealed partial class DuctMesh
 
             double inverseVolume = 1 / volume[i];
             for (int k = 0; k < width; k++) rate[offset + k] = (leftFlux[k] - rightFlux[k]) * inverseVolume;
-            double force = left.Pressure * (area[i + 1] - area[i]);
+            double force;
+            if (faces is null)
+                force = left.Pressure * (area[i + 1] - area[i]);
+            else
+            {
+                // Integrate p dA exactly for the MUSCL cell's linear pressure
+                // reconstruction: ∫p dA = [pA] - ∫A dp. `volume` is ∫A dx.
+                double pLeft = faces[2 * i].Pressure, pRight = faces[2 * i + 1].Pressure;
+                double cellLength = cellWidths?[i] ?? (cellLeftDistance is null
+                    ? Dx : cellLeftDistance[i] + cellRightDistance![i]);
+                force = pRight * area[i + 1] - pLeft * area[i] -
+                    (pRight - pLeft) * volume[i] / cellLength;
+            }
             if (wall is not null)
             {
                 double length = cellWidths?[i] ?? Dx;

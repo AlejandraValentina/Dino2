@@ -68,6 +68,8 @@ internal static class DuctChecks
         double reference = Probe(.025), coarse = Math.Abs(Probe(.45) - reference), fine = Math.Abs(Probe(.225) - reference);
         Check(fine < .4 * coarse, $"Temporal refinement {coarse} → {fine}");
         var nozzle = new List<object>();
+        foreach (var scheme in new[] { DuctScheme.FirstOrder, DuctScheme.Muscl })
+        {
         double previousNozzleError = double.PositiveInfinity;
         foreach (int cells in new[] { 24, 48, 96 })
         {
@@ -89,7 +91,7 @@ internal static class DuctChecks
                 Gas.Encode(q, Pure, stagnationP / Math.Pow(ratio, 3.5), t, mach * Math.Sqrt(1.4 * 287 * t), .4);
             }
 
-            var (state, balance) = Evolve(geometry, .018, .45, Exact, true);
+            var (state, balance) = Evolve(geometry, .018, .45, Exact, true, scheme);
             double rms = 0;
             for (int i = 0; i < cells; i++)
             {
@@ -98,9 +100,11 @@ internal static class DuctChecks
                 rms += Math.Pow((flow - targetFlow) / targetFlow, 2) / cells;
             }
             double error = Math.Sqrt(rms);
-            Check(error < previousNozzleError && error < .06 && balance < 1e-11, $"Variable area flow RMS {error:G6}");
-            nozzle.Add(new { cells, rmsRelativeMassFlow = error, balance });
+            Check(error < previousNozzleError && error < .06 && balance < 1e-11,
+                $"Variable area flow RMS {scheme}/{cells}: {error:G6}");
+            nozzle.Add(new { scheme = scheme.ToString(), cells, rmsRelativeMassFlow = error, balance });
             previousNozzleError = error;
+        }
         }
         Directory.CreateDirectory("artifacts/stage4");
         File.WriteAllText("artifacts/stage4/standalone.json", JsonSerializer.Serialize(new { sod = errors, reflection, nozzle, temporal = new { coarse, fine } },
