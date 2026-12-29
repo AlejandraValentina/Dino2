@@ -9,12 +9,12 @@ public sealed record StudyPoint(int Rpm, double IndicatedPowerW, double BrakePow
     double VolumetricEfficiency, double FuelMassKgPerCycle, double NetWorkJ, double PeakPressurePa,
     double PeakTemperatureK, int Cycles, double PeriodicError, double MassResidualKg, double EnergyResidualJ,
     double? SpeciesResidualKg = null, double? DuctEnergyResidualJ = null, double? DuctMomentumResidualNs = null,
-    bool FlameCorrelationExtrapolated = false)
+    bool FlameCorrelationExtrapolated = false, double PumpingWorkJ = 0)
 {
     public static StudyPoint From(FourStrokePoint p) => new(p.Rpm, p.IndicatedPowerW, p.BrakePowerW, p.BrakeTorqueNm,
         p.VolumetricEfficiency, p.FuelMassKg, p.NetWorkJ, p.PeakPressurePa, p.PeakTemperatureK, p.Cycles, p.PeriodicError,
         p.MassResidualKg, p.EnergyResidualJ, p.Chemistry?.MaximumSpeciesResidualKg, p.GasDynamics?.EnergyResidualJ,
-        p.GasDynamics?.MomentumResidualNs, p.Chemistry?.FlameCorrelationExtrapolated ?? false);
+        p.GasDynamics?.MomentumResidualNs, p.Chemistry?.FlameCorrelationExtrapolated ?? false, p.PumpingWorkJ);
 }
 
 public sealed record StudyEvaluation(int Id, StudyStatus Status, IReadOnlyList<StudyPoint> Points, string? Error, double Milliseconds);

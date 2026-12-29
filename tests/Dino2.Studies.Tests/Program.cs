@@ -71,6 +71,19 @@ void Objectives()
     Near(new StudyObjective(ObjectiveKind.MeanPower).Evaluate(curve).Score, 14000.0 / 3);
     Near(new StudyObjective(ObjectiveKind.PeakTorque).Evaluate(curve).Score, 20);
     Near(new StudyObjective(ObjectiveKind.MeanTorque, new(2000, 4000)).Evaluate(curve).Score, 17.5);
+    StudyPoint[] physicalCurve =
+    [
+        Point(1000, 1000, 10) with { VolumetricEfficiency = .72, PumpingWorkJ = -12, PeakPressurePa = 4e6 },
+        Point(2000, 3000, 15) with { VolumetricEfficiency = .84, PumpingWorkJ = -20, PeakPressurePa = 5e6 },
+        Point(4000, 9000, 20) with { VolumetricEfficiency = .90, PumpingWorkJ = 30, PeakPressurePa = 7e6 }
+    ];
+    Near(new StudyObjective(ObjectiveKind.MaximumVolumetricEfficiency).Evaluate(physicalCurve).Score, .84);
+    Near(new StudyObjective(ObjectiveKind.MinimumPumpingWorkMagnitude).Evaluate(physicalCurve).Score, 22);
+    Near(new StudyObjective(ObjectiveKind.MinimumPeakPressure, new(1000, 2000)).Evaluate(physicalCurve).Score, 5e6);
+    Check(new StudyObjective(ObjectiveKind.MinimumPumpingWorkMagnitude).Minimizes &&
+        new StudyObjective(ObjectiveKind.MinimumPeakPressure).Minimizes &&
+        !new StudyObjective(ObjectiveKind.MaximumVolumetricEfficiency).Minimizes,
+        "Design objective directions distinguish maximization from loss/pressure minimization");
     var compromise = new StudyObjective(ObjectiveKind.HighTorqueLimitedLowLoss, new(2000, 4000), new(1000, 1000), 1);
     var baseCurve = curve.Select(p => p.Rpm == 1000 ? p with { BrakeTorqueNm = 12 } : p).ToArray();
     var excluded = compromise.Evaluate(curve, baseCurve);

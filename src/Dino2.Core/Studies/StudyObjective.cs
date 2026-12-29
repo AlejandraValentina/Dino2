@@ -1,16 +1,23 @@
 ﻿namespace Dino2.Core.Studies;
 
-public enum ObjectiveKind { PeakPower, PeakTorque, MeanPower, MeanTorque, HighTorqueLimitedLowLoss, MinimumBsfc }
+public enum ObjectiveKind
+{
+    PeakPower, PeakTorque, MeanPower, MeanTorque, HighTorqueLimitedLowLoss, MinimumBsfc,
+    MaximumVolumetricEfficiency, MinimumPumpingWorkMagnitude, MinimumPeakPressure
+}
 public sealed record RpmBand(int Start, int End);
 
 public sealed record StudyObjective(ObjectiveKind Kind, RpmBand? Band = null, RpmBand? LowBand = null, double AllowedLowLossNm = 0)
 {
-    public bool Minimizes => Kind == ObjectiveKind.MinimumBsfc;
+    public bool Minimizes => Kind is ObjectiveKind.MinimumBsfc or ObjectiveKind.MinimumPumpingWorkMagnitude or ObjectiveKind.MinimumPeakPressure;
     public bool RequiresReference => Kind == ObjectiveKind.HighTorqueLimitedLowLoss;
     public string Unit => Kind switch
     {
         ObjectiveKind.PeakPower or ObjectiveKind.MeanPower => "W",
         ObjectiveKind.MinimumBsfc => "g/kWh",
+        ObjectiveKind.MaximumVolumetricEfficiency => "–",
+        ObjectiveKind.MinimumPumpingWorkMagnitude => "J/ciclo",
+        ObjectiveKind.MinimumPeakPressure => "Pa",
         _ => "N·m"
     };
 
@@ -46,6 +53,14 @@ public sealed record StudyObjective(ObjectiveKind Kind, RpmBand? Band = null, Rp
             case ObjectiveKind.PeakTorque: return new(band.Max(p => p.BrakeTorqueNm), null);
             case ObjectiveKind.MeanPower: return new(Average(band, p => p.BrakePowerW), null);
             case ObjectiveKind.MeanTorque: return new(Average(band, p => p.BrakeTorqueNm), null);
+            case ObjectiveKind.MaximumVolumetricEfficiency:
+                return new(Average(band, p => p.VolumetricEfficiency), null);
+            case ObjectiveKind.MinimumPumpingWorkMagnitude:
+                if (band.Any(p => !double.IsFinite(p.PumpingWorkJ)))
+                    return new(null, null, "Trabajo de bombeo no finito en la banda seleccionada");
+                return new(Average(band, p => Math.Abs(p.PumpingWorkJ)), null);
+            case ObjectiveKind.MinimumPeakPressure:
+                return new(band.Max(p => p.PeakPressurePa), null);
             case ObjectiveKind.HighTorqueLimitedLowLoss:
                 if (reference is null || reference.Count == 0) return new(null, null, "Falta base convergida para evaluar la restricción");
                 double margin = Average(Slice(points, LowBand), p => p.BrakeTorqueNm) -
