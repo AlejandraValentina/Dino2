@@ -1,0 +1,4 @@
+Synthetic solver campaign generated: adapter-smoke-multi-2t; solver=multi-two-stroke; observations=1; classification=synthetic-solver-data-not-experiment
+evaluations=1 objective=0,00298829 best=0,00298829
+evaluations=2 objective=0,139366 best=0,00298829
+Physical calibration complete: adapter-smoke-multi-2t; solver=multi-two-stroke; class=synthetic-solver-verification-only; objective=0,00298829; evals=2; solverRuns=5

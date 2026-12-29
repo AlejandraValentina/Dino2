@@ -8,7 +8,7 @@ Rama `feature/dino2-2.4-gas-dynamics`, sin cambios a `main` ni push. La mejora d
 
 | Eje | Dictamen | Evidencia y límite |
 |---|---|---|
-| Calidad de software | Release integral PASS | Build 2.4.0.0, 0 warnings/0 errors y suites enumeradas en `REGRESION.log`. Stage16 portable sigue pendiente al redactar este corte. |
+| Calidad de software | Release integral PASS | Build 2.4.0.0, 0 warnings/0 errors y suites enumeradas en `REGRESION.log`; portable Stage16 PASS, exit code 0. |
 | Verificación matemática | PASS en los casos reportados | Boquilla analítica 24/48/96 celdas: error MUSCL 1.1504e‑4, 3.1793e‑5, 8.3577e‑6, orden 1.89; balance ≤2.05e‑15. |
 | Convergencia numérica | Parcial y condicionada | Pareto 125 cc a paso 1x/2x/4x está estable (variación máxima de potencia 0.044% entre 1x y 4x). X30 Senior 11500 rpm DTM falla al paso base aun con 300 ciclos y malla doble, pero converge con semipaso. El caso queda excluido de recomendaciones. |
 | Fidelidad física | No demostrada experimentalmente | No hay campaña de validación de presión/caudal/tracer del X30 ni coeficientes Cd/combustión/pérdidas recién medidos. Modelos ideales son referencia, no predictor. |
@@ -29,4 +29,4 @@ La temperatura `3.322517510126129e-10 K` no se reproduce en 2.4. El stack identi
 
 ## Cierre
 
-La rama entrega una mejora concreta del solver 1D con derivación, prueba analítica cuantitativa y uso por aplicaciones existentes. Esto sustenta una mejora numérica verificada, no fidelidad predictiva. La regresión Release está aprobada; falta verificar el ZIP portable de 2.4 en Stage16 para cerrar distribución.
+La rama entrega una mejora concreta del solver 1D con derivación, prueba analítica cuantitativa y uso por aplicaciones existentes. Esto sustenta una mejora numérica verificada, no fidelidad predictiva. Regresión Release y Stage16 portable están aprobados, sin fallos reportados. El ZIP y su SHA-256 verificado están documentados en `PORTABLE.md`; los logs Stage16 se conservan en `PORTABLE-STAGE16/`.
