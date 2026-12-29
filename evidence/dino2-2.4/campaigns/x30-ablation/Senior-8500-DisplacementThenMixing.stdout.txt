@@ -1,0 +1,2 @@
+8500: Pi=14452.41 W, P=11806.13 W, T=13.2636 Nm, fresh=9.3477E-005 kg, cycles=23, periodic=1.194E-004
+two-stroke-reed-expansion-isooctane-v1: 23.872 s.

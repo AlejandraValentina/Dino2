@@ -1,0 +1,5 @@
+Depósitos de presión idealizados; sin impedancia radiativa de boca real validada.
+Cierre de referencia DisplacementThenMixing: banco analítico isotermo/isobárico con cortocircuito declarado; control teórico, no perfil predictivo validado.
+Combustión: ley Wiebe histórica normalizada; declare parámetros propios si dispone de ellos.
+Fricción: formulación histórica por coeficientes.
+Descarga: los Cd escalares son estimaciones salvo respaldo experimental documentado.

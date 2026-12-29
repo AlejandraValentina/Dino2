@@ -1,0 +1,4 @@
+{'case': 'cycles300', 'return_code': 1, 'diagnostic': '2T a 11500 RPM: cambio 7,947E-002 tras 300 ciclos. Componente dominante: escape � celda 32 � marcador fresco.', 'status': 'NonConverged', 'p_shaft_w': '', 'fresh_trapped_kg': '', 'cycles': '', 'periodic_error': '', 'energy_error_j': '', 'mass_error_kg': ''}
+{'case': 'halfstep-cycles300', 'return_code': 0, 'diagnostic': '', 'status': 'periodic', 'p_shaft_w': '18977.468771091928', 'fresh_trapped_kg': '0.00010954501473932574', 'cycles': '27', 'periodic_error': '0.00012534731049777475', 'energy_error_j': '1.0800249583553523E-12', 'mass_error_kg': '-6.095196148882742E-19'}
+{'case': 'doublemesh-cycles300', 'return_code': 1, 'diagnostic': '2T a 11500 RPM: cambio 1,615E-001 tras 300 ciclos. Componente dominante: escape � celda 64 � marcador fresco.', 'status': 'NonConverged', 'p_shaft_w': '', 'fresh_trapped_kg': '', 'cycles': '', 'periodic_error': '', 'energy_error_j': '', 'mass_error_kg': ''}
+SCRIPT_EXIT=0

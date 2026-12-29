@@ -1,0 +1,2 @@
+11500: 2T a 11500 RPM: cambio 1,615E-001 tras 300 ciclos. Componente dominante: escape · celda 64 · marcador fresco.
+two-stroke-reed-expansion-isooctane-v1: 250.191 s.
