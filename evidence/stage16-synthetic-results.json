@@ -108,7 +108,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     },
     {
       "Name": "synthetic-correlated",
@@ -266,7 +271,20 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": [
+        {
+          "RelativeSingularValue": 4.992440686931987E-07,
+          "ScaledParameterComponents": {
+            "gain": 0.8944274268928489,
+            "offset": -0.4472131237137806
+          }
+        }
+      ]
     },
     {
       "Name": "synthetic-unidentifiable",
@@ -366,7 +384,20 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": [
+        {
+          "RelativeSingularValue": 0,
+          "ScaledParameterComponents": {
+            "gain": 0.8944271909999159,
+            "offset": -0.4472135954999579
+          }
+        }
+      ]
     },
     {
       "Name": "synthetic-incomplete",
@@ -438,7 +469,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     },
     {
       "Name": "synthetic-noise",
@@ -546,7 +582,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     },
     {
       "Name": "synthetic-well-conditioned",
@@ -654,7 +695,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     },
     {
       "Name": "synthetic-bounds",
@@ -762,7 +808,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     },
     {
       "Name": "synthetic-well-conditioned",
@@ -870,7 +921,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     },
     {
       "Name": "synthetic-fixed",
@@ -973,7 +1029,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     },
     {
       "Name": "synthetic-multiple-solutions",
@@ -1024,7 +1085,12 @@
       ],
       "InvalidEvaluationsByState": {},
       "FailedEvaluations": [],
-      "InputSha256": null
+      "InputSha256": null,
+      "CovarianceLogDeterminant": 0,
+      "CovarianceDiagnostics": [],
+      "SearchMethod": "coordinate",
+      "SensitivityStepChecks": [],
+      "WeakDirections": []
     }
   ]
 }

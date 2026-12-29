@@ -2,7 +2,7 @@
 
 Calidad del software: Release integral pasó, 128/128 grupos Core; suites de motor, interfaz y CLI del controlador terminaron con exit code 0. Build con 0 advertencias/errores.
 
-Estabilidad: persistencia y continuación del optimizador 4T pasaron tras corregir el ID estable namespaced. El smoke wizard y flujos Desktop pasaron. El portable y Stage16 todavía están pendientes.
+Estabilidad: persistencia y continuación del optimizador 4T pasaron tras corregir el ID estable namespaced. El smoke wizard y flujos Desktop pasaron. Stage16 completo pasó; el portable final y su prueba de extracción/arranque siguen pendientes.
 
 Rendimiento: aceptación Desktop turbo completa 136 s; campaña focal de calibración con propagación de covarianza tardó 34 min 24 s. Es un cuello reproducible que no se optimizó porque no se identificó una transformación que preserve el cálculo y sus verificaciones.
 
@@ -15,3 +15,4 @@ Fidelidad física: regresión numérica aprobada; resultados de cada modelo debe
 Validación experimental: no se declara general. Las pruebas sintéticas/verificación numérica no equivalen a mediciones independientes.
 
 Aptitud comercial: pendiente de Stage16/portable, auditoría CAD dimensional, flujos completos y demás pendientes enumerados. No emitir PASS global de entrega hasta concluir esas puertas.
+

@@ -29,3 +29,5 @@ Regression diagnostic/fix: initial run had 127/128 because a stable 4T study ID 
 Earlier long-run characterization: focal physical calibration campaign passed 1/1 in 34 min 24 s; ports-v4 marginalization took 29 min 28 s. This is a reproducible performance bottleneck, not a failed test. No covariance modes or perturbations were removed.
 
 Stage16 and portable verification are not included in this Release controller run; see PORTABLE.md.
+
+PASS `scripts/verify-stage16.ps1`: exit 0; `STAGE16_REGRESSION=PASS` (29-12-2026). It reran the complete Release controller, then passed 10 synthetic calibration banks, synthetic CSV and JSON imports, and physical solver fixtures for 2T, 4T friction, multicylinder 2T and multicylinder 4T. All physical classifications remain `synthetic-solver-verification-only`, not experimental validation. Detailed transcript: `artifacts/dino2-2.6/stage16-final.log` (ignored run artifact); reproducible JSON results at `evidence/stage16-synthetic-results.json`, `stage16-csv-result.json`, `stage16-json-result.json`.

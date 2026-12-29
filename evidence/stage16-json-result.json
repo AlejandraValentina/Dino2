@@ -104,5 +104,10 @@
   ],
   "InvalidEvaluationsByState": {},
   "FailedEvaluations": [],
-  "InputSha256": "FF1EEE5A1390D6646E61CFC3B04EE73DEDACA474719DAFDEBB7E2E63134F35C1"
+  "InputSha256": "FF1EEE5A1390D6646E61CFC3B04EE73DEDACA474719DAFDEBB7E2E63134F35C1",
+  "CovarianceLogDeterminant": 0,
+  "CovarianceDiagnostics": [],
+  "SearchMethod": "coordinate",
+  "SensitivityStepChecks": [],
+  "WeakDirections": []
 }
