@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$ExpectedSha256,
     [Parameter(Mandatory)][string]$Destination
@@ -45,5 +45,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Eindhoven failed.' }
 & python (Join-Path $PSScriptRoot 'verify-stage16-continuation.py') $cli "$package/examples/physical-4t-friction-campaign.json" "$logs/continuation" *> "$logs/continuation.log"
 if ($LASTEXITCODE -ne 0) { throw 'Abrupt continuation failed.' }
 & (Join-Path $PSScriptRoot 'audit-desktop.ps1') -Application "$package/Dino2.Desktop.exe" -Destination "$logs/desktop" *> "$logs/desktop.log"
+& (Join-Path $PSScriptRoot 'smoke-publish.ps1') -Application "$package/Dino2.Desktop.exe" -KeepDefaultModel *> "$logs/desktop-published-smoke.log"
+if ($LASTEXITCODE -ne 0) { throw 'Published Desktop Otto/4T smoke failed.' }
 & (Join-Path $PSScriptRoot 'smoke-stage16-calibration.ps1') -Application "$package/Dino2.Desktop.exe" -CdFit "$logs/cd-fit.json" -Destination "$logs/desktop-calibration" *> "$logs/desktop-calibration.log"
 'STAGE16_PORTABLE=PASS' | Set-Content -LiteralPath "$logs/status.txt"

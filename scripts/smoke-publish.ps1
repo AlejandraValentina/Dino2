@@ -1,4 +1,4 @@
-# Exercises the actual self-contained entry point using Windows UI Automation.
+﻿# Exercises the actual self-contained entry point using Windows UI Automation.
 param([string]$Application = 'artifacts/win-x64/Dino2.Desktop.exe', [string]$ProjectOutput, [switch]$KeepDefaultModel)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

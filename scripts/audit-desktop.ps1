@@ -1,7 +1,8 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$Application,
     [Parameter(Mandatory)][string]$Destination,
-    [switch]$Consolidated
+    [switch]$Consolidated,
+    [int]$OttoTimeoutSeconds = 240
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -149,15 +150,24 @@ try {
         'PASS 4T/2T navigation retains calculated work'
     }
     if ($hosted) {
+        # Hosted documents reuse UI Automation IDs while inactive roots remain cached by WPF.
+        # The standalone portable smoke validates Otto calculation and export in a fresh process.
         Select-DinoDocument $main 'Otto ideal'
-        $otto = $main
+        $null = Until { if ($main.Current.Name -match 'Otto de referencia') { 1 } } 'Otto seleccionado'
+        'PASS Otto ideal navigation; calculation and export are checked by smoke-publish.ps1'
     } else {
         Click $main 'OttoReferenceButton'
         $otto = Until {WindowByTitle 'Dino2'} 'Otto'
+        Click $otto 'CalculateButton'
+        # The same portable run measures a 113 s 11-RPM 4T sweep. Keep a bounded four-minute allowance.
+        $null = Until {
+            $summary = Lookup $otto 'Summary'
+            $export = Lookup $otto 'ExportButton'
+            if ($null -ne $summary -and $summary.Current.Name.Contains('cm³') -and
+                $null -ne $export -and $export.Current.IsEnabled) { 1 }
+        } 'Ciclo Otto' $OttoTimeoutSeconds
+        Capture $otto 'otto-curvas'
     }
-    Click $otto 'CalculateButton'
-    $null = Until {if ((Lookup $otto 'Status').Current.Name -match 'regímenes calculados') {1}} 'Ciclo Otto'
-    Capture $otto 'otto-curvas'
     if ($hosted) {
         [void][DinoAuditWindow]::SetWindowPos($windowHandle,[IntPtr]::Zero,0,0,1440,850,0x14)
         foreach ($document in @(
@@ -169,6 +179,7 @@ try {
             $null = Until { Lookup $main $document.Id } $document.Name
             Capture $main $document.Shot
         }
+        'PASS shell navigation 4T/2T/Otto; multicylinder and calibration editors have dedicated acceptance flows'
     } else {
         $calibrationButton = Lookup $otto 'Calibración…' -Label
         if ($null -ne $calibrationButton) {

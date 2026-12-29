@@ -31,3 +31,10 @@ Earlier long-run characterization: focal physical calibration campaign passed 1/
 Stage16 and portable verification are not included in this Release controller run; see PORTABLE.md.
 
 PASS `scripts/verify-stage16.ps1`: exit 0; `STAGE16_REGRESSION=PASS` (29-12-2026). It reran the complete Release controller, then passed 10 synthetic calibration banks, synthetic CSV and JSON imports, and physical solver fixtures for 2T, 4T friction, multicylinder 2T and multicylinder 4T. All physical classifications remain `synthetic-solver-verification-only`, not experimental validation. Detailed transcript: `artifacts/dino2-2.6/stage16-final.log` (ignored run artifact); reproducible JSON results at `evidence/stage16-synthetic-results.json`, `stage16-csv-result.json`, `stage16-json-result.json`.
+
+Portable Stage16 harness follow-up: first extracted-package attempt reached Desktop 4T/2T and then failed its `audit-desktop.ps1` Otto wait. The product's standalone `smoke-publish.ps1` immediately passed Otto and 4T (402.12 cm³; 249.875 J/cycle; runtime came from extracted package). Investigation found hosted WPF UI Automation IDs are duplicated across inactive document roots, so the consolidated audit delegates Otto calculation/export to the fresh-process smoke while retaining navigation checks. The Desktop acceptance scripts also had UTF-8 literals without BOM; Windows PowerShell 5 decoded `Calibración` and `Multicilíndrico` as mojibake. Saved affected scripts as UTF-8 with BOM.
+
+PASS extracted portable Desktop audit after harness fix: 4T 112.48 s, 2T 26.24 s, captured 4T/2T, multi-4T, multi-2T and calibration views; exit 0.
+PASS extracted portable Otto/4T smoke: exit 0; bundled coreclr path verified.
+PASS extracted portable physical-calibration Desktop smoke: continuation 69 evaluations/43 solver runs, export, refinement and four Cd nodes with full coverage/covariance; exit 0.
+PENDING rerun `verify-stage16-portable.ps1` on a newly published archive containing the harness fix.

@@ -1,5 +1,5 @@
 # Portable 2.6
 
-Stage16 Release completo pasó antes de empaquetar: `scripts/verify-stage16.ps1`, `STAGE16_REGRESSION=PASS`, exit code 0. Incluye repetición del controlador integral y fixtures físicos sintéticos 2T/4T/multicilindro; no representa validación experimental. Ver REGRESION.log.
+Stage16 Release completo pasó antes del primer empaquetado (`scripts/verify-stage16.ps1`, exit 0). Primer ZIP de commit 61ff8a2: integridad, manifiesto, runtime, calibraciones CLI, continuidad, Cd y acústica pasaron; su auditoría WPF venció al buscar el ciclo Otto tras navegar entre documentos. Otto/4T pasaron en un smoke aislado. Se corrigió el harness: los IDs WPF duplicados se aíslan delegando Otto a un proceso fresh; los scripts con etiquetas acentuadas se guardan UTF-8 con BOM para Windows PowerShell 5. Reruns manuales de auditoría Desktop, smoke Otto y calibración Desktop sobre la extracción pasaron.
 
-Pendiente de generar desde árbol limpio del commit de entrega: `Dino2-2.6.0-win-x64.zip`, win-x64 self-contained .NET 10.0.16. Después verificar SHA-256, manifiesto, RELEASE.json, extracción y flujos `scripts/verify-stage16-portable.ps1`. No declarar portable PASS hasta su resultado real.
+Pendiente: publicar un segundo ZIP desde el commit que contiene esos fixes y ejecutar `scripts/verify-stage16-portable.ps1` íntegro. No declarar portable PASS hasta que el verificador emita `STAGE16_PORTABLE=PASS`.
