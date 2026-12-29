@@ -1,0 +1,10 @@
+{
+  "runtime": "10.0.16",
+  "commit": "2b7a560d3b65a5958270d44f67e0b2a80fdf74a7",
+  "selfContained": true,
+  "configuration": "Release",
+  "product": "Dino2",
+  "rid": "win-x64",
+  "cleanTree": true,
+  "version": "2.5.0.0"
+}

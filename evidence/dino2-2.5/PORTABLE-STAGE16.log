@@ -1,0 +1,8 @@
+Verificación ejecutada con `scripts/verify-stage16-portable.ps1` en:
+`artifacts/dino2-2.5.0-final/stage16-portable-verification/checks`.
+
+Integridad: ZIP SHA-256 `7B0FCB097733A5693C6D4DBF0B0112F1B2334E566C11C4AF0BCA4852756C9493`; 715 entradas de manifiesto, todas verificadas. `status.txt`: `STAGE16_PORTABLE=PASS`.
+
+El CLI self-contained pasó generación, calibración y refinamiento de campañas sintéticas físicas 4T friction/multicilindro 4T, casos 2T, mapa Cd direccional, acústica y continuación de checkpoint. Escritorios extraídos pasaron auditoría 4T/2T, Otto/multicilindro y calibración Desktop. Métricas de arranque/simulación y capturas se detallan en `desktop.log`; instalación Cd y refinamiento Desktop en `desktop-calibration.log`.
+
+Los casos sintéticos permanecen identificados como `synthetic-solver-verification-only`; no son banco ni validación experimental.
