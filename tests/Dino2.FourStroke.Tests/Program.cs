@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Dino2.Core.FourStroke;
 using Dino2.Core.FourStrokeDesign;
 using Dino2.Core.Optimization;
@@ -290,6 +291,41 @@ Test("Cam motion families, crank/cam conversion, rocker geometry and solver-coup
             dxf.Contains("\r\n90\r\n720\r\n", StringComparison.Ordinal) && dxf.Split("\r\n10\r\n").Length - 1 == 720;
         Assert(csvOk && unitsOk && polylineOk,
             $"CSV/DXF export did not preserve units/count/profile: csv={csvOk}, units={unitsOk}, polyline={polylineOk}.");
+        // Independent minimal group-code reader checks the dimensions that CAD receives.
+        var dxfLines = dxf.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        var pairs = new List<(int Code, string Value)>();
+        for (int i = 0; i < dxfLines.Length; i += 2)
+            pairs.Add((int.Parse(dxfLines[i], CultureInfo.InvariantCulture), dxfLines[i + 1]));
+        var vertexX = new List<double>(); var vertexY = new List<double>();
+        int flags = -1, count = -1;
+        bool readingCam = false;
+        for (int i = 0; i < pairs.Count; i++)
+        {
+            if (pairs[i] == (0, "LWPOLYLINE")) { readingCam = true; continue; }
+            if (!readingCam || pairs[i].Code == 0) continue;
+            if (pairs[i].Code == 70) flags = int.Parse(pairs[i].Value, CultureInfo.InvariantCulture);
+            if (pairs[i].Code == 90) count = int.Parse(pairs[i].Value, CultureInfo.InvariantCulture);
+            if (pairs[i].Code == 10)
+            {
+                vertexX.Add(double.Parse(pairs[i].Value, CultureInfo.InvariantCulture));
+                if (i + 1 >= pairs.Count || pairs[i + 1].Code != 20)
+                    throw new Exception("Independent DXF reader found an X vertex without the following Y vertex.");
+                vertexY.Add(double.Parse(pairs[++i].Value, CultureInfo.InvariantCulture));
+            }
+        }
+        Assert(flags == 1 && count == 720 && vertexX.Count == count && vertexY.Count == count,
+            "Independent DXF reader found a closed 720-vertex millimetre profile.");
+        Assert(vertexX.All(double.IsFinite) && vertexY.All(double.IsFinite), "DXF profile contains non-finite coordinates.");
+        Near(Math.Sqrt(vertexX[360] * vertexX[360] + vertexY[360] * vertexY[360]), intake.BaseCircleRadiusM * 1000, 1e-11);
+        int centerVertex = (int)Math.Round(intake.CenterCrankDeg);
+        double centerRadius = Math.Sqrt(vertexX[centerVertex] * vertexX[centerVertex] + vertexY[centerVertex] * vertexY[centerVertex]);
+        Near(centerRadius, (intake.BaseCircleRadiusM + intake.CrankLiftAtCamDeg(intake.CenterCrankDeg)) * 1000, 1e-10);
+        var expectedClosedSegment = CamContactGeometry.Analyze(intake, 720).Samples;
+        double closure = Math.Sqrt(Math.Pow(vertexX[^1] - vertexX[0], 2) + Math.Pow(vertexY[^1] - vertexY[0], 2));
+        double expectedClosure = Math.Sqrt(Math.Pow((expectedClosedSegment[^2].XMetres - expectedClosedSegment[^1].XMetres) * 1000, 2) +
+            Math.Pow((expectedClosedSegment[^2].YMetres - expectedClosedSegment[^1].YMetres) * 1000, 2));
+        Assert(closure > 0 && Math.Abs(closure - expectedClosure) <= 1e-9,
+            "DXF closed flag must close the exact final solver-geometry segment.");
     }
     finally { File.Delete(csvPath); File.Delete(dxfPath); }
     var flatContact = CamContactGeometry.Analyze(intake with { Follower = FollowerKind.FlatTappet }, 720);

@@ -36,32 +36,43 @@ public sealed record ExpansionDesign(
 /// </summary>
 public static class ExpansionDesigner
 {
-    public static double SoundSpeed(double temperatureK, double gamma = 1.35, double gasConstant = 287.0) =>
-        Math.Sqrt(gamma * gasConstant * temperatureK);
+    public static double SoundSpeed(double temperatureK, double gamma = 1.35, double gasConstant = 287.0)
+    {
+        if (!double.IsFinite(temperatureK) || temperatureK <= 0 || !double.IsFinite(gamma) || gamma <= 1 ||
+            !double.IsFinite(gasConstant) || gasConstant <= 0)
+            throw new ArgumentOutOfRangeException(nameof(temperatureK), "T y R deben ser positivos y finitos; γ debe ser finito y mayor que 1.");
+        double speed = Math.Sqrt(gamma * gasConstant * temperatureK);
+        if (!double.IsFinite(speed)) throw new ArgumentOutOfRangeException(nameof(temperatureK), "La velocidad de onda calculada excede el rango numérico representable.");
+        return speed;
+    }
 
     public static ExpansionDesign Generate(ExpansionDesignInput i)
     {
+        ValidateInput(i);
         var avisos = new List<string>();
         double a = SoundSpeed(i.GasTemperatureK, i.Gamma, i.GasConstant);
         double dtEvoEpc = (i.ExhaustCloseDeg - i.ExhaustOpenDeg) / (6.0 * i.TargetRpm);
         double lApex = a * dtEvoEpc / 2;
         double tanD = Math.Tan(i.DiffuserHalfAngleDeg * Math.PI / 180);
         double tanR = Math.Tan(i.RearConeHalfAngleDeg * Math.PI / 180);
-        if (tanD <= 0 || tanR <= 0) throw new ArgumentException("Los semiángulos deben ser positivos.");
+        if (!double.IsFinite(a) || !double.IsFinite(lApex) || !double.IsFinite(tanD) || !double.IsFinite(tanR) || tanD <= 0 || tanR <= 0)
+            throw new ArgumentException("Las entradas producen una velocidad de onda, vértice o semiángulo fuera del rango numérico representable.", nameof(i));
         double lDiff = (i.BellyDiameterM - i.HeaderDiameterM) / (2 * tanD);
         double lCone = (i.BellyDiameterM - i.StingerDiameterM) / (2 * tanR);
+        if (!double.IsFinite(lDiff) || !double.IsFinite(lCone))
+            throw new ArgumentException("Las longitudes de cono exceden el rango numérico representable.", nameof(i));
         double lBelly = lApex - i.HeaderLengthM - lDiff;
         // el stinger se fija por empaquetado: se conserva el de la base de diseño si no llega
         double lStinger = 0.112;
-        if (lBelly < 0.020)
+        if (lBelly <= 0)
+            throw new ArgumentException($"El vértice acústico queda antes de completar colector y difusor (cámara calculada {lBelly * 1000:0.###} mm). Ajuste régimen, geometría o semiángulo; no se recorta la cámara automáticamente.", nameof(i));
+        if (lBelly < 0.035)
         {
-            avisos.Add($"Cámara central resultante {lBelly*1000:0} mm < 20 mm: el vértice objetivo es más corto que colector+difusor. "
-                       + "Baje el régimen objetivo, suba la temperatura o reduzca el colector; no se recorta en silencio.");
-            lBelly = Math.Max(lBelly, 0.0);
+            avisos.Add($"Cámara central resultante {lBelly*1000:0.###} mm < 35 mm, límite actual de sección del solver. "
+                       + "La longitud acústica se conserva sin recorte, pero no podrá aplicarse al solver hasta ajustar el diseño.");
         }
         if (i.DiffuserHalfAngleDeg > 10) avisos.Add("Semiángulo de difusor >10°: reformas fuertes y pérdidas habituales; revisar.");
         if (i.RearConeHalfAngleDeg > 20) avisos.Add("Semiángulo de contracono >20°: reflexión más brusca y pérdidas; revisar.");
-        if (i.BellyDiameterM <= i.HeaderDiameterM) avisos.Add("El diámetro de cámara no supera al del colector: no hay expansión.");
         double volumen = FrustumVolume(i.HeaderDiameterM, i.HeaderDiameterM, i.HeaderLengthM)
             + FrustumVolume(i.HeaderDiameterM, i.BellyDiameterM, lDiff)
             + FrustumVolume(i.BellyDiameterM, i.BellyDiameterM, lBelly)
@@ -71,6 +82,37 @@ public static class ExpansionDesigner
         double resonance = i.ExhaustCloseDeg - i.ExhaustOpenDeg > 0
             ? (i.ExhaustCloseDeg - i.ExhaustOpenDeg) * a / (12 * Math.Max(lApex, 1e-9)) : double.NaN;
         return new(i.HeaderLengthM, lDiff, lBelly, lCone, lStinger, total, lApex, volumen, resonance, avisos);
+    }
+
+    private static void ValidateInput(ExpansionDesignInput i)
+    {
+        static void PositiveFinite(double value, string name)
+        {
+            if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(name, "Debe ser positivo y finito.");
+        }
+        static void Finite(double value, string name)
+        {
+            if (!double.IsFinite(value)) throw new ArgumentOutOfRangeException(name, "Debe ser finito.");
+        }
+        Finite(i.ExhaustOpenDeg, nameof(i.ExhaustOpenDeg));
+        Finite(i.ExhaustCloseDeg, nameof(i.ExhaustCloseDeg));
+        if (i.ExhaustOpenDeg < 0 || i.ExhaustOpenDeg >= 180 || i.ExhaustCloseDeg <= i.ExhaustOpenDeg || i.ExhaustCloseDeg > 360)
+            throw new ArgumentOutOfRangeException(nameof(i), "EVO debe estar en [0, 180)° y EPC debe ser mayor que EVO y no exceder 360°.");
+        if (i.TargetRpm <= 0) throw new ArgumentOutOfRangeException(nameof(i.TargetRpm), "El régimen debe ser positivo.");
+        PositiveFinite(i.GasTemperatureK, nameof(i.GasTemperatureK));
+        PositiveFinite(i.HeaderDiameterM, nameof(i.HeaderDiameterM));
+        PositiveFinite(i.HeaderLengthM, nameof(i.HeaderLengthM));
+        PositiveFinite(i.BellyDiameterM, nameof(i.BellyDiameterM));
+        PositiveFinite(i.StingerDiameterM, nameof(i.StingerDiameterM));
+        if (i.BellyDiameterM <= i.HeaderDiameterM || i.StingerDiameterM >= i.BellyDiameterM)
+            throw new ArgumentException("Se requiere Ø cámara > Ø colector y Ø stinger < Ø cámara.", nameof(i));
+        PositiveFinite(i.Gamma, nameof(i.Gamma));
+        if (i.Gamma <= 1) throw new ArgumentOutOfRangeException(nameof(i.Gamma), "γ debe ser mayor que 1.");
+        PositiveFinite(i.GasConstant, nameof(i.GasConstant));
+        PositiveFinite(i.DiffuserHalfAngleDeg, nameof(i.DiffuserHalfAngleDeg));
+        PositiveFinite(i.RearConeHalfAngleDeg, nameof(i.RearConeHalfAngleDeg));
+        if (i.DiffuserHalfAngleDeg >= 90 || i.RearConeHalfAngleDeg >= 90)
+            throw new ArgumentOutOfRangeException(nameof(i), "Los semiángulos deben ser menores que 90°.");
     }
 
     public static double FrustumVolume(double d1, double d2, double length) =>
@@ -86,13 +128,29 @@ public static class ExpansionDesigner
             ConeSegments = [new ExpansionSegment(d.RearConeLengthM, i.StingerDiameterM)],
         };
 
+    /// <summary>Round-trip-safe dimensions for the geometry shown and applied by Design Tools.</summary>
+    public static string GeometryCsv(ExpansionDesignInput i, ExpansionDesign d)
+    {
+        ArgumentNullException.ThrowIfNull(i);
+        ArgumentNullException.ThrowIfNull(d);
+        static string Mm(double metres) => (metres * 1000).ToString("R", CultureInfo.InvariantCulture);
+        return "tramo,longitud_mm,diametro_entrada_mm,diametro_salida_mm\n" +
+            $"colector,{Mm(d.HeaderLengthM)},{Mm(i.HeaderDiameterM)},{Mm(i.HeaderDiameterM)}\n" +
+            $"difusor,{Mm(d.DiffuserLengthM)},{Mm(i.HeaderDiameterM)},{Mm(i.BellyDiameterM)}\n" +
+            $"camara,{Mm(d.BellyLengthM)},{Mm(i.BellyDiameterM)},{Mm(i.BellyDiameterM)}\n" +
+            $"contracono,{Mm(d.RearConeLengthM)},{Mm(i.BellyDiameterM)},{Mm(i.StingerDiameterM)}\n" +
+            $"stinger,{Mm(d.StingerLengthM)},{Mm(i.StingerDiameterM)},{Mm(i.StingerDiameterM)}\n";
+    }
+
     /// <summary>Desarrollo plano de un tronco de cono (patrón de chapa).
     /// Radio mayor R1 = s·D/(D−d), ángulo del sector θ = π(D−d)/s, con
     /// s = √(L²+((D−d)/2)²) la generatriz. Verificación: arco mayor = πD.</summary>
     public sealed record ConeDevelopment(double SlantM, double RadiusBigM, double RadiusSmallM, double SectorAngleRad);
     public static ConeDevelopment Develop(double bigD, double smallD, double length)
     {
-        if (bigD <= smallD) throw new ArgumentException("Se requiere D mayor que d para un tronco de cono.");
+        if (!double.IsFinite(bigD) || !double.IsFinite(smallD) || !double.IsFinite(length) ||
+            bigD <= smallD || smallD <= 0 || length <= 0)
+            throw new ArgumentException("El desarrollo requiere diámetros positivos y finitos D > d, y longitud positiva y finita.");
         double s = Math.Sqrt(length * length + Math.Pow((bigD - smallD) / 2, 2));
         return new(s, s * bigD / (bigD - smallD), s * smallD / (bigD - smallD), Math.PI * (bigD - smallD) / s);
     }
@@ -115,28 +173,32 @@ public static class ExpansionDesigner
         return sb.ToString();
     }
 
-    /// <summary>DXF mínimo (ASCII) del desarrollo: polilínea del sector en mm.</summary>
+    /// <summary>DXF ASCII de un sector anular exacto, con arcos y unidades explícitas en mm.</summary>
     public static string DevelopmentDxf(double bigD, double smallD, double length)
     {
         var d = Develop(bigD, smallD, length);
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("0\nSECTION\n2\nENTITIES");
-        const int n = 24;
-        double a0 = -d.SectorAngleRad / 2;
-        void Line(double x1, double y1, double x2, double y2) =>
-            sb.AppendLine($"0\nLINE\n10\n{x1.ToString("0.###", CultureInfo.InvariantCulture)}\n20\n{y1.ToString("0.###", CultureInfo.InvariantCulture)}\n11\n{x2.ToString("0.###", CultureInfo.InvariantCulture)}\n21\n{y2.ToString("0.###", CultureInfo.InvariantCulture)}");
-        double X(double r, double a) => r * 1000 * Math.Cos(a);
-        double Y(double r, double a) => r * 1000 * Math.Sin(a);
-        for (int i = 0; i < n; i++)
+        void Pair(int code, string value) => sb.Append(code.ToString(CultureInfo.InvariantCulture)).Append("\r\n").Append(value).Append("\r\n");
+        string N(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+        Pair(0, "SECTION"); Pair(2, "HEADER"); Pair(9, "$ACADVER"); Pair(1, "AC1015");
+        Pair(9, "$INSUNITS"); Pair(70, "4"); Pair(0, "ENDSEC");
+        Pair(0, "SECTION"); Pair(2, "ENTITIES");
+        double a0 = -d.SectorAngleRad / 2 * 180 / Math.PI;
+        double a1 = d.SectorAngleRad / 2 * 180 / Math.PI;
+        void Arc(double radiusM)
         {
-            double t0 = a0 + d.SectorAngleRad * i / n, t1 = a0 + d.SectorAngleRad * (i + 1) / n;
-            Line(X(d.RadiusBigM, t0), Y(d.RadiusBigM, t0), X(d.RadiusBigM, t1), Y(d.RadiusBigM, t1));
-            Line(X(d.RadiusSmallM, t0), Y(d.RadiusSmallM, t0), X(d.RadiusSmallM, t1), Y(d.RadiusSmallM, t1));
+            Pair(0, "ARC"); Pair(8, "0"); Pair(10, "0"); Pair(20, "0"); Pair(30, "0");
+            Pair(40, N(radiusM * 1000)); Pair(50, N(a0)); Pair(51, N(a1));
         }
-        Line(X(d.RadiusBigM, a0), Y(d.RadiusBigM, a0), X(d.RadiusSmallM, a0), Y(d.RadiusSmallM, a0));
-        double ae = a0 + d.SectorAngleRad;
-        Line(X(d.RadiusBigM, ae), Y(d.RadiusBigM, ae), X(d.RadiusSmallM, ae), Y(d.RadiusSmallM, ae));
-        sb.AppendLine("0\nENDSEC\n0\nEOF");
+        void Radial(double angleDeg)
+        {
+            double angle = angleDeg * Math.PI / 180, cos = Math.Cos(angle), sin = Math.Sin(angle);
+            Pair(0, "LINE"); Pair(8, "0");
+            Pair(10, N(d.RadiusBigM * 1000 * cos)); Pair(20, N(d.RadiusBigM * 1000 * sin)); Pair(30, "0");
+            Pair(11, N(d.RadiusSmallM * 1000 * cos)); Pair(21, N(d.RadiusSmallM * 1000 * sin)); Pair(31, "0");
+        }
+        Arc(d.RadiusBigM); Arc(d.RadiusSmallM); Radial(a0); Radial(a1);
+        Pair(0, "ENDSEC"); Pair(0, "EOF");
         return sb.ToString();
     }
 }

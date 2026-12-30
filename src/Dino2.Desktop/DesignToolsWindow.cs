@@ -48,7 +48,8 @@ internal sealed class DesignToolsWindow : Window
     {
         if (!f.TryGetValue(k, out var t)) return def;
         if (t is ComboBox cb) return cb.SelectedIndex >= 0 ? cb.SelectedIndex : def;
-        return t is TextBox tb && double.TryParse(tb.Text, NumberStyles.Float, Inv, out var v) ? v : def;
+        if (t is TextBox tb && double.TryParse(tb.Text, NumberStyles.Float, Inv, out var v) && double.IsFinite(v)) return v;
+        throw new FormatException($"El campo '{k}' debe contener un número finito. Use punto como separador decimal.");
     }
 
     private UIElement ComboField(string key, string label, params string[] options)
@@ -355,7 +356,18 @@ internal sealed class DesignToolsWindow : Window
     private void RefreshAll()
     {
         try { RefreshPorts(); RefreshAreas(); RefreshEscape(); RefreshAdmission(); RefreshAdvancedInfo(); }
-        catch (Exception ex) { portInfo.Text = "Error: " + ex.Message; }
+        catch (Exception ex)
+        {
+            TextBlock status = designTabs?.SelectedIndex switch
+            {
+                1 => areaInfo,
+                2 => escapeInfo,
+                3 => admInfo,
+                4 => advInfo,
+                _ => portInfo
+            };
+            status.Text = "Error: " + ex.Message;
+        }
     }
 
     private readonly ObservableCollection<AuxiliaryExhaustPort> auxPorts = [];
@@ -668,13 +680,21 @@ internal sealed class DesignToolsWindow : Window
     private void ExportEscapeCsv()
     {
         var i = EscapeInput(); var d = ExpansionDesigner.Generate(i);
-        ExportText($"tramo,longitud_mm,diametro_entrada_mm,diametro_salida_mm\ncolector,{d.HeaderLengthM*1000:0.0},{i.HeaderDiameterM*1000:0.0},{i.HeaderDiameterM*1000:0.0}\ndifusor,{d.DiffuserLengthM*1000:0.0},{i.HeaderDiameterM*1000:0.0},{i.BellyDiameterM*1000:0.0}\ncamara,{d.BellyLengthM*1000:0.0},{i.BellyDiameterM*1000:0.0},{i.BellyDiameterM*1000:0.0}\ncontracono,{d.RearConeLengthM*1000:0.0},{i.BellyDiameterM*1000:0.0},{i.StingerDiameterM*1000:0.0}\nstinger,{d.StingerLengthM*1000:0.0},{i.StingerDiameterM*1000:0.0},{i.StingerDiameterM*1000:0.0}\n", ".csv", "escape.csv");
+        ExportText(ExpansionDesigner.GeometryCsv(i, d), ".csv", "escape.csv");
     }
 
     private Button Btn(string texto, Action act)
     {
         var b = new Button { Content = texto, Margin = new Thickness(3), Padding = new Thickness(8, 4, 8, 4) };
-        b.Click += (_, _) => act();
+        b.Click += (_, _) =>
+        {
+            try { act(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"No se completó la acción.\n{ex.Message}", texto,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
         return b;
     }
 

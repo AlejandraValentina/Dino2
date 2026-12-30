@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Globalization;
 using Dino2.Core.DesignTools;
 using Dino2.Core.FourStroke;
 using Dino2.Core.TwoStroke;
@@ -92,6 +93,123 @@ public static class DesignToolsChecks
             Near(dev.SlantM, Math.Sqrt(Math.Pow(d.DiffuserLengthM, 2) + Math.Pow((0.075 - 0.042) / 2, 2)), 1e-12, "Generatriz");
             Assert(ExpansionDesigner.DevelopmentSvg(0.075, 0.042, 0.13, "Difusor").Contains("Difusor"), "SVG de desarrollo");
             Assert(ExpansionDesigner.DevelopmentDxf(0.075, 0.042, 0.13).Contains("EOF"), "DXF de desarrollo");
+        });
+
+        check("DesignTools expansion: rejects invalid/negative geometry without clipping", () =>
+        {
+            var basis = new ExpansionDesignInput(81, 279, 13000, 900, .042, .147, .075, .018);
+            void Rejected(ExpansionDesignInput value, string name)
+            {
+                try { ExpansionDesigner.Generate(value); }
+                catch (ArgumentException) { return; }
+                throw new Exception($"Geometría inválida aceptada: {name}.");
+            }
+            Rejected(basis with { TargetRpm = 0 }, "RPM cero");
+            Rejected(basis with { GasTemperatureK = double.NaN }, "temperatura NaN");
+            Rejected(basis with { GasTemperatureK = double.MaxValue }, "temperatura desborda la velocidad de onda");
+            Rejected(basis with { BellyDiameterM = .03 }, "cámara menor que colector");
+            Rejected(basis with { TargetRpm = 50000 }, "longitud de cámara negativa");
+            var shortBelly = ExpansionDesigner.Generate(basis with { TargetRpm = 34000 });
+            Assert(shortBelly.BellyLengthM > 0 && shortBelly.BellyLengthM < .035 &&
+                shortBelly.Avisos.Any(message => message.Contains("35 mm", StringComparison.Ordinal)),
+                "Una cámara bajo el mínimo del solver debe conservar su dimensión calculada y advertir que no se aplica.");
+            Near(shortBelly.HeaderLengthM + shortBelly.DiffuserLengthM + shortBelly.BellyLengthM,
+                shortBelly.ApexLengthM, 1e-12, "La cámara calculada conserva el vértice acústico");
+            try
+            {
+                (TwoStrokeConfiguration.Example with { Expansion = ExpansionDesigner.ToExpansionChamber(shortBelly, basis) }).Validate();
+                throw new Exception("Una cámara por debajo del mínimo del solver se pudo aplicar al proyecto.");
+            }
+            catch (ArgumentException ex) when (ex.Message.Contains("Longitud de sección", StringComparison.Ordinal)) { }
+        });
+
+        check("DesignTools cone DXF: independent entity reader verifies units and exact annular sector", () =>
+        {
+            const double bigD = .075, smallD = .042, length = .13;
+            var previous = CultureInfo.CurrentCulture;
+            string dxf;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+                dxf = ExpansionDesigner.DevelopmentDxf(bigD, smallD, length);
+            }
+            finally { CultureInfo.CurrentCulture = previous; }
+
+            // Independent minimal DXF group-code reader: it does not use the exporter or a shared DXF object model.
+            string[] lines = dxf.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+            Assert(lines.Length % 2 == 0, "DXF group-code stream has an unmatched value.");
+            var pairs = new List<(int Code, string Value)>();
+            for (int i = 0; i < lines.Length; i += 2)
+                pairs.Add((int.Parse(lines[i], CultureInfo.InvariantCulture), lines[i + 1]));
+            int unitsIndex = pairs.FindIndex(p => p.Code == 9 && p.Value == "$INSUNITS");
+            Assert(unitsIndex >= 0 && pairs.Skip(unitsIndex + 1).Take(1).Single() == (70, "4"),
+                "DXF declares millimetres (INSUNITS=4).");
+            var entities = new List<(string Kind, Dictionary<int, double> Values)>();
+            for (int i = 0; i < pairs.Count; i++)
+            {
+                if (pairs[i].Code != 0 || pairs[i].Value is not ("ARC" or "LINE")) continue;
+                string kind = pairs[i].Value;
+                var fields = new Dictionary<int, double>();
+                for (int j = i + 1; j < pairs.Count && pairs[j].Code != 0; j++)
+                    if (pairs[j].Code is 10 or 20 or 11 or 21 or 40 or 50 or 51)
+                        fields.Add(pairs[j].Code, double.Parse(pairs[j].Value, CultureInfo.InvariantCulture));
+                entities.Add((kind, fields));
+            }
+            var arcs = entities.Where(e => e.Kind == "ARC").Select(e => e.Values).ToArray();
+            var radial = entities.Where(e => e.Kind == "LINE").Select(e => e.Values).ToArray();
+            Assert(arcs.Length == 2 && radial.Length == 2, "Annular sector is represented by two exact arcs and two radial edges.");
+            double slant = Math.Sqrt(length * length + Math.Pow((bigD - smallD) / 2, 2));
+            double outerRadiusMm = slant * bigD / (bigD - smallD) * 1000;
+            double innerRadiusMm = slant * smallD / (bigD - smallD) * 1000;
+            double halfAngleDeg = Math.PI * (bigD - smallD) / slant / 2 * 180 / Math.PI;
+            var orderedArcs = arcs.OrderByDescending(a => a[40]).ToArray();
+            Near(orderedArcs[0][40], outerRadiusMm, 1e-12, "Outer developed radius in mm");
+            Near(orderedArcs[1][40], innerRadiusMm, 1e-12, "Inner developed radius in mm");
+            foreach (var arc in orderedArcs)
+            {
+                Near(arc[10], 0, 0, "Arc center X"); Near(arc[20], 0, 0, "Arc center Y");
+                Near(arc[50], -halfAngleDeg, 1e-12, "Arc start angle");
+                Near(arc[51], halfAngleDeg, 1e-12, "Arc end angle");
+            }
+            static (double X, double Y) Point(double radius, double degrees)
+            {
+                double angle = degrees * Math.PI / 180;
+                return (radius * Math.Cos(angle), radius * Math.Sin(angle));
+            }
+            static double Distance(double x, double y, (double X, double Y) p) => Math.Sqrt(Math.Pow(x - p.X, 2) + Math.Pow(y - p.Y, 2));
+            foreach (double edgeAngle in new[] { -halfAngleDeg, halfAngleDeg })
+            {
+                var edge = radial.Single(l =>
+                {
+                    double angle = Math.Atan2(l[20], l[10]) * 180 / Math.PI;
+                    return Math.Abs(angle - edgeAngle) < 1e-10;
+                });
+                var outer = Point(outerRadiusMm, edgeAngle); var inner = Point(innerRadiusMm, edgeAngle);
+                Assert(Distance(edge[10], edge[20], outer) < 1e-10 && Distance(edge[11], edge[21], inner) < 1e-10,
+                    "Radial edge endpoints close exactly onto the two arcs.");
+            }
+            Near(orderedArcs[0][40] * (orderedArcs[0][51] - orderedArcs[0][50]) * Math.PI / 180,
+                Math.PI * bigD * 1000, 1e-10, "Outer developed arc length is the source circumference");
+            Near(orderedArcs[1][40] * (orderedArcs[1][51] - orderedArcs[1][50]) * Math.PI / 180,
+                Math.PI * smallD * 1000, 1e-10, "Inner developed arc length is the source circumference");
+        });
+
+        check("DesignTools exhaust CSV: round-trip precision and invariant numeric format", () =>
+        {
+            var input = new ExpansionDesignInput(81, 279, 13000, 900, .042123, .147321, .075456, .018789);
+            var design = ExpansionDesigner.Generate(input);
+            var previous = CultureInfo.CurrentCulture;
+            string csv;
+            try { CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR"); csv = ExpansionDesigner.GeometryCsv(input, design); }
+            finally { CultureInfo.CurrentCulture = previous; }
+            string[] rows = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Assert(rows.Length == 6 && rows[0] == "tramo,longitud_mm,diametro_entrada_mm,diametro_salida_mm", "CSV header/segment count.");
+            double[] firstSegment = rows[1].Split(',').Skip(1).Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            Near(firstSegment[0], design.HeaderLengthM * 1000, 1e-12, "Exported header length");
+            Near(firstSegment[1], input.HeaderDiameterM * 1000, 1e-12, "Exported header diameter");
+            string[] belly = rows[3].Split(',');
+            Near(double.Parse(belly[1], CultureInfo.InvariantCulture), design.BellyLengthM * 1000, 1e-12, "Exported belly length");
+            Assert(rows.All(row => row.Split(',').Length == 4), "CSV values use an invariant decimal point without introducing extra columns.");
         });
 
         check("DesignTools rotary disk: trapezoidal law, wrap through 0 deg, validation", () =>

@@ -38,6 +38,13 @@ internal static class DesignToolsSmoke
         await Capture(window, output, "herramientas-areas-tiempo.png");
         tabs.SelectedIndex = 2; await Idle(window);
         await Capture(window, output, "herramientas-escape.png");
+        var headerDiameter = FindAll<TextBox>(window).Single(tb => tb.Text == "42");
+        headerDiameter.Text = "no-numérico";
+        await Idle(window);
+        Assert(FindAll<TextBlock>(window).Any(text => text.Text.Contains("El campo 'dhead'", StringComparison.Ordinal)),
+            "Una entrada de diseño inválida se comunica en vez de sustituirse silenciosamente por el valor predeterminado");
+        headerDiameter.Text = "42";
+        await Idle(window);
         tabs.SelectedIndex = 3; await Idle(window);
         await Capture(window, output, "herramientas-admision.png");
         tabs.SelectedIndex = 4; await Idle(window);
