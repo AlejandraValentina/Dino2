@@ -39,6 +39,15 @@ try {
         $examples = (New-Item -ItemType Directory (Join-Path $staging 'examples')).FullName
         $docs = (New-Item -ItemType Directory (Join-Path $staging 'docs')).FullName
         Copy-Item -Path 'docs/*.md' -Destination $docs
+        $productDocs = (New-Item -ItemType Directory (Join-Path $docs 'dino2-3.0')).FullName
+        Copy-Item -Path 'docs/dino2-3.0/*.md' -Destination $productDocs
+        $captures = if (Test-Path -LiteralPath 'evidence/dino2-3.0/capturas' -PathType Container) {
+            @(Get-ChildItem -LiteralPath 'evidence/dino2-3.0/capturas' -Filter '*.png' -File)
+        } else { @() }
+        if ($captures.Count -gt 0) {
+            $captureDocs = (New-Item -ItemType Directory (Join-Path $docs 'capturas')).FullName
+            Copy-Item -LiteralPath $captures.FullName -Destination $captureDocs
+        }
         Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.md' -Destination $staging
         Copy-Item -Path 'examples/*.json' -Destination $examples
         Copy-Item -Path 'examples/*.csv' -Destination $examples

@@ -1,6 +1,6 @@
 # Dino2 Desktop
 
-**Dino2 2.2.0** (versión de producto en `Directory.Build.props`, `VersionPrefix 2.2.0`). Integra en Desktop el optimizador de diseño 2T multiobjetivo Pareto, con restricciones, checkpoints reanudables, comparación A/B y aplicación segura como variante B. Reutiliza el solver existente; no modifica las ecuaciones físicas. La herramienta y su flujo numérico no constituyen validación predictiva experimental. Consulta el [dictamen 2.2](evidence/dino2-2.2/DICTAMEN-FINAL.md), el [optimizador 2T](evidence/dino2-2.2/OPTIMIZADOR-2T.md), la [validación de Pareto](evidence/dino2-2.2/VALIDACION-PARETO.md) y las [limitaciones](evidence/dino2-2.2/LIMITACIONES.md). La línea base 2.1 está documentada en [intercambio de gases](evidence/dino2-2.1/DICTAMEN-FINAL.md).
+**Dino2 3.0.0** (versión de producto en `Directory.Build.props`). Consolida simulación 2T/4T, configuraciones multicilindro, Design Tools, optimización y calibración. Sus resultados numéricos deben interpretarse dentro de los dominios documentados; no implican validación predictiva experimental general ni equivalencia con herramientas comerciales. Consulta el [informe ejecutivo 3.0](evidence/dino2-3.0/INFORME-EJECUTIVO.md), la [matriz funcional](evidence/dino2-3.0/MATRIZ-FUNCIONAL.md), el [dictamen](evidence/dino2-3.0/DICTAMEN-FINAL.md) y las [limitaciones](evidence/dino2-3.0/LIMITACIONES.md).
 
 La búsqueda 2T desde línea de comandos está descrita en [Búsqueda Pareto de diseño 2T](docs/design-2t-pareto.md).
 
@@ -28,6 +28,7 @@ Extraé todo el ZIP Windows x64 y abrí **Dino2.Desktop.exe**. El portable inclu
 - [Admisibilidad y verificación de interfaces 0D–1D en etapa 14C](docs/etapa14c.md)
 - [Calibración y alcance técnico de etapa 16](docs/etapa16-calibracion.md)
 - [Consolidación de etapa 16 en main](docs/consolidacion-etapa16-main.md)
+- [Manuales Dino2 3.0](docs/dino2-3.0/LEEME-3.0.md)
 
 ## Compilar y comprobar
 

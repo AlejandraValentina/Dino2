@@ -8,30 +8,18 @@ proyecto y debe acompañar a toda distribución.
 
 | Componente | Versión | Licencia | Titular del copyright | Uso en Dino2 |
 |---|---|---|---|---|
-| MahApps.Metro | 2.4.11 | MIT | Maarten Balliauw y colaboradores | Framework de control WPF (ventanas, controles) |
-| MahApps.Metro.IconPacks.Core | 6.2.1 | MIT | Maarten Balliauw y colaboradores | Núcleo de iconos de los packs |
-| MahApps.Metro.IconPacks.Material | 6.2.1 | MIT | Maarten Balliauw y colaboradores | Pack de iconos Material en la UI |
-| ControlzEx | 4.4.0 | MIT | ControlzEx contributors | Dependencia transitiva de MahApps.Metro |
-| Microsoft.Xaml.Behaviors.Wpf | 1.1.19 | MIT | Microsoft | Dependencia transitiva de MahApps.Metro |
-| .NET (runtime) | 10.0.x | MIT | Microsoft | Runtime autocontenido en la distribución |
+| MahApps.Metro | 2.4.11 | MIT | MahApps y colaboradores | Framework de controles WPF; [licencia y avisos del proyecto](https://github.com/MahApps/MahApps.Metro) |
+| MahApps.Metro.IconPacks.Core | 6.2.1 | MIT | MahApps / Jan Karger y colaboradores | Núcleo de los packs; [licencia upstream](https://github.com/MahApps/MahApps.Metro.IconPacks/blob/develop/LICENSE) |
+| MahApps.Metro.IconPacks.Material | 6.2.1 | MIT para el paquete; Apache-2.0 y licencias de origen para glifos | MahApps / Jan Karger; Pictogrammers y titulares indicados por icono | Pack Material de la UI; [paquete NuGet](https://packages.nuget.org/packages/MahApps.Metro.IconPacks.Material/6.2.1) |
+| ControlzEx | 4.4.0 | MIT | Jan Karger, Bastian Schmidt, James Willock | Dependencia transitiva de MahApps.Metro; [licencia upstream](https://github.com/ControlzEx/ControlzEx) |
+| Microsoft.Xaml.Behaviors.Wpf | 1.1.19 | MIT | Microsoft y colaboradores | Dependencia transitiva de MahApps.Metro; [proyecto upstream](https://github.com/microsoft/XamlBehaviorsWpf) |
+| .NET (runtime) | 10.0.16 | MIT | Microsoft y .NET contributors | Runtime autocontenido en la distribución; [código upstream](https://github.com/dotnet/runtime) |
 
-Las licencias MIT de estos componentes exigen conservar el aviso de copyright
-y la licencia en copias sustanciales del software. Los textos completos de las
-licencias se incluyen en los paquetes NuGet originales; en la distribución se
-incluye este archivo como registro de atribución.
-
-Nota: los textos exactos de copyright de cada paquete deben verificarse contra
-los archivos LICENSE de los paquetes (ver sección 4, verificaciones
-pendientes). Las versiones y licencias indicadas proceden de
-`src/Dino2.Desktop/obj/project.assets.json` y de los metadatos de los
-paquetes.
+Las versiones resueltas se contrastan con `src/Dino2.Desktop/obj/project.assets.json` y las licencias declaradas en NuGet. Se conserva este registro junto con cada distribución. Las referencias upstream enlazan los avisos de copyright/licencia del componente; para los glifos se declara además la licencia del conjunto de origen, que no coincide necesariamente con la licencia MIT del wrapper WPF.
 
 ## 2. Iconos y fuentes
 
-- Los glifos del pack Material derivan de **Material Design Icons** de Google
-  (Apache-2.0). La licencia Apache-2.0 exige conservar el aviso de copyright y
-  la licencia; el texto exacto de la fuente empaquetada en
-  MahApps.Metro.IconPacks.Material no ha sido verificado (ver sección 4).
+- Los glifos de `PackIconMaterial` derivan de **Material Design Icons** de Pictogrammers. Su aviso oficial clasifica fuentes y parte de los iconos bajo Apache-2.0, y mantiene licencias de origen para otros iconos; la licencia MIT del código no sustituye esas condiciones de activos. [Licencia Pictogrammers](https://github.com/Templarian/MaterialDesign/blob/master/LICENSE) y [página oficial de la colección](https://pictogrammers.com/library/mdi/).
 - Dino2 **no incluye** fuentes, imágenes ni iconos propietarios en sus
   activos de UI/producto: la UI usa los pictogramas vectoriales originales
   definidos en `src/Dino2.Desktop/SidebarIcons.cs` (código original del
@@ -68,9 +56,6 @@ documentada y no se afirman como propiedad del proyecto:
 
 ## 4. Verificaciones pendientes
 
-- Texto exacto de copyright de los paquetes NuGet listados (requiere leer los
-  LICENSE empaquetados; el acceso al caché NuGet fue rechazado por permisos).
-- Licencia exacta de la fuente Material empaquetada en IconPacks.Material.
 - Licencia de los datos de OpenFOAM ICengines en el commit citado.
 - Reserva de redistribución de las imágenes de Luján 2014: el INFORME de
   `e1-lujan2014` declara que la licencia de redistribución del PDF requiere
@@ -81,10 +66,7 @@ documentada y no se afirman como propiedad del proyecto:
   verificada en línea; su uso se limita a validación con procedencia
   documentada.
 
-Estas verificaciones están registradas como incertidumbre; no bloquean la
-entrega porque las licencias de los componentes (MIT / Apache-2.0) permiten su
-uso con atribución, y los datos de terceros se usan solo con fines de
-validación con procedencia documentada.
+Estas verificaciones de datos siguen abiertas y no se presentan como resueltas por la licencia del software. Las dependencias de código y el pack de iconos tienen las licencias declaradas arriba; las imágenes y datasets mantienen sus propias condiciones de redistribución y procedencia.
 
 ## 5. Ausencia de activos propietarios
 

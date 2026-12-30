@@ -1,0 +1,145 @@
+  Determinando los proyectos que se van a restaurar...
+  Todos los proyectos están actualizados para la restauración.
+  Dino2.Core -> E:\dino2\src\Dino2.Core\bin\Release\net10.0\Dino2.Core.dll
+  Dino2.Storage -> E:\dino2\src\Dino2.Storage\bin\Release\net10.0\Dino2.Storage.dll
+  Dino2.Cli -> E:\dino2\src\Dino2.Cli\bin\Release\net10.0\Dino2.Cli.dll
+  Dino2.Studies.Tests -> E:\dino2\tests\Dino2.Studies.Tests\bin\Release\net10.0\Dino2.Studies.Tests.dll
+  Dino2.FourStroke.Tests -> E:\dino2\tests\Dino2.FourStroke.Tests\bin\Release\net10.0\Dino2.FourStroke.Tests.dll
+  Dino2.Reactive.Tests -> E:\dino2\tests\Dino2.Reactive.Tests\bin\Release\net10.0\Dino2.Reactive.Tests.dll
+  Dino2.Tests -> E:\dino2\tests\Dino2.Tests\bin\Release\net10.0\Dino2.Tests.dll
+  Dino2.Multicylinder.Tests -> E:\dino2\tests\Dino2.Multicylinder.Tests\bin\Release\net10.0\Dino2.Multicylinder.Tests.dll
+  Dino2.TwoStroke.Tests -> E:\dino2\tests\Dino2.TwoStroke.Tests\bin\Release\net10.0\Dino2.TwoStroke.Tests.dll
+  Dino2.Desktop -> E:\dino2\src\Dino2.Desktop\bin\Release\net10.0-windows\Dino2.Desktop.dll
+  Dino2.Desktop.Tests -> E:\dino2\tests\Dino2.Desktop.Tests\bin\Release\net10.0-windows\Dino2.Desktop.Tests.dll
+
+Compilación correcta.
+    0 Advertencia(s)
+    0 Errores
+
+Tiempo transcurrido 00:00:28.90
+VERIFY_STAGE_SECONDS name=build-release seconds=29,43
+PASS version-consistency configured=3.0.0.0 executable=3.0.0.0 desktop=Dino2 3.0
+VERIFY_STAGE_SECONDS name=version-consistency seconds=0,15
+PASS turbo Desktop L4 configurado desde el asistente
+PASS turbo Desktop L4 configuración guardada antes de simular
+Desktop L4 status=Converged, detail=, cycles=178, error=9,51576E-06
+PASS turbo Desktop L4 dentro de dominio
+PASS turbo Desktop L4 balance visible
+PASS turbo Desktop L4-balance área de diseño 1366x768
+PASS turbo Desktop L4-balance área de diseño 1920x1080
+PASS turbo Desktop L4 gráfica desde resultado
+PASS turbo Desktop L4-plot área de diseño 1366x768
+PASS turbo Desktop L4 mapa del compresor
+PASS turbo Desktop L4-compressor área de diseño 1920x1080
+PASS turbo Desktop L4-red área de diseño 1150x680
+PASS turbo Desktop L4 reabierto con balance
+PASS turbo Desktop L4 exportado
+PASS turbo Desktop V8 configurado desde el asistente
+PASS turbo Desktop V8 sustituye el segundo turbo
+PASS turbo Desktop V8 configuración guardada antes de simular
+Desktop V8 status=Converged, detail=, cycles=56, error=6,76794E-06
+PASS turbo Desktop V8 dentro de dominio
+PASS turbo Desktop V8 balance visible
+PASS turbo Desktop V8-balance área de diseño 1366x768
+PASS turbo Desktop V8-balance área de diseño 1920x1080
+PASS turbo Desktop V8 gráfica desde resultado
+PASS turbo Desktop V8-plot área de diseño 1366x768
+PASS turbo Desktop V8-red área de diseño 1150x680
+PASS turbo Desktop V8 reabierto con balance
+PASS turbo Desktop V8 exportado
+PASS turbo Desktop W12 configurado desde el asistente
+PASS turbo Desktop W12 configuración guardada antes de simular
+Desktop W12 status=Converged, detail=, cycles=62, error=5,20271E-06
+PASS turbo Desktop W12 dentro de dominio
+PASS turbo Desktop W12 balance visible
+PASS turbo Desktop W12-balance área de diseño 1366x768
+PASS turbo Desktop W12-balance área de diseño 1920x1080
+PASS turbo Desktop W12 gráfica desde resultado
+PASS turbo Desktop W12-plot área de diseño 1366x768
+PASS turbo Desktop W12-red área de diseño 1150x680
+PASS turbo Desktop W12 reabierto con balance
+PASS turbo Desktop W12 exportado
+PASS turbo Desktop 2T medio simulado desde Desktop
+PASS turbo Desktop 2T balance medio visible
+PASS turbo Desktop 2t-turbo área de diseño 1366x768
+PASS turbo Desktop 2t-turbo área de diseño 1920x1080
+PASS turbo Desktop 2T traza de ciclo calculada
+PASS turbo Desktop 2t-turbo-ciclo área de diseño 1366x768
+PASS turbo Desktop 2T reabierto con balance
+PASS turbo Desktop 2T exportado con balance
+VERIFY_STAGE_SECONDS name=Dino2.Desktop.Tests.turbo seconds=134,98
+START Independent numerical reference (80 x 80 mm, r=10)
+PASS Independent numerical reference (80 x 80 mm, r=10) elapsed=00:00:00.0068261
+START Energy conservation over 150 deterministic configurations
+PASS Energy conservation over 150 deterministic configurations elapsed=00:00:00.0022606
+START Net work equals independent numerical integral of p dV
+PASS Net work equals independent numerical integral of p dV elapsed=00:00:00.0041678
+START Four-stroke cycle frequency and torque-power identity at every RPM
+PASS Four-stroke cycle frequency and torque-power identity at every RPM elapsed=00:00:00.0011463
+START RPM sweep endpoints, non-divisible interval and single point
+PASS RPM sweep endpoints, non-divisible interval and single point elapsed=00:00:00.0043939
+START Zero heat yields zero work, power and torque
+PASS Zero heat yields zero work, power and torque elapsed=00:00:00.0006327
+START Geometry, heat and pressure scaling
+PASS Geometry, heat and pressure scaling elapsed=00:00:00.0004791
+START Invalid physical inputs and nonfinite numbers rejected
+PASS Invalid physical inputs and nonfinite numbers rejected elapsed=00:00:00.0018453
+START Invalid and excessive RPM sweeps rejected without looping
+PASS Invalid and excessive RPM sweeps rejected without looping elapsed=00:00:00.0006236
+START Engineering envelope corner cases remain finite
+PASS Engineering envelope corner cases remain finite elapsed=00:00:00.0005186
+START Configuration persistence and deterministic recalculation
+PASS Configuration persistence and deterministic recalculation elapsed=00:00:00.0688803
+START Malformed, incomplete, incompatible and unknown JSON rejected
+PASS Malformed, incomplete, incompatible and unknown JSON rejected elapsed=00:00:00.0404835
+START CSV round trip numbers and traceability across decimal cultures
+PASS CSV round trip numbers and traceability across decimal cultures elapsed=00:00:00.0291633
+START Experimental covariance blocks whiten correlated residuals and preserve diagonal weighting
+PASS Experimental covariance blocks whiten correlated residuals and preserve diagonal weighting elapsed=00:00:00.0812381
+START Singular covariance projects residuals onto an independently checked resolvable subspace
+PASS Singular covariance projects residuals onto an independently checked resolvable subspace elapsed=00:00:00.0273624
+START Physical observation contracts reject unsupported planes and never alias transfer pressure
+PASS Physical observation contracts reject unsupported planes and never alias transfer pressure elapsed=00:00:04.6081162
+START Experimental chamber pressure observer applies the registered sensor plane and transient response
+PASS Experimental chamber pressure observer applies the registered sensor plane and transient response elapsed=00:00:00.4327067
+START Mono 2T phase observers wrap an EVO-origin trace to the requested PMS angle
+PASS Mono 2T phase observers wrap an EVO-origin trace to the requested PMS angle elapsed=00:00:03.5620701
+START Network wall heat comes from integrated cylinder traces
+PASS Network wall heat comes from integrated cylinder traces elapsed=00:00:06.6468707
+START Physical 4T combustion observes phased heat and separates the work balance
+PASS Physical 4T combustion observes phased heat and separates the work balance elapsed=00:00:02.7069179
+START Cd propagation follows covariance modes and conditions correlated held coefficients
+PASS Cd propagation follows covariance modes and conditions correlated held coefficients elapsed=00:00:00.0085639
+START Scaled simplex fits correlated bounded parameters and resumes its pending transition
+PASS Scaled simplex fits correlated bounded parameters and resumes its pending transition elapsed=00:00:00.0272511
+START Likelihood profile counts competing minima and preserves inadmissible grid points
+PASS Likelihood profile counts competing minima and preserves inadmissible grid points elapsed=00:00:00.0109261
+START Mouth reflections recover complex Fourier components and reject out-of-band harmonics
+PASS Mouth reflections recover complex Fourier components and reject out-of-band harmonics elapsed=00:00:00.0153283
+START Cd refinement gates global numerical inference independently of absolute agreement
+PASS Cd refinement gates global numerical inference independently of absolute agreement elapsed=00:00:00.0053586
+START Integrated reed and local duct cycle ledgers distinguish absent hardware from zero impulse
+PASS Integrated reed and local duct cycle ledgers distinguish absent hardware from zero impulse elapsed=00:00:00.0026820
+START Transfer branch operators preserve the selected face, signed flux and missing wall limits
+PASS Transfer branch operators preserve the selected face, signed flux and missing wall limits elapsed=00:00:00.0030797
+START Checkpoint refuses changed measurement uncertainty before resuming
+PASS Checkpoint refuses changed measurement uncertainty before resuming elapsed=00:00:00.0422559
+START Physical checkpoint atomically retries a temporarily locked replacement
+PASS Physical checkpoint atomically retries a temporarily locked replacement elapsed=00:00:00.6833478
+START Checkpoint continuation preserves sequence and solver counts, with exact replay still available
+PASS Checkpoint continuation preserves sequence and solver counts, with exact replay still available elapsed=00:00:03.2973444
+START Continuation checkpoint persists cursor, PRNG initializations, cache and reservations, and rejects tampered or rebudgeted resumes
+PASS Continuation checkpoint persists cursor, PRNG initializations, cache and reservations, and rejects tampered or rebudgeted resumes elapsed=00:00:01.0214260
+START Physical campaigns calibrate active 0D and ports-v4 Cd map nodes through the solver
+CALIBRATION 0d: prepare configuration elapsed=00:00:00.0001189
+CALIBRATION 0d: GenerateSynthetic start elapsed=00:00:00.1135719
+CALIBRATION 0d: GenerateSynthetic complete runs=1 elapsed=00:00:01.6272182
+CALIBRATION 0d: fit start elapsed=00:00:00.0000866
+CALIBRATION 0d: fit evaluation=1 objective=0,102842491 best=0,102842491 elapsed=00:00:01.5154289
+CALIBRATION 0d: fit evaluation=2 objective=0,33964093 best=0,102842491 elapsed=00:00:03.0570339
+CALIBRATION 0d: fit evaluation=3 objective=1,19114008E-26 best=1,19114008E-26 elapsed=00:00:04.6210383
+CALIBRATION 0d: fit complete evaluations=3 elapsed=00:00:09.2696191
+CALIBRATION 0d: 0d marginal run start elapsed=00:00:00.0008433
+CALIBRATION 0d: 0d marginal evaluation=1 objective=9,31353118 best=9,31353118 elapsed=00:00:19.9256650
+CALIBRATION 0d: 0d marginal evaluation=2 objective=9,55018705 best=9,31353118 elapsed=00:00:39.3123283
+CALIBRATION 0d: 0d marginal evaluation=3 objective=9,21062833 best=9,21062833 elapsed=00:00:59.3038139

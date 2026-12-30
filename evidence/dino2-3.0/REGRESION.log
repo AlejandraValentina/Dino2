@@ -1,0 +1,34 @@
+# Regresión Release Dino2 3.0
+
+Ejecución completa de `scripts/verify.ps1`, Windows x64, 2026-12-30, Release, branch `feature/dino2-3.0-product-release`. Resultado final del proceso: **VERIFY_EXIT=0**. No se detectó línea `FAIL` ni salida de error. Logs íntegros: [`REGRESION.stdout.log`](REGRESION.stdout.log), [`REGRESION.stderr.log`](REGRESION.stderr.log) y [`REGRESION.exit.txt`](REGRESION.exit.txt).
+
+## Resumen ejecutado
+
+| Etapa | Resultado | Tiempo |
+|---|---|---:|
+| Build Release y consistencia de versión | PASS; 0 warnings/0 errors | 4.99 s; 0.14 s |
+| Desktop turbo | PASS | 138.94 s |
+| Core | PASS; 131/131 grupos | 2170.51 s (primera corrida); 2221.99 s (Stage16) |
+| FourStroke supercharging / FourStroke | PASS; 29/29 grupos | 2.88 / 18.45 s |
+| Reactive | PASS; 24/24 grupos | 212.41 s |
+| Studies | PASS; 7/7 grupos | 12.61 s |
+| 2T general, supercharging, turbo y Stage10 | PASS | 67.94 / 75.61 / 77.39 / 73.11 s |
+| Multicylinder, red turbo, mapas y grupo | PASS | 41.45 / 118.42 / 109.84 / 161.87 s |
+| Sensibilidad turbo L4 / V8 | PASS | 106.25 / 220.46 s |
+| Redes físicas, matriz, cárter compartido, sobrealimentación y motores | PASS | 31.34 / 134.30 / 42.00 / 0.81 / 80.72 s |
+| Desktop general / generalizado / sobrealimentación | PASS; 53/53 pruebas 4T | 269.24 / 87.98 / 63.55 s |
+| CLI Otto / 4T / 2T | PASS | 1.30 / 1.84 s / fin registrado en stdout |
+
+La suite registró condiciones explícitas `NonConverged` y `OutsideDomain` donde las fixtures las esperan; no se recodificaron como convergencia ni se ocultaron. Todos los casos que la regresión exige converger aprobaron sus criterios existentes.
+
+## Rendimiento de referencia
+
+Barrido de motor 4T de 11 RPM: mediana 555.3381 ms, 13,731,312 bytes asignados, 1,307,988 evaluaciones RHS. Las cifras completas y comparación histórica con 2.6 están en `RENDIMIENTO.md`.
+
+## Stage16
+
+Stage16 completó con `STAGE16_REGRESSION=PASS`, exit 0. Repitió la matriz Release, 10 bancos sintéticos, calibradores 0D/ports-v4 con marginalización y cuatro fixtures físicos sintéticos (2T mono, 4T mono, 2T multi, 4T multi). El caso `ports-v4` completó sus tres evaluaciones de marginalización en 17:17.4164775 s. El fixture `synthetic-4t-friction` completó 69 evaluaciones y 43 solver runs con objetivo `1.47069E-13`. Ver `STAGE16.stdout.log`.
+
+## Clasificación de evidencia
+
+Esta regresión es verificación de software y numérica. Las campañas sintéticas de calibración no son ensayos de banco independientes ni validación experimental general.

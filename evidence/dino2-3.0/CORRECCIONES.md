@@ -1,0 +1,9 @@
+# Correcciones y evidencia
+
+| Cambio | Causa demostrada | Implementación | Prueba que debe pasar | Commit |
+|---|---|---|---|---|
+| C3-01: desarrollo DXF geométrico | El DXF previo tessellaba los dos arcos y no declaraba unidades. | `ExpansionDesigner.DevelopmentDxf` (línea 177): encabezado AC1015 / `$INSUNITS=4`; arcos concéntricos exactos con radios R1/R2 en mm; dos líneas radiales cerradas. | Lector DXF independiente contrasta entidades, radios, ángulos, cierres y longitudes con las ecuaciones del tronco de cono. Core Release 131/131 pasó. | Commit `f14131b40db36b1ff12cee9cfe3feefbb4dfeaf5`. |
+| C3-02: dominio del escape | Cámara negativa se convertía artificialmente en cero; los valores NaN/overflow y geometrías invertidas no se rechazaban a la entrada. Además, el aviso usaba 20 mm cuando el contrato del solver exige 35 mm para cada sección. | `ExpansionDesigner.Generate` (línea 49) y `ValidateInput` (87): valida dominio/valores; rechaza cámara no positiva y conserva longitud positiva corta con aviso de que no se puede aplicar al solver. | RPM cero, NaN, overflow, diámetro invertido y caso corto positivo frente al límite real del solver. Core Release 131/131 pasó. | Commit `f14131b40db36b1ff12cee9cfe3feefbb4dfeaf5`. |
+| C3-03: entradas/exportación Design Tools | Fallback silencioso y CSV de precisión limitada/local. | `DesignToolsWindow.Parse` (línea 48), `RefreshAll` (356), `ExportEscapeCsv` (680); `GeometryCsv` (132): validación estricta, error en pestaña activa, acción reporta fallo y exporta precisión completa con cultura invariante. | Smoke Desktop de entrada y prueba CSV `fr-FR`; Desktop y Core Release pasaron. | Commit `f14131b40db36b1ff12cee9cfe3feefbb4dfeaf5`. |
+
+Las demás limitaciones (CAD 3D/STEP, geometría 2D de balancín, validación predictiva, escalado no observado, instalador) no se reportan como corregidas porque su causa no se resuelve con una modificación verificada en esta rama.
