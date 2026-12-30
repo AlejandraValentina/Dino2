@@ -1,0 +1,13 @@
+startup_ms=2643; working_set_bytes=208330752
+4t_ui_elapsed_ms=109643
+capture=4t-curvas; pixels=1420x840; dpi=96
+capture=4t-compacto; pixels=1030x650; dpi=96
+2t_ui_elapsed_ms=25014; working_set_bytes=243699712
+capture=2t-curvas; pixels=1030x650; dpi=96
+capture=2t-ciclo; pixels=1030x650; dpi=96
+PASS 4T/2T navigation retains calculated work
+PASS Otto ideal navigation; calculation and export are checked by smoke-publish.ps1
+capture=multi-4t; pixels=1440x850; dpi=96
+capture=multi-2t; pixels=1440x850; dpi=96
+capture=calibracion; pixels=1440x850; dpi=96
+PASS shell navigation 4T/2T/Otto; multicylinder and calibration editors have dedicated acceptance flows

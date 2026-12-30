@@ -1,0 +1,4 @@
+PASS published 4T app opens and calculates: 402.12 cm³ · 11 RPM · 879 ms · Tmáx 3541 K.
+PASS independent Otto reference: 402.12 cm³  ·  η ideal 60.19 %  ·  Trabajo 249.875 J/ciclo  ·  IMEP 6.214 bar
+PASS bundled runtime: E:\dino2\artifacts\dino2-3.0\portable-final\stage16-portable\extracted\coreclr.dll
+PASS published default 4T calculation: 11/11 RPM · 879 ms · Pseudoaire v1 · referencia. Ver diagnósticos.

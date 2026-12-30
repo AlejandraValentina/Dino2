@@ -9,9 +9,9 @@
 | Hallazgos funcionales P1 | PASS; corregidos y verificados | `HALLAZGOS-P0-P3.md`, `CORRECCIONES.md` |
 | Auditoría científica/CAD/UX | Hecha con límites abiertos explícitos | `AUDITORIA-CIENTIFICA.md`, `AUDITORIA-CAD.md`, `ACCESIBILIDAD-Y-ESCALADO.md` |
 | Stage16 de calibración/continuación | PASS, código 0; suites Release, 10 bancos sintéticos y cuatro fixtures físicos sintéticos | `STAGE16.stdout.log`, `STAGE16.exit.txt` |
-| Portable final y prueba extraída | Pendiente de publicación desde commit limpio | `PORTABLE.md` |
+| Portable final y prueba extraída | PASS; ZIP limpio, SHA verificado, 740/740 entradas, Stage16 portable PASS | `PORTABLE.md`, `portable-checks/` |
 
-**No se declara PASS global mientras el portable final y su prueba extraída estén pendientes.**
+**Dictamen de release: PASS funcional y numérico para el alcance verificado.** No equivale a validación experimental general ni certificación de instalación/fabricación.
 
 ## Dictamen funcional y científico
 
@@ -26,4 +26,4 @@ La verificación numérica no se presenta como validación experimental. Las mé
 - No se ejecutó un fallo controlado de filesystem para recovery Desktop.
 - No se generó dataset experimental independiente nuevo.
 
-El dictamen global se actualiza después de verificar el ZIP extraído; no se extrapola PASS desde las suites fuente únicamente.
+Release source commit: `2bfe8c64a24c2fc515a38f8ab1f334d739d2abd5`. El commit posterior de evidencia documenta la extracción/prueba y no modifica código ni archivos incluidos en el ZIP.

@@ -1,0 +1,92 @@
+{
+  "name": "adapter-smoke-multi-4t",
+  "solverKind": "multi-four-stroke",
+  "configurationSha256": "7F8D0E1F24509AC3D8ED6D4D57452EAC40EC0CEF566D168C733B92F73803137D",
+  "configurationModelId": "four-stroke-inline-isooctane-manifolds-v1",
+  "configurationRevision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+  "optimization": {
+    "name": "adapter-smoke-multi-4t",
+    "dataClass": "synthetic",
+    "evaluations": 69,
+    "starts": 1,
+    "seed": 16016,
+    "weightedObjective": 1.0458208238794059E-12,
+    "budgetExhausted": false,
+    "parameters": [
+      {
+        "name": "friction_constant",
+        "value": 61999.99809265137,
+        "standardUncertainty95": 3655.590099118291,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        3478586.779667763
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "multi-brake-4000",
+        "observable": "brake_power_w",
+        "measured": 16264.680602954262,
+        "predicted": 16264.680654086953,
+        "residual": 5.113269071443938E-05,
+        "whitenedResidual": 1.0226538142887876E-06,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "90E716F4462DB9D9B3188B87A89C9760B84D58EEA65A5E5B3094BFF9A5FD6353",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "four-stroke-inline-isooctane-manifolds-v1",
+      "revision": "four-stroke-isooctane-ducts-v4-muscl-network-recovery-v1",
+      "periodicError": 0.00024668424790101867,
+      "workAttempts": 38987,
+      "elapsedMilliseconds": 3670.5791,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 21336.09325045806,
+        "brake_power_w": 16264.680654086953,
+        "indicated_torque_nm": 50.93617060620037,
+        "brake_torque_nm": 38.8290648586359,
+        "imep_pa": 795877.6657218806,
+        "bmep_pa": 606704.1384161859,
+        "volumetric_efficiency": 0.6829107718618649,
+        "intake_junction_pressure_pa": 97903.95535559641,
+        "exhaust_junction_pressure_pa": 121543.85795638378,
+        "intake_trunk_pressure_pa": 98838.9684345718,
+        "exhaust_trunk_pressure_pa": 116621.82846883449
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2\\artifacts\\dino2-3.0\\portable-final\\stage16-portable\\checks\\physical-multi-4t-adapter-result.json.calibrated.json",
+  "solverEvaluations": 43,
+  "evaluationCacheKey": "B769CE6D6C4F024FF0BCE65A067E4B6565EC41A2BFB8B6D150A89E7F2AE23778",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 40,
+  "diagnosticSolverRuns": 2,
+  "finalSolverRuns": 1,
+  "numericalIdentificationStatus": null
+}

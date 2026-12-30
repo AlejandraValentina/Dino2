@@ -1,0 +1,108 @@
+{
+  "name": "adapter-smoke-2t",
+  "solverKind": "two-stroke",
+  "configurationSha256": "45A2B19D951E04C636FE9CD997853939B00BF93E17FC5DD132847D3F9E2F97CF",
+  "configurationModelId": "two-stroke-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2",
+  "optimization": {
+    "name": "adapter-smoke-2t",
+    "dataClass": "synthetic",
+    "evaluations": 2,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0.002189132798156035,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "reed_cd",
+        "value": 0.7,
+        "standardUncertainty95": 0.7926428024702558,
+        "inputClass": "estimated",
+        "status": "PartiallyIdentified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        0.16354711898893715
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "power-5000",
+        "observable": "indicated_power_w",
+        "measured": 3117.3324201873575,
+        "predicted": 3112.653603244843,
+        "residual": -4.678816942514459,
+        "whitenedResidual": -0.04678816942514459,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "6B18FA777B16AD97EF2F2A6A196F65D6D7D0CDE54D8375D3A6772F4F6A2EE902",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-5000-rpm",
+      "rpm": 5000,
+      "state": "Periodic",
+      "modelId": "two-stroke-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2",
+      "periodicError": 3.126184241543524E-05,
+      "workAttempts": 43355,
+      "elapsedMilliseconds": 3586.9005,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 3112.653603244843,
+        "shaft_power_w": 2063.9113604348513,
+        "indicated_torque_nm": 5.9447304850705915,
+        "shaft_torque_nm": 3.941780341400701,
+        "imep_pa": 299252.7395864936,
+        "bmep_pa": 198425.9116497754,
+        "cylinder_work_j": 40.50751835688686,
+        "crankcase_work_j": -3.1556751179487437,
+        "wall_heat_j": 30.046149144650055,
+        "fresh_delivered_kg": 6.898381692794809E-05,
+        "fresh_trapped_kg": 4.143567246404627E-05,
+        "fresh_exhaust_out_kg": 2.4701161803620872E-05,
+        "residual_mass_kg": 2.8731946521030025E-05,
+        "fuel_mass_kg": 3.864538022479193E-06,
+        "delivery_ratio": 0.48592498007078816,
+        "trapping_efficiency": 0.5663779727313545,
+        "scavenging_efficiency": 0.5905241343996449,
+        "charging_efficiency": 0.29187466297119397,
+        "peak_pressure_pa": 3559753.8591795377,
+        "peak_temperature_k": 2370.6499512745063,
+        "fresh_marker_kg": 3.2526065174565133E-19,
+        "fresh_transfer_return_kg": 7.022212268381951E-06,
+        "fresh_exhaust_return_kg": 4.175229608100943E-06,
+        "fuel_burned_kg": 2.520283216030507E-06,
+        "duct_wall_heat_j": 0,
+        "reed_seat_impulse_ns": null,
+        "reed_stop_impulse_ns": null
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2\\artifacts\\dino2-3.0\\portable-final\\stage16-portable\\checks\\physical-2t-adapter-result.json.calibrated.json",
+  "solverEvaluations": 5,
+  "evaluationCacheKey": "ECE4F719E8E1254F41A66FA84C956EBE3EE3F58B1E9C672E402EE03E952CB4BD",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 2,
+  "diagnosticSolverRuns": 2,
+  "finalSolverRuns": 1,
+  "numericalIdentificationStatus": null
+}

@@ -14,6 +14,6 @@
 | Flujos Desktop completos | Requisito funcional | Parcial | mejoras input/error/export | Desktop test y Stage16 portable | `PRUEBAS-USUARIO.md` | casos A–E requieren cierre individual |
 | NuGet/rutas/atomicidad | Seguridad | Escaneo de referencias sin alertas; cobertura parcial | sin bump innecesario | NuGet vulnerable scan, output-path tests | `SEGURIDAD.md` | límites de tamaño/contención de rutas revisables |
 | Installer x64 | Distribución | No disponible | portable | no compiler/VM | `INSTALADOR.md` | producto solo portable probado |
-| Portable 3.0 + manifest | Distribución | Pendiente | release desde commit limpio con Stage16 PASS | Stage16 extraído aún pendiente | `PORTABLE.md` | no PASS hasta resultado extraído |
+| Portable 3.0 + manifest | Distribución | Cerrado; Stage16 extraído PASS | release 3.0.0.0 self-contained win-x64 | 740/740 hashes, calibraciones/refinamientos, continuation, CLI/Desktop | `PORTABLE.md`; source commit `2bfe8c64a24c2fc515a38f8ab1f334d739d2abd5` | Sin instalador; no prueba experimental |
 
 Los commits se asignan únicamente al cerrar pruebas. Una fila no pasa a “cerrada” por existir código o commit sin reproducir la condición.

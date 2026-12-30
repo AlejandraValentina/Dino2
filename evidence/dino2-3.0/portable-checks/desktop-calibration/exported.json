@@ -1,0 +1,97 @@
+{
+  "name": "synthetic-4t-friction",
+  "solverKind": "four-stroke",
+  "configurationSha256": "D746778462B92DCEF78D004CB92914C5B7442C9EC31214FCE38C83DEF3E391EA",
+  "configurationModelId": "four-stroke-0d-air-v1",
+  "configurationRevision": "four-stroke-0d-air-v1-solver-v1",
+  "optimization": {
+    "name": "synthetic-4t-friction",
+    "dataClass": "synthetic",
+    "evaluations": 69,
+    "starts": 1,
+    "seed": 16016,
+    "weightedObjective": 1.5600656886341792E-13,
+    "budgetExhausted": false,
+    "parameters": [
+      {
+        "name": "friction_constant",
+        "value": 61999.99809265137,
+        "standardUncertainty95": 9748.240263350852,
+        "inputClass": "estimated",
+        "status": "Identified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        24736617.09496425
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "brake-3000",
+        "observable": "brake_power_w",
+        "measured": 10361.140878263652,
+        "predicted": 10361.140898012485,
+        "residual": 1.974883343791589E-05,
+        "whitenedResidual": 3.9497666875831783E-07,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "CC5D5F8CEC4EE7126381DC08C981B33FFF9C77AB431F7E0A6A7CFE1BD1C0CE24",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-3000-rpm",
+      "rpm": 3000,
+      "state": "Periodic",
+      "modelId": "four-stroke-0d-air-v1",
+      "revision": "four-stroke-0d-air-v1-solver-v1",
+      "periodicError": 5.646250126287507E-09,
+      "workAttempts": 8807,
+      "elapsedMilliseconds": 45.6944,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 12217.328193591415,
+        "brake_power_w": 10361.140898012485,
+        "indicated_torque_nm": 38.888963467721005,
+        "brake_torque_nm": 32.98053579980573,
+        "pumping_work_j": -18.302462042665688,
+        "wall_heat_j": 231.3686429743741,
+        "fuel_mass_kg": 2.7655717373124254E-05,
+        "peak_pressure_pa": 7959727.754950161,
+        "peak_temperature_k": 3262.177941188207,
+        "volumetric_efficiency": 0.9323430520364933,
+        "mass_residual_kg": -9.215718466126788E-19,
+        "energy_residual_j": 5.684341886080801E-13,
+        "heat_released_j": 1129.736054574495,
+        "gross_work_j": 506.9955897863223,
+        "friction_work_j": 74.24749182315722,
+        "net_work_j": 488.6931277436566
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2\\artifacts\\dino2-3.0\\portable-final\\stage16-portable\\checks\\desktop-calibration\\exported.json.calibrated.json",
+  "solverEvaluations": 43,
+  "evaluationCacheKey": "132E64506D48D8123E98251A24FF1066E0CCAAE6570A385D37D078D7BE72D788",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 40,
+  "diagnosticSolverRuns": 2,
+  "finalSolverRuns": 1,
+  "numericalIdentificationStatus": null
+}

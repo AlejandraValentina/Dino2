@@ -29,6 +29,10 @@ Barrido de motor 4T de 11 RPM: mediana 555.3381 ms, 13,731,312 bytes asignados, 
 
 Stage16 completó con `STAGE16_REGRESSION=PASS`, exit 0. Repitió la matriz Release, 10 bancos sintéticos, calibradores 0D/ports-v4 con marginalización y cuatro fixtures físicos sintéticos (2T mono, 4T mono, 2T multi, 4T multi). El caso `ports-v4` completó sus tres evaluaciones de marginalización en 17:17.4164775 s. El fixture `synthetic-4t-friction` completó 69 evaluaciones y 43 solver runs con objetivo `1.47069E-13`. Ver `STAGE16.stdout.log`.
 
+## Stage16 portable
+
+El ZIP `3.0.0.0 win-x64` se verificó por SHA-256 y sus 740 entradas. `STAGE16_PORTABLE=PASS`. Pasaron calibración/refinamiento en 4T fricción y adaptadores mono/multicilindro 2T/4T; mapa `Cd`, caso Eindhoven, continuación abrupta, navegación Desktop y smoke de calibración publicada. Logs y salidas completas: `portable-checks/`.
+
 ## Clasificación de evidencia
 
 Esta regresión es verificación de software y numérica. Las campañas sintéticas de calibración no son ensayos de banco independientes ni validación experimental general.

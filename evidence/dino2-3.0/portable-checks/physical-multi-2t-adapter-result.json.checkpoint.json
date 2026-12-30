@@ -1,0 +1,272 @@
+{
+  "campaignPath": "E:\\dino2\\artifacts\\dino2-3.0\\portable-final\\stage16-portable\\checks\\physical-multi-2t-adapter-campaign.json",
+  "configurationSha256": "116C18784EA93FCBFCE9E9D01DC0F4FFBC074794958EE058EF43E54434347D0B",
+  "version": 4,
+  "campaignContractSha256": "3016DDC88E777DE30DB5E76E7321E452F1713B18BAFC4999E9D40AF76AC8DAD9",
+  "observationsSha256": "4F1CC4920744297372BB7CDACA047AC5F7FE5417FEC1F9F3E417B66860FD0BBE",
+  "bindingsSha256": "A40EA758971432C7C51675924BF67813BB47F4139D41737BAD945E046A7FC162",
+  "controlsSha256": "F9A9F4C993962B44710CDF5A84B2F1C85914D0103AA1C32D3CB93B7C344616A8",
+  "resumeSemantics": "optimizer-continuation-capable",
+  "solverKind": "multi-two-stroke",
+  "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+  "seed": 1601,
+  "completedEvaluations": 2,
+  "bestObjective": 0.002988285492406343,
+  "bestParameters": {
+    "reed_cd": 0.7
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-30T14:37:16.6194194+00:00",
+  "maximumEvaluationsAtCheckpoint": 2,
+  "runtimeFingerprint": ".NET 10.0.16|Microsoft Windows 10.0.19045|X64|2cc14247-49cd-4e59-8e1b-4088f8a8d290|e7f1b925-7111-4afd-8b4f-cfe1a02d8c7f",
+  "continuationState": {
+    "search": {
+      "method": "coordinate",
+      "simplex": null,
+      "covarianceReference": null,
+      "initializations": [
+        [
+          0.7
+        ]
+      ],
+      "start": 1,
+      "startsExecuted": 1,
+      "evaluations": 2,
+      "startEvaluations": 2,
+      "reservation": 2,
+      "cursor": 0,
+      "improved": false,
+      "exhausted": true,
+      "trial": null,
+      "trialValue": 0.002988285492406343,
+      "steps": [
+        0.05
+      ],
+      "pending": null,
+      "bestObjective": 0.002988285492406343,
+      "bestVector": [
+        0.7
+      ],
+      "modes": [
+        {
+          "objective": 0.002988285492406343,
+          "parameters": [
+            0.7
+          ]
+        }
+      ],
+      "invalidStates": {},
+      "failures": []
+    },
+    "evaluations": [
+      {
+        "key": "3FE6666666666666",
+        "evaluation": {
+          "predictions": {
+            "multi-power-4000": 5007.779549581345
+          },
+          "runs": [
+            {
+              "conditionId": "steady-4000-rpm",
+              "rpm": 4000,
+              "state": "Periodic",
+              "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+              "periodicError": 0.00014429642783220912,
+              "workAttempts": 53986,
+              "elapsedMilliseconds": 9649.6038,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 5007.779549581345,
+                "shaft_power_w": 3486.1344657311083,
+                "indicated_torque_nm": 11.955193038455644,
+                "shaft_torque_nm": 8.322532987561942,
+                "imep_pa": 300907.1881414944,
+                "bmep_pa": 209474.66021222845,
+                "intake_junction_pressure_pa": 98619.7627002698,
+                "exhaust_junction_pressure_pa": 115752.693710534
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE3333333333333",
+        "evaluation": {
+          "predictions": {
+            "multi-power-4000": 4975.914328755969
+          },
+          "runs": [
+            {
+              "conditionId": "steady-4000-rpm",
+              "rpm": 4000,
+              "state": "Periodic",
+              "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+              "periodicError": 0.00012006639768066634,
+              "workAttempts": 55114,
+              "elapsedMilliseconds": 8890.7422,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 4975.914328755969,
+                "shaft_power_w": 3455.206956800843,
+                "indicated_torque_nm": 11.879120427349543,
+                "shaft_torque_nm": 8.248698998705384,
+                "imep_pa": 298992.4724669849,
+                "bmep_pa": 207616.28971962054,
+                "intake_junction_pressure_pa": 98620.95821801084,
+                "exhaust_junction_pressure_pa": 115655.69654876611
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE6666EC9E236C1",
+        "evaluation": {
+          "predictions": {
+            "multi-power-4000": 5007.780576095974
+          },
+          "runs": [
+            {
+              "conditionId": "steady-4000-rpm",
+              "rpm": 4000,
+              "state": "Periodic",
+              "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+              "periodicError": 0.00014429603250462627,
+              "workAttempts": 53986,
+              "elapsedMilliseconds": 8689.1911,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 5007.780576095974,
+                "shaft_power_w": 3486.135461938003,
+                "indicated_torque_nm": 11.955195489078802,
+                "shaft_torque_nm": 8.322535365830717,
+                "imep_pa": 300907.24982265016,
+                "bmep_pa": 209474.72007225477,
+                "intake_junction_pressure_pa": 98619.7626624608,
+                "exhaust_junction_pressure_pa": 115752.69705990826
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE6665E02EA960B",
+        "evaluation": {
+          "predictions": {
+            "multi-power-4000": 5007.778263493351
+          },
+          "runs": [
+            {
+              "conditionId": "steady-4000-rpm",
+              "rpm": 4000,
+              "state": "Periodic",
+              "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+              "periodicError": 0.0001442968468326605,
+              "workAttempts": 53986,
+              "elapsedMilliseconds": 8607.7487,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 5007.778263493351,
+                "shaft_power_w": 3486.1332170267815,
+                "indicated_torque_nm": 11.95518996814672,
+                "shaft_torque_nm": 8.322530006499951,
+                "imep_pa": 300907.1108631082,
+                "bmep_pa": 209474.58518015002,
+                "intake_junction_pressure_pa": 98619.76273688562,
+                "exhaust_junction_pressure_pa": 115752.6902682038
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "cacheInvalidStates": {},
+    "covariances": [],
+    "solverEvaluations": 5,
+    "searchSolverRuns": 2,
+    "diagnosticFit": {
+      "name": "adapter-smoke-multi-2t",
+      "dataClass": "synthetic",
+      "evaluations": 2,
+      "starts": 1,
+      "seed": 1601,
+      "weightedObjective": 0.002988285492406343,
+      "budgetExhausted": true,
+      "parameters": [
+        {
+          "name": "reed_cd",
+          "value": 0.7,
+          "standardUncertainty95": 0.6780239651473957,
+          "inputClass": "estimated",
+          "status": "PartiallyIdentified",
+          "boundaryActive": false,
+          "correlations": {}
+        }
+      ],
+      "singularValuesRelative": [
+        1
+      ],
+      "jointCovariance": [
+        [
+          0.11966797618549482
+        ]
+      ],
+      "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "alternativeSolutions": [],
+      "residuals": [
+        {
+          "condition": "multi-power-4000",
+          "observable": "indicated_power_w",
+          "measured": 5013.246070863117,
+          "predicted": 5007.779549581345,
+          "residual": -5.4665212817717475,
+          "whitenedResidual": -0.054665212817717475,
+          "state": "Evaluated"
+        }
+      ],
+      "invalidEvaluationsByState": {},
+      "failedEvaluations": [],
+      "inputSha256": "34CEEBA193A8D4A3968C8C9F1E377BFE86337F0F98FA996366126288FCBF1B28",
+      "covarianceLogDeterminant": 0,
+      "covarianceDiagnostics": [],
+      "searchMethod": "coordinate",
+      "sensitivityStepChecks": [],
+      "weakDirections": []
+    },
+    "finalEvaluation": {
+      "predictions": {
+        "multi-power-4000": 5007.779549581345
+      },
+      "runs": [
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 0.00014429642783220912,
+          "workAttempts": 53986,
+          "elapsedMilliseconds": 8679.3017,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5007.779549581345,
+            "shaft_power_w": 3486.1344657311083,
+            "indicated_torque_nm": 11.955193038455644,
+            "shaft_torque_nm": 8.322532987561942,
+            "imep_pa": 300907.1881414944,
+            "bmep_pa": 209474.66021222845,
+            "intake_junction_pressure_pa": 98619.7627002698,
+            "exhaust_junction_pressure_pa": 115752.693710534
+          }
+        }
+      ]
+    },
+    "finalInputPropagation": null
+  },
+  "continuationSha256": "F0808C0BC078A667683B1FE44BC406854FE7C58C3C019B8226A130D5D5668DE2"
+}

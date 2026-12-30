@@ -30,4 +30,4 @@ Los tres hallazgos se cerraron con las pruebas focales Core/Desktop y la regresi
 
 ## Dictamen de auditoría
 
-P0: ninguno demostrado en el alcance revisado; no equivale a probar formalmente ausencia en todo el sistema. P1: los tres defectos de Design Tools corregidos y verificados. Regresión Release completa y Stage16: PASS. El dictamen de producto sigue condicionado al portable extraído; no se declara PASS global hasta verificar esa puerta. Ver `MATRIZ-DE-TRAZABILIDAD.md` y `DICTAMEN-FINAL.md`.
+P0: ninguno demostrado en el alcance revisado; no equivale a probar formalmente ausencia en todo el sistema. P1: los tres defectos de Design Tools corregidos y verificados. Regresión Release, Stage16 fuente y Stage16 portable: PASS. Dictamen de release funcional/numerico: PASS dentro de los casos probados. Ver `MATRIZ-DE-TRAZABILIDAD.md` y `DICTAMEN-FINAL.md` para límites científicos, de instalador y CAD.

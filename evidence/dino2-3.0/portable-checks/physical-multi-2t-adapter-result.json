@@ -1,0 +1,89 @@
+{
+  "name": "adapter-smoke-multi-2t",
+  "solverKind": "multi-two-stroke",
+  "configurationSha256": "116C18784EA93FCBFCE9E9D01DC0F4FFBC074794958EE058EF43E54434347D0B",
+  "configurationModelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+  "configurationRevision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+  "optimization": {
+    "name": "adapter-smoke-multi-2t",
+    "dataClass": "synthetic",
+    "evaluations": 2,
+    "starts": 1,
+    "seed": 1601,
+    "weightedObjective": 0.002988285492406343,
+    "budgetExhausted": true,
+    "parameters": [
+      {
+        "name": "reed_cd",
+        "value": 0.7,
+        "standardUncertainty95": 0.6780239651473957,
+        "inputClass": "estimated",
+        "status": "PartiallyIdentified",
+        "boundaryActive": false,
+        "correlations": {}
+      }
+    ],
+    "singularValuesRelative": [
+      1
+    ],
+    "jointCovariance": [
+      [
+        0.11966797618549482
+      ]
+    ],
+    "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+    "alternativeSolutions": [],
+    "residuals": [
+      {
+        "condition": "multi-power-4000",
+        "observable": "indicated_power_w",
+        "measured": 5013.246070863117,
+        "predicted": 5007.779549581345,
+        "residual": -5.4665212817717475,
+        "whitenedResidual": -0.054665212817717475,
+        "state": "Evaluated"
+      }
+    ],
+    "invalidEvaluationsByState": {},
+    "failedEvaluations": [],
+    "inputSha256": "34CEEBA193A8D4A3968C8C9F1E377BFE86337F0F98FA996366126288FCBF1B28",
+    "covarianceLogDeterminant": 0,
+    "covarianceDiagnostics": [],
+    "searchMethod": "coordinate",
+    "sensitivityStepChecks": [],
+    "weakDirections": []
+  },
+  "finalRuns": [
+    {
+      "conditionId": "steady-4000-rpm",
+      "rpm": 4000,
+      "state": "Periodic",
+      "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+      "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+      "periodicError": 0.00014429642783220912,
+      "workAttempts": 53986,
+      "elapsedMilliseconds": 8679.3017,
+      "detail": null,
+      "observables": {
+        "indicated_power_w": 5007.779549581345,
+        "shaft_power_w": 3486.1344657311083,
+        "indicated_torque_nm": 11.955193038455644,
+        "shaft_torque_nm": 8.322532987561942,
+        "imep_pa": 300907.1881414944,
+        "bmep_pa": 209474.66021222845,
+        "intake_junction_pressure_pa": 98619.7627002698,
+        "exhaust_junction_pressure_pa": 115752.693710534
+      }
+    }
+  ],
+  "calibratedConfigurationPath": "E:\\dino2\\artifacts\\dino2-3.0\\portable-final\\stage16-portable\\checks\\physical-multi-2t-adapter-result.json.calibrated.json",
+  "solverEvaluations": 5,
+  "evaluationCacheKey": "BF1274D444483C6B0A15E7B9068C86565973B5316558A5735C43850F9B907E83",
+  "classification": "synthetic-solver-verification-only",
+  "calibratedMapNodes": [],
+  "inputUncertaintyPropagation": null,
+  "searchSolverRuns": 2,
+  "diagnosticSolverRuns": 2,
+  "finalSolverRuns": 1,
+  "numericalIdentificationStatus": null
+}

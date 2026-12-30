@@ -1,0 +1,321 @@
+{
+  "campaignName": "adapter-smoke-multi-2t",
+  "configurationSha256": "116C18784EA93FCBFCE9E9D01DC0F4FFBC074794958EE058EF43E54434347D0B",
+  "solverKind": "multi-two-stroke",
+  "parameterVectorSha256": "BB4AC337C010169D667C950E39D735AF3671806A48EFD32EDF27760680BBCC8B",
+  "categories": [
+    {
+      "category": "spatial",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "multi-power-4000",
+            "referenceValue": 5001.603669315067,
+            "deviations": {
+              "baseline": 6.175880266278,
+              "spatial": 0
+            },
+            "maximumPairwiseNumericalDifference": 6.175880266278,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 0.06175880266278
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "multi-power-4000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 0.00014429642783220912,
+          "workAttempts": 53986,
+          "elapsedMilliseconds": 9678.7019,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5007.779549581345,
+            "shaft_power_w": 3486.1344657311083,
+            "indicated_torque_nm": 11.955193038455644,
+            "shaft_torque_nm": 8.322532987561942,
+            "imep_pa": 300907.1881414944,
+            "bmep_pa": 209474.66021222845,
+            "intake_junction_pressure_pa": 98619.7627002698,
+            "exhaust_junction_pressure_pa": 115752.693710534
+          }
+        },
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 0.0001452734040224443,
+          "workAttempts": 84024,
+          "elapsedMilliseconds": 19318.2461,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5001.603669315067,
+            "shaft_power_w": 3480.0290448085907,
+            "indicated_torque_nm": 11.940449210370817,
+            "shaft_torque_nm": 8.307957368769813,
+            "imep_pa": 300536.0921803354,
+            "bmep_pa": 209107.7980083264,
+            "intake_junction_pressure_pa": 98621.00191632786,
+            "exhaust_junction_pressure_pa": 115701.04729698485
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "cylinder.intakeDuct.cells": 18,
+        "cylinder.expansion.cells": 48,
+        "sharedIntake.trunk.cells": 12,
+        "sharedExhaust.primary.cells": 18
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    },
+    {
+      "category": "temporal",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "multi-power-4000",
+            "referenceValue": 5007.476063698606,
+            "deviations": {
+              "baseline": 0.303485882739551,
+              "temporal": 0
+            },
+            "maximumPairwiseNumericalDifference": 0.303485882739551,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 0.0030348588273955103
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "multi-power-4000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 0.00014429642783220912,
+          "workAttempts": 53986,
+          "elapsedMilliseconds": 9678.7019,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5007.779549581345,
+            "shaft_power_w": 3486.1344657311083,
+            "indicated_torque_nm": 11.955193038455644,
+            "shaft_torque_nm": 8.322532987561942,
+            "imep_pa": 300907.1881414944,
+            "bmep_pa": 209474.66021222845,
+            "intake_junction_pressure_pa": 98619.7627002698,
+            "exhaust_junction_pressure_pa": 115752.693710534
+          }
+        },
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 0.00014419581862022625,
+          "workAttempts": 54268,
+          "elapsedMilliseconds": 9113.6355,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5007.476063698606,
+            "shaft_power_w": 3485.847656923926,
+            "indicated_torque_nm": 11.954468519279697,
+            "shaft_torque_nm": 8.321848281971162,
+            "imep_pa": 300888.95229810086,
+            "bmep_pa": 209457.42646005366,
+            "intake_junction_pressure_pa": 98619.7453807544,
+            "exhaust_junction_pressure_pa": 115752.18513989651
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "cylinder.numerics.maximumStepDeg": 0.325
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    },
+    {
+      "category": "periodic",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "multi-power-4000",
+            "referenceValue": 5007.469808770547,
+            "deviations": {
+              "baseline": 0.3097408107978481,
+              "periodic": 0
+            },
+            "maximumPairwiseNumericalDifference": 0.3097408107978481,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 0.003097408107978481
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "multi-power-4000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 0.00014429642783220912,
+          "workAttempts": 53986,
+          "elapsedMilliseconds": 9678.7019,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5007.779549581345,
+            "shaft_power_w": 3486.1344657311083,
+            "indicated_torque_nm": 11.955193038455644,
+            "shaft_torque_nm": 8.322532987561942,
+            "imep_pa": 300907.1881414944,
+            "bmep_pa": 209474.66021222845,
+            "intake_junction_pressure_pa": 98619.7627002698,
+            "exhaust_junction_pressure_pa": 115752.693710534
+          }
+        },
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 6.407595657186886E-05,
+          "workAttempts": 57430,
+          "elapsedMilliseconds": 9346.3041,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5007.469808770547,
+            "shaft_power_w": 3485.8333299044457,
+            "indicated_torque_nm": 11.954453586738909,
+            "shaft_torque_nm": 8.321814078731611,
+            "imep_pa": 300888.5764523202,
+            "bmep_pa": 209456.56557887795,
+            "intake_junction_pressure_pa": 98619.77520628899,
+            "exhaust_junction_pressure_pa": 115752.00597631406
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "cylinder.numerics.periodicTolerance": 0.0001
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    },
+    {
+      "category": "joint",
+      "status": "Evaluated",
+      "detail": "Variants were generated from the active solver configuration and executed through the physical solver.",
+      "errorBudget": {
+        "observables": [
+          {
+            "observable": "multi-power-4000",
+            "referenceValue": 5001.281416675325,
+            "deviations": {
+              "baseline": 6.498132906020146,
+              "joint": 0
+            },
+            "maximumPairwiseNumericalDifference": 6.498132906020146,
+            "experimentalStandardUncertainty": 100,
+            "numericalToExperimentalRatio": 0.06498132906020146
+          }
+        ],
+        "perObservableBudgetSigma": {
+          "multi-power-4000": 0.3
+        },
+        "method": "Maximum pairwise spread across explicit spatial, temporal, periodic, and joint refinement runs; experimental uncertainty remains a separate declared input."
+      },
+      "solverRuns": [
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 0.00014429642783220912,
+          "workAttempts": 53986,
+          "elapsedMilliseconds": 9678.7019,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5007.779549581345,
+            "shaft_power_w": 3486.1344657311083,
+            "indicated_torque_nm": 11.955193038455644,
+            "shaft_torque_nm": 8.322532987561942,
+            "imep_pa": 300907.1881414944,
+            "bmep_pa": 209474.66021222845,
+            "intake_junction_pressure_pa": 98619.7627002698,
+            "exhaust_junction_pressure_pa": 115752.693710534
+          }
+        },
+        {
+          "conditionId": "steady-4000-rpm",
+          "rpm": 4000,
+          "state": "Periodic",
+          "modelId": "two-stroke-inline-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2-network-recovery-v1",
+          "periodicError": 6.56198412714256E-05,
+          "workAttempts": 89388,
+          "elapsedMilliseconds": 20005.3196,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 5001.281416675325,
+            "shaft_power_w": 3479.7157136409414,
+            "indicated_torque_nm": 11.939679888862726,
+            "shaft_torque_nm": 8.30720934570747,
+            "imep_pa": 300516.72868105676,
+            "bmep_pa": 209088.97058198284,
+            "intake_junction_pressure_pa": 98621.01523975446,
+            "exhaust_junction_pressure_pa": 115700.39576474941
+          }
+        }
+      ],
+      "effectiveOverrides": {
+        "cylinder.intakeDuct.cells": 18,
+        "cylinder.expansion.cells": 48,
+        "sharedIntake.trunk.cells": 12,
+        "sharedExhaust.primary.cells": 18,
+        "cylinder.numerics.maximumStepDeg": 0.325,
+        "cylinder.numerics.periodicTolerance": 0.0001
+      },
+      "cdDifferentials": [],
+      "additionalNominalSolverRuns": 1,
+      "perturbationSolverRuns": []
+    }
+  ],
+  "method": "Automatic solver-in-the-loop variants: spatial mesh \u00D71.5 (capped at 256 cells), maximum crank step \u00F72, periodic tolerance \u00F72 within the existing solver validation bounds, and their joint combination. The reported per-observable spread is compared with declared experimental standard uncertainty; numerical and experimental terms remain separate.",
+  "classification": "synthetic-solver-verification-only",
+  "observablesExceedingNumericalBudget": [],
+  "numericalIdentificationStatus": "WithinNumericalBudget",
+  "observablesWithUnresolvedCd": [],
+  "baselineCdFailure": null,
+  "baselinePerturbationSolverRuns": [],
+  "solverEvaluations": 5,
+  "auditedFit": null
+}

@@ -1,0 +1,367 @@
+{
+  "campaignPath": "E:\\dino2\\artifacts\\dino2-3.0\\portable-final\\stage16-portable\\checks\\physical-2t-adapter-campaign.json",
+  "configurationSha256": "45A2B19D951E04C636FE9CD997853939B00BF93E17FC5DD132847D3F9E2F97CF",
+  "version": 4,
+  "campaignContractSha256": "8FA5881F002D4330D87967562FB04AF07B01D6F34CAD526DC34F61AA4C118C41",
+  "observationsSha256": "EB67B211840ABC3E39F53A4CE3BCD644CBC6C5107E4674ED76CCD065B875012E",
+  "bindingsSha256": "A40EA758971432C7C51675924BF67813BB47F4139D41737BAD945E046A7FC162",
+  "controlsSha256": "F9A9F4C993962B44710CDF5A84B2F1C85914D0103AA1C32D3CB93B7C344616A8",
+  "resumeSemantics": "optimizer-continuation-capable",
+  "solverKind": "two-stroke",
+  "modelId": "two-stroke-reed-expansion-isooctane-v1",
+  "revision": "two-stroke-ssprk2-passive-limiter-v2",
+  "seed": 1601,
+  "completedEvaluations": 2,
+  "bestObjective": 0.002189132798156035,
+  "bestParameters": {
+    "reed_cd": 0.7
+  },
+  "invalidStates": {},
+  "updatedUtc": "2026-12-30T14:35:52.1340025+00:00",
+  "maximumEvaluationsAtCheckpoint": 2,
+  "runtimeFingerprint": ".NET 10.0.16|Microsoft Windows 10.0.19045|X64|2cc14247-49cd-4e59-8e1b-4088f8a8d290|e7f1b925-7111-4afd-8b4f-cfe1a02d8c7f",
+  "continuationState": {
+    "search": {
+      "method": "coordinate",
+      "simplex": null,
+      "covarianceReference": null,
+      "initializations": [
+        [
+          0.7
+        ]
+      ],
+      "start": 1,
+      "startsExecuted": 1,
+      "evaluations": 2,
+      "startEvaluations": 2,
+      "reservation": 2,
+      "cursor": 0,
+      "improved": false,
+      "exhausted": true,
+      "trial": null,
+      "trialValue": 0.002189132798156035,
+      "steps": [
+        0.05
+      ],
+      "pending": null,
+      "bestObjective": 0.002189132798156035,
+      "bestVector": [
+        0.7
+      ],
+      "modes": [
+        {
+          "objective": 0.002189132798156035,
+          "parameters": [
+            0.7
+          ]
+        }
+      ],
+      "invalidStates": {},
+      "failures": []
+    },
+    "evaluations": [
+      {
+        "key": "3FE6666666666666",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 3112.653603244843
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2",
+              "periodicError": 3.126184241543524E-05,
+              "workAttempts": 43355,
+              "elapsedMilliseconds": 3997.3813,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 3112.653603244843,
+                "shaft_power_w": 2063.9113604348513,
+                "indicated_torque_nm": 5.9447304850705915,
+                "shaft_torque_nm": 3.941780341400701,
+                "imep_pa": 299252.7395864936,
+                "bmep_pa": 198425.9116497754,
+                "cylinder_work_j": 40.50751835688686,
+                "crankcase_work_j": -3.1556751179487437,
+                "wall_heat_j": 30.046149144650055,
+                "fresh_delivered_kg": 6.898381692794809E-05,
+                "fresh_trapped_kg": 4.143567246404627E-05,
+                "fresh_exhaust_out_kg": 2.4701161803620872E-05,
+                "residual_mass_kg": 2.8731946521030025E-05,
+                "fuel_mass_kg": 3.864538022479193E-06,
+                "delivery_ratio": 0.48592498007078816,
+                "trapping_efficiency": 0.5663779727313545,
+                "scavenging_efficiency": 0.5905241343996449,
+                "charging_efficiency": 0.29187466297119397,
+                "peak_pressure_pa": 3559753.8591795377,
+                "peak_temperature_k": 2370.6499512745063,
+                "fresh_marker_kg": 3.2526065174565133E-19,
+                "fresh_transfer_return_kg": 7.022212268381951E-06,
+                "fresh_exhaust_return_kg": 4.175229608100943E-06,
+                "fuel_burned_kg": 2.520283216030507E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE3333333333333",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 3085.5820298088324
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2",
+              "periodicError": 3.167793745500967E-05,
+              "workAttempts": 44197,
+              "elapsedMilliseconds": 3554.9416,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 3085.5820298088324,
+                "shaft_power_w": 2037.6395641082195,
+                "indicated_torque_nm": 5.893027588315196,
+                "shaft_torque_nm": 3.8916049064092575,
+                "imep_pa": 296650.0591895494,
+                "bmep_pa": 195900.12239509984,
+                "cylinder_work_j": 40.15739229735918,
+                "crankcase_work_j": -3.130407939653189,
+                "wall_heat_j": 29.925215040538156,
+                "fresh_delivered_kg": 6.835301473665611E-05,
+                "fresh_trapped_kg": 4.110268750193942E-05,
+                "fresh_exhaust_out_kg": 2.4376091537403764E-05,
+                "residual_mass_kg": 2.8769412945263015E-05,
+                "fuel_mass_kg": 3.828414713974756E-06,
+                "delivery_ratio": 0.4814815822438411,
+                "trapping_efficiency": 0.5673309736413414,
+                "scavenging_efficiency": 0.5882560741536302,
+                "charging_efficiency": 0.28952910254439634,
+                "peak_pressure_pa": 3540531.0736123826,
+                "peak_temperature_k": 2367.660262233777,
+                "fresh_marker_kg": 6.776263578034403E-21,
+                "fresh_transfer_return_kg": 6.97044268766222E-06,
+                "fresh_exhaust_return_kg": 4.096206990349326E-06,
+                "fuel_burned_kg": 2.500264603614667E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE6666EC9E236C1",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 3112.6545821474106
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2",
+              "periodicError": 3.12620141832158E-05,
+              "workAttempts": 43355,
+              "elapsedMilliseconds": 3472.6145,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 3112.6545821474106,
+                "shaft_power_w": 2063.9123106645916,
+                "indicated_torque_nm": 5.9447323546367805,
+                "shaft_torque_nm": 3.9417821562058237,
+                "imep_pa": 299252.8336988852,
+                "bmep_pa": 198426.00300554102,
+                "cylinder_work_j": 40.507530987222,
+                "crankcase_work_j": -3.155676001453077,
+                "wall_heat_j": 30.046153471975877,
+                "fresh_delivered_kg": 6.898383986104455E-05,
+                "fresh_trapped_kg": 4.143568445546411E-05,
+                "fresh_exhaust_out_kg": 2.470117380462353E-05,
+                "residual_mass_kg": 2.873194511075415E-05,
+                "fuel_mass_kg": 3.8645392994686485E-06,
+                "delivery_ratio": 0.4859251416125082,
+                "trapping_efficiency": 0.5663779351083855,
+                "scavenging_efficiency": 0.5905242162464762,
+                "charging_efficiency": 0.29187474743925806,
+                "peak_pressure_pa": 3559754.5483360593,
+                "peak_temperature_k": 2370.650058619681,
+                "fresh_marker_kg": -4.336808689942018E-19,
+                "fresh_transfer_return_kg": 7.022214307834237E-06,
+                "fresh_exhaust_return_kg": 4.175232706877289E-06,
+                "fuel_burned_kg": 2.5202839367933044E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "3FE6665E02EA960B",
+        "evaluation": {
+          "predictions": {
+            "power-5000": 3112.65260395497
+          },
+          "runs": [
+            {
+              "conditionId": "steady-5000-rpm",
+              "rpm": 5000,
+              "state": "Periodic",
+              "modelId": "two-stroke-reed-expansion-isooctane-v1",
+              "revision": "two-stroke-ssprk2-passive-limiter-v2",
+              "periodicError": 3.1262128200614824E-05,
+              "workAttempts": 43355,
+              "elapsedMilliseconds": 3411.2355,
+              "detail": null,
+              "observables": {
+                "indicated_power_w": 3112.65260395497,
+                "shaft_power_w": 2063.910390479212,
+                "indicated_torque_nm": 5.944728576567517,
+                "shaft_torque_nm": 3.9417784889218854,
+                "imep_pa": 299252.64351405174,
+                "bmep_pa": 198425.81839754776,
+                "cylinder_work_j": 40.50750547667828,
+                "crankcase_work_j": -3.1556742292186457,
+                "wall_heat_j": 30.04614478043068,
+                "fresh_delivered_kg": 6.898379317857856E-05,
+                "fresh_trapped_kg": 4.143566015703688E-05,
+                "fresh_exhaust_out_kg": 2.4701149696363472E-05,
+                "residual_mass_kg": 2.8731947966696318E-05,
+                "fuel_mass_kg": 3.864536747867072E-06,
+                "delivery_ratio": 0.4859248127792055,
+                "trapping_efficiency": 0.5663780116325593,
+                "scavenging_efficiency": 0.5905240504132541,
+                "charging_efficiency": 0.2918745762800893,
+                "peak_pressure_pa": 3559753.1541259997,
+                "peak_temperature_k": 2370.6498425180666,
+                "fresh_marker_kg": 1.2874900798265365E-19,
+                "fresh_transfer_return_kg": 7.022209928459533E-06,
+                "fresh_exhaust_return_kg": 4.175226603281329E-06,
+                "fuel_burned_kg": 2.520282476805954E-06,
+                "duct_wall_heat_j": 0,
+                "reed_seat_impulse_ns": null,
+                "reed_stop_impulse_ns": null
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "cacheInvalidStates": {},
+    "covariances": [],
+    "solverEvaluations": 5,
+    "searchSolverRuns": 2,
+    "diagnosticFit": {
+      "name": "adapter-smoke-2t",
+      "dataClass": "synthetic",
+      "evaluations": 2,
+      "starts": 1,
+      "seed": 1601,
+      "weightedObjective": 0.002189132798156035,
+      "budgetExhausted": true,
+      "parameters": [
+        {
+          "name": "reed_cd",
+          "value": 0.7,
+          "standardUncertainty95": 0.7926428024702558,
+          "inputClass": "estimated",
+          "status": "PartiallyIdentified",
+          "boundaryActive": false,
+          "correlations": {}
+        }
+      ],
+      "singularValuesRelative": [
+        1
+      ],
+      "jointCovariance": [
+        [
+          0.16354711898893715
+        ]
+      ],
+      "uncertaintyMethod": "local-linear Gaussian approximation with fixed observation uncertainties; not a profile or posterior interval",
+      "alternativeSolutions": [],
+      "residuals": [
+        {
+          "condition": "power-5000",
+          "observable": "indicated_power_w",
+          "measured": 3117.3324201873575,
+          "predicted": 3112.653603244843,
+          "residual": -4.678816942514459,
+          "whitenedResidual": -0.04678816942514459,
+          "state": "Evaluated"
+        }
+      ],
+      "invalidEvaluationsByState": {},
+      "failedEvaluations": [],
+      "inputSha256": "6B18FA777B16AD97EF2F2A6A196F65D6D7D0CDE54D8375D3A6772F4F6A2EE902",
+      "covarianceLogDeterminant": 0,
+      "covarianceDiagnostics": [],
+      "searchMethod": "coordinate",
+      "sensitivityStepChecks": [],
+      "weakDirections": []
+    },
+    "finalEvaluation": {
+      "predictions": {
+        "power-5000": 3112.653603244843
+      },
+      "runs": [
+        {
+          "conditionId": "steady-5000-rpm",
+          "rpm": 5000,
+          "state": "Periodic",
+          "modelId": "two-stroke-reed-expansion-isooctane-v1",
+          "revision": "two-stroke-ssprk2-passive-limiter-v2",
+          "periodicError": 3.126184241543524E-05,
+          "workAttempts": 43355,
+          "elapsedMilliseconds": 3586.9005,
+          "detail": null,
+          "observables": {
+            "indicated_power_w": 3112.653603244843,
+            "shaft_power_w": 2063.9113604348513,
+            "indicated_torque_nm": 5.9447304850705915,
+            "shaft_torque_nm": 3.941780341400701,
+            "imep_pa": 299252.7395864936,
+            "bmep_pa": 198425.9116497754,
+            "cylinder_work_j": 40.50751835688686,
+            "crankcase_work_j": -3.1556751179487437,
+            "wall_heat_j": 30.046149144650055,
+            "fresh_delivered_kg": 6.898381692794809E-05,
+            "fresh_trapped_kg": 4.143567246404627E-05,
+            "fresh_exhaust_out_kg": 2.4701161803620872E-05,
+            "residual_mass_kg": 2.8731946521030025E-05,
+            "fuel_mass_kg": 3.864538022479193E-06,
+            "delivery_ratio": 0.48592498007078816,
+            "trapping_efficiency": 0.5663779727313545,
+            "scavenging_efficiency": 0.5905241343996449,
+            "charging_efficiency": 0.29187466297119397,
+            "peak_pressure_pa": 3559753.8591795377,
+            "peak_temperature_k": 2370.6499512745063,
+            "fresh_marker_kg": 3.2526065174565133E-19,
+            "fresh_transfer_return_kg": 7.022212268381951E-06,
+            "fresh_exhaust_return_kg": 4.175229608100943E-06,
+            "fuel_burned_kg": 2.520283216030507E-06,
+            "duct_wall_heat_j": 0,
+            "reed_seat_impulse_ns": null,
+            "reed_stop_impulse_ns": null
+          }
+        }
+      ]
+    },
+    "finalInputPropagation": null
+  },
+  "continuationSha256": "CFBAB1C56249C44EC9B22458D2BC5F93EFD3D5B7A61C4EF064250BB065D5EEE6"
+}

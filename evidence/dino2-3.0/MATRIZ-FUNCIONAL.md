@@ -33,7 +33,7 @@ Estados: **Completa** = flujo implementado; **Parcial** = alcance limitado decla
 | UX | Wizard, editor, proyectos y variantes | Implementados en flujos soportados | Wizard smoke, Desktop tests | — |
 | UX | Gráficas, diagnóstico, calibración, exportación | Implementados con alcances separados por modelo | Desktop/CLI/Stage16 | — |
 | UX | Escalado 125–200%, accesibilidad completa | No verificado | Sesión probada en tamaños incluidos en logs | No aplica |
-| Distribución | Portable x64 self-contained | Stage16 fuente PASS; ZIP extraído pendiente | `PORTABLE.md` | — |
+| Distribución | Portable x64 self-contained | Completa; ZIP extraído y Stage16 portable PASS | `PORTABLE.md`, manifiesto de 740 entradas | — |
 | Distribución | MSI/instalador | No disponible en este entorno auditado | no hay compilador y entorno limpio autorizados | — |
 
 Los identificadores exactos de pruebas, dominios y commits se registran en `MATRIZ-DE-TRAZABILIDAD.md`; motores referencia y métricas se separan en `VALIDACION-MOTORES.md`.
